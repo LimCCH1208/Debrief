@@ -1,7 +1,9 @@
 """Pure gameful-learning state decisions, independent from Qt rendering."""
 from __future__ import annotations
 
+import ast
 from dataclasses import dataclass
+import re
 
 
 NODE_STATES = {
@@ -121,6 +123,9 @@ class ExecutionTrace:
     runtime_status: str
     runtime_label: str
     code_lines: tuple[str, ...] = ()
+    scene_kind: str = "flow"
+    scene_label: str = "执行路径"
+    scene_cues: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -179,6 +184,124 @@ def _trace_code_lines(code: str, *, limit: int = 4) -> tuple[str, ...]:
         if len(lines) >= max(1, limit):
             break
     return tuple(lines)
+
+
+_SCENE_LABELS = {
+    "state": "状态变化",
+    "branch": "条件分岔",
+    "loop": "循环回路",
+    "call": "调用传递",
+    "flow": "执行路径",
+}
+
+
+def _node_text(node: ast.AST, *, fallback: str) -> str:
+    try:
+        value = ast.unparse(node)
+    except (AttributeError, ValueError, TypeError):
+        value = fallback
+    return _compact_trace_value(value, fallback=fallback, limit=34)
+
+
+def _python_scene(code: str) -> tuple[str, tuple[str, ...]] | None:
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, TypeError):
+        return None
+
+    control_nodes: list[tuple[int, str, ast.AST]] = []
+    state_nodes: list[ast.AST] = []
+    call_nodes: list[ast.AST] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While, ast.comprehension)):
+            control_nodes.append((int(getattr(node, "lineno", 10**6)), "loop", node))
+        elif isinstance(node, (ast.If, ast.IfExp, ast.Match)):
+            control_nodes.append((int(getattr(node, "lineno", 10**6)), "branch", node))
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+            state_nodes.append(node)
+        elif isinstance(node, (ast.Call, ast.Await)):
+            call_nodes.append(node)
+
+    if control_nodes:
+        _, kind, node = min(control_nodes, key=lambda item: (item[0], item[1] != "loop"))
+        if kind == "loop":
+            if isinstance(node, (ast.For, ast.AsyncFor)):
+                cue = f"{_node_text(node.target, fallback='item')} in {_node_text(node.iter, fallback='items')}"
+            elif isinstance(node, ast.While):
+                cue = f"while {_node_text(node.test, fallback='条件')}"
+            else:
+                cue = "逐项产生结果"
+        elif isinstance(node, ast.Match):
+            cue = f"match {_node_text(node.subject, fallback='值')}"
+        else:
+            cue = f"if {_node_text(node.test, fallback='条件')}"
+        return kind, (cue,)
+
+    if state_nodes:
+        cues: list[str] = []
+        for node in sorted(state_nodes, key=lambda item: int(getattr(item, "lineno", 10**6)))[:3]:
+            if isinstance(node, ast.Assign):
+                target = _node_text(node.targets[0], fallback="value")
+                value = _node_text(node.value, fallback="新值")
+                cues.append(f"{target} <- {value}")
+            elif isinstance(node, ast.AnnAssign):
+                cues.append(
+                    f"{_node_text(node.target, fallback='value')} <- "
+                    f"{_node_text(node.value, fallback='新值') if node.value is not None else '待赋值'}"
+                )
+            elif isinstance(node, ast.AugAssign):
+                operator = {
+                    ast.Add: "+=", ast.Sub: "-=", ast.Mult: "*=", ast.Div: "/=",
+                }.get(type(node.op), "更新")
+                cues.append(
+                    f"{_node_text(node.target, fallback='value')} {operator} "
+                    f"{_node_text(node.value, fallback='增量')}"
+                )
+            elif isinstance(node, ast.NamedExpr):
+                cues.append(
+                    f"{_node_text(node.target, fallback='value')} <- "
+                    f"{_node_text(node.value, fallback='新值')}"
+                )
+        return "state", tuple(cues)
+
+    if call_nodes:
+        cues: list[str] = []
+        for node in sorted(call_nodes, key=lambda item: int(getattr(item, "lineno", 10**6))):
+            call = node.value if isinstance(node, ast.Await) else node
+            if not isinstance(call, ast.Call):
+                continue
+            name = _node_text(call.func, fallback="函数") + "()"
+            if name not in cues:
+                cues.append(name)
+            if len(cues) >= 3:
+                break
+        return "call", tuple(cues)
+    return "flow", ()
+
+
+def _code_scene(code: str) -> tuple[str, str, tuple[str, ...]]:
+    """Describe source structure without claiming which path executed."""
+    text = str(code or "").strip()
+    if not text:
+        return "flow", _SCENE_LABELS["flow"], ()
+    detected = _python_scene(text)
+    if detected is not None:
+        kind, cues = detected
+        return kind, _SCENE_LABELS[kind], cues
+
+    if re.search(r"\b(for|while)\b\s*(?:\(|\w)|\.forEach\s*\(", text, re.IGNORECASE):
+        kind = "loop"
+    elif re.search(r"\b(if|else if|switch|case)\b\s*(?:\(|\w|:)", text, re.IGNORECASE):
+        kind = "branch"
+    elif re.search(r"\b(?:const|let|var)\s+[$A-Za-z_]\w*\s*=|(?<![=!<>])=(?!=)", text):
+        kind = "state"
+    elif re.search(r"[$A-Za-z_]\w*(?:\.[$A-Za-z_]\w*)*\s*\(", text):
+        kind = "call"
+    else:
+        kind = "flow"
+    cue = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    cues = (_compact_trace_value(cue, fallback="", limit=34),) if cue else ()
+    return kind, _SCENE_LABELS[kind], cues
 
 
 def build_runtime_receipt(
@@ -273,6 +396,7 @@ def build_execution_trace(
         fallback="课程验证已经完成，沿上方轨迹继续。",
         limit=260,
     )
+    scene_kind, scene_label, scene_cues = _code_scene(code)
     return ExecutionTrace(
         grade=normalized_grade or "unknown",
         prediction=prediction,
@@ -285,6 +409,9 @@ def build_execution_trace(
         runtime_status=runtime_status,
         runtime_label=runtime_label,
         code_lines=_trace_code_lines(code),
+        scene_kind=scene_kind,
+        scene_label=scene_label,
+        scene_cues=scene_cues,
     )
 
 

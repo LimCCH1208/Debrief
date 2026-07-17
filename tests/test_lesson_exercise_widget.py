@@ -142,6 +142,10 @@ def test_execution_playground_resolves_without_motion(monkeypatch) -> None:
         assert theatre._playfield._phase == 1.0
         assert theatre._animation.state() == QAbstractAnimation.State.Stopped
         assert theatre._trace.code_lines == ("value = 2 + 2", "print(value)")
+        assert theatre._trace.scene_kind == "state"
+        assert theatre._trace.scene_label == "状态变化"
+        assert theatre._trace.scene_cues == ("value <- 2 + 2",)
+        assert "不代表未记录的分支或循环次数" in theatre._playfield.accessibleDescription()
     finally:
         widget.close()
         app.processEvents()

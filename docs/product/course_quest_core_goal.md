@@ -70,6 +70,9 @@ The first implementation slice must include:
 7. Reduced-motion behavior and hidden-page timer suspension.
 8. A graded checkpoint turns its real code lines and runtime receipt into one
    visible execution route; unexecuted code must never be presented as a run.
+9. The execution route derives state, branch, loop, and call structure from the
+   actual exercise source. Static structure may shape the scene, but it must not
+   claim an unobserved branch choice or iteration count.
 
 ## Current Delivery Target
 

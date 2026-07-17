@@ -215,3 +215,39 @@ def test_failed_sandbox_run_remains_distinct_from_learning_grade() -> None:
     assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
     assert trace.divergence == "安全运行在产生预期输出前停止"
     assert trace.next_action == "保留当前判断，换成可运行代码后再验证"
+
+
+def test_execution_trace_derives_concept_scene_from_real_python_source() -> None:
+    cases = (
+        ("value = 2\nvalue += 3\nprint(value)", "state", "状态变化", "value <- 2"),
+        ("if ready:\n    print('go')\nelse:\n    print('wait')", "branch", "条件分岔", "if ready"),
+        ("for item in items:\n    print(item)", "loop", "循环回路", "item in items"),
+        ("result = await client.fetch()", "state", "状态变化", "result <- await client.fetch()"),
+        ("print(load_data())", "call", "调用传递", "print()"),
+    )
+    for code, kind, label, cue in cases:
+        trace = build_execution_trace(
+            exercise_type="predict_output",
+            user_answer="ok",
+            expected_output="ok",
+            grade="correct",
+            code=code,
+        )
+        assert trace.scene_kind == kind
+        assert trace.scene_label == label
+        assert cue in trace.scene_cues
+
+
+def test_execution_trace_uses_bounded_fallback_scene_for_non_python_source() -> None:
+    trace = build_execution_trace(
+        exercise_type="predict_output",
+        user_answer="3",
+        expected_output="3",
+        grade="correct",
+        code="for (const item of items) {\n  console.log(item);\n}",
+    )
+
+    assert trace.scene_kind == "loop"
+    assert trace.scene_label == "循环回路"
+    assert trace.scene_cues == ("for (const item of items) {",)
+    assert len(trace.scene_cues[0]) <= 34

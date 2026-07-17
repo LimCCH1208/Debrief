@@ -61,6 +61,10 @@ items, currencies, pets, or fictional companions.
   code is actively changing a result.
 - The playfield uses actual L1-L4 source nodes, a single moving signal, and a
   result destination. It is not an abstract progress bar.
+- Source structure changes the playfield vocabulary: assignments expose state
+  cells, conditions expose muted candidate branches, loops expose a return arc,
+  and calls expose nested transfer frames. The verified signal still follows
+  bounded source-line order, so static analysis never impersonates runtime trace.
 - Correct runs use cool cyan, mint, and restrained warm light. Repair uses warm
   amber only on the causal branch.
 - Motion is one-shot and event-bound. Reduced-motion mode displays the final state

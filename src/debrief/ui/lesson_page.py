@@ -1692,8 +1692,11 @@ class _ExecutionPlayfield(QFrame):
     def set_trace_state(self, trace: ExecutionTrace, phase: float) -> None:
         self._trace = trace
         self._phase = max(0.0, min(1.0, float(phase)))
+        cue = f"，结构线索：{'；'.join(trace.scene_cues)}" if trace.scene_cues else ""
         self.setAccessibleDescription(
-            f"代码从预测经过 {max(1, len(trace.code_lines))} 个执行节点到达验证结果。"
+            f"静态代码结构识别为{trace.scene_label}{cue}。"
+            f"信号只按 {max(1, len(trace.code_lines))} 行源码顺序到达验证结果，"
+            "不代表未记录的分支或循环次数。"
             f"当前结果：{trace.validated_result}。"
         )
         self.update()
@@ -1713,6 +1716,76 @@ class _ExecutionPlayfield(QFrame):
         return QFontMetrics(painter.font()).elidedText(
             str(text or ""), Qt.TextElideMode.ElideRight, max(18, width)
         )
+
+    @staticmethod
+    def _paint_scene_structure(
+        painter: QPainter,
+        rect: QRectF,
+        route: QPainterPath,
+        nodes: list[QPointF],
+        trace: ExecutionTrace,
+        cool: QColor,
+    ) -> None:
+        """Paint static source structure behind the verified line-order signal."""
+        kind = trace.scene_kind
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        structure = _tone(cool, 42)
+        painter.setPen(QPen(structure, 0.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        if kind == "branch":
+            fork = route.pointAtPercent(0.38)
+            join = route.pointAtPercent(0.78)
+            for lift in (-31.0, 31.0):
+                branch = QPainterPath(fork)
+                branch.cubicTo(
+                    QPointF(fork.x() + 34, fork.y() + lift),
+                    QPointF(join.x() - 34, join.y() + lift),
+                    join,
+                )
+                painter.drawPath(branch)
+                marker = branch.pointAtPercent(0.5)
+                painter.setBrush(_tone(cool, 56))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawEllipse(marker, 2.4, 2.4)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(structure, 0.9))
+        elif kind == "loop":
+            start = route.pointAtPercent(0.76)
+            end = route.pointAtPercent(0.24)
+            return_path = QPainterPath(start)
+            return_path.cubicTo(
+                QPointF(start.x() - 18, rect.top() + 49),
+                QPointF(end.x() + 18, rect.top() + 49),
+                end,
+            )
+            painter.drawPath(return_path)
+            marker = return_path.pointAtPercent(0.96)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_tone(cool, 72))
+            arrow = QPainterPath(QPointF(marker.x() - 4, marker.y() - 2))
+            arrow.lineTo(QPointF(marker.x() + 3, marker.y()))
+            arrow.lineTo(QPointF(marker.x() - 4, marker.y() + 2))
+            arrow.closeSubpath()
+            painter.drawPath(arrow)
+        elif kind == "state":
+            for index, point in enumerate(nodes[:3]):
+                height = 17.0 + index * 3.0
+                cell = QRectF(point.x() - 13, point.y() - height - 12, 26, height)
+                painter.setPen(QPen(_tone(cool, 30 + index * 8), 0.8))
+                painter.drawRoundedRect(cell, 3.0, 3.0)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(_tone(cool, 34 + index * 8))
+                painter.drawRect(QRectF(cell.left() + 5, cell.bottom() - 5, cell.width() - 10, 1.0))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+        elif kind == "call":
+            center = route.pointAtPercent(0.54)
+            for depth in range(3):
+                width = 42.0 + depth * 20.0
+                height = 30.0 + depth * 10.0
+                frame = QRectF(center.x() - width / 2, center.y() - height / 2, width, height)
+                painter.setPen(QPen(_tone(cool, 46 - depth * 10), 0.8))
+                painter.drawRoundedRect(frame, 4.0, 4.0)
+        painter.restore()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -1793,6 +1866,7 @@ class _ExecutionPlayfield(QFrame):
         painter.drawPath(route)
         painter.setPen(QPen(QColor(184, 222, 228, 52), 1.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawPath(route)
+        self._paint_scene_structure(painter, rect, route, nodes, trace, cool)
 
         packet = route.pointAtPercent(self._phase)
         if self._phase > 0.01:
@@ -1835,7 +1909,8 @@ class _ExecutionPlayfield(QFrame):
             if not compact:
                 painter.setFont(_mono_font(8))
                 painter.setPen(QColor(216, 232, 236, 112 if reached else 54))
-                label = self._elide(painter, line, 132)
+                source_label = trace.scene_cues[index] if index < len(trace.scene_cues) else line
+                label = self._elide(painter, source_label, 132)
                 painter.drawText(
                     QRectF(point.x() - 66, rect.bottom() - 26, 132, 14),
                     Qt.AlignmentFlag.AlignCenter,
@@ -1866,6 +1941,12 @@ class _ExecutionPlayfield(QFrame):
         painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
         painter.setPen(_tone(cool, 176))
         painter.drawText(QRectF(rect.left() + 16, rect.top() + 14, 92, 14), Qt.AlignmentFlag.AlignLeft, "你的预测")
+        painter.setPen(_tone(cool, 118))
+        painter.drawText(
+            QRectF(rect.center().x() - 74, rect.top() + 14, 148, 14),
+            Qt.AlignmentFlag.AlignCenter,
+            f"代码结构 · {trace.scene_label}",
+        )
         painter.setFont(_ui_font(11, QFont.Weight.DemiBold))
         painter.setPen(QColor(236, 244, 246, 220))
         prediction = self._elide(painter, trace.prediction.replace("\n", " ↵ "), 170 if not compact else 112)
