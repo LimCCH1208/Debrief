@@ -1,0 +1,16 @@
+{
+  "build": "891",
+  "app": "/Applications/debrief.app",
+  "page": "代码证据",
+  "workspace": true,
+  "quickReview": true,
+  "replayInput": true,
+  "sendCommand": true,
+  "codeReader": true,
+  "fileTree": true,
+  "returnToCourse": {
+    "hasProject": true,
+    "hasFirstQuest": true,
+    "courseSelected": true
+  }
+}

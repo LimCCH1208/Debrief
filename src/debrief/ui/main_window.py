@@ -561,6 +561,12 @@ class MainWindow(QMainWindow):
         v.addWidget(self._debt_banner)
 
         top = QSplitter(Qt.Orientation.Horizontal)
+        top.setObjectName("EvidencePrimaryWorkspace")
+        top.setAccessibleName("代码证据与行级复盘工作区")
+        top.setAccessibleDescription(
+            "左侧选择并阅读代码证据, 右侧复盘当前代码行并提交复盘线索"
+        )
+        self._evidence_primary_workspace = top
 
         self._code_panel = CodePanel()
         self._chat_panel = ChatPanel()
@@ -591,6 +597,10 @@ class MainWindow(QMainWindow):
         # secondary tools live as full-width chapters below it.
         evidence_content = QWidget()
         evidence_content.setObjectName("EvidenceScrollContent")
+        evidence_content.setAccessibleName("代码证据工作区章节")
+        evidence_content.setAccessibleDescription(
+            "依次包含代码与行级复盘、练习验证和概念索引"
+        )
         evidence_layout = QVBoxLayout(evidence_content)
         evidence_layout.setContentsMargins(0, 0, 0, 0)
         evidence_layout.setSpacing(12)

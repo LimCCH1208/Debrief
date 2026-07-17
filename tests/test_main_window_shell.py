@@ -384,6 +384,14 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["split"].isChecked()
         assert window._evidence_tools.uses_on_demand_secondary_tools()
         assert window._evidence_scroll.verticalScrollBar().value() == 0
+        assert window._evidence_primary_workspace.accessibleName() == "代码证据与行级复盘工作区"
+        assert window._evidence_primary_workspace.accessibleDescription()
+        assert window._code_panel._tree.accessibleName() == "代码文件证据树"
+        assert window._code_panel._code.accessibleName() == "代码证据阅读器"
+        assert window._chat_panel._input.accessibleName() == "代码证据复盘输入框"
+        assert window._chat_panel._send_btn.accessibleName() == "发送复盘线索"
+        assert window._chat_panel._quick_btn.accessibleName().startswith("复盘")
+        assert "行" in window._chat_panel._quick_btn.accessibleName()
 
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
