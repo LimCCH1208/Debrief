@@ -2049,6 +2049,13 @@ class _CourseQuestMap(QWidget):
         self._active_lesson_id: str | None = None
         self._daily_quest = {"completed": 0, "target": 1, "done": False, "current_streak": 0}
         self._phase = 0.0
+        self._reveal_lesson_id = ""
+        self._reveal_progress = 1.0
+        self._reveal_animation = QVariantAnimation(self)
+        self._reveal_animation.setDuration(1080)
+        self._reveal_animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self._reveal_animation.valueChanged.connect(self._set_reveal_progress)
+        self._reveal_animation.finished.connect(self._finish_reveal)
         self.setMinimumWidth(860)
         self.setAccessibleName("课程闯关主路线")
         self.setStyleSheet("background: transparent; border: none;")
@@ -2105,6 +2112,39 @@ class _CourseQuestMap(QWidget):
         self._launch_dock.set_visual_phase(self._phase)
         self.update()
 
+    def reveal_quest(self, lesson_id: str) -> bool:
+        """Reveal one newly unlocked backend quest without replaying restored state."""
+        node = self._nodes.get(str(lesson_id or ""))
+        state = str(self._states.get(str(lesson_id or ""), {}).get("state") or "")
+        if node is None or state == "locked-risk":
+            return False
+        self._reveal_animation.stop()
+        self._reveal_lesson_id = node.spec.id
+        self._reveal_progress = 1.0 if theme.reduce_motion_enabled() else 0.0
+        position = node._index + 1
+        message = f"新路线已解锁，第 {position} 关：{node.spec.title}"
+        self.setAccessibleDescription(message)
+        if QAccessible.isActive():
+            announcement = QAccessibleAnnouncementEvent(self, message)
+            announcement.setPoliteness(QAccessible.AnnouncementPoliteness.Polite)
+            QAccessible.updateAccessibility(announcement)
+        if not theme.reduce_motion_enabled():
+            self._reveal_animation.setStartValue(0.0)
+            self._reveal_animation.setEndValue(1.0)
+            self._reveal_animation.start()
+        else:
+            self.update()
+        return True
+
+    def _set_reveal_progress(self, value) -> None:
+        self._reveal_progress = max(0.0, min(1.0, float(value or 0.0)))
+        self.update()
+
+    def _finish_reveal(self) -> None:
+        self._reveal_progress = 1.0
+        self._reveal_lesson_id = ""
+        self.update()
+
     def uses_gameplay_contrast_layer(self) -> bool:
         return True
 
@@ -2113,6 +2153,15 @@ class _CourseQuestMap(QWidget):
 
     def uses_low_power_chapter_fields(self) -> bool:
         return True
+
+    def uses_backend_unlock_reveal(self) -> bool:
+        return True
+
+    def uses_one_shot_unlock_animation(self) -> bool:
+        return True
+
+    def uses_continuous_unlock_animation(self) -> bool:
+        return False
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         self._layout_nodes()
@@ -2229,6 +2278,72 @@ class _CourseQuestMap(QWidget):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(_tone(highlight, 225))
                 painter.drawRect(QRectF(point.x() - 2.5, point.y() - 2.5, 5.0, 5.0))
+
+        reveal_node = self._nodes.get(self._reveal_lesson_id)
+        if reveal_node is not None and 0.0 < self._reveal_progress < 1.0:
+            progress = self._reveal_progress
+            response = math.sin(progress * math.pi)
+            reveal_index = nodes.index(reveal_node)
+            primary, secondary, highlight = _quest_chapter_palette(reveal_node.spec.part)
+            center = reveal_node.anchor()
+
+            if reveal_index > 0:
+                start = nodes[reveal_index - 1].anchor()
+                route = QPainterPath(start)
+                bend = (center.y() - start.y()) * 0.52
+                route.cubicTo(
+                    QPointF(start.x(), start.y() + bend),
+                    QPointF(center.x(), center.y() - bend),
+                    center,
+                )
+                reveal_gradient = QLinearGradient(start, center)
+                reveal_gradient.setColorAt(0.0, _tone(primary, int(175 * response)))
+                reveal_gradient.setColorAt(0.54, _tone("#F6FBFF", int(228 * response)))
+                reveal_gradient.setColorAt(1.0, _tone(secondary, int(205 * response)))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QBrush(reveal_gradient), 8.0))
+                painter.setOpacity(0.15 * response)
+                painter.drawPath(route)
+                painter.setOpacity(1.0)
+                painter.setPen(QPen(QBrush(reveal_gradient), 2.4))
+                painter.drawPath(route)
+                route_point = route.pointAtPercent(progress)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(_tone("#F5D77A", int(238 * response)))
+                painter.drawRect(QRectF(route_point.x() - 3.5, route_point.y() - 3.5, 7.0, 7.0))
+
+            for ring_index in range(2):
+                radius = 38.0 + progress * (42.0 + ring_index * 24.0)
+                ring = QPainterPath()
+                for corner in range(5):
+                    angle = -math.pi / 2 + corner * math.tau / 5.0
+                    point = center + QPointF(math.cos(angle), math.sin(angle)) * radius
+                    if corner == 0:
+                        ring.moveTo(point)
+                    else:
+                        ring.lineTo(point)
+                ring.closeSubpath()
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(_tone((primary, "#F5D77A")[ring_index], int((172 - ring_index * 52) * response)), 1.2))
+                painter.drawPath(ring)
+
+            painter.setPen(Qt.PenStyle.NoPen)
+            for particle_index in range(10):
+                angle = particle_index * math.tau / 10.0 + progress * 0.7
+                radius = 46.0 + (particle_index % 3) * 17.0 + progress * 28.0
+                point = center + QPointF(math.cos(angle), math.sin(angle)) * radius
+                tone = (primary, "#F6FBFF", "#F5D77A")[particle_index % 3]
+                size = 2.0 + particle_index % 2
+                painter.setBrush(_tone(tone, int((130 + particle_index * 8) * response)))
+                painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
+
+            painter.setFont(_ui_font(11, QFont.Weight.Bold))
+            painter.setPen(_tone(primary, int(225 * response)))
+            painter.drawText(
+                QRectF(reveal_node.x() + 116, reveal_node.y() - 50, 290, 22),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                f"路线展开  ·  第 {reveal_index + 1} 关已解锁",
+            )
 
         previous_part = None
         for node in nodes:
@@ -3410,6 +3525,7 @@ class CurriculumView(QWidget):
         self._model_setup_required = False
         self._celebrated_parts: set[int] = set()
         self._pending_map_return = False
+        self._pending_unlock_lesson_id = ""
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(132)
@@ -4030,6 +4146,7 @@ class CurriculumView(QWidget):
 
     def show_course_map(self) -> None:
         self._pending_map_return = False
+        self._pending_unlock_lesson_id = ""
         self._body_stack.setCurrentWidget(self._map_scroll)
         self._active_lesson_id = None
         self._quest_map.set_active_lesson(None)
@@ -4037,7 +4154,13 @@ class CurriculumView(QWidget):
 
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
+            unlock_lesson_id = self._pending_unlock_lesson_id
+            self._pending_unlock_lesson_id = ""
             self.show_course_map()
+            if unlock_lesson_id and self._quest_map.reveal_quest(unlock_lesson_id):
+                node = self._quest_map._nodes.get(unlock_lesson_id)
+                if node is not None:
+                    self._map_scroll.ensureWidgetVisible(node, 80, 170)
 
     def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
         self._quest_map.set_daily_quest(progress, animate=animate)
@@ -4342,6 +4465,7 @@ class CurriculumView(QWidget):
             self._lesson_page.show_retry_capped(message)
             return
         next_spec = self._find_next_lesson(lesson_id)
+        self._pending_unlock_lesson_id = next_spec.id if next_spec is not None else ""
         self.mark_completed(lesson_id)
         course_complete = all(
             spec.status == "completed" for spec in self._curriculum.skeleton

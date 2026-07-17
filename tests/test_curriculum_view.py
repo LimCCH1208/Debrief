@@ -147,6 +147,9 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert view._quest_map.uses_gameplay_contrast_layer()
         assert view._quest_map.uses_event_bound_world_state()
         assert view._quest_map.uses_low_power_chapter_fields()
+        assert view._quest_map.uses_backend_unlock_reveal()
+        assert view._quest_map.uses_one_shot_unlock_animation()
+        assert not view._quest_map.uses_continuous_unlock_animation()
         assert view._quest_map._launch_dock.uses_single_next_action()
         assert view._quest_map._launch_dock.uses_persisted_quest_brief()
         assert view._quest_map._daily_pulse.uses_backend_daily_progress()
@@ -163,6 +166,79 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert not locked.isEnabled()
     finally:
         view.close()
+
+
+def test_course_map_reveals_only_an_explicit_unlocked_quest(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(_sample_curriculum())
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    assert view._quest_map.reveal_quest("l2")
+    app.processEvents()
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Running
+    assert "第 2 关" in view._quest_map.accessibleDescription()
+    view._quest_map._reveal_animation.stop()
+    assert not view._quest_map.reveal_quest("l3")
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    assert view._quest_map.reveal_quest("l2")
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    view.close()
+
+
+def test_completion_waits_for_settlement_before_revealing_next_quest(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(exercises=[Exercise(grade="correct")])
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+
+    def unlock_next(_lesson_id: str) -> None:
+        view.set_game_states([
+            {"lesson_id": "l1", "state": "archived"},
+            {"lesson_id": "l2", "state": "archived"},
+            {"lesson_id": "l3", "state": "available"},
+        ])
+
+    view.lesson_completed.connect(unlock_next)
+    view._on_lesson_completed("l2")
+
+    assert view._pending_unlock_lesson_id == "l3"
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    view._beat_overlay._animation.stop()
+    view._on_beat_dismissed()
+    app.processEvents()
+    assert view._pending_unlock_lesson_id == ""
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Running
+    assert "第 3 关" in view._quest_map.accessibleDescription()
+    view._quest_map._reveal_animation.stop()
+    view.close()
 
 
 def test_daily_quest_pulse_responds_only_to_real_progress(monkeypatch) -> None:

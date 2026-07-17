@@ -119,6 +119,29 @@ def main(output: Path) -> None:
     _capture(view, output / "03b-course-map-daily-complete-narrow.png")
     view.resize(*SIZE)
 
+    view._quest_map.reveal_quest(current.id)
+    view._quest_map._reveal_animation.stop()
+    unlock_frames: list[Image.Image] = []
+    for index in range(13):
+        view._quest_map._set_reveal_progress(index / 12)
+        unlock_frames.append(_capture(view, output / f".unlock-{index:02d}.png"))
+    unlock_frames[0].save(
+        output / "04-route-unlock.gif",
+        save_all=True,
+        append_images=unlock_frames[1:],
+        duration=[65] * 12 + [700],
+        loop=0,
+        optimize=True,
+    )
+    unlock_frames[6].save(output / "04-route-unlock-mid.png")
+    for frame in output.glob(".unlock-*.png"):
+        frame.unlink()
+    view.resize(1040, 760)
+    view._quest_map._set_reveal_progress(0.5)
+    view._map_scroll.ensureWidgetVisible(view._quest_map._nodes[current.id], 80, 170)
+    _capture(view, output / "04b-route-unlock-narrow.png")
+    view.resize(*SIZE)
+
     view._open_lesson(current.id)
     view._beat_overlay._animation.stop()
     frames: list[Image.Image] = []
@@ -128,14 +151,14 @@ def main(output: Path) -> None:
     view._beat_overlay._show_continue()
     frames.append(_capture(view, output / ".frame-13.png"))
     frames[0].save(
-        output / "04-mission-entry.gif",
+        output / "05-mission-entry.gif",
         save_all=True,
         append_images=frames[1:],
         duration=[65] * 13 + [900],
         loop=0,
         optimize=True,
     )
-    frames[7].save(output / "04-mission-entry-mid.png")
+    frames[7].save(output / "05-mission-entry-mid.png")
     for frame in output.glob(".frame-*.png"):
         frame.unlink()
 
@@ -150,14 +173,14 @@ def main(output: Path) -> None:
     view._beat_overlay._auto_dismiss_timer.stop()
     frames.append(_capture(view, output / ".frame-13.png"))
     frames[0].save(
-        output / "05-chain-feedback.gif",
+        output / "06-chain-feedback.gif",
         save_all=True,
         append_images=frames[1:],
         duration=[65] * 13 + [900],
         loop=0,
         optimize=True,
     )
-    frames[7].save(output / "05-chain-feedback-mid.png")
+    frames[7].save(output / "06-chain-feedback-mid.png")
     for frame in output.glob(".frame-*.png"):
         frame.unlink()
 
@@ -166,7 +189,7 @@ def main(output: Path) -> None:
     view._beat_overlay._animation.stop()
     view._beat_overlay._set_progress(1.0)
     view._beat_overlay._show_continue()
-    _capture(view, output / "06-mastery-receipt.png")
+    _capture(view, output / "07-mastery-receipt.png")
     view.close()
 
 
