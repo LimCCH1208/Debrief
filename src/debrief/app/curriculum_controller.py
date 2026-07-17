@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
+from .model_readiness import has_model_credentials
+
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
@@ -298,13 +300,7 @@ class CurriculumController:
             logger.info("prefetch: 后台开始生成 {}", lesson_id)
 
     def _has_model_credentials(self) -> bool:
-        configured = str(self._mw._cfg.get("api_key") or "").strip()
-        router = getattr(self._mw, "_router", None)
-        router_config = getattr(router, "config", None)
-        routed = str(getattr(router_config, "api_key", "") or "").strip()
-        configured_model = str(self._mw._cfg.get("model") or "").strip()
-        routed_model = str(getattr(router_config, "model", "") or "").strip()
-        return bool(configured or routed) and bool(configured_model or routed_model)
+        return has_model_credentials(self._mw._cfg, self._mw._router)
 
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""

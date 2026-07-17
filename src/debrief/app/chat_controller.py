@@ -16,6 +16,8 @@ from ..core.llm_router import LLMConfig
 from ..engine import debrief_prompter
 from ..engine.agent_profiles import profile_for_agent
 from ..util.line_context import LineContext
+from .model_readiness import has_model_credentials
+
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
@@ -64,14 +66,14 @@ class ChatController:
                 pending.append(name)
         return {"mastered": mastered, "learning": learning, "pending": pending}
 
-    # ===================== API key 检查 =====================
+    # ===================== 模型链路检查 =====================
 
     def ensure_api_key(self) -> bool:
         mw = self._mw
-        if mw._cfg.get("api_key"):
+        if has_model_credentials(mw._cfg, getattr(mw, "_router", None)):
             return True
         mw._open_model_picker()
-        return bool(mw._cfg.get("api_key"))
+        return has_model_credentials(mw._cfg, getattr(mw, "_router", None))
 
     # ===================== 用户提问入口 (3 种) =====================
 
@@ -128,7 +130,7 @@ class ChatController:
             mw._chat_panel.append_error("先在左侧点一行代码再提问。")
             return
         if not self.ensure_api_key():
-            mw._chat_panel.append_error("未配置 API Key。")
+            mw._chat_panel.append_error("复盘模型尚未连接。")
             return
         file_rel = mw._current_ctx.file_rel
         line = mw._current_ctx.line
@@ -216,7 +218,7 @@ class ChatController:
         """
         mw = self._mw
         if not self.ensure_api_key():
-            on_err("未配置 API Key")
+            on_err("复盘模型尚未连接")
             return None
         from ..engine import debrief_prompter
         from ..ui.chat_panel import StreamWorker

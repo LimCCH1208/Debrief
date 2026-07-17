@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import time
+from types import SimpleNamespace
 
 
 class _Signal:
@@ -354,3 +355,84 @@ def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path)
     assert "不会重新扫描" in issues[0][2]["recovery"]
     assert issues[0][2]["failed_step"] == 2
     assert controller._pending_import_root is None
+
+
+def test_debt_generation_waits_when_api_key_has_no_model(monkeypatch) -> None:
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    class _Banner:
+        def __init__(self) -> None:
+            self.config_missing = False
+            self.shown = False
+
+        def set_config_missing(self) -> None:
+            self.config_missing = True
+
+        def show(self) -> None:
+            self.shown = True
+
+    class _UnexpectedWorker:
+        def __init__(self, *_args) -> None:
+            raise AssertionError("an incomplete model route must not create DebtWorker")
+
+    monkeypatch.setattr(workers, "DebtWorker", _UnexpectedWorker)
+    banner = _Banner()
+    mw = SimpleNamespace(
+        _cfg={"api_key": "saved-key", "model": ""},
+        _router=SimpleNamespace(config=SimpleNamespace(api_key="saved-key", model="")),
+        _debt_banner=banner,
+        _debt_worker=None,
+        _concepts=[{"name": "async", "kind": "concept"}],
+    )
+
+    ImportController(mw).kick_debt_generation()
+
+    assert banner.config_missing
+    assert banner.shown
+    assert mw._debt_worker is None
+
+
+def test_debt_generation_starts_after_model_route_is_complete(monkeypatch, tmp_path) -> None:
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    class _DebtWorker:
+        def __init__(self, router, concepts, project_name) -> None:
+            self.args = (router, concepts, project_name)
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.started = False
+
+        def start(self) -> None:
+            self.started = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.started
+
+    class _Banner:
+        def set_generating(self) -> None:
+            pass
+
+        def show(self) -> None:
+            pass
+
+    monkeypatch.setattr(workers, "DebtWorker", _DebtWorker)
+    project = tmp_path / "ready-project"
+    project.mkdir()
+    router = SimpleNamespace(config=SimpleNamespace(api_key="saved-key", model="openai/selected"))
+    concepts = [{"name": "async", "kind": "concept"}]
+    mw = SimpleNamespace(
+        _cfg={"api_key": "saved-key", "model": "openai/selected"},
+        _router=router,
+        _debt_banner=_Banner(),
+        _debt_worker=None,
+        _debt_full_text="",
+        _concepts=concepts,
+        _project_root=project,
+    )
+
+    ImportController(mw).kick_debt_generation()
+
+    assert mw._debt_worker.started
+    assert mw._debt_worker.args == (router, concepts, "ready-project")

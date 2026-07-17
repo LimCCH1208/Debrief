@@ -1,7 +1,6 @@
 """debrief 主窗口 — UI 构造 + Qt event handlers, 业务逻辑全部走 controller."""
 from __future__ import annotations
 
-import os
 import platform
 import re
 import math
@@ -24,6 +23,7 @@ from loguru import logger
 from ..app.chat_controller import ChatController
 from ..app.curriculum_controller import CurriculumController
 from ..app.import_controller import ImportController
+from ..app.model_readiness import has_model_credentials
 from ..app.workers import (
     AgentScanWorker, CurriculumSkeletonWorker, DailySummaryWorker, DebtWorker,
     ImportWorker, TaglineWorker,
@@ -735,6 +735,7 @@ class MainWindow(QMainWindow):
             if dlg.exec() == SettingsDialog.DialogCode.Accepted:
                 self._router.update_config(self._build_llm_config())
                 self._discard_settings_dialog()
+                self._import_ctrl.kick_debt_generation()
         except Exception:
             self._discard_settings_dialog()
             raise
@@ -769,6 +770,7 @@ class MainWindow(QMainWindow):
             self._status_label.setText("复盘大模型已更新")
             if resume_course:
                 self._curriculum_ctrl.resume_after_model_setup()
+            self._import_ctrl.kick_debt_generation()
         finally:
             picker.deleteLater()
 
@@ -972,8 +974,8 @@ class MainWindow(QMainWindow):
         ]
         if not need:
             return
-        if not (self._router.config.api_key or os.environ.get("OPENAI_API_KEY")):
-            logger.info("没 LLM key, 跳过 tagline 生成")
+        if not has_model_credentials(self._cfg, self._router):
+            logger.info("模型链路未完整配置, 跳过 tagline 生成")
             return
         logger.info("tagline 待生成: {} 个", len(need))
         self._tagline_worker = TaglineWorker(self._router, need)
@@ -1163,7 +1165,7 @@ class MainWindow(QMainWindow):
             if not msgs:
                 dlg.set_empty()
                 dlg._regen.setEnabled(False)
-            elif not self._cfg.get("api_key"):
+            elif not has_model_credentials(self._cfg, self._router):
                 dlg.set_config_missing()
             else:
                 dlg._regen.clicked.connect(lambda: self._generate_summary_for(date_str, msgs, dlg))

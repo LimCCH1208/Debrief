@@ -14,6 +14,7 @@ from loguru import logger
 
 from ..engine import project_scanner
 from ..ui.import_issue_dialog import ProjectImportIssueDialog
+from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
@@ -285,11 +286,16 @@ class ImportController:
 
     def kick_debt_generation(self) -> None:
         mw = self._mw
-        if not mw._cfg.get("api_key"):
+        if not has_model_credentials(mw._cfg, mw._router):
             if hasattr(mw, "_repair_ribbon"):
-                mw._repair_ribbon.set_debt_status("配置 API Key 后自动生成知识负债摘要")
+                mw._repair_ribbon.set_debt_status("选择并连接复盘模型后自动生成知识负债摘要")
             mw._debt_banner.set_config_missing()
             mw._debt_banner.show()
+            return
+        active = getattr(mw, "_debt_worker", None)
+        if active is not None and active.isRunning():
+            return
+        if getattr(mw, "_debt_full_text", ""):
             return
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_debt_status("正在生成知识负债摘要")

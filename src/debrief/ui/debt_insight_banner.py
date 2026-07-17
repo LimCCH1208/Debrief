@@ -643,11 +643,11 @@ class DebtInsightBanner(QFrame):
         self._apply(
             "config",
             "模型链路待接入",
-            "保存 API Key 后，debrief 会把项目证据压缩成知识负债和复盘优先级。",
+            "选择并连接复盘模型后，debrief 会把项目证据压缩成知识负债和复盘优先级。",
             action=True,
             expanded=False,
         )
-        self.setToolTip("打开设置，保存 API Key 后启用知识负债洞察。")
+        self.setToolTip("打开模型设置，连接复盘模型后启用知识负债洞察。")
 
     def set_generating(self) -> None:
         self._apply(

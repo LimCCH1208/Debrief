@@ -1536,7 +1536,7 @@ class DaySummaryDialog(QDialog):
         self._summary_state.setText("需要模型链路")
         self._summary_status = "待配置"
         self._day_strip.set_mode("config")
-        self._summary.setPlainText("保存 API Key 后，debrief 才能生成当天的 LLM 复盘总结。")
+        self._summary.setPlainText("选择并连接复盘模型后，debrief 才能生成当天的复盘总结。")
         self._regen.setEnabled(False)
         self._refresh_header_context()
 

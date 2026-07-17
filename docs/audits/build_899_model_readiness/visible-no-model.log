@@ -1,0 +1,24 @@
+11:33:32 | INFO    | debrief.__main__:72 - debrief 启动: /Users/a1-6/Documents/debrief/build/visible-nomodel-899/data (logs: /Users/a1-6/Documents/debrief/build/visible-nomodel-899/data/temp/logs)
+11:33:32 | INFO    | debrief.__main__:74 - 自动导入项目: /Users/a1-6/Documents/debrief/build/visible-live-898/project
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 parent_concept
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 domain
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 subdomain
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 mastery_level
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 xp
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 last_practiced_at
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 next_review_due_at
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 prerequisites
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 tree_x
+11:33:33 | INFO    | debrief.data.db:126 - migrate v3: 加列 tree_y
+11:33:33 | INFO    | debrief.app.import_controller:81 - import_project 触发: /Users/a1-6/Documents/debrief/build/visible-live-898/project
+11:33:35 | INFO    | debrief.app.workers:64 - agent 后台准备完成: discovery=2.138s index=0.000s total=2.139s
+11:33:35 | INFO    | debrief.ui.main_window:945 - agent 扫描: 9 家 / 8 个项目
+11:33:36 | INFO    | debrief.app.import_controller:181 - on_import_done 触发: root=/Users/a1-6/Documents/debrief/build/visible-live-898/project, project_id=1, files=1
+11:33:36 | INFO    | debrief.app.curriculum_controller:45 - show_curriculum 触发: project_id=1, project_root=/Users/a1-6/Documents/debrief/build/visible-live-898/project
+QPainter::begin: A paint device can only be painted by one painter at a time.
+QPainter::translate: Painter not active
+QPainter::worldTransform: Painter not active
+QWidgetEffectSourcePrivate::pixmap: Painter not active
+QPainter::worldTransform: Painter not active
+QPainter::setWorldTransform: Painter not active
+QPainter::setWorldTransform: Painter not active
