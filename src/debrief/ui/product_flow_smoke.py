@@ -6,6 +6,7 @@ def run_packaged_product_flow_smoke() -> int:
     import os
     from pathlib import Path
     from tempfile import TemporaryDirectory
+    from time import monotonic
 
     from PySide6.QtCore import QEvent, QEventLoop, QTimer, Qt
     from PySide6.QtGui import QFont, QKeyEvent
@@ -46,6 +47,14 @@ def run_packaged_product_flow_smoke() -> int:
         QTimer.singleShot(milliseconds, loop.quit)
         loop.exec()
 
+    def wait_until(predicate, description: str, *, timeout_ms: int = 5000) -> None:
+        deadline = monotonic() + timeout_ms / 1000
+        while not predicate():
+            if monotonic() >= deadline:
+                raise RuntimeError(f"timed out waiting for {description}")
+            wait_for_ui(10)
+            app.processEvents()
+
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
     previous_data_dir = os.environ.get("DEBRIEF_DATA_DIR")
@@ -79,15 +88,8 @@ def run_packaged_product_flow_smoke() -> int:
             }
             database = DB(data_dir / "debrief.db")
             config = ConfigManager(data_dir / "config.json", secret_store=None)
-            project_id = database.upsert_project(str(project), project.name)
-            database.add_concepts(project_id, [
-                {
-                    "name": "异步等待",
-                    "file": "app.py",
-                    "line": 2,
-                    "kind": "syntax",
-                }
-            ])
+            if database.get_project_by_path(str(project)) is not None:
+                raise RuntimeError("smoke project was unexpectedly pre-indexed")
 
             original_refresh = MainWindow._refresh_agents
             original_model_picker = main_window_module.ModelPickerDialog
@@ -189,12 +191,55 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("Agent project is missing its course entry action")
                 start_course.click()
                 app.processEvents()
-                if window._project_id != project_id or window._project_root != project:
-                    raise RuntimeError("Agent course entry did not restore the selected project")
+                if window._import_worker is None:
+                    raise RuntimeError("first Agent course entry did not start project import")
+                wait_until(
+                    lambda: window._import_worker is None,
+                    "first project import thread cleanup",
+                )
+                indexed_project = database.get_project_by_path(str(project.resolve()))
+                if indexed_project is None:
+                    raise RuntimeError("first project import did not publish its local index")
+                project_id = int(indexed_project["id"])
+                if (
+                    window._project_id != project_id
+                    or window._project_root is None
+                    or window._project_root.resolve() != project.resolve()
+                ):
+                    raise RuntimeError("first project import did not bind the selected project")
                 if window._stack.currentWidget() is not window._curriculum_view:
-                    raise RuntimeError("Agent course entry did not open the course map")
+                    raise RuntimeError("first project import did not open the course map")
+                if "已导入 async-lab" not in window._status_label.text():
+                    raise RuntimeError("first project import did not report its indexed result")
+                if window._import_ctrl._active_import_worker is not None:
+                    raise RuntimeError("finished project import retained an active worker")
+                if window._import_ctrl._active_import_root is not None:
+                    raise RuntimeError("finished project import retained its active root")
+
+                wait_for_ui(550)
+                window._app_nav._buttons["agent"].click()
+                app.processEvents()
+                window._agent_view.open_agent("codex")
+                app.processEvents()
+                restored_course = next(
+                    (
+                        button
+                        for button in window._agent_view.findChildren(QToolButton)
+                        if button.accessibleName() == "开始当前项目课程"
+                        and button.isVisible()
+                    ),
+                    None,
+                )
+                if restored_course is None or not restored_course.isEnabled():
+                    raise RuntimeError("indexed Agent project lost its course entry action")
+                restored_course.click()
+                app.processEvents()
+                if window._import_worker is not None:
+                    raise RuntimeError("indexed Agent project started an unnecessary rescan")
                 if "本地索引恢复" not in window._status_label.text():
-                    raise RuntimeError("Agent course entry did not report local index recovery")
+                    raise RuntimeError("indexed Agent project did not report local recovery")
+                if window._stack.currentWidget() is not window._curriculum_view:
+                    raise RuntimeError("indexed Agent project did not reopen the course map")
 
                 if window._curriculum is None or window._curriculum.outline_source != "local":
                     raise RuntimeError("unconfigured project did not expose its local course map")
@@ -249,9 +294,10 @@ def run_packaged_product_flow_smoke() -> int:
                     if not window._app_nav._buttons[route].isChecked():
                         raise RuntimeError(f"product route did not update navigation state: {route}")
 
-                if window._code_panel.project_root() != project:
+                code_project_root = window._code_panel.project_root()
+                if code_project_root is None or code_project_root.resolve() != project.resolve():
                     raise RuntimeError("code evidence page did not bind the selected project")
-                if "异步等待" not in window._knowledge_tree_view.accessibleDescription():
+                if "async def build_route" not in window._knowledge_tree_view.accessibleDescription():
                     raise RuntimeError("concept ledger did not load project knowledge")
                 if window._calendar_panel._project_name != project.name:
                     raise RuntimeError("review trail did not retain the selected project")
