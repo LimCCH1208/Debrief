@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -25,6 +26,7 @@ from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
 from . import debrief_prompter
 from .project_scanner import (
+    first_code_file,
     is_ignored_project_directory_name,
     is_safe_project_file,
 )
@@ -836,6 +838,171 @@ def _local_outline_ref(concept: dict, why: str) -> CodeRef | None:
     if not file:
         return None
     return CodeRef(file=file, lines=[line], why_relevant=why)
+
+
+def _entry_line(path: Path) -> int:
+    """Return a useful entry line without inventing source evidence."""
+    if path.suffix.casefold() not in {".py", ".pyi"}:
+        return 1
+    try:
+        source = path.read_text(encoding="utf-8", errors="replace")
+        if len(source) > 262_144:
+            return 1
+        tree = ast.parse(source, filename=str(path))
+    except (OSError, SyntaxError, ValueError):
+        return 1
+    for node in tree.body:
+        if isinstance(node, ast.If) and isinstance(node.test, ast.Compare):
+            values = [node.test.left, *node.test.comparators]
+            if any(isinstance(value, ast.Name) and value.id == "__name__" for value in values) and any(
+                isinstance(value, ast.Constant) and value.value == "__main__"
+                for value in values
+            ):
+                return max(1, int(node.lineno))
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "main":
+            return max(1, int(node.lineno))
+    return 1
+
+
+def _entry_semantic_ref(project_root: Path, path: Path, spec: LessonSpec) -> CodeRef | None:
+    if path.suffix.casefold() not in {".py", ".pyi"}:
+        return None
+    signal = " ".join([spec.title, *spec.concept_refs]).casefold()
+    prefer_last = False
+    if any(marker in signal for marker in ("variable", "state", "变量", "状态")):
+        node_types = (ast.Assign, ast.AnnAssign, ast.AugAssign)
+        why = "项目入口中的状态赋值"
+    elif any(marker in signal for marker in ("function", "call", "函数", "调用")):
+        node_types = (ast.Call,)
+        why = "项目入口中的函数调用"
+        prefer_last = True
+    else:
+        return None
+    try:
+        source = path.read_text(encoding="utf-8", errors="replace")
+        if len(source) > 262_144:
+            return None
+        tree = ast.parse(source, filename=str(path))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    matches = [item for item in ast.walk(tree) if isinstance(item, node_types)]
+    if not matches:
+        return None
+    node = max(matches, key=lambda item: int(getattr(item, "lineno", 1))) if prefer_last else matches[0]
+    return CodeRef(
+        file=path.relative_to(project_root).as_posix(),
+        lines=[max(1, int(getattr(node, "lineno", 1)))],
+        why_relevant=why,
+    )
+
+
+def _verified_concept_rows(project_root: Path, concepts: list[dict]) -> list[dict]:
+    rows: list[dict] = []
+    seen: set[tuple[str, int]] = set()
+    valid_files: dict[str, bool] = {}
+    for concept in concepts or []:
+        file = _local_outline_file(concept).replace("\\", "/")
+        if not file:
+            continue
+        candidate = project_root / file
+        if file not in valid_files:
+            valid_files[file] = is_safe_project_file(project_root, candidate)
+        if not valid_files[file]:
+            continue
+        try:
+            line = max(1, int(concept.get("line") or 1))
+        except (TypeError, ValueError):
+            line = 1
+        key = (file, line)
+        if key in seen:
+            continue
+        seen.add(key)
+        row = dict(concept)
+        row["file"] = file
+        row["line"] = line
+        rows.append(row)
+    return rows
+
+
+def _lesson_evidence_kinds(spec: LessonSpec) -> tuple[str, ...]:
+    signal = " ".join([spec.title, *spec.concept_refs]).casefold()
+    groups = (
+        (("async", "await", "异步", "等待"), ("async_def", "context_mgr", "call")),
+        (("function", "call", "函数", "调用"), ("function_def", "async_def", "call")),
+        (("class", "object", "类", "对象"), ("class_def", "interface_def", "struct_def")),
+        (("import", "module", "依赖", "模块"), ("import",)),
+        (("test", "verify", "测试", "验证"), ("function_def", "async_def", "call")),
+    )
+    for markers, kinds in groups:
+        if any(marker in signal for marker in markers):
+            return kinds
+    return ()
+
+
+def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bool:
+    """Upgrade an existing route with verified local file-and-line evidence.
+
+    Model-generated caches may keep valid progress while carrying no code refs.
+    This binder only uses files that still exist inside the selected project.
+    """
+    project_root = Path(curriculum.project_path)
+    if not project_root.is_dir():
+        return False
+    rows = _verified_concept_rows(project_root, concepts)
+    entry_path = first_code_file(project_root)
+    entry_ref = None
+    if entry_path is not None and is_safe_project_file(project_root, entry_path):
+        entry_ref = CodeRef(
+            file=entry_path.relative_to(project_root).as_posix(),
+            lines=[_entry_line(entry_path)],
+            why_relevant="项目的实际启动入口",
+        )
+
+    def row_rank(row: dict, kinds: tuple[str, ...]) -> tuple[int, int, int, str, int]:
+        file = _local_outline_file(row).replace("\\", "/")
+        kind = str(row.get("kind") or "")
+        if file.startswith("src/"):
+            lane = 0
+        elif not file.startswith(("tests/", "test/", "tools/", "docs/")):
+            lane = 1
+        elif file.startswith(("tests/", "test/")):
+            lane = 2
+        else:
+            lane = 3
+        kind_index = kinds.index(kind) if kind in kinds else len(kinds)
+        return lane, kind_index, len(Path(file).parts), file.casefold(), int(row.get("line") or 1)
+
+    changed = False
+    for index, spec in enumerate(curriculum.skeleton):
+        if spec.user_code_refs:
+            continue
+        signal = " ".join([spec.title, *spec.concept_refs]).casefold()
+        entry_lesson = index == 0 or any(
+            marker in signal
+            for marker in ("entry", "入口", "开始运行", "control_flow", "执行路线")
+        )
+        refs: list[CodeRef] = [entry_ref] if entry_lesson and entry_ref is not None else []
+        if not refs:
+            semantic_ref = (
+                _entry_semantic_ref(project_root, entry_path, spec)
+                if entry_path is not None and is_safe_project_file(project_root, entry_path)
+                else None
+            )
+            if semantic_ref is not None:
+                refs.append(semantic_ref)
+        if not refs:
+            kinds = _lesson_evidence_kinds(spec)
+            candidates = [row for row in rows if str(row.get("kind") or "") in kinds]
+            if candidates:
+                row = min(candidates, key=lambda item: row_rank(item, kinds))
+                ref = _local_outline_ref(row, f"项目索引中与「{spec.title}」对应的代码位置")
+                if ref is not None:
+                    refs.append(ref)
+        if refs:
+            spec.user_code_refs = refs
+            changed = True
+    return changed
 
 
 def build_local_curriculum_outline(

@@ -58,6 +58,10 @@ class CurriculumController:
             if mw._curriculum is None:
                 mw._curriculum = curriculum_planner.load_curriculum(mw._project_id)
             if mw._curriculum is not None and mw._curriculum.skeleton:
+                if curriculum_planner.bind_curriculum_evidence(
+                    mw._curriculum, mw._concepts or [],
+                ):
+                    curriculum_planner.save_curriculum(mw._curriculum)
                 mw._curriculum_view.set_curriculum(mw._curriculum)
                 self._sync_game_states()
                 return
@@ -116,6 +120,9 @@ class CurriculumController:
     def on_skeleton_ok(self, curr) -> None:
         mw = self._mw
         self._pending_model_skeleton = False
+        from ..engine import curriculum_planner
+        if curriculum_planner.bind_curriculum_evidence(curr, mw._concepts or []):
+            curriculum_planner.save_curriculum(curr)
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()

@@ -165,6 +165,44 @@ def test_course_map_uses_local_project_outline_without_credentials(tmp_path) -> 
     assert mw._curriculum_worker is None
 
 
+def test_course_map_upgrades_cached_route_with_verified_entry_evidence(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "if __name__ == '__main__':\n    print('ready')\n",
+        encoding="utf-8",
+    )
+    curriculum_planner.save_curriculum(Curriculum(
+        project_id=13,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="程序从哪里开始运行",
+            concept_refs=["entry_point"],
+        )],
+    ))
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 13
+    mw._project_root = project
+
+    CurriculumController(mw).show_curriculum()
+
+    assert mw._curriculum is not None
+    assert mw._curriculum.skeleton[0].user_code_refs[0].file == "main.py"
+    assert mw._curriculum.skeleton[0].user_code_refs[0].lines == [1]
+    restored = curriculum_planner.load_curriculum(13)
+    assert restored is not None
+    assert restored.skeleton[0].user_code_refs[0].file == "main.py"
+
+
 def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine.curriculum_planner import Curriculum, LessonSpec

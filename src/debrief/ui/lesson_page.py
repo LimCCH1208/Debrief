@@ -3265,7 +3265,7 @@ class _LessonCockpit(_SourceFieldFrame):
         root.addWidget(subtitle)
 
         refs = detail.user_code_refs or spec.user_code_refs
-        ref_text = refs[0].file if refs else "当前项目"
+        ref_text = refs[0].file if refs else "待补代码证据"
         concepts = ", ".join(spec.concept_refs[:5]) if spec.concept_refs else "本节关联代码和上下文"
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)

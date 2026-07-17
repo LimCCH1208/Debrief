@@ -421,14 +421,18 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
     title = str(getattr(lesson, "title", "") or "当前关卡")
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
-    evidence = f"{len(refs)} 处项目证据" if refs else "一条真实项目线索"
+    evidence = f"{len(refs)} 处项目证据" if refs else "当前概念"
     concept = concepts[0] if concepts else "代码行为"
     location = " / ".join(
         str(getattr(ref, "file", "") or "").strip()
         for ref in refs[:1]
         if str(getattr(ref, "file", "") or "").strip()
     )
-    trail = f"线索藏在 {location}。" if location else "线索已经从项目记忆中标出。"
+    trail = (
+        f"线索藏在 {location}。"
+        if location
+        else "当前项目索引还没有提供可定位的文件行号。"
+    )
     return QuestBeat(
         kind="story_intro",
         eyebrow=f"MISSION {max(1, position):02d} / {max(1, total):02d}",

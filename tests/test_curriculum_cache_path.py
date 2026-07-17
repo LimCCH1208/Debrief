@@ -212,3 +212,76 @@ def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
 
     assert load_curriculum(11) is None
     assert not cache_path(11).exists()
+
+
+def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "state = 'ready'\nfrom app import run\n\nif __name__ == '__main__':\n    run()\n",
+        encoding="utf-8",
+    )
+    workers = project / "src" / "workers.py"
+    workers.parent.mkdir()
+    workers.write_text("async def fetch():\n    return 1\n", encoding="utf-8")
+    curriculum = Curriculum(
+        project_id=21,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[
+            LessonSpec(id="entry", title="程序从哪里开始运行", concept_refs=["entry_point"]),
+            LessonSpec(id="state", title="变量如何保存项目状态", concept_refs=["variable"]),
+            LessonSpec(id="call", title="函数如何串起一次任务", concept_refs=["function", "call"]),
+            LessonSpec(id="async", title="异步任务为什么需要等待", concept_refs=["await"]),
+        ],
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [
+        {
+            "file_path": "src/workers.py",
+            "line": 1,
+            "name": "async def fetch",
+            "kind": "async_def",
+        },
+    ])
+
+    assert changed
+    assert curriculum.skeleton[0].user_code_refs[0].file == "main.py"
+    assert curriculum.skeleton[0].user_code_refs[0].lines == [4]
+    assert curriculum.skeleton[1].user_code_refs[0].lines == [1]
+    assert curriculum.skeleton[2].user_code_refs[0].lines == [5]
+    assert curriculum.skeleton[3].user_code_refs[0].file == "src/workers.py"
+    assert curriculum.skeleton[3].user_code_refs[0].lines == [1]
+
+
+def test_cached_course_does_not_bind_stale_or_missing_evidence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    curriculum = Curriculum(
+        project_id=22,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(id="variable", title="变量如何保存项目状态", concept_refs=["variable"])],
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [{
+        "file_path": "src/missing.py",
+        "line": 8,
+        "name": "state",
+        "kind": "class_def",
+    }])
+
+    assert not changed
+    assert curriculum.skeleton[0].user_code_refs == []

@@ -98,6 +98,20 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     )
 
 
+def test_story_without_code_refs_does_not_claim_real_project_evidence() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    opening = lesson_story_beat(
+        LessonSpec(id="variable", title="变量", concept_refs=["variable"]),
+        position=1,
+        total=3,
+    )
+
+    assert "还没有提供可定位的文件行号" in opening.body
+    assert "真实项目线索" not in opening.body
+    assert "已经从项目记忆中标出" not in opening.body
+
+
 def test_course_settlement_replaces_next_route_with_course_completion() -> None:
     from debrief.engine.curriculum_planner import LessonSpec
 
