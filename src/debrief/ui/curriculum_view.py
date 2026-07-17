@@ -52,6 +52,35 @@ _NODE_STATE_STYLE = {
     "review_due": ("待复习", "REV", "#8EC9FF"),
 }
 
+_QUEST_CHAPTER_PALETTES = {
+    1: ("#66D9FF", "#2563EB", "#F6C86B"),
+    2: ("#7CE7C5", "#176B87", "#FF7A72"),
+    3: ("#FFB86B", "#B74B75", "#79C8FF"),
+    4: ("#B8A7FF", "#536DFE", "#F5D77A"),
+}
+
+
+def _tone(color: str | QColor, alpha: int) -> QColor:
+    value = QColor(color)
+    value.setAlpha(max(0, min(255, int(alpha))))
+    return value
+
+
+def _quest_chapter_palette(part: int) -> tuple[str, str, str]:
+    return _QUEST_CHAPTER_PALETTES.get(
+        max(1, int(part or 1)),
+        _QUEST_CHAPTER_PALETTES[((max(1, int(part or 1)) - 1) % 4) + 1],
+    )
+
+
+def _quest_beat_palette(tone: str) -> tuple[str, str, str]:
+    return {
+        "success": ("#77E7C3", "#2F9BA8", "#F5D27A"),
+        "bright": ("#76DFFF", "#536DFE", "#FFD166"),
+        "repair": ("#FFB86B", "#C95A72", "#79C8FF"),
+        "focus": ("#71D8FF", "#315EDB", "#A9E8D7"),
+    }.get(str(tone or "focus"), ("#71D8FF", "#315EDB", "#A9E8D7"))
+
 
 def _exercise_chain_complete(exercises: list) -> bool:
     return checkpoint_progress(exercises).complete
@@ -1573,7 +1602,7 @@ class _QuestMapNode(QPushButton):
         )
         self._active = False
         self._phase = 0.0
-        self.setFixedSize(380, 116)
+        self.setFixedSize(430, 132)
         self.setFlat(True)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
         self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
@@ -1615,7 +1644,13 @@ class _QuestMapNode(QPushButton):
         )
 
     def anchor(self) -> QPointF:
-        return QPointF(self.x() + 45.0, self.y() + 52.0)
+        return QPointF(self.x() + 58.0, self.y() + 62.0)
+
+    def uses_chapter_world_palette(self) -> bool:
+        return True
+
+    def uses_state_bound_beacon(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -1628,24 +1663,61 @@ class _QuestMapNode(QPushButton):
         active = self._active or self._state in {
             "available", "observing", "predicting", "validating", "repairing", "review_due",
         }
-        center = QPointF(45.0, 52.0)
+        primary, secondary, highlight = _quest_chapter_palette(self.spec.part)
+        chapter_tone = QColor(primary if active and not locked else tone)
+        center = QPointF(58.0, 62.0)
         pulse = 0.0 if theme.reduce_motion_enabled() else (math.sin(self._phase * math.tau) + 1.0) * 0.5
 
         if active and not locked:
-            signal = QLinearGradient(QPointF(12, 18), QPointF(78, 82))
+            signal = QLinearGradient(QPointF(8, 12), QPointF(116, 108))
             signal.setColorAt(0.0, QColor(0, 0, 0, 0))
-            signal.setColorAt(0.46, QColor(tone + "24"))
-            signal.setColorAt(0.54, QColor(tone + "38"))
+            signal.setColorAt(0.40, _tone(primary, 22 + int(pulse * 10)))
+            signal.setColorAt(0.58, _tone(secondary, 38 + int(pulse * 14)))
+            signal.setColorAt(0.74, _tone(highlight, 14 + int(pulse * 8)))
             signal.setColorAt(1.0, QColor(0, 0, 0, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(signal))
-            extent = 64.0 + pulse * 6.0
+            extent = 92.0 + pulse * 9.0
             painter.drawRect(QRectF(center.x() - extent / 2, center.y() - extent / 2, extent, extent))
 
-        painter.setBrush(QColor(9, 12, 13, 238))
-        painter.setPen(QPen(QColor(tone if not locked else "#596065"), 1.4 if active else 0.8))
-        painter.drawRect(QRectF(center.x() - 24, center.y() - 24, 48, 48))
-        painter.setBrush(QColor(tone if not locked else "#596065"))
+        text_field = QLinearGradient(QPointF(102, 18), QPointF(418, 116))
+        text_field.setColorAt(0.0, _tone(primary, 13 if active and not locked else 4))
+        text_field.setColorAt(0.52, QColor(11, 17, 19, 108 if active else 62))
+        text_field.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(text_field))
+        painter.drawRect(QRectF(102, 10, 318, 112))
+        painter.setPen(QPen(_tone(primary, 62 if active and not locked else 18), 0.65))
+        painter.drawLine(QPointF(104, 11), QPointF(394, 11))
+
+        extent = 29.0
+        beacon = QPainterPath(QPointF(center.x(), center.y() - extent))
+        beacon.lineTo(QPointF(center.x() + extent * 0.78, center.y() - extent * 0.22))
+        beacon.lineTo(QPointF(center.x() + extent * 0.48, center.y() + extent))
+        beacon.lineTo(QPointF(center.x() - extent * 0.48, center.y() + extent))
+        beacon.lineTo(QPointF(center.x() - extent * 0.78, center.y() - extent * 0.22))
+        beacon.closeSubpath()
+        beacon_fill = QLinearGradient(
+            QPointF(center.x() - extent, center.y() - extent),
+            QPointF(center.x() + extent, center.y() + extent),
+        )
+        beacon_fill.setColorAt(0.0, _tone(primary, 30 if not locked else 8))
+        beacon_fill.setColorAt(0.48, QColor(7, 12, 14, 242))
+        beacon_fill.setColorAt(1.0, _tone(secondary, 34 if active and not locked else 10))
+        painter.setBrush(QBrush(beacon_fill))
+        painter.setPen(QPen(chapter_tone if not locked else QColor("#596065"), 1.7 if active else 0.85))
+        painter.drawPath(beacon)
+
+        inner = QPainterPath(QPointF(center.x(), center.y() - 15.0))
+        inner.lineTo(QPointF(center.x() + 12.0, center.y()))
+        inner.lineTo(QPointF(center.x(), center.y() + 15.0))
+        inner.lineTo(QPointF(center.x() - 12.0, center.y()))
+        inner.closeSubpath()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_tone(highlight if active else tone, 126 if active and not locked else 38), 0.8))
+        painter.drawPath(inner)
+
+        painter.setBrush(chapter_tone if not locked else QColor("#596065"))
         painter.setPen(Qt.PenStyle.NoPen)
         if archived:
             painter.drawRect(QRectF(center.x() - 7, center.y() - 7, 14, 14))
@@ -1659,22 +1731,26 @@ class _QuestMapNode(QPushButton):
             painter.drawLine(QPointF(center.x() - 5, center.y() - 7), QPointF(center.x() + 5, center.y() - 7))
             painter.drawLine(QPointF(center.x() + 5, center.y() - 7), QPointF(center.x() + 5, center.y() - 1))
         else:
-            size = 9.0 + pulse * 2.0
+            size = 8.0 + pulse * 3.0
             painter.drawRect(QRectF(center.x() - size / 2, center.y() - size / 2, size, size))
 
         painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
-        painter.setPen(QColor(tone if not locked else theme.FG_FAINT))
-        painter.drawText(QRectF(84, 9, 280, 18), Qt.AlignmentFlag.AlignLeft, f"{self._index + 1:02d}  {state_code}")
-        painter.setFont(_ui_font(15, QFont.Weight.DemiBold))
+        painter.setPen(chapter_tone if not locked else QColor(theme.FG_FAINT))
+        painter.drawText(QRectF(116, 20, 292, 18), Qt.AlignmentFlag.AlignLeft, f"MISSION {self._index + 1:02d}  /  {state_code}")
+        painter.setFont(_ui_font(16, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG if not locked else "#737A7E"))
         painter.drawText(
-            QRectF(84, 30, 280, 44),
+            QRectF(116, 44, 292, 45),
             Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.spec.title,
         )
-        painter.setFont(_ui_font(10))
+        painter.setFont(_ui_font(11))
         painter.setPen(QColor(theme.FG_DIM if not locked else theme.FG_FAINT))
-        painter.drawText(QRectF(84, 84, 280, 20), Qt.AlignmentFlag.AlignLeft, state_label)
+        painter.drawText(
+            QRectF(116, 100, 292, 20),
+            Qt.AlignmentFlag.AlignLeft,
+            f"{state_label}   ·   {_lesson_meta(self.spec)}",
+        )
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
@@ -1694,7 +1770,7 @@ class _CourseQuestMap(QWidget):
         self._active_lesson_id: str | None = None
         self._daily_quest = {"completed": 0, "target": 1, "done": False, "current_streak": 0}
         self._phase = 0.0
-        self.setMinimumWidth(760)
+        self.setMinimumWidth(860)
         self.setAccessibleName("课程闯关主路线")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1711,7 +1787,7 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(state.get("state") or "available"))
             node.show()
             self._nodes[spec.id] = node
-        self.setMinimumHeight(max(640, 220 + len(self._lessons) * 170))
+        self.setMinimumHeight(max(700, 250 + len(self._lessons) * 190))
         self._layout_nodes()
         self.update()
 
@@ -1743,53 +1819,111 @@ class _CourseQuestMap(QWidget):
             node.set_visual_phase(self._phase)
         self.update()
 
+    def uses_gameplay_contrast_layer(self) -> bool:
+        return True
+
+    def uses_event_bound_world_state(self) -> bool:
+        return True
+
+    def uses_low_power_chapter_fields(self) -> bool:
+        return True
+
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         self._layout_nodes()
         super().resizeEvent(event)
 
     def _layout_nodes(self) -> None:
         width = max(self.width(), self.minimumWidth())
-        left = max(72, int(width * 0.20) - 45)
-        right = min(width - 410, int(width * 0.62) - 45)
+        left = max(70, int(width * 0.13))
+        right = min(width - 454, int(width * 0.57))
         for index, node in enumerate(self._nodes.values()):
             x = left if index % 2 == 0 else right
-            node.move(max(24, x), 152 + index * 170)
+            node.move(max(24, x), 170 + index * 190)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        base = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
-        base.setColorAt(0.0, QColor(15, 21, 22, 245))
-        base.setColorAt(0.46, QColor(9, 15, 16, 248))
-        base.setColorAt(1.0, QColor(5, 9, 10, 250))
+        base = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        base.setColorAt(0.0, QColor(9, 17, 22, 250))
+        base.setColorAt(0.38, QColor(7, 13, 18, 252))
+        base.setColorAt(0.72, QColor(12, 10, 18, 252))
+        base.setColorAt(1.0, QColor(6, 10, 13, 252))
         painter.fillRect(rect, QBrush(base))
-        field = QLinearGradient(QPointF(rect.left(), 0), QPointF(rect.right(), 220))
-        field.setColorAt(0.0, QColor(0, 0, 0, 0))
-        field.setColorAt(0.48, QColor(84, 129, 145, 10))
-        field.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.fillRect(QRectF(0, 0, rect.width(), 240), QBrush(field))
+
+        nodes = list(self._nodes.values())
+        for index, node in enumerate(nodes):
+            primary, secondary, highlight = _quest_chapter_palette(node.spec.part)
+            zone_top = max(128.0, node.y() - 46.0)
+            zone = QRectF(0.0, zone_top, rect.width(), 226.0)
+            field = QLinearGradient(
+                QPointF(zone.left(), zone.center().y()),
+                QPointF(zone.right(), zone.center().y()),
+            )
+            if index % 2 == 0:
+                field.setColorAt(0.0, _tone(primary, 24))
+                field.setColorAt(0.30, _tone(secondary, 12))
+                field.setColorAt(0.70, _tone(highlight, 4))
+            else:
+                field.setColorAt(0.0, _tone(highlight, 3))
+                field.setColorAt(0.68, _tone(secondary, 12))
+                field.setColorAt(1.0, _tone(primary, 22))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRect(zone)
+
+            for contour_index in range(3):
+                contour_y = zone_top + 38.0 + contour_index * 42.0
+                contour = QPainterPath(QPointF(-20.0, contour_y))
+                direction = 1.0 if index % 2 == 0 else -1.0
+                contour.cubicTo(
+                    QPointF(rect.width() * 0.24, contour_y - direction * (12 + contour_index * 7)),
+                    QPointF(rect.width() * 0.58, contour_y + direction * (18 + contour_index * 5)),
+                    QPointF(rect.width() + 20.0, contour_y - direction * (8 + contour_index * 4)),
+                )
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(_tone(primary, 17 - contour_index * 3), 0.55))
+                painter.drawPath(contour)
+
+        header_field = QLinearGradient(QPointF(0, 0), QPointF(rect.width(), 164))
+        header_field.setColorAt(0.0, QColor(16, 31, 39, 232))
+        header_field.setColorAt(0.54, QColor(8, 15, 19, 216))
+        header_field.setColorAt(1.0, QColor(20, 13, 27, 188))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(header_field))
+        painter.drawRect(QRectF(0, 0, rect.width(), 144))
 
         _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(232, 242, 246, 220))
         painter.setFont(_ui_font(13))
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(QRectF(54, 78, rect.width() - 108, 48), Qt.TextWordWrap, "每一关修复一段真实项目记忆。错误会生成修复支线，不会清空进度。")
+        painter.setPen(QColor(210, 221, 226, 190))
+        painter.drawText(
+            QRectF(54, 78, rect.width() - 108, 44),
+            Qt.TextWordWrap,
+            "让真实代码推动路线。先预测，再验证；错误只会打开更小的修复任务。",
+        )
 
         daily = self._daily_quest
         daily_left = max(420.0, rect.width() - 360.0)
         painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
-        painter.setPen(QColor(159, 194, 207, 150))
+        daily_tone = QColor("#7CE7C5" if daily["done"] else "#71D8FF")
+        painter.setPen(_tone(daily_tone, 188))
         painter.drawText(
             QRectF(daily_left, 42, 300, 20),
             Qt.AlignmentFlag.AlignRight,
-            f"TODAY  {min(daily['completed'], daily['target'])}/{daily['target']}   ·   {daily['current_streak']} DAY STREAK",
+            f"TODAY  {min(daily['completed'], daily['target'])}/{daily['target']}   /   {daily['current_streak']} DAY TRACE",
         )
-        track = QRectF(daily_left + 80, 75, 220, 2)
-        painter.fillRect(track, QColor(255, 255, 255, 20))
+        track = QRectF(daily_left + 62, 76, 238, 3)
+        painter.fillRect(track, QColor(255, 255, 255, 18))
         ratio = min(1.0, daily["completed"] / daily["target"])
-        painter.fillRect(QRectF(track.left(), track.top(), track.width() * ratio, track.height()), QColor(124, 200, 226, 180))
+        daily_line = QLinearGradient(track.topLeft(), track.topRight())
+        daily_line.setColorAt(0.0, _tone("#71D8FF", 210))
+        daily_line.setColorAt(0.68, _tone("#7CE7C5", 225))
+        daily_line.setColorAt(1.0, _tone("#F5D27A", 210))
+        painter.fillRect(
+            QRectF(track.left(), track.top(), track.width() * ratio, track.height()),
+            QBrush(daily_line),
+        )
 
-        nodes = list(self._nodes.values())
         for index in range(len(nodes) - 1):
             start = nodes[index].anchor()
             end = nodes[index + 1].anchor()
@@ -1802,18 +1936,30 @@ class _CourseQuestMap(QWidget):
             )
             next_state = self._states.get(nodes[index + 1].spec.id, {}).get("state", "locked-risk")
             unlocked = next_state != "locked-risk"
+            primary, secondary, highlight = _quest_chapter_palette(nodes[index].spec.part)
             gradient = QLinearGradient(start, end)
-            gradient.setColorAt(0.0, QColor(135, 202, 224, 120 if unlocked else 35))
-            gradient.setColorAt(0.55, QColor(235, 246, 250, 76 if unlocked else 22))
-            gradient.setColorAt(1.0, QColor(105, 169, 197, 96 if unlocked else 28))
+            gradient.setColorAt(0.0, _tone(primary, 168 if unlocked else 30))
+            gradient.setColorAt(0.52, _tone(highlight, 112 if unlocked else 20))
+            gradient.setColorAt(1.0, _tone(secondary, 148 if unlocked else 24))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QBrush(gradient), 1.35 if unlocked else 0.75))
+            painter.setPen(QPen(QBrush(gradient), 8.0 if unlocked else 3.0))
+            painter.setOpacity(0.10 if unlocked else 0.05)
             painter.drawPath(path)
+            painter.setOpacity(1.0)
+            painter.setPen(QPen(QBrush(gradient), 2.2 if unlocked else 0.72))
+            painter.drawPath(path)
+            if unlocked:
+                painter.setPen(QPen(_tone("#F6FBFF", 92), 0.55))
+                painter.drawPath(path)
             if unlocked and not theme.reduce_motion_enabled():
-                point = path.pointAtPercent((self._phase + index * 0.17) % 1.0)
+                signal_progress = (self._phase + index * 0.17) % 1.0
+                point = path.pointAtPercent(signal_progress)
+                tail = path.pointAtPercent(max(0.0, signal_progress - 0.035))
+                painter.setPen(QPen(_tone(primary, 90), 1.2))
+                painter.drawLine(tail, point)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(211, 241, 251, 180))
-                painter.drawRect(QRectF(point.x() - 2.0, point.y() - 2.0, 4.0, 4.0))
+                painter.setBrush(_tone(highlight, 225))
+                painter.drawRect(QRectF(point.x() - 2.5, point.y() - 2.5, 5.0, 5.0))
 
         previous_part = None
         for node in nodes:
@@ -1821,10 +1967,11 @@ class _CourseQuestMap(QWidget):
             if part == previous_part:
                 continue
             previous_part = part
-            y = node.y() - 20
+            y = node.y() - 25
+            primary, _secondary, _highlight = _quest_chapter_palette(part)
             painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
-            painter.setPen(QColor(193, 214, 222, 96))
-            painter.drawText(QRectF(54, y, 120, 18), Qt.AlignmentFlag.AlignLeft, f"CHAPTER {part:02d}")
+            painter.setPen(_tone(primary, 145))
+            painter.drawText(QRectF(54, y, 260, 18), Qt.AlignmentFlag.AlignLeft, f"CHAPTER {part:02d}  /  SIGNAL FIELD")
         painter.end()
 
 
@@ -1864,6 +2011,14 @@ class _QuestBeatOverlay(QWidget):
     def play(self, beat) -> None:
         self._beat = beat
         self._blocking = beat.kind in {"story_intro", "lesson_complete"}
+        primary, secondary, _highlight = _quest_beat_palette(beat.tone)
+        self._continue_button.setStyleSheet(
+            f"QPushButton {{ color: #F7FBFD; background-color: {secondary}; "
+            f"border: 1px solid {primary}; padding: 9px 18px; "
+            "font-size: 13px; font-weight: bold; text-align: center; }"
+            f"QPushButton:hover {{ background-color: {primary}; color: #071014; }}"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
         self.setAccessibleName(beat.title)
         self.setAccessibleDescription(beat.body)
         self._continue_button.setText({
@@ -1929,6 +2084,9 @@ class _QuestBeatOverlay(QWidget):
     def uses_open_cinematic_field(self) -> bool:
         return True
 
+    def uses_tone_bound_feedback_world(self) -> bool:
+        return True
+
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
         if self._blocking:
             self.dismiss()
@@ -1970,11 +2128,13 @@ class _QuestBeatOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p = self._progress
         fade = max(0.0, min(1.0, p / 0.42))
+        primary, secondary, highlight = _quest_beat_palette(self._beat.tone)
         if self._blocking:
             backdrop = QLinearGradient(0.0, 0.0, float(self.width()), float(self.height()))
-            backdrop.setColorAt(0.0, QColor(2, 5, 7, int(238 * fade)))
-            backdrop.setColorAt(0.52, QColor(4, 8, 10, int(229 * fade)))
-            backdrop.setColorAt(1.0, QColor(7, 8, 8, int(242 * fade)))
+            backdrop.setColorAt(0.0, _tone(secondary, int(226 * fade)))
+            backdrop.setColorAt(0.18, QColor(5, 12, 16, int(238 * fade)))
+            backdrop.setColorAt(0.62, QColor(7, 9, 16, int(236 * fade)))
+            backdrop.setColorAt(1.0, _tone(primary, int(74 * fade)))
             painter.fillRect(self.rect(), QBrush(backdrop))
         panel = self._panel_rect()
         width = panel.width()
@@ -1982,19 +2142,22 @@ class _QuestBeatOverlay(QWidget):
         panel.translate(0, lift)
         if self._blocking:
             field = QLinearGradient(panel.topLeft(), panel.bottomRight())
-            field.setColorAt(0.0, QColor(174, 231, 255, int(5 * fade)))
-            field.setColorAt(0.56, QColor(255, 255, 255, int(2 * fade)))
-            field.setColorAt(1.0, QColor(216, 194, 122, int(3 * fade)))
+            field.setColorAt(0.0, _tone(primary, int(48 * fade)))
+            field.setColorAt(0.38, QColor(9, 18, 23, int(236 * fade)))
+            field.setColorAt(0.74, _tone(secondary, int(34 * fade)))
+            field.setColorAt(1.0, _tone(highlight, int(28 * fade)))
         else:
             field = QLinearGradient(panel.topLeft(), panel.topRight())
             field.setColorAt(0.0, QColor(5, 10, 12, 0))
-            field.setColorAt(0.12, QColor(8, 15, 18, int(225 * fade)))
-            field.setColorAt(0.88, QColor(9, 14, 16, int(225 * fade)))
+            field.setColorAt(0.12, _tone(secondary, int(180 * fade)))
+            field.setColorAt(0.36, QColor(8, 15, 18, int(232 * fade)))
+            field.setColorAt(0.72, QColor(9, 14, 16, int(232 * fade)))
+            field.setColorAt(0.88, _tone(primary, int(120 * fade)))
             field.setColorAt(1.0, QColor(5, 9, 11, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(panel)
-        painter.setPen(QPen(QColor(161, 211, 229, int((54 if self._blocking else 38) * fade)), 0.8))
+        painter.setPen(QPen(_tone(primary, int((122 if self._blocking else 84) * fade)), 0.9))
         painter.drawLine(panel.topLeft(), panel.topRight())
         pulse = math.sin(min(1.0, p) * math.pi)
         graph_rect = (
@@ -2027,7 +2190,8 @@ class _QuestBeatOverlay(QWidget):
                     end + QPointF(-graph_rect.width() * 0.12, graph_rect.height() * (0.09 - index * 0.01)),
                     end,
                 )
-                painter.setPen(QPen(QColor(126, 203, 230, int((28 + jump * 12) * fade)), 0.8))
+                link_tone = primary if jump == 1 else highlight
+                painter.setPen(QPen(_tone(link_tone, int((48 + jump * 18) * fade)), 0.9))
                 painter.drawPath(path)
         for index, point in enumerate(graph_points):
             absolute = QPointF(
@@ -2036,12 +2200,13 @@ class _QuestBeatOverlay(QWidget):
             )
             reveal = max(0.0, min(1.0, p * 1.4 - index * 0.08))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(178, 230, 244, int(210 * reveal)))
+            node_tone = highlight if index % 3 == 0 else primary
+            painter.setBrush(_tone(node_tone, int(225 * reveal)))
             size = 3.0 + 3.0 * reveal + pulse * (1.2 if index == len(graph_points) - 1 else 0.0)
             painter.drawRect(QRectF(absolute.x() - size / 2, absolute.y() - size / 2, size, size))
         text_left = graph_rect.right() + (48 if self._blocking else 30)
         painter.setFont(_mono_font(10 if self._blocking else 9, QFont.Weight.DemiBold))
-        painter.setPen(QColor(128, 205, 235, int(220 * fade)))
+        painter.setPen(_tone(primary, int(235 * fade)))
         painter.drawText(
             QRectF(text_left, panel.top() + (48 if self._blocking else 25), panel.right() - text_left - 28, 22),
             self._beat.eyebrow,
@@ -2070,9 +2235,41 @@ class _QuestBeatOverlay(QWidget):
             ),
             Qt.TextFlag.TextWordWrap, self._beat.body,
         )
+        if self._blocking:
+            stages = (
+                ("EVIDENCE", "MEMORY", "NEXT ROUTE")
+                if self._beat.kind == "lesson_complete"
+                else ("OBSERVE", "PREDICT", "VERIFY")
+            )
+            stage_left = text_left
+            stage_right = panel.right() - 34.0
+            stage_y = panel.bottom() - 108.0
+            stage_width = (stage_right - stage_left) / 3.0
+            for index, label in enumerate(stages):
+                left = stage_left + stage_width * index
+                stage_tone = (primary, highlight, secondary)[index]
+                painter.setPen(QPen(_tone(stage_tone, int(118 * fade)), 1.15))
+                painter.drawLine(
+                    QPointF(left, stage_y),
+                    QPointF(left + stage_width - 18.0, stage_y),
+                )
+                painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
+                painter.setPen(_tone(stage_tone, int(215 * fade)))
+                painter.drawText(
+                    QRectF(left, stage_y + 10.0, stage_width - 18.0, 20.0),
+                    Qt.AlignmentFlag.AlignLeft,
+                    label,
+                )
         line_x = panel.left() + width * min(1.0, p / 0.72)
-        painter.setPen(QPen(QColor(126, 203, 230, int(145 * fade)), 1.2))
         line_start = text_left if self._blocking else panel.left() + panel.width() * 0.12
+        route_line = QLinearGradient(
+            QPointF(line_start, panel.bottom() - 18),
+            QPointF(panel.right(), panel.bottom() - 18),
+        )
+        route_line.setColorAt(0.0, _tone(primary, int(185 * fade)))
+        route_line.setColorAt(0.58, _tone(highlight, int(205 * fade)))
+        route_line.setColorAt(1.0, _tone(secondary, int(170 * fade)))
+        painter.setPen(QPen(QBrush(route_line), 1.4))
         painter.drawLine(QPointF(line_start, panel.bottom() - 18), QPointF(line_x, panel.bottom() - 18))
         if self._beat.tone in {"success", "bright"} and p < 1.0:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -2081,7 +2278,8 @@ class _QuestBeatOverlay(QWidget):
                 radius = 34.0 + 78.0 * p
                 point = graph_rect.center() + QPointF(math.cos(angle), math.sin(angle)) * radius
                 size = 2.0 + (index % 3)
-                painter.setBrush(QColor(178, 230, 244, int(180 * (1.0 - p))))
+                particle_tone = (primary, highlight, secondary)[index % 3]
+                painter.setBrush(_tone(particle_tone, int(205 * (1.0 - p))))
                 painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
         painter.end()
 

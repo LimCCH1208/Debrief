@@ -70,6 +70,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "uv sync --frozen --group dev" in build_script
     assert "uv pip install -e . pytest pyinstaller" not in build_script
     assert "/Users/" not in build_script
+    assert "DEBRIEF_USE_KEYCHAIN=0" in build_script
     assert "DEBRIEF_SMOKE_EXIT_MS=1200" in build_script
     assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
     assert 'os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0")' in entrypoint
@@ -101,6 +102,7 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'fail "mounted DMG product flow smoke failed"' in source
     assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
     assert 'fail "mounted DMG live model flow smoke failed"' in source
+    assert source.count("DEBRIEF_USE_KEYCHAIN=0") >= 3
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

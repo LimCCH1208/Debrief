@@ -84,7 +84,7 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
         title=title,
         body=(
             f"{trail} 这次不背定义：先从{evidence}里找到「{concept}」怎样发生，"
-            "再用一次最小实验证明你的判断。"
+            "再用一次最小实验证明判断，让结果点亮下一段路线。"
         ),
         tone="focus",
         duration_ms=1800,

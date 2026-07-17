@@ -159,6 +159,14 @@ def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     assert store.account == "build-qa"
 
 
+def test_frozen_smoke_can_explicitly_disable_keychain(monkeypatch) -> None:
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
+    monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+    monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "0")
+
+    assert _default_secret_store() is None
+
+
 def test_keychain_store_uses_native_backend_without_spawning_a_process() -> None:
     class _Backend:
         def __init__(self):

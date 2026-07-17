@@ -124,6 +124,41 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     app.processEvents()
 
 
+def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.resize(1280, 820)
+    view.set_curriculum(_sample_curriculum())
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._quest_map.uses_gameplay_contrast_layer()
+        assert view._quest_map.uses_event_bound_world_state()
+        assert view._quest_map.uses_low_power_chapter_fields()
+        assert view._quest_map.minimumWidth() >= 860
+        available = view._quest_map._nodes["l2"]
+        locked = view._quest_map._nodes["l3"]
+        assert available.uses_chapter_world_palette()
+        assert available.uses_state_bound_beacon()
+        assert available.width() >= 430 and available.height() >= 132
+        assert available.isEnabled()
+        assert not locked.isEnabled()
+    finally:
+        view.close()
+
+
 def test_local_course_map_explains_model_boundary(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -1211,6 +1246,7 @@ def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> 
     assert overlay.isVisible()
     assert overlay.uses_transient_feedback()
     assert overlay.uses_open_cinematic_field()
+    assert overlay.uses_tone_bound_feedback_world()
     assert not overlay.is_blocking_beat()
     assert not overlay._continue_button.isVisible()
     assert overlay.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

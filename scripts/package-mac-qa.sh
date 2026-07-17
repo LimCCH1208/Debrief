@@ -104,6 +104,7 @@ scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debr
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"
@@ -122,6 +123,7 @@ codesign --verify --deep --strict "$INSTALL_APP"
   || fail "installed app build number does not match the QA package"
 DEBRIEF_DATA_DIR="$INSTALL_DATA" \
 DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$INSTALL_APP/Contents/MacOS/debrief"
@@ -136,6 +138,7 @@ ditto "$MOUNT_DIR/debrief.app" "$INSTALL_APP"
 codesign --verify --deep --strict "$INSTALL_APP"
 DEBRIEF_DATA_DIR="$INSTALL_DATA" \
 DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$INSTALL_APP/Contents/MacOS/debrief"

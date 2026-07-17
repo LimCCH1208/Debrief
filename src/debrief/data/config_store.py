@@ -317,6 +317,8 @@ class MacKeychainSecretStore:
 
 
 def _default_secret_store() -> MacKeychainSecretStore | None:
+    if os.getenv("DEBRIEF_USE_KEYCHAIN") == "0":
+        return None
     use_keychain = (
         bool(getattr(sys, "frozen", False))
         or os.getenv("DEBRIEF_USE_KEYCHAIN") == "1"

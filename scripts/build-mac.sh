@@ -36,6 +36,7 @@ uv sync --frozen --group dev
 
 DEBRIEF_DATA_DIR="$PWD/build/smoke-data" \
 DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE"

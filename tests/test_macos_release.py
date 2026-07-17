@@ -694,6 +694,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "diskutil image create from",
         "hdiutil verify",
         "diskutil image attach",
+        "DEBRIEF_USE_KEYCHAIN=0",
         "DEBRIEF_SMOKE_EXIT_MS=1200",
         "packaged app data directory is not private",
         "packaged app database directory is not private",
