@@ -14,9 +14,8 @@ from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QScrollArea, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout,
-    QWidget,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
+    QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..engine.agent_discovery import AgentInfo, AgentProject
@@ -64,18 +63,6 @@ _NAMED_PROTOCOL_SIGNATURES = (
     | _WEB_PROTOCOL_SIGNATURES
 )
 
-
-class _ProjectMemoryList(QListWidget):
-    keyboard_activated = Signal(QListWidgetItem)
-
-    def keyPressEvent(self, event):  # noqa: N802 - Qt override
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            item = self.currentItem()
-            if item is not None:
-                self.keyboard_activated.emit(item)
-                event.accept()
-                return
-        super().keyPressEvent(event)
 
 def _bundled_agent_icon_path(agent_id: str) -> Path | None:
     import sys
@@ -3489,6 +3476,16 @@ class ProjectMemoryRoute(QFrame):
             self.setFocus(Qt.FocusReason.MouseFocusReason)
         super().mousePressEvent(ev)
 
+    def mouseReleaseEvent(self, ev):  # noqa: N802 - Qt override
+        if (
+            ev.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(ev.position().toPoint())
+        ):
+            self.clicked.emit()
+            ev.accept()
+            return
+        super().mouseReleaseEvent(ev)
+
     def keyPressEvent(self, ev):  # noqa: N802 - Qt override
         if ev.key() in _ACTIVATION_KEYS:
             self.clicked.emit()
@@ -3500,6 +3497,50 @@ class ProjectMemoryRoute(QFrame):
 _ProjectMemoryIndexStrip = _ProjectMemoryRouteStrip
 _ProjectReplayGate = _ProjectRouteGate
 ProjectCard = ProjectMemoryRoute
+
+
+class _ProjectMemoryList(QWidget):
+    """Native project rows that remain visible to macOS accessibility."""
+
+    project_activated = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ProjectMemoryArchive")
+        self.setAccessibleName("其他项目记忆")
+        self.setAccessibleDescription("当前 Agent 的其他可复盘项目")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet(
+            "QWidget#ProjectMemoryArchive { background: transparent; border: none; }"
+        )
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(2, 2, 2, 2)
+        self._layout.setSpacing(8)
+        self._routes: list[ProjectMemoryRoute] = []
+
+    def clear(self) -> None:
+        while self._layout.count():
+            item = self._layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+        self._routes.clear()
+        self.setFixedHeight(0)
+
+    def add_route(self, route: ProjectMemoryRoute, project_path: str) -> None:
+        route.clicked.connect(
+            lambda path=project_path: self.project_activated.emit(path)
+        )
+        self._layout.addWidget(route)
+        self._routes.append(route)
+
+    def route(self, index: int) -> ProjectMemoryRoute:
+        return self._routes[index]
+
+    def count(self) -> int:
+        return len(self._routes)
 
 
 class _ProjectArchiveHeader(QFrame):
@@ -5815,30 +5856,9 @@ class AgentDiscoveryView(QWidget):
         detail.addWidget(self._section_label)
         self._section_label.hide()
 
-        # 项目列表 (滚动)
+        # 项目归档跟随外层页面滚动，避免嵌套小滚动区吞掉原生按钮语义。
         self._project_list = _ProjectMemoryList()
-        self._project_list.setAccessibleName("其他项目记忆")
-        self._project_list.setAccessibleDescription("当前 Agent 的其他可复盘项目")
-        self._project_list.setSpacing(8)
-        self._project_list.setFrameShape(QFrame.Shape.NoFrame)
-        self._project_list.setMaximumHeight(292)
-        self._project_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._project_list.setStyleSheet(
-            f"QListWidget {{ background: transparent; border: none; padding: 2px; }}"
-            f"QListWidget::item {{ background: transparent; border: none; }}"
-            f"QListWidget::item:selected {{ background: transparent; }}"
-            f"QListWidget QScrollBar:vertical {{ background: transparent; width: 3px; margin: 8px 1px 8px 1px; }}"
-            f"QListWidget QScrollBar::handle:vertical {{ background: rgba(214,232,238,18); "
-            f"min-height: 34px; }}"
-            f"QListWidget QScrollBar::handle:vertical:hover {{ background: rgba(245,248,250,34); }}"
-            f"QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical {{ height: 0px; }}"
-            f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
-        )
-        self._project_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # The list owns whole-row pointer/keyboard activation. The embedded
-        # command gate remains independently accessible for assistive tools.
-        self._project_list.itemClicked.connect(self._on_project_activated)
-        self._project_list.keyboard_activated.connect(self._on_project_activated)
+        self._project_list.project_activated.connect(self._on_project_activated)
         detail.addWidget(self._project_list)
         self._project_list.hide()
 
@@ -5980,19 +6000,8 @@ class AgentDiscoveryView(QWidget):
         )
         for p in other_projects:
             idx = self._index_for(p)
-            item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 142))
-            item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
-            item.setToolTip(p.path)
-            self._project_list.addItem(item)
             route = ProjectMemoryRoute(p, idx, compact_row=True)
-            item.setData(Qt.ItemDataRole.AccessibleTextRole, route.accessibleName())
-            item.setData(
-                Qt.ItemDataRole.AccessibleDescriptionRole,
-                route.accessibleDescription(),
-            )
-            route.clicked.connect(lambda item=item: self._on_project_activated(item))
-            self._project_list.setItemWidget(item, route)
+            self._project_list.add_route(route, p.path)
         self._project_list.setFixedHeight(len(other_projects) * 150 + 4)
         self._apply_detail_readability()
         return True
@@ -6073,10 +6082,6 @@ class AgentDiscoveryView(QWidget):
                 out.append(p.path)
         return out
 
-    def _on_project_activated(self, item: QListWidgetItem) -> None:
-        data = item.data(Qt.ItemDataRole.UserRole)
-        if not data:
-            return
-        _agent_id, project = data
-        if Path(project.path).exists():
-            self.project_selected.emit(project.path)
+    def _on_project_activated(self, project_path: str) -> None:
+        if Path(project_path).exists():
+            self.project_selected.emit(project_path)

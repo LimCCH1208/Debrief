@@ -919,23 +919,18 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.accessibleName() == "项目记忆归档标题"
         assert "1 个项目" in header.accessibleDescription()
         assert header.uses_minimal_archive_symbols()
-        assert view._project_list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert view._project_list.height() >= 150
         assert view._project_list.accessibleName() == "其他项目记忆"
         assert "Codex 的其他 1 个可复盘项目" in view._project_list.accessibleDescription()
-        item = view._project_list.item(0)
-        route = view._project_list.itemWidget(item)
+        assert view._project_list.count() == 1
+        route = view._project_list.route(0)
         assert route._route_gate.text() == "进入课程"
         assert route._route_gate.accessibleName() == "进入 beta 课程"
         assert route._route_gate.focusPolicy() == Qt.FocusPolicy.StrongFocus
-        assert item.data(Qt.ItemDataRole.AccessibleTextRole) == route.accessibleName()
-        assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == route.accessibleDescription()
-        assert "项目记忆路线" in item.data(Qt.ItemDataRole.AccessibleTextRole)
-        assert str(project_b) == item.data(Qt.ItemDataRole.UserRole)[1].path
+        assert "项目记忆路线" in route.accessibleName()
         assert "按 Enter" in view._project_list.accessibleDescription()
-        view._project_list.setCurrentItem(item)
-        view._project_list.setFocus()
-        QTest.keyClick(view._project_list, Qt.Key.Key_Return)
+        route.setFocus()
+        QTest.keyClick(route, Qt.Key.Key_Return)
         app.processEvents()
         assert selected == [str(project_b)]
         selected.clear()

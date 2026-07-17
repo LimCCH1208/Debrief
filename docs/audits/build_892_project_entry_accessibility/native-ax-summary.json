@@ -1,0 +1,20 @@
+{
+  "app": "/Applications/debrief.app",
+  "architecture": "arm64",
+  "build": "892",
+  "agent": "Codex",
+  "native_project_buttons": [
+    "进入 量化鲸鱼与美股聚合监控 课程",
+    "进入 B站微积分课转NotebookLM笔记 课程",
+    "进入 opencocoon 课程"
+  ],
+  "activated_project": "opencocoon",
+  "handoff_visible": true,
+  "candidate_count": 800,
+  "course_opened": true,
+  "course_quest_count": 14,
+  "first_quest": "从 Python 项目入口读懂执行顺序",
+  "first_quest_available": true,
+  "later_quests_locked": true,
+  "normal_quit": true
+}

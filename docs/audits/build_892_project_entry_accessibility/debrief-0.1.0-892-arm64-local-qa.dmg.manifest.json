@@ -1,0 +1,16 @@
+{
+  "product": "debrief",
+  "version": "0.1.0",
+  "build": "892",
+  "arch": "arm64",
+  "bundle_id": "ai.debrief.app",
+  "signature": "ad-hoc",
+  "notarized": false,
+  "installed_launches": 2,
+  "installed_data_preserved": true,
+  "installed_database_preserved": true,
+  "native_crash_gate": true,
+  "native_crash_processes": ["debrief", "debrief-exercise-worker"],
+  "native_crash_report": "debrief-0.1.0-892-arm64-local-qa.dmg.native-crash-gate.json",
+  "sha256": "7f2197208a77ea9682463a26bfdee97ee8dbc36093d568886bb1a6d7f42fb26e"
+}
