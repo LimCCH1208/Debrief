@@ -22,12 +22,14 @@ class CurriculumController:
 
     _MAX_CONCURRENT_PREFETCH = 2  # 当前课 + 下一课，避免后台生成挤占用户请求
     _MAX_SUPPORT_LEVEL = 5        # 教学支持强度封顶，但练习可以继续重出
+    _WAITING_MODEL_GRADE_BEAT = "waiting_model_grade"
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
         self._pending_model_lesson_id: str | None = None
         self._pending_model_submission: tuple[str, str] | None = None
         self._pending_model_retry_key: str | None = None
+        self._pending_model_skeleton = False
         # Task C: lesson_id -> 已经重出过几道题 (per lesson, 非 per exercise)
         self._retry_count: dict[str, int] = {}
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
@@ -110,13 +112,18 @@ class CurriculumController:
 
     def on_skeleton_ok(self, curr) -> None:
         mw = self._mw
+        self._pending_model_skeleton = False
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
     def on_skeleton_err(self, err: str) -> None:
-        self._mw._curriculum_view.show_error(f"复盘路线生成失败: {err}")
+        self._pending_model_skeleton = True
+        self._mw._curriculum_view.show_model_required(
+            f"复盘路线生成失败: {err}\n检查连接或更换模型后，debrief 会自动重新生成课程。",
+            retry_enabled=True,
+        )
 
     def regenerate_curriculum(self) -> None:
         mw = self._mw
@@ -137,6 +144,19 @@ class CurriculumController:
     def on_lesson_open_requested(self, lesson_id: str) -> None:
         """用户在 sidebar 点 lesson — 主动看, 没缓存就生成 (UI loading)."""
         self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
+        persisted_submission = self._find_persisted_model_submission(lesson_id)
+        if persisted_submission is not None:
+            self._pending_model_submission = persisted_submission
+            self._pending_model_lesson_id = lesson_id
+            if self._has_model_credentials():
+                self._mw._curriculum_view.show_lesson(lesson_id)
+                self.on_exercise_submitted(*persisted_submission)
+            else:
+                self._mw._curriculum_view.show_lesson_model_required(
+                    lesson_id,
+                    "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
+                )
+            return
         if (
             self._mw._curriculum is not None
             and lesson_id not in self._mw._curriculum.details
@@ -288,12 +308,19 @@ class CurriculumController:
 
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""
-        submission = self._pending_model_submission
-        retry_key = self._pending_model_retry_key
         lesson_id = self._pending_model_lesson_id
+        submission = self._pending_model_submission or self._find_persisted_model_submission(
+            lesson_id
+        )
+        retry_key = self._pending_model_retry_key
+        resume_skeleton = self._pending_model_skeleton
         self._pending_model_submission = None
         self._pending_model_retry_key = None
         self._pending_model_lesson_id = None
+        self._pending_model_skeleton = False
+        if resume_skeleton:
+            self.kick_off_skeleton_worker()
+            return
         if submission is not None:
             lesson_base = submission[0].split("#", 1)[0]
             if (
@@ -317,6 +344,57 @@ class CurriculumController:
             self.on_lesson_open_requested(lesson_id)
             return
         self.show_curriculum()
+
+    def _find_persisted_model_submission(
+        self,
+        preferred_lesson_id: str | None = None,
+    ) -> tuple[str, str] | None:
+        """Restore an answer saved before a model was available."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return None
+        lesson_ids = [spec.id for spec in mw._curriculum.skeleton]
+        preferred = (preferred_lesson_id or "").split("#", 1)[0]
+        if preferred in lesson_ids:
+            lesson_ids.remove(preferred)
+            lesson_ids.insert(0, preferred)
+        for lesson_id in lesson_ids:
+            try:
+                run = mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            except Exception:
+                logger.exception("读取待判答案状态失败")
+                return None
+            if str(run.get("beat") or "") != self._WAITING_MODEL_GRADE_BEAT:
+                continue
+            index = max(0, int(run.get("checkpoint_index") or 1) - 1)
+            detail = mw._curriculum.details.get(lesson_id)
+            if detail is None:
+                continue
+            exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if not 0 <= index < len(exercises):
+                continue
+            answer = str(exercises[index].user_answer or "")
+            if answer:
+                return f"{lesson_id}#{index}", answer
+        return None
+
+    def _persist_waiting_model_submission(self, lesson_id: str, index: int) -> None:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None:
+            return
+        try:
+            current = mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            mw._db.upsert_learning_quest_run(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                beat=self._WAITING_MODEL_GRADE_BEAT,
+                checkpoint_index=index + 1,
+                correct_chain=int(current.get("correct_chain") or 0),
+                best_chain=int(current.get("best_chain") or 0),
+                mistakes=int(current.get("mistakes") or 0),
+            )
+        except Exception:
+            logger.exception("待判答案状态写入失败, 仍保留课程缓存")
 
     def prefetch_ahead(self, current_id: str, count: int = 2) -> None:
         """从 current_id 往后找 count 个未缓存的, 后台预生成."""
@@ -413,6 +491,7 @@ class CurriculumController:
                 pass
             from ..engine import curriculum_planner
             curriculum_planner.save_curriculum(mw._curriculum)
+            self._persist_waiting_model_submission(lid, idx)
             self._pending_model_submission = (lesson_key, user_answer)
             self._pending_model_retry_key = None
             self._pending_model_lesson_id = lid

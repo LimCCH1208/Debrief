@@ -12,6 +12,7 @@ def run_packaged_product_flow_smoke() -> int:
     from PySide6.QtGui import QFont, QKeyEvent
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
+    from ..app.curriculum_controller import CurriculumController
     from ..data.config_store import ConfigManager
     from ..data.db import DB
     from ..engine.agent_discovery import AgentInfo, AgentProject
@@ -410,6 +411,39 @@ def run_packaged_product_flow_smoke() -> int:
                 config.set("api_key", "")
                 if window._router.config.api_key:
                     raise RuntimeError("cleared smoke credentials remained active in the model router")
+
+                pending_key = f"{first_lesson_id}#0"
+                window._curriculum_ctrl.on_exercise_submitted(pending_key, "trace")
+                pending_run = database.get_learning_quest_run(project_id, first_lesson_id) or {}
+                if pending_run.get("beat") != "waiting_model_grade":
+                    raise RuntimeError("model-waiting answer was not persisted before restart")
+
+                restarted_controller = CurriculumController(window)
+                restarted_controller.on_lesson_open_requested(first_lesson_id)
+                if restarted_controller._pending_model_submission != (pending_key, "trace"):
+                    raise RuntimeError("controller restart did not restore the saved answer")
+                resumed_answers: list[tuple[str, str]] = []
+                restarted_controller.on_exercise_submitted = (
+                    lambda lesson_key, answer: resumed_answers.append((lesson_key, answer))
+                )
+                config.set("api_key", "sk-restored-smoke")
+                restarted_controller.resume_after_model_setup()
+                if resumed_answers != [(pending_key, "trace")]:
+                    raise RuntimeError("model setup did not resume the saved answer after restart")
+
+                skeleton_controller = CurriculumController(window)
+                skeleton_controller.on_skeleton_err("401 smoke model failure")
+                if not window._curriculum_view.needs_model_setup():
+                    raise RuntimeError("course generation failure did not expose model recovery")
+                if not window._curriculum_view._regen_btn.isEnabled():
+                    raise RuntimeError("course generation failure removed the direct retry action")
+                resumed_skeleton: list[bool] = []
+                skeleton_controller.kick_off_skeleton_worker = lambda: resumed_skeleton.append(True)
+                skeleton_controller.resume_after_model_setup()
+                if resumed_skeleton != [True]:
+                    raise RuntimeError("model setup did not resume failed course generation")
+
+                config.set("api_key", "")
                 window._app_nav._buttons["split"].click()
                 app.processEvents()
                 model_setup_requests: list[str] = []

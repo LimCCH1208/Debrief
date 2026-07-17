@@ -674,6 +674,26 @@ def test_curriculum_model_required_offers_direct_recovery(monkeypatch) -> None:
         view.close()
 
 
+def test_curriculum_model_failure_keeps_retry_and_model_recovery(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show_model_required("连接失败，修正模型后继续。", retry_enabled=True)
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view.needs_model_setup()
+        assert view._regen_btn.isEnabled()
+        assert view._lesson_page._state_action_button.text() == "选择复盘模型"
+    finally:
+        view.close()
+
+
 def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

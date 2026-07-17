@@ -18,6 +18,7 @@ class _DummyCurriculumView:
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
         self.lesson_errors: list[tuple[str, str]] = []
+        self.course_model_required: list[tuple[str, bool]] = []
         self.shown_lessons: list[str] = []
         self.loading_lessons: list[str] = []
         self.cleared_lesson_progress: list[str] = []
@@ -85,6 +86,9 @@ class _DummyCurriculumView:
 
     def show_lesson_model_required(self, lesson_id: str, message: str) -> None:
         self.model_required.append((lesson_id, message))
+
+    def show_model_required(self, message: str, *, retry_enabled: bool = False) -> None:
+        self.course_model_required.append((message, retry_enabled))
 
     def show_lesson_error(self, lesson_id: str, message: str) -> None:
         self.lesson_errors.append((lesson_id, message))
@@ -210,6 +214,61 @@ def test_cached_lesson_without_credentials_saves_answer_and_defers_grade(monkeyp
     ]
 
 
+def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+
+    def curriculum_with_answer(answer: str = "") -> Curriculum:
+        return Curriculum(
+            project_id=project_id,
+            project_path=str(tmp_path / "project"),
+            generated_at="2026-07-17T00:00:00",
+            skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+            details={"lesson-1": LessonDetail(exercises=[Exercise(user_answer=answer)])},
+        )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    first = _DummyMainWindow(home_widget=None)
+    first._db = db
+    first._project_id = project_id
+    first._curriculum = curriculum_with_answer()
+    first._cfg["api_key"] = ""
+    first._router.config.api_key = ""
+    CurriculumController(first).on_exercise_submitted("lesson-1#0", "42")
+
+    run = db.get_learning_quest_run(project_id, "lesson-1")
+    assert run is not None and run["beat"] == "waiting_model_grade"
+    assert run["checkpoint_index"] == 1
+
+    restarted = _DummyMainWindow(home_widget=None)
+    restarted._db = db
+    restarted._project_id = project_id
+    restarted._curriculum = curriculum_with_answer("42")
+    restarted._cfg["api_key"] = ""
+    restarted._router.config.api_key = ""
+    controller = CurriculumController(restarted)
+    controller.on_lesson_open_requested("lesson-1")
+
+    assert controller._pending_model_submission == ("lesson-1#0", "42")
+    assert restarted._curriculum_view.model_required == [
+        ("lesson-1", "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。")
+    ]
+
+    resumed: list[tuple[str, str]] = []
+    restarted._cfg["api_key"] = "sk-restored"
+    restarted._router.config.api_key = "sk-restored"
+    controller.on_exercise_submitted = lambda key, answer: resumed.append((key, answer))
+    controller.resume_after_model_setup()
+
+    assert resumed == [("lesson-1#0", "42")]
+    db.close()
+
+
 def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
@@ -234,6 +293,30 @@ def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     assert mw._curriculum_view.shown_lessons == ["lesson-1"]
     assert controller._pending_model_submission is None
     assert controller._pending_model_lesson_id is None
+
+
+def test_skeleton_model_error_resumes_after_model_setup() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller.on_skeleton_err("401 invalid API key")
+
+    assert controller._pending_model_skeleton
+    assert mw._curriculum_view.course_model_required == [
+        (
+            "复盘路线生成失败: 401 invalid API key\n"
+            "检查连接或更换模型后，debrief 会自动重新生成课程。",
+            True,
+        )
+    ]
+
+    resumed: list[bool] = []
+    controller.kick_off_skeleton_worker = lambda: resumed.append(True)
+    controller.resume_after_model_setup()
+
+    assert resumed == [True]
+    assert not controller._pending_model_skeleton
 
 
 def test_model_setup_resumes_pending_retry() -> None:

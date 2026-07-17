@@ -3390,7 +3390,7 @@ class CurriculumView(QWidget):
         self._lesson_page.show_error(msg)
         self._regen_btn.setEnabled(True)
 
-    def show_model_required(self, msg: str) -> None:
+    def show_model_required(self, msg: str, *, retry_enabled: bool = False) -> None:
         """Show a direct recovery command when no review model is configured."""
         self._model_setup_required = True
         self._progress.set_state_code("MODEL / WAIT")
@@ -3402,7 +3402,7 @@ class CurriculumView(QWidget):
             tone="risk",
         )
         self._lesson_page.show_error(msg, action_text="选择复盘模型")
-        self._regen_btn.setEnabled(False)
+        self._regen_btn.setEnabled(retry_enabled)
 
     def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
         """Keep the course map visible while one uncached lesson waits for a model."""
