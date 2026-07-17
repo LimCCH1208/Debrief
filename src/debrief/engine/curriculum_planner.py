@@ -148,10 +148,10 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
     issues: list[str] = []
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
-    required_sections = ("## 0.", "## 1.", "## 2.", "## 3.", "## 5.", "## 6.")
+    required_sections = (
+        "## 0.", "## 1.", "## 2.", "## 3.", "## 4.", "## 5.", "## 6.",
+    )
     missing = [heading for heading in required_sections if heading not in content]
-    if spec.part > 1 and "## 4." not in content:
-        missing.append("## 4.")
     if missing:
         issues.append("缺少课程段落: " + ", ".join(missing))
     analogy_section = _numbered_lesson_section(content, 2)

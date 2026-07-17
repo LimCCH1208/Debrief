@@ -3,7 +3,16 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Property, QEasingCurve, QPointF, QRectF, Qt, QPropertyAnimation, Signal
+from PySide6.QtCore import (
+    Property,
+    QEasingCurve,
+    QPointF,
+    QRectF,
+    Qt,
+    QPropertyAnimation,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -36,6 +45,10 @@ class QuestCelebrationOverlay(QWidget):
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.setStartValue(0.0)
         self._animation.setEndValue(1.0)
+        self._animation.finished.connect(self.dismiss)
+        self._reduced_motion_timer = QTimer(self)
+        self._reduced_motion_timer.setSingleShot(True)
+        self._reduced_motion_timer.timeout.connect(self.dismiss)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.setAccessibleName("课程关卡完成庆祝")
@@ -58,17 +71,21 @@ class QuestCelebrationOverlay(QWidget):
         completion = "整套课程已完成" if self._course_complete else f"Part {self._part} 已完成"
         self.setAccessibleDescription(f"{completion}，知识路线和验证证据已归档")
         self._animation.stop()
+        self._reduced_motion_timer.stop()
         self.set_progress(1.0 if theme.reduce_motion_enabled() else 0.0)
         self.show()
         self.raise_()
         self.setFocus(Qt.FocusReason.OtherFocusReason)
-        if not theme.reduce_motion_enabled():
+        if theme.reduce_motion_enabled():
+            self._reduced_motion_timer.start(900)
+        else:
             self._animation.start()
 
     def dismiss(self) -> None:
         if not self.isVisible():
             return
         self._animation.stop()
+        self._reduced_motion_timer.stop()
         self.hide()
         self.dismissed.emit()
 

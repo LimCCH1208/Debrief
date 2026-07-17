@@ -94,6 +94,30 @@ def test_quality_gate_rejects_a_thin_lesson() -> None:
     assert "没有可验证练习" in issues
 
 
+def test_quality_gate_requires_continuous_section_four_for_part_one() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "## 4. 你的项目里在哪用了\n"
+        "在 app.py 第 2 行，trace = await agent.read_history(project) 等待历史读取完成，"
+        "再把结果交给 trace。这里的证据同时给出了等待对象、接收变量和后续用途。"
+        "你可以先遮住答案，预测 trace 会在什么时候获得值，再回到代码验证。\n\n",
+        "",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "缺少课程段落: ## 4." in issues
+
+
 def test_quality_gate_rejects_examples_without_a_result_and_reasoning_loop() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

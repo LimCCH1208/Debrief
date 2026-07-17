@@ -22,9 +22,10 @@ def test_quest_celebration_uses_one_shot_knowledge_route(monkeypatch) -> None:
         assert overlay.uses_knowledge_route_celebration()
         overlay._animation.setCurrentTime(overlay._animation.duration())
         app.processEvents()
-        assert overlay.isVisible()
+        assert not overlay.isVisible()
 
         overlay.show_celebration(4, course_complete=True)
+        assert overlay.isVisible()
         assert overlay._course_complete
         assert overlay.accessibleDescription().startswith("整套课程已完成")
     finally:
@@ -47,6 +48,7 @@ def test_quest_celebration_reduce_motion_is_static(monkeypatch) -> None:
     try:
         assert overlay.get_progress() == 1.0
         assert overlay._animation.state() == QAbstractAnimation.State.Stopped
+        assert overlay._reduced_motion_timer.isActive()
     finally:
         overlay.dismiss()
         host.close()
