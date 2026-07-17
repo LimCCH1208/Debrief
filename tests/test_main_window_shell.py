@@ -378,6 +378,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_root.uses_neuralink_laboratory_restraint()
         assert window._shell_root.uses_application_activity_motion_gate()
         assert window._shell_root.ambient_refresh_interval_ms() >= 800
+        assert not window._shell_root._timer.isActive()
         assert isinstance(window._shell_commands, ShellCommandRail)
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
         assert not window._shell_commands.uses_source_ports()

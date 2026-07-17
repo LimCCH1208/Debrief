@@ -28,7 +28,9 @@ quest. They are not competing primary workflows.
 
 - Use Duolingo's clarity of a single next action, short checkpoints, visible route
   progress, and immediate positive feedback without copying its visual assets.
-- Keep Debrief's restrained black-field, pixel-title, and cold-accent language.
+- Keep the application shell restrained, but allow brighter playful contrast inside
+  state-bound quest moments where real code changes a visible result. The contrast
+  must explain cause and effect, not decorate every page.
 - Do not use lives, random rewards, forced leaderboards, shame, or streak loss.
 - A wrong answer preserves progress and starts a smaller repair checkpoint.
 - A locked quest remains inspectable enough to explain its prerequisite, but it
@@ -66,6 +68,8 @@ The first implementation slice must include:
 5. A persisted quest run containing checkpoint, chain, best chain, mistakes, and beat.
 6. Wrong answers opening a smaller repair route without lives, XP loss, or progress reset.
 7. Reduced-motion behavior and hidden-page timer suspension.
+8. A graded checkpoint turns its real code lines and runtime receipt into one
+   visible execution route; unexecuted code must never be presented as a run.
 
 ## Current Delivery Target
 

@@ -28,6 +28,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal.uses_minimal_project_intake_symbols()
         assert signal.uses_compact_status_intake_bar()
         assert signal.uses_contextual_visual_language()
+        assert signal.animation_refresh_interval_ms() >= 96
         assert signal.uses_restrained_status_path()
         assert signal.uses_open_compact_route()
         assert not signal._timer.isActive()

@@ -101,9 +101,14 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert widget._execution_theatre.isVisible()
         assert widget._execution_theatre.uses_backend_bound_trace()
         assert widget._execution_theatre.uses_single_pass_animation()
-        assert widget._execution_theatre._prediction[1].text() == "<ok>"
-        assert widget._execution_theatre._result[1].text() == "<ok>"
-        assert "含义与证据一致" in widget._execution_theatre._divergence[1].text()
+        assert not widget._execution_theatre.uses_continuous_animation()
+        assert widget._execution_theatre._playfield.uses_real_code_nodes()
+        trace = widget._execution_theatre._trace
+        assert trace is not None
+        assert trace.prediction == "<ok>"
+        assert trace.validated_result == "<ok>"
+        assert trace.code_lines == ("print('<ok>')",)
+        assert "含义与证据一致" in widget._execution_theatre._divergence.text()
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()
         assert "border-radius" not in widget._feedback_view.toHtml()
@@ -113,6 +118,33 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert continued == [True]
     finally:
         widget.close()
+
+
+def test_execution_playground_resolves_without_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="预测输出",
+        code="value = 2 + 2\nprint(value)",
+        ex_type="predict_output",
+    )
+    widget._submitted_answer = "4"
+    widget.show_feedback("correct", "判断成立。", "4", "赋值完成后再输出。")
+    try:
+        theatre = widget._execution_theatre
+        assert theatre._phase == 1.0
+        assert theatre._playfield._phase == 1.0
+        assert theatre._animation.state() == QAbstractAnimation.State.Stopped
+        assert theatre._trace.code_lines == ("value = 2 + 2", "print(value)")
+    finally:
+        widget.close()
+        app.processEvents()
 
 
 def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
@@ -388,6 +420,9 @@ def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> 
 
     combined = source[
         source.index("class _AnswerSourceSlot"):
+        source.index("class _ExecutionPlayfield")
+    ] + source[
+        source.index("class PredictOutputWidget"):
         source.index("class _CheckpointSourcePort")
     ]
 

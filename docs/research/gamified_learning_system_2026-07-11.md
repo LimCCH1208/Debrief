@@ -3,6 +3,8 @@
 日期：2026-07-11  
 范围：Duolingo、Brilliant、Khan Academy、Codecademy 类产品、Mimo、DataCamp、Scrimba、Exercism、CodeCombat，以及游戏化、认知负荷、自我决定理论和教学代理研究。
 
+> 历史说明：本文第 5-8 节保留了早期虚拟教师方案的研究过程；该方案已被后续产品决策取消，不属于当前交付目标。现行规则以 `docs/product/course_quest_core_goal.md` 为准：教学留在课程、证据、练习、修复与结算闭环中，不发布人物教师、头像对话或角色图片。
+
 ## 1. 研究问题
 
 1. 哪些游戏机制真正推动学习，而不是只推动点击和刷分？

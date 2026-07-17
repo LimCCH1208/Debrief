@@ -117,7 +117,7 @@ class ProjectIntakeSignal(QFrame):
         self._hover_index: int | None = None
         self._node_hitboxes: dict[int, QRectF] = {}
         self._timer = QTimer(self)
-        self._timer.setInterval(48)
+        self._timer.setInterval(96)
         self._timer.timeout.connect(self._advance)
         self.setAccessibleName("项目拖入接入源场")
         self.setAccessibleDescription("项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径")
@@ -163,6 +163,9 @@ class ProjectIntakeSignal(QFrame):
 
     def uses_contextual_visual_language(self) -> bool:
         return True
+
+    def animation_refresh_interval_ms(self) -> int:
+        return self._timer.interval()
 
     def uses_restrained_status_path(self) -> bool:
         return self._compact
@@ -234,7 +237,7 @@ class ProjectIntakeSignal(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.008) % 1.0
+        self._phase = (self._phase + 0.016) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override

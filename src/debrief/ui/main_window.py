@@ -147,6 +147,7 @@ class _AppShellRoot(QWidget):
 
     def set_scene_key(self, key: str) -> None:
         self._scene_key = key or "agent"
+        self._sync_motion()
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -161,7 +162,12 @@ class _AppShellRoot(QWidget):
     def _sync_motion(self, *_args) -> None:
         app = QApplication.instance()
         app_active = app is None or app.applicationState() == Qt.ApplicationState.ApplicationActive
-        should_animate = self.isVisible() and not theme.reduce_motion_enabled() and app_active
+        should_animate = (
+            self.isVisible()
+            and self._scene_key != "agent"
+            and not theme.reduce_motion_enabled()
+            and app_active
+        )
         if should_animate and not self._timer.isActive():
             self._timer.start()
         elif not should_animate and self._timer.isActive():

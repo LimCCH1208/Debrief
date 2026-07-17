@@ -8,14 +8,15 @@ from threading import Event
 
 from PySide6.QtCore import (
     Property, QEasingCurve, QObject, QPoint, QPointF, QPropertyAnimation, QRectF, QSize,
-    Qt, QThread, QTimer, Signal,
+    Qt, QThread, QTimer, QVariantAnimation, Signal,
 )
 
 
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPalette, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPalette,
+    QPen, QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -380,6 +381,16 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     if families and families[0]:
         font.setFamily(families[0])
     font.setStyleHint(QFont.StyleHint.Monospace)
+    font.setPointSize(point_size)
+    font.setWeight(weight)
+    return font
+
+
+def _ui_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    font = QFont()
+    families = [name.strip().strip('"') for name in theme.FONT_UI.split(",")]
+    if families and families[0]:
+        font.setFamily(families[0])
     font.setPointSize(point_size)
     font.setWeight(weight)
     return font
@@ -1664,78 +1675,221 @@ class _ExerciseCodeViewport(QFrame):
         super().paintEvent(event)
 
 
-class _ExecutionTraceRail(QFrame):
-    """Single-pass prediction-to-evidence signal."""
+class _ExecutionPlayfield(QFrame):
+    """A compact code world driven by one real checkpoint receipt."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._trace: ExecutionTrace | None = None
         self._phase = 0.0
-        self._grade = "correct"
-        self.setMinimumHeight(58)
-        self.setMaximumHeight(64)
+        self._hit_nodes: list[tuple[QRectF, str]] = []
+        self.setMinimumHeight(168)
+        self.setMaximumHeight(184)
+        self.setMouseTracking(True)
         self.setStyleSheet("background: transparent; border: none;")
+        self.setAccessibleName("代码执行场")
 
-    def set_trace_state(self, grade: str, phase: float) -> None:
-        self._grade = str(grade or "").strip().lower()
+    def set_trace_state(self, trace: ExecutionTrace, phase: float) -> None:
+        self._trace = trace
         self._phase = max(0.0, min(1.0, float(phase)))
+        self.setAccessibleDescription(
+            f"代码从预测经过 {max(1, len(trace.code_lines))} 个执行节点到达验证结果。"
+            f"当前结果：{trace.validated_result}。"
+        )
         self.update()
+
+    def uses_real_code_nodes(self) -> bool:
+        return True
+
+    def mouseMoveEvent(self, event):  # noqa: N802 - Qt override
+        point = event.position()
+        tip = next((text for rect, text in self._hit_nodes if rect.contains(point)), "")
+        if tip != self.toolTip():
+            self.setToolTip(tip)
+        super().mouseMoveEvent(event)
+
+    @staticmethod
+    def _elide(painter: QPainter, text: str, width: int) -> str:
+        return QFontMetrics(painter.font()).elidedText(
+            str(text or ""), Qt.TextElideMode.ElideRight, max(18, width)
+        )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
+        trace = self._trace
+        if trace is None:
+            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(10, 7, -10, -7)
-        repair = self._grade in {"partial", "wrong"}
-        primary = QColor("#FFB86B" if repair else "#77E7C3")
-        secondary = QColor("#79C8FF" if repair else "#66D9FF")
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        compact = rect.width() < 760
+        repair = trace.tone == "repair"
+        route_color = QColor("#FFB668" if repair else "#6DE7BD")
+        cool = QColor("#6CCBFF")
+        warm = QColor("#FFD66B")
 
         field = QLinearGradient(rect.topLeft(), rect.topRight())
-        field.setColorAt(0.0, _tone(primary, 14))
-        field.setColorAt(0.5, QColor(8, 14, 18, 144))
-        field.setColorAt(1.0, _tone(secondary, 12))
-        painter.setPen(Qt.PenStyle.NoPen)
+        field.setColorAt(0.0, QColor("#07141A"))
+        field.setColorAt(0.45, QColor("#0B1D24"))
+        field.setColorAt(0.76, QColor("#101B2A"))
+        field.setColorAt(1.0, QColor("#171A22"))
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.7))
         painter.setBrush(QBrush(field))
-        painter.drawRect(rect)
+        painter.drawRoundedRect(rect, 8.0, 8.0)
 
-        left = rect.left() + 28
-        right = rect.right() - 28
-        y = rect.center().y() - 2
-        width = max(1.0, right - left)
-        points = [QPointF(left + width * value, y) for value in (0.0, 0.5, 1.0)]
-        painter.setPen(QPen(QColor(255, 255, 255, 25), 0.7))
-        painter.drawLine(points[0], points[2])
+        glow_center = QPointF(rect.right() - 74, rect.top() + 58)
+        glow = QRadialGradient(glow_center, 118)
+        glow.setColorAt(0.0, _tone(warm, int(52 * self._phase)))
+        glow.setColorAt(0.38, _tone(cool, int(18 * self._phase)))
+        glow.setColorAt(1.0, _tone(cool, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawEllipse(glow_center, 118, 96)
 
-        sweep_x = left + width * self._phase
-        sweep = QLinearGradient(QPointF(max(left, sweep_x - 90), y), QPointF(sweep_x, y))
-        sweep.setColorAt(0.0, _tone(primary, 0))
-        sweep.setColorAt(1.0, _tone(primary, 170))
-        painter.setPen(QPen(QBrush(sweep), 1.8))
-        painter.drawLine(QPointF(max(left, sweep_x - 90), y), QPointF(sweep_x, y))
+        ground = QPainterPath(QPointF(rect.left(), rect.bottom() - 35))
+        ground.cubicTo(
+            QPointF(rect.left() + rect.width() * 0.24, rect.bottom() - 58),
+            QPointF(rect.left() + rect.width() * 0.48, rect.bottom() - 15),
+            QPointF(rect.right(), rect.bottom() - 42),
+        )
+        ground.lineTo(rect.bottomRight())
+        ground.lineTo(rect.bottomLeft())
+        ground.closeSubpath()
+        ground_fill = QLinearGradient(rect.bottomLeft(), rect.bottomRight())
+        ground_fill.setColorAt(0.0, QColor(16, 75, 74, 96))
+        ground_fill.setColorAt(0.48, QColor(24, 63, 92, 84))
+        ground_fill.setColorAt(1.0, QColor(89, 68, 31, 72))
+        painter.setBrush(QBrush(ground_fill))
+        painter.drawPath(ground)
 
-        if repair and self._phase > 0.5:
-            branch = QPainterPath(points[1])
-            branch.cubicTo(
-                QPointF(points[1].x() + width * 0.12, y + 2),
-                QPointF(points[1].x() + width * 0.14, y + 17),
-                QPointF(points[1].x() + width * 0.28, y + 17),
+        left = rect.left() + (58 if compact else 72)
+        right = rect.right() - (68 if compact else 92)
+        route_y = rect.top() + 91
+        lines = trace.code_lines or ("课程证据",)
+        node_count = len(lines)
+        start = QPointF(left, route_y + 8)
+        end = QPointF(right, route_y - 8)
+        nodes: list[QPointF] = []
+        for index in range(node_count):
+            ratio = (index + 1) / (node_count + 1)
+            x = left + (right - left) * ratio
+            y = route_y + (-13 if index % 2 == 0 else 12)
+            nodes.append(QPointF(x, y))
+
+        route = QPainterPath(start)
+        all_points = nodes + [end]
+        previous = start
+        for index, point in enumerate(all_points):
+            bend = -16 if index % 2 == 0 else 16
+            route.cubicTo(
+                QPointF(previous.x() + (point.x() - previous.x()) * 0.38, previous.y() + bend),
+                QPointF(previous.x() + (point.x() - previous.x()) * 0.72, point.y() - bend),
+                point,
             )
-            painter.setPen(QPen(_tone(primary, 126), 1.1))
-            painter.drawPath(branch)
+            previous = point
 
-        labels = ("PREDICT", "VALIDATE", "NEXT")
-        for index, (point, label) in enumerate(zip(points, labels)):
-            reached = self._phase >= index / 2
-            color = primary if reached else QColor(theme.FG_FAINT)
-            painter.setPen(QPen(_tone(color, 154 if reached else 54), 0.8))
-            painter.setBrush(_tone(color, 96 if reached else 18))
-            size = 8.0 if reached else 6.0
-            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
-            painter.setFont(_mono_font(7, QFont.Weight.DemiBold if reached else QFont.Weight.Normal))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(2, 5, 8, 178), 5.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawPath(route)
+        painter.setPen(QPen(QColor(184, 222, 228, 52), 1.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawPath(route)
+
+        packet = route.pointAtPercent(self._phase)
+        if self._phase > 0.01:
+            packet_glow = QRadialGradient(packet, 22)
+            packet_glow.setColorAt(0.0, _tone(route_color, 150))
+            packet_glow.setColorAt(1.0, _tone(route_color, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(packet_glow))
+            painter.drawEllipse(packet, 22, 22)
+            diamond = QPainterPath(QPointF(packet.x(), packet.y() - 6))
+            diamond.lineTo(QPointF(packet.x() + 6, packet.y()))
+            diamond.lineTo(QPointF(packet.x(), packet.y() + 6))
+            diamond.lineTo(QPointF(packet.x() - 6, packet.y()))
+            diamond.closeSubpath()
+            painter.setBrush(route_color)
+            painter.drawPath(diamond)
+
+        self._hit_nodes = []
+        for index, (point, line) in enumerate(zip(nodes, lines)):
+            reached = self._phase >= (index + 1) / (node_count + 1)
+            node_color = cool if reached else QColor(116, 145, 154)
+            halo = QRadialGradient(point, 21)
+            halo.setColorAt(0.0, _tone(node_color, 72 if reached else 18))
+            halo.setColorAt(1.0, _tone(node_color, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(halo))
+            painter.drawEllipse(point, 21, 21)
+            painter.setPen(QPen(_tone(node_color, 190 if reached else 72), 1.0))
+            painter.setBrush(_tone(node_color, 82 if reached else 22))
+            node_rect = QRectF(point.x() - 8, point.y() - 8, 16, 16)
+            painter.drawRect(node_rect)
+            self._hit_nodes.append((node_rect.adjusted(-8, -8, 8, 8), f"L{index + 1}  {line}"))
+            painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
+            painter.setPen(_tone(node_color, 190 if reached else 76))
             painter.drawText(
-                QRectF(point.x() - 34, rect.bottom() - 13, 68, 12),
+                QRectF(point.x() - 18, point.y() + 12, 36, 12),
                 Qt.AlignmentFlag.AlignCenter,
-                label,
+                f"L{index + 1}",
             )
+            if not compact:
+                painter.setFont(_mono_font(8))
+                painter.setPen(QColor(216, 232, 236, 112 if reached else 54))
+                label = self._elide(painter, line, 132)
+                painter.drawText(
+                    QRectF(point.x() - 66, rect.bottom() - 26, 132, 14),
+                    Qt.AlignmentFlag.AlignCenter,
+                    label,
+                )
+
+        if repair and self._phase > 0.55:
+            branch_origin = route.pointAtPercent(0.58)
+            branch_end = QPointF(min(rect.right() - 54, branch_origin.x() + 96), rect.top() + 66)
+            branch = QPainterPath(branch_origin)
+            branch.cubicTo(
+                QPointF(branch_origin.x() + 20, branch_origin.y() - 4),
+                QPointF(branch_end.x() - 28, branch_end.y() + 4),
+                branch_end,
+            )
+            painter.setPen(QPen(_tone(route_color, int(176 * min(1.0, (self._phase - 0.55) / 0.3))), 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(branch)
+            painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+            painter.setPen(_tone(route_color, 188))
+            branch_label = branch.pointAtPercent(0.64)
+            painter.drawText(
+                QRectF(branch_label.x() - 34, branch_label.y() - 18, 68, 15),
+                Qt.AlignmentFlag.AlignCenter,
+                "修复支路",
+            )
+
+        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setPen(_tone(cool, 176))
+        painter.drawText(QRectF(rect.left() + 16, rect.top() + 14, 92, 14), Qt.AlignmentFlag.AlignLeft, "你的预测")
+        painter.setFont(_ui_font(11, QFont.Weight.DemiBold))
+        painter.setPen(QColor(236, 244, 246, 220))
+        prediction = self._elide(painter, trace.prediction.replace("\n", " ↵ "), 170 if not compact else 112)
+        painter.drawText(QRectF(rect.left() + 16, rect.top() + 31, 176 if not compact else 118, 22), Qt.AlignmentFlag.AlignLeft, prediction)
+
+        arrival = max(0.0, min(1.0, (self._phase - 0.72) / 0.28))
+        result_alpha = int(36 + 219 * arrival)
+        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setPen(_tone(warm if not repair else route_color, result_alpha))
+        painter.drawText(QRectF(rect.right() - 166, rect.top() + 14, 150, 14), Qt.AlignmentFlag.AlignRight, "验证结果")
+        painter.setFont(_ui_font(11, QFont.Weight.Bold))
+        painter.setPen(QColor(249, 244, 224, result_alpha))
+        result = self._elide(painter, trace.validated_result.replace("\n", " ↵ "), 150)
+        painter.drawText(QRectF(rect.right() - 166, rect.top() + 31, 150, 22), Qt.AlignmentFlag.AlignRight, result)
+
+        for index, (rx, ry) in enumerate(((0.17, 0.29), (0.36, 0.18), (0.58, 0.31), (0.78, 0.21), (0.90, 0.66))):
+            spark_phase = max(0.0, min(1.0, self._phase * 1.3 - index * 0.08))
+            if spark_phase <= 0:
+                continue
+            point = QPointF(rect.left() + rect.width() * rx, rect.top() + rect.height() * ry)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_tone(warm if index % 2 else cool, int(26 + spark_phase * 74)))
+            size = 1.5 + spark_phase * 1.5
+            painter.drawEllipse(point, size, size)
         painter.end()
 
 
@@ -1746,12 +1900,11 @@ class _ExecutionTheatre(QFrame):
         super().__init__(parent)
         self._trace: ExecutionTrace | None = None
         self._phase = 0.0
-        self._ticks = 0
         self.setObjectName("ExecutionTheatre")
-        self.setAccessibleName("关卡验证轨迹")
-        self.setMinimumHeight(230)
+        self.setAccessibleName("关卡代码执行场")
+        self.setMinimumHeight(294)
         self.setStyleSheet(
-            "QFrame#ExecutionTheatre { background: rgba(5,10,14,186); border: none; "
+            "QFrame#ExecutionTheatre { background: rgba(5,10,14,174); border: none; "
             "border-top: 1px solid rgba(113,216,255,30); }"
             "QLabel { background: transparent; }"
         )
@@ -1762,78 +1915,62 @@ class _ExecutionTheatre(QFrame):
 
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        header.addWidget(_PixelLabel("EXECUTION THEATRE", scale=1, color="#71D8FF"))
+        header.addWidget(_PixelLabel("EXECUTION PLAYGROUND", scale=1, color="#71D8FF"))
         header.addStretch(1)
         self._status = QLabel("等待验证")
-        self._status.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-weight: 650;")
+        self._status.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; font-weight: 650;")
         header.addWidget(self._status)
         root.addLayout(header)
 
-        self._rail = _ExecutionTraceRail(self)
-        root.addWidget(self._rail)
+        self._playfield = _ExecutionPlayfield(self)
+        root.addWidget(self._playfield)
 
-        comparison = QHBoxLayout()
-        comparison.setContentsMargins(0, 0, 0, 0)
-        comparison.setSpacing(18)
-        self._prediction = self._trace_column("YOUR PREDICTION", "你的预测")
-        self._result = self._trace_column("VALIDATED RESULT", "课程验证结果")
-        self._divergence = self._trace_column("FIRST DIVERGENCE", "第一处分岔")
-        comparison.addWidget(self._prediction[0], 1)
-        comparison.addWidget(self._result[0], 1)
-        comparison.addWidget(self._divergence[0], 1)
-        root.addLayout(comparison)
+        finding = QHBoxLayout()
+        finding.setContentsMargins(0, 0, 0, 0)
+        finding.setSpacing(12)
+        finding.addWidget(_PixelLabel("FIRST DIVERGENCE", scale=1, color=theme.FG_FAINT))
+        self._divergence = QLabel("等待结果")
+        self._divergence.setWordWrap(True)
+        self._divergence.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 650;")
+        finding.addWidget(self._divergence, 1)
+        root.addLayout(finding)
 
         self._explanation = QLabel()
         self._explanation.setWordWrap(True)
-        self._explanation.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._explanation.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(self._explanation)
 
         footer = QHBoxLayout()
         footer.setContentsMargins(0, 0, 0, 0)
         self._source = QLabel()
-        self._source.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        self._source.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         self._runtime = QLabel()
-        self._runtime.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 650;")
+        self._runtime.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 650;")
         self._runtime.hide()
         self._next = QLabel()
         self._next.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._next.setStyleSheet("color: #71D8FF; font-size: 11px; font-weight: 650;")
+        self._next.setStyleSheet("color: #71D8FF; font-size: 12px; font-weight: 650;")
+        self._next.setWordWrap(True)
         footer.addWidget(self._source)
         footer.addWidget(self._runtime)
         footer.addStretch(1)
         footer.addWidget(self._next)
         root.addLayout(footer)
 
-        self._timer = QTimer(self)
-        self._timer.setInterval(34)
-        self._timer.timeout.connect(self._advance)
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(920)
+        self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self._animation.valueChanged.connect(self._advance)
         self.hide()
-
-    def _trace_column(self, eyebrow: str, fallback: str) -> tuple[QWidget, QLabel]:
-        field = QWidget(self)
-        layout = QVBoxLayout(field)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        label = _PixelLabel(eyebrow, scale=1, color=theme.FG_FAINT)
-        value = QLabel(fallback)
-        value.setWordWrap(True)
-        value.setMinimumHeight(42)
-        value.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 620;")
-        layout.addWidget(label)
-        layout.addWidget(value)
-        return field, value
 
     def show_trace(self, trace: ExecutionTrace) -> None:
         self._trace = trace
         self._phase = 1.0 if theme.reduce_motion_enabled() else 0.0
-        self._ticks = 0
         repair = trace.tone == "repair"
         accent = "#FFB86B" if repair else "#77E7C3"
         self._status.setText("修复路线已生成" if repair else "预测与证据一致")
-        self._status.setStyleSheet(f"color: {accent}; font-size: 11px; font-weight: 680;")
-        self._prediction[1].setText(trace.prediction)
-        self._result[1].setText(trace.validated_result)
-        self._divergence[1].setText(trace.divergence)
+        self._status.setStyleSheet(f"color: {accent}; font-size: 12px; font-weight: 680;")
+        self._divergence.setText(trace.divergence)
         self._explanation.setText(trace.explanation)
         self._source.setText(f"验证来源 · {trace.source_label}")
         self._runtime.setText(trace.runtime_label)
@@ -1844,31 +1981,32 @@ class _ExecutionTheatre(QFrame):
             "blocked": theme.FG_DIM,
         }.get(trace.runtime_status, theme.FG_FAINT)
         self._runtime.setStyleSheet(
-            f"color: {runtime_color}; font-size: 10px; font-weight: 650;"
+            f"color: {runtime_color}; font-size: 11px; font-weight: 650;"
         )
         self._runtime.setVisible(bool(trace.runtime_label))
         self._next.setText(trace.next_action)
-        rail_grade = "wrong" if repair else trace.grade
-        self._rail.set_trace_state(rail_grade, self._phase)
+        self._playfield.set_trace_state(trace, self._phase)
         self.setAccessibleDescription(
             f"你的预测：{trace.prediction}。课程验证结果：{trace.validated_result}。"
             f"第一处分岔：{trace.divergence}。下一步：{trace.next_action}。"
         )
         self.show()
+        self._animation.stop()
         if theme.reduce_motion_enabled():
-            self._timer.stop()
+            self._playfield.set_trace_state(trace, 1.0)
         else:
-            self._timer.start()
+            self._animation.setStartValue(0.0)
+            self._animation.setEndValue(1.0)
+            self._animation.start()
 
-    def _advance(self) -> None:
-        self._ticks += 1
-        self._phase = min(1.0, self._phase + 0.035)
-        rail_grade = ""
+    def _advance(self, value) -> None:
+        self._phase = max(0.0, min(1.0, float(value)))
         if self._trace is not None:
-            rail_grade = "wrong" if self._trace.tone == "repair" else self._trace.grade
-        self._rail.set_trace_state(rail_grade, self._phase)
-        if self._phase >= 1.0 or self._ticks >= 36:
-            self._timer.stop()
+            self._playfield.set_trace_state(self._trace, self._phase)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._animation.stop()
+        self._advance(phase)
 
     def uses_backend_bound_trace(self) -> bool:
         return True
@@ -1876,8 +2014,11 @@ class _ExecutionTheatre(QFrame):
     def uses_single_pass_animation(self) -> bool:
         return True
 
+    def uses_continuous_animation(self) -> bool:
+        return False
+
     def hideEvent(self, event):  # noqa: N802 - Qt override
-        self._timer.stop()
+        self._animation.stop()
         super().hideEvent(event)
 
 
@@ -2247,6 +2388,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             feedback=feedback,
             explanation=explanation,
             runtime_receipt=self._runtime_receipt,
+            code=self._exercise_code,
         )
         self._execution_theatre.show_trace(trace)
 

@@ -141,6 +141,7 @@ def test_execution_trace_reports_first_output_divergence_without_claiming_runtim
         expected_output="ready\n4",
         grade="wrong",
         explanation="循环结束后计数器已经加到 4。",
+        code="count = 3\ncount += 1\nprint(count)",
     )
 
     assert trace.prediction == "ready\n3"
@@ -148,6 +149,7 @@ def test_execution_trace_reports_first_output_divergence_without_claiming_runtim
     assert trace.divergence == "第 2 行第 1 个字符开始不同"
     assert trace.source_label == "课程模型 + 项目证据"
     assert "更小检查点" in trace.next_action
+    assert trace.code_lines == ("count = 3", "count += 1", "print(count)")
 
 
 def test_execution_trace_marks_aligned_prediction_and_mcq_repair() -> None:

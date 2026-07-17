@@ -120,6 +120,7 @@ class ExecutionTrace:
     tone: str
     runtime_status: str
     runtime_label: str
+    code_lines: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,19 @@ def _runtime_error_summary(stderr: str) -> str:
     )
 
 
+def _trace_code_lines(code: str, *, limit: int = 4) -> tuple[str, ...]:
+    """Keep a few meaningful source lines for the visible execution route."""
+    lines: list[str] = []
+    for raw in str(code or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        lines.append(_compact_trace_value(line, fallback="", limit=54))
+        if len(lines) >= max(1, limit):
+            break
+    return tuple(lines)
+
+
 def build_runtime_receipt(
     *,
     exit_code: int,
@@ -204,6 +218,7 @@ def build_execution_trace(
     explanation: str = "",
     source_label: str = "课程模型 + 项目证据",
     runtime_receipt: RuntimeReceipt | None = None,
+    code: str = "",
 ) -> ExecutionTrace:
     """Build an honest causal receipt without claiming unexecuted code ran."""
     normalized_grade = str(grade or "").strip().lower()
@@ -269,6 +284,7 @@ def build_execution_trace(
         tone=tone,
         runtime_status=runtime_status,
         runtime_label=runtime_label,
+        code_lines=_trace_code_lines(code),
     )
 
 

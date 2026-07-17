@@ -361,7 +361,7 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
 
         assert not widget._feedback_view.isVisible()
         assert widget._execution_theatre.isVisible()
-        assert widget._execution_theatre.accessibleName() == "关卡验证轨迹"
+        assert widget._execution_theatre.accessibleName() == "关卡代码执行场"
         assert "debrief" in widget._execution_theatre.accessibleDescription()
         assert widget._feedback_view.accessibleName() == "例题反馈复盘"
         assert widget.uses_quiet_practice_trace()
