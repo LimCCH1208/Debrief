@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import string
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -321,7 +322,11 @@ def discover_codex(icon: Path | None = None) -> AgentInfo:
     return info
 
 
-_HERMES_SESSIONS_DIR = Path(r"G:\.hermes\sessions")
+def _windows_drive_hermes_session_dirs(platform_name: str | None = None) -> list[Path]:
+    system = platform_name or sys.platform
+    if not system.startswith("win"):
+        return []
+    return [Path(f"{letter}:/.hermes/sessions") for letter in string.ascii_uppercase]
 
 
 def _hermes_session_dirs() -> list[Path]:
@@ -333,7 +338,7 @@ def _hermes_session_dirs() -> list[Path]:
     roots.extend([
         Path.home() / ".hermes" / "sessions",
         Path.home() / ".hermes-desktop" / "sessions",
-        _HERMES_SESSIONS_DIR,
+        *_windows_drive_hermes_session_dirs(),
     ])
     unique: list[Path] = []
     seen: set[str] = set()

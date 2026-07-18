@@ -199,8 +199,8 @@ def transition_fixture(
     host.resize(*size)
     overlay = ProjectTransitionOverlay(host)
     overlay.begin(
-        "/Users/a1-6/Documents/debrief",
-        previous_path="/Users/a1-6/Documents/async-lab",
+        "/workspace/debrief",
+        previous_path="/workspace/async-lab",
     )
     overlay.setGraphicsEffect(None)
     overlay._step_timer.stop()
@@ -247,7 +247,7 @@ def curriculum_fixture(
     ]
     return Curriculum(
         project_id=1,
-        project_path="/Users/a1-6/Documents/debrief",
+        project_path="/workspace/debrief",
         generated_at="2026-07-10T10:00:00",
         language=language,
         skeleton=lessons,
@@ -568,7 +568,7 @@ def main() -> None:
     ts_curriculum.set_curriculum(
         Curriculum(
             project_id=77,
-            project_path="/Users/a1-6/Documents/agent-router",
+            project_path="/workspace/agent-router",
             generated_at="2026-07-16T18:00:00",
             language="TypeScript",
             skeleton=[ts_spec],

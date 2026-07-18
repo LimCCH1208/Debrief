@@ -50,7 +50,7 @@ def _fixture() -> tuple[Curriculum, LessonSpec]:
     )
     return Curriculum(
         project_id=1,
-        project_path="/Users/a1-6/Documents/debrief",
+        project_path="/workspace/debrief",
         generated_at="2026-07-17T18:00:00",
         language="Python",
         skeleton=[

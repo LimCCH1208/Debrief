@@ -9,6 +9,7 @@ Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接�
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 from ..util.platform_paths import ensure_private_directory, user_data_dir
@@ -285,7 +286,7 @@ def _try_load_local(paths: list[str | None]) -> "Image.Image | None":
         if not p:
             continue
         try:
-            pp = Path(p)
+            pp = Path(os.path.expandvars(p)).expanduser()
             if not pp.exists():
                 continue
             if pp.suffix.lower() == ".exe":

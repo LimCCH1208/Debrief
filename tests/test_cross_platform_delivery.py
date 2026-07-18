@@ -11,9 +11,25 @@ def test_project_installs_a_cross_platform_gui_entrypoint() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert metadata["project"]["gui-scripts"]["debrief"] == "debrief.__main__:main"
+    assert metadata["project"]["readme"] == "README.md"
     dependencies = metadata["project"]["dependencies"]
     assert "keyring>=25.7" in dependencies
     assert "uv" not in metadata.get("tool", {})
+
+
+def test_public_runtime_and_tooling_do_not_embed_developer_machine_paths() -> None:
+    private_markers = ("/Users/a1-6", r"C:\Users\17583", r"G:\.hermes")
+    candidates = [
+        path
+        for root_name in ("src", "installer", "scripts", "tools")
+        for path in (ROOT / root_name).rglob("*")
+        if path.is_file() and path.suffix in {".py", ".mjs", ".sh", ".spec"}
+    ]
+
+    for path in candidates:
+        source = path.read_text(encoding="utf-8")
+        for marker in private_markers:
+            assert marker not in source, f"{path.relative_to(ROOT)} embeds {marker}"
 
 
 def test_frozen_lock_is_not_restricted_to_macos_arm64() -> None:
@@ -46,6 +62,16 @@ def test_cross_platform_ci_builds_and_smokes_all_three_desktop_targets() -> None
         "if-no-files-found: error",
     ):
         assert required in workflow
+
+
+def test_contributor_guide_describes_current_three_platform_sandboxes() -> None:
+    guide = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+
+    assert "macOS 使用 Seatbelt" in guide
+    assert "Linux 使用 Bubblewrap" in guide
+    assert "冻结 Windows 包使用" in guide
+    assert "AppContainer" in guide
+    assert "只在 macOS Seatbelt 沙箱内开放" not in guide
 
 
 def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:

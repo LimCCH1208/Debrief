@@ -4,13 +4,17 @@ import path from "node:path";
 import process from "node:process";
 
 const repoRoot = process.cwd();
-const sessionId = process.argv[2] || "6a238d48-ffa8-4d76-a358-e97a50767f06";
-const projectJsonl =
-  process.argv[3] ||
-  `/Users/a1-6/.claude/projects/c--Users-17583/${sessionId}.jsonl`;
-const fileHistoryRoot =
-  process.argv[4] ||
-  `/Users/a1-6/.claude/file-history/${sessionId}`;
+const [originalProjectRoot, projectJsonl, fileHistoryRoot] = process.argv.slice(2);
+if (!originalProjectRoot || !projectJsonl || !fileHistoryRoot) {
+  throw new Error(
+    "Usage: node tools/restore-from-claude-file-history.mjs " +
+      "<original-project-path> <project-jsonl> <file-history-dir>",
+  );
+}
+const normalizedProjectRoot = originalProjectRoot
+  .replaceAll("\\", "/")
+  .replace(/^\/+/, "")
+  .replace(/\/+$/, "");
 
 const skipPrefixes = [
   ".venv/",
@@ -32,12 +36,11 @@ function toRelativeProjectPath(rawPath) {
   }
   let normalized = rawPath.replaceAll("\\", "/").replace(/^\/+/, "");
   const lower = normalized.toLowerCase();
-  const marker = "c:/users/17583/debrief/";
-  const idx = lower.indexOf(marker);
-  if (idx === -1) {
+  const marker = normalizedProjectRoot.toLowerCase();
+  if (!lower.startsWith(`${marker}/`)) {
     return null;
   }
-  let rel = normalized.slice(idx + marker.length).replace(/^\/+/, "");
+  let rel = normalized.slice(normalizedProjectRoot.length + 1).replace(/^\/+/, "");
   if (!rel || rel.includes("..")) {
     return null;
   }

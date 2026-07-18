@@ -70,7 +70,9 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "ide",
         ("vscode.png", "vscode.ico"),
         (
-            r"C:\Users\17583\AppData\Local\Programs\Microsoft VS Code\resources\app\resources\win32\code_70x70.png",
+            "~/AppData/Local/Programs/Microsoft VS Code/resources/app/resources/win32/code_70x70.png",
+            "/Applications/Visual Studio Code.app/Contents/Resources/Code.icns",
+            "/usr/share/pixmaps/code.png",
         ),
     ),
     AgentProfile(
@@ -81,7 +83,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "会话待绑定",
         "session",
         ("hermes.png",),
-        (r"C:\Users\17583\.hermes-desktop\hermes.ico",),
+        ("~/.hermes-desktop/hermes.ico",),
         ("~/.hermes/sessions", "~/.hermes-desktop/sessions"),
     ),
     AgentProfile(

@@ -271,6 +271,14 @@ def test_discover_hermes_reads_posix_session_roots(monkeypatch, tmp_path) -> Non
     assert agent_discovery.find_hermes_session_files(project, max_sessions=10) == [sessions / "session.json"]
 
 
+def test_hermes_checks_root_level_session_dirs_on_any_windows_drive() -> None:
+    roots = agent_discovery._windows_drive_hermes_session_dirs("win32")
+
+    assert agent_discovery.Path("C:/.hermes/sessions") in roots
+    assert agent_discovery.Path("G:/.hermes/sessions") in roots
+    assert agent_discovery._windows_drive_hermes_session_dirs("linux") == []
+
+
 def test_posix_trace_paths_stop_at_json_escaped_newlines() -> None:
     text = json.dumps({"content": "/Users/demo/one.py\n/Users/demo/two.py"})
 

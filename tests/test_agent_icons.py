@@ -8,6 +8,19 @@ from debrief.engine import agent_icons
 from debrief.engine.agent_profiles import profile_for_agent
 
 
+def test_local_agent_icon_paths_expand_the_user_home(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    icon = home / ".agent" / "icon.png"
+    icon.parent.mkdir(parents=True)
+    Image.new("RGBA", (32, 32), (80, 140, 220, 255)).save(icon)
+    monkeypatch.setenv("HOME", str(home))
+
+    loaded = agent_icons._try_load_local(["~/.agent/icon.png"])
+
+    assert loaded is not None
+    assert loaded.size == (256, 256)
+
+
 def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path))
 

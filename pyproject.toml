@@ -6,7 +6,20 @@ build-backend = "setuptools.build_meta"
 name = "debrief"
 version = "0.1.0"
 description = "为零基础 AI 开发者把代码与 Agent 轨迹整理成项目记忆和复盘路线"
+readme = "README.md"
 requires-python = ">=3.11"
+keywords = ["ai", "code-review", "education", "desktop", "learning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Education",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Education",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "PySide6>=6.6",
     "litellm>=1.50",

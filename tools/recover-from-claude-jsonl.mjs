@@ -4,12 +4,19 @@ import path from "node:path";
 import process from "node:process";
 
 const repoRoot = process.cwd();
-const defaultSources = [
-  "/Users/a1-6/.claude/projects/c--Users-17583",
-];
-
 const sourceDirs = process.argv.slice(2);
-const roots = sourceDirs.length ? sourceDirs : defaultSources;
+const originalProjectRoot = process.env.DEBRIEF_RECOVERY_PROJECT_ROOT;
+if (!originalProjectRoot || sourceDirs.length === 0) {
+  throw new Error(
+    "Usage: DEBRIEF_RECOVERY_PROJECT_ROOT=<original-project-path> " +
+      "node tools/recover-from-claude-jsonl.mjs <claude-project-dir> [...]",
+  );
+}
+const roots = sourceDirs;
+const normalizedProjectRoot = originalProjectRoot
+  .replaceAll("\\", "/")
+  .replace(/^\/+/, "")
+  .replace(/\/+$/, "");
 
 const skipPrefixes = [
   ".venv/",
@@ -56,24 +63,11 @@ function toRelativeProjectPath(rawPath) {
   normalized = normalized.replace(/^\/+/, "");
 
   const lower = normalized.toLowerCase();
-  const markers = [
-    "c:/users/17583/debrief/",
-    "c/users/17583/debrief/",
-    "users/17583/debrief/",
-  ];
-
-  let rel = null;
-  for (const marker of markers) {
-    const idx = lower.indexOf(marker);
-    if (idx !== -1) {
-      rel = normalized.slice(idx + marker.length);
-      break;
-    }
+  const marker = normalizedProjectRoot.toLowerCase();
+  if (!lower.startsWith(`${marker}/`)) {
+    return null;
   }
-
-  if (!rel && lower === "c:/users/17583/debrief") {
-    rel = "";
-  }
+  let rel = normalized.slice(normalizedProjectRoot.length + 1);
 
   if (!rel || rel.includes("..")) {
     return null;

@@ -1,6 +1,6 @@
 # debrief
 
-debrief 是面向 0 基础 AI 开发者的开源代码复盘教学工具。它读取用户已经用 AI
+debrief 是面向 0 基础 AI 开发者的代码复盘教学工具，仓库按公开开源协作准备。它读取用户已经用 AI
 Agent 写出来的项目，把本地代码、Agent 轨迹和知识盲区整理成可追溯的项目记忆、
 代码证据与闯关式课程。
 
@@ -19,6 +19,9 @@ macOS 是当前真实 GUI 验收环境，但不是产品边界。
 - GitHub Actions 在 Windows、macOS、Ubuntu 上运行核心测试并构建 unsigned QA 包。
 - 真实 `config.json` 不进仓库；优先在 App 的“选择大模型”页面连接，或从
   `config.example.json` 复制后本地填写。
+- 当前尚未选定源码许可证；`assets/agents/` 的品牌图标也仍需逐项完成来源与重分发
+  条款审查。在这两个门禁关闭前，不能把整个仓库描述成已经可自由重分发，详见
+  [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)。
 
 旧版数据库首次升级前会在同目录保留 `debrief.db.pre-v3.bak`。迁移使用
 SQLite 事务，任一步失败都会回滚并停止启动，不会带着半迁移的数据继续进入课程；
@@ -183,9 +186,20 @@ scripts/release-mac.sh
 
 ## 恢复来源
 
-恢复脚本保留在 `tools/`：
+恢复脚本保留在 `tools/`，但不再写死任何开发者用户名或磁盘路径。使用时必须显式提供
+原项目路径和本机 Claude 数据位置，避免误扫其他项目：
 
 - `tools/recover-from-claude-jsonl.mjs`：从 Claude Code JSONL 的 Write/Edit 记录恢复文本源码
 - `tools/restore-from-claude-file-history.mjs`：从 Claude file-history snapshot 恢复最终备份文件
+
+```bash
+DEBRIEF_RECOVERY_PROJECT_ROOT='C:\Users\name\debrief' \
+node tools/recover-from-claude-jsonl.mjs ~/.claude/projects/<project-key>
+
+node tools/restore-from-claude-file-history.mjs \
+  'C:\Users\name\debrief' \
+  ~/.claude/projects/<project-key>/<session-id>.jsonl \
+  ~/.claude/file-history/<session-id>
+```
 
 默认跳过 `config.json`、`temp/`、构建产物和虚拟环境，避免把密钥或运行缓存放进 git。
