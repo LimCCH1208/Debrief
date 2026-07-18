@@ -66,6 +66,30 @@ def test_source_main_respects_explicit_data_directory(monkeypatch, tmp_path) -> 
         assert stat.S_IMODE(data_dir.stat().st_mode) == 0o700
 
 
+def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
+    data_dir = tmp_path / "startup-data"
+    env = os.environ.copy()
+    env.update({
+        "DEBRIEF_DATA_DIR": str(data_dir),
+        "DEBRIEF_USE_KEYCHAIN": "0",
+        "DEBRIEF_SMOKE_EXIT_MS": "100",
+        "QT_QPA_PLATFORM": "offscreen",
+    })
+
+    result = subprocess.run(
+        [sys.executable, "-m", "debrief"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        timeout=20,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (data_dir / "temp" / "debrief.db").is_file()
+
+
 def test_importing_router_does_not_eagerly_load_litellm() -> None:
     result = subprocess.run(
         [
