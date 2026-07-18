@@ -63,6 +63,7 @@ scripts/build-mac.sh
 BACKGROUND_ONLY="$(plutil -extract LSBackgroundOnly raw "$APP/Contents/Info.plist" 2>/dev/null || printf 'false')"
 [[ "$BACKGROUND_ONLY" != "true" ]] \
   || fail "release bundle is marked as a background-only app"
+scripts/check-macos-privacy-descriptions.sh "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 TEAM_ID="$(printf '%s\n' "$SIGN_INFO" | sed -n 's/^TeamIdentifier=//p' | head -n 1)"
@@ -139,6 +140,7 @@ trap - EXIT
   || fail "distributed app build number does not match the release"
 [[ "$(plutil -extract CFBundleIdentifier raw "$VERIFY_APP/Contents/Info.plist")" == "ai.debrief.app" ]] \
   || fail "distributed app bundle identifier does not match the release channel"
+scripts/check-macos-privacy-descriptions.sh "$VERIFY_APP"
 [[ "$(lipo -archs "$VERIFY_APP/Contents/MacOS/debrief")" == "$TARGET_ARCH" ]] \
   || fail "distributed app architecture does not match the release channel"
 codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"

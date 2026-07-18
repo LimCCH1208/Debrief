@@ -5,7 +5,7 @@
 - Cursor:      ~/.cursor/projects/<id>/      子目录 = 工作区 (canvases/terminals/mcps 等)
 - Codex:       ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, 按 .jsonl 里 "cwd" 字段聚合成项目
 - Hermes:      G:\\.hermes\\sessions\\*.jsonl 直接 session 文件 (无 cwd 元数据, MVP 仅显示 session)
-- VSCode:      %APPDATA%\\Code\\User\\globalStorage\\storage.json 的 backupWorkspaces.folders
+- VSCode:      三平台 Code / Insiders / VSCodium 的 storage.json 工作区记录
 
 来源画像、缩写和图标由 agent_profiles 统一管理, 可覆盖 qoder、zcode、trae
 等尚未内置深度 discoverer 的新 agent. 这类工具会走通用本地轨迹扫描:
@@ -1102,26 +1102,48 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
     return info
 
 
-def discover_vscode(icon: Path | None = None) -> AgentInfo:
-    """读 storage.json 的 backupWorkspaces.folders + profileAssociations.workspaces.
+def _vscode_storage_paths(platform_name: str | None = None) -> list[Path]:
+    configured = os.environ.get("DEBRIEF_VSCODE_STORAGE_PATHS", "")
+    paths = [
+        Path(raw.strip()).expanduser()
+        for raw in configured.split(os.pathsep)
+        if raw.strip()
+    ]
+    system = platform_name or sys.platform
+    products = ("Code", "Code - Insiders", "VSCodium")
+    if system == "darwin":
+        config_root = Path.home() / "Library" / "Application Support"
+    elif system == "win32":
+        config_root = Path(os.environ.get("APPDATA") or Path.home())
+    else:
+        config_root = Path(
+            os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")
+        )
+    paths.extend(
+        config_root / product / "User" / "globalStorage" / "storage.json"
+        for product in products
+    )
+    return list(dict.fromkeys(paths))
 
-    VSCode 最近工作区散在两处, 都读, 去重."""
-    p = Path(os.environ.get("APPDATA") or "") / "Code" / "User" / "globalStorage" / "storage.json"
+
+def discover_vscode(icon: Path | None = None) -> AgentInfo:
+    """Read recent VS Code workspaces from all installed desktop channels."""
     info = AgentInfo(id="vscode", name="VSCode", icon_path=icon)
-    if not p.exists():
-        return info
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return info
     uris: list[str] = []
-    for f in (data.get("backupWorkspaces") or {}).get("folders") or []:
-        uri = f.get("folderUri") or ""
-        if uri:
-            uris.append(uri)
-    for uri in ((data.get("profileAssociations") or {}).get("workspaces") or {}).keys():
-        if uri:
-            uris.append(uri)
+    for storage_path in _vscode_storage_paths():
+        if not storage_path.is_file():
+            continue
+        try:
+            data = json.loads(storage_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for folder in (data.get("backupWorkspaces") or {}).get("folders") or []:
+            uri = folder.get("folderUri") or ""
+            if uri:
+                uris.append(uri)
+        for uri in ((data.get("profileAssociations") or {}).get("workspaces") or {}).keys():
+            if uri:
+                uris.append(uri)
     seen: set[str] = set()
     for uri in uris:
         path = _uri_to_path(uri)

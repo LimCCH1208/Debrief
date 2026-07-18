@@ -460,6 +460,8 @@ def run_packaged_product_flow_smoke() -> int:
             finally:
                 main_window_module.ModelPickerDialog = original_model_picker
                 if window is not None:
+                    if not window.shutdown_startup_workers(wait_ms=30000):
+                        raise RuntimeError("product workers did not stop within 30 seconds")
                     window.close()
                     app.processEvents()
                 database.close()

@@ -483,7 +483,13 @@ class MainWindow(QMainWindow):
         # 再统一 setFont. 不再用多个 setStyleSheet 反复设, 避免渲染 bug.
         self.setStyleSheet(theme.GLOBAL_QSS)
 
-        _font_family = "PingFang SC" if platform.system().lower() == "darwin" else "Microsoft YaHei"
+        _system = platform.system().lower()
+        if _system == "darwin":
+            _font_family = "PingFang SC"
+        elif _system == "windows":
+            _font_family = "Microsoft YaHei"
+        else:
+            _font_family = "Noto Sans CJK SC"
         _zh_font = QFont(_font_family, 10)  # 用主 face 名 (无 UI 后缀, 兼容性最好)
         self.setFont(_zh_font)
         self._shell_commands.setFont(_zh_font)

@@ -59,6 +59,7 @@ codesign --verify --deep --strict "$APP"
 BACKGROUND_ONLY="$(plutil -extract LSBackgroundOnly raw "$APP/Contents/Info.plist" 2>/dev/null || printf 'false')"
 [[ "$BACKGROUND_ONLY" != "true" ]] \
   || fail "bundle is marked as a background-only app"
+scripts/check-macos-privacy-descriptions.sh "$APP"
 [[ "$(lipo -archs "$APP/Contents/MacOS/debrief")" == "arm64" ]] \
   || fail "bundle executable is not arm64-only"
 WORKER="$APP/Contents/MacOS/debrief-exercise-worker"

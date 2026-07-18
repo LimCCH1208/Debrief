@@ -59,6 +59,7 @@ jobs:
           [[ "$actual_build" == "$expected_build" ]]
           [[ "$actual_version" == "$expected_version" ]]
           [[ "$background_only" != "true" ]]
+          scripts/check-macos-privacy-descriptions.sh "$app"
           [[ "$(lipo -archs "$app/Contents/MacOS/debrief")" == "arm64" ]]
           [[ -x "$worker" ]]
           [[ "$(lipo -archs "$worker")" == "arm64" ]]

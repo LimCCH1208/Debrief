@@ -49,7 +49,35 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     assert '"CFBundleVersion": BUILD_NUMBER' in source
     assert '"CFBundleShortVersionString": APP_VERSION' in source
     assert '"LSBackgroundOnly": False' in source
+    for key in (
+        "NSDocumentsFolderUsageDescription",
+        "NSDesktopFolderUsageDescription",
+        "NSDownloadsFolderUsageDescription",
+    ):
+        assert f'"{key}"' in source
     assert '"CFBundleShortVersionString": "0.1.0"' not in source
+
+
+def test_mac_distribution_gates_protected_folder_usage_descriptions() -> None:
+    checker = (ROOT / "scripts" / "check-macos-privacy-descriptions.sh").read_text(
+        encoding="utf-8"
+    )
+    qa_source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
+    release_source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+    ci_source = (ROOT / ".github" / "workflows" / "macos-ci.yml").read_text(
+        encoding="utf-8"
+    )
+
+    for key in (
+        "NSDocumentsFolderUsageDescription",
+        "NSDesktopFolderUsageDescription",
+        "NSDownloadsFolderUsageDescription",
+    ):
+        assert key in checker
+    assert '[[ -n "$description" ]]' in checker
+    assert 'scripts/check-macos-privacy-descriptions.sh "$APP"' in qa_source
+    assert release_source.count("scripts/check-macos-privacy-descriptions.sh") == 2
+    assert 'scripts/check-macos-privacy-descriptions.sh "$app"' in ci_source
 
 
 def test_mac_build_uses_the_shared_monotonic_build_number_resolver() -> None:
@@ -690,6 +718,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "CFBundleShortVersionString",
         "CFBundleVersion",
         "bundle is marked as a background-only app",
+        "check-macos-privacy-descriptions.sh",
         "lipo -archs",
         "diskutil image create from",
         "hdiutil verify",

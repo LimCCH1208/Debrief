@@ -163,7 +163,13 @@ def main() -> int:
 
     # Hotfix 2: 直接 QFont(family, pointSize) 构造, 兼容性最强
     # 避免 setFamilies 在某些 PySide6 版本不工作 / Windows native menu 不接受 families 列表
-    family = "PingFang SC" if platform.system().lower() == "darwin" else "Microsoft YaHei UI"
+    system = platform.system().lower()
+    if system == "darwin":
+        family = "PingFang SC"
+    elif system == "windows":
+        family = "Microsoft YaHei UI"
+    else:
+        family = "Noto Sans CJK SC"
     app.setFont(QFont(family, 10))
 
     from .ui.main_window import MainWindow

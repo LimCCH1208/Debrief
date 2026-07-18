@@ -13,6 +13,9 @@
 
     # macOS
     .venv/bin/python -m PyInstaller installer/debrief.spec --noconfirm
+
+    # Linux
+    .venv/bin/python -m PyInstaller installer/debrief.spec --noconfirm
 """
 from __future__ import annotations
 
@@ -212,6 +215,7 @@ a.binaries = _without_optional_qt_runtime(a.binaries)
 a.datas = _without_optional_qt_runtime(a.datas)
 
 pyz = PYZ(a.pure)
+app_icon = PROJECT_ROOT / "assets" / "app_icon.png"
 
 exe = EXE(
     pyz,
@@ -226,6 +230,7 @@ exe = EXE(
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
+    icon=str(app_icon),
     target_arch=TARGET_ARCH,
     codesign_identity=CODESIGN_IDENTITY,
     entitlements_file=str(ENTITLEMENTS_FILE) if CODESIGN_IDENTITY else None,
@@ -275,7 +280,6 @@ coll = COLLECT(
 )
 
 if sys.platform == "darwin":
-    app_icon = PROJECT_ROOT / "assets" / "app_icon.png"
     app = BUNDLE(
         coll,
         name="debrief.app",
@@ -288,6 +292,15 @@ if sys.platform == "darwin":
             "CFBundleShortVersionString": APP_VERSION,
             "CFBundleVersion": BUILD_NUMBER,
             "LSMinimumSystemVersion": "11.0",
+            "NSDocumentsFolderUsageDescription": (
+                "debrief 需要读取你选择的代码项目，用于生成项目记忆、代码证据和课程路线。"
+            ),
+            "NSDesktopFolderUsageDescription": (
+                "debrief 需要读取你选择的代码项目，用于生成项目记忆、代码证据和课程路线。"
+            ),
+            "NSDownloadsFolderUsageDescription": (
+                "debrief 需要读取你选择的代码项目，用于生成项目记忆、代码证据和课程路线。"
+            ),
             # The console-mode exercise helper otherwise makes PyInstaller
             # mark the entire app bundle as background-only.
             "LSBackgroundOnly": False,

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 
 from debrief.engine import agent_discovery
 from debrief.engine.agent_profiles import profile_for_agent
@@ -351,12 +353,64 @@ def test_vscode_ignores_internal_workspaces_but_keeps_user_project(monkeypatch, 
     )
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("APPDATA", str(appdata))
+    monkeypatch.setenv("DEBRIEF_VSCODE_STORAGE_PATHS", str(storage))
 
     info = agent_discovery.discover_vscode()
 
     assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [
         project.resolve()
     ]
+
+
+def test_vscode_storage_paths_cover_windows_macos_and_linux(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    appdata = tmp_path / "appdata"
+    xdg_config = tmp_path / "xdg-config"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("APPDATA", str(appdata))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
+
+    windows = agent_discovery._vscode_storage_paths("win32")
+    macos = agent_discovery._vscode_storage_paths("darwin")
+    linux = agent_discovery._vscode_storage_paths("linux")
+
+    assert appdata / "Code" / "User" / "globalStorage" / "storage.json" in windows
+    assert (
+        home / "Library" / "Application Support" / "Code - Insiders"
+        / "User" / "globalStorage" / "storage.json"
+    ) in macos
+    assert xdg_config / "VSCodium" / "User" / "globalStorage" / "storage.json" in linux
+
+
+def test_vscode_merges_workspaces_across_installed_channels(monkeypatch, tmp_path) -> None:
+    project_a = tmp_path / "project-a"
+    project_b = tmp_path / "project-b"
+    project_a.mkdir()
+    project_b.mkdir()
+    (project_a / "main.py").write_text("print('a')\n", encoding="utf-8")
+    (project_b / "main.py").write_text("print('b')\n", encoding="utf-8")
+    stable = tmp_path / "stable.json"
+    insiders = tmp_path / "insiders.json"
+    stable.write_text(
+        json.dumps({"backupWorkspaces": {"folders": [{"folderUri": project_a.as_uri()}]}}),
+        encoding="utf-8",
+    )
+    insiders.write_text(
+        json.dumps({"profileAssociations": {"workspaces": {project_b.as_uri(): "default"}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(
+        "DEBRIEF_VSCODE_STORAGE_PATHS",
+        os.pathsep.join((str(stable), str(insiders))),
+    )
+    monkeypatch.setattr(agent_discovery, "_is_discoverable_user_project", lambda _path: True)
+
+    info = agent_discovery.discover_vscode()
+
+    assert {Path(item.path).resolve() for item in info.projects} == {
+        project_a.resolve(),
+        project_b.resolve(),
+    }
 
 
 def test_configured_generic_agent_root_cannot_promote_internal_state(monkeypatch, tmp_path) -> None:

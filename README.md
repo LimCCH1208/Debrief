@@ -1,12 +1,22 @@
 # debrief
 
-debrief 是给 0 基础 AI 开发者用的项目记忆与代码复盘客户端。它读取用户已经用 AI Agent 写出来的项目，把本地代码、Agent 轨迹和知识盲区整理成可追溯的项目记忆、代码证据与复盘路线。
+debrief 是面向 0 基础 AI 开发者的开源代码复盘教学工具。它读取用户已经用 AI
+Agent 写出来的项目，把本地代码、Agent 轨迹和知识盲区整理成可追溯的项目记忆、
+代码证据与闯关式课程。
+
+项目以 Python、PySide6 和 SQLite 构建，目标运行平台是 Windows、macOS 和 Linux。
+macOS 是当前真实 GUI 验收环境，但不是产品边界。
+
+贡献规范见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全边界见
+[SECURITY.md](SECURITY.md)。第三方图标不自动继承未来的代码许可证，详见
+[THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)。
 
 ## 当前状态
 
 - 源码已从本机 Claude Code 历史与 file-history 备份恢复到 git 仓库。
 - 技术栈是 Python 3.11 + PySide6 + SQLite + LiteLLM + PyInstaller。
-- macOS 打包后的数据目录是 `~/Library/Application Support/debrief`。
+- `uv.lock` 是三平台通用依赖锁，不再限定 `darwin + arm64`。
+- GitHub Actions 在 Windows、macOS、Ubuntu 上运行核心测试并构建 unsigned QA 包。
 - 真实 `config.json` 不进仓库；优先在 App 的“选择大模型”页面连接，或从
   `config.example.json` 复制后本地填写。
 
@@ -15,11 +25,24 @@ SQLite 事务，任一步失败都会回滚并停止启动，不会带着半迁�
 macOS/Linux 下应用数据目录权限为 `0700`，主数据库、配置回退和迁移备份均为
 `0600`。
 
+## 平台支持
+
+| 能力 | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| 源码启动与课程 UI | 目标支持 | 已真实验收 | 目标支持 |
+| Agent 项目发现 | 支持常见用户目录与本地轨迹 | 已真实验收 | 支持常见用户目录与本地轨迹 |
+| PyInstaller unsigned QA 包 | CI 构建 | CI + 本机打包 | CI 构建 |
+| 学员代码安全执行 | 暂时失败关闭 | Seatbelt 沙箱 | 暂时失败关闭 |
+
+“目标支持”表示已经进入三平台 CI 门禁，但在对应 GitHub runner 首次产生绿色证据前，
+不把它写成正式发布。Windows/Linux 的教学、复盘与课程流程可以运行；练习代码执行
+仍需各平台可证明的安全沙箱，当前不会退化为不安全的本地 `exec`。
+
 ## 开发环境
 
 ```bash
 uv sync --frozen --group dev
-.venv/bin/python -m pytest tests -q
+uv run pytest tests -q
 ```
 
 `pyproject.toml` 定义运行时和开发依赖，`uv.lock` 固定完整解析结果。开发、CI 和
@@ -29,13 +52,16 @@ Mac 发布脚本都使用 frozen sync；升级依赖时必须显式运行 `uv lo
 启动开发版：
 
 ```bash
-.venv/bin/python main.py
+uv run debrief
 ```
+
+也可以运行 `uv run python main.py`。更多平台说明见
+[CONTRIBUTING.md](CONTRIBUTING.md)。
 
 指定独立数据目录：
 
 ```bash
-DEBRIEF_DATA_DIR=/tmp/debrief-dev .venv/bin/python main.py
+DEBRIEF_DATA_DIR=/tmp/debrief-dev uv run debrief
 ```
 
 ## 选择复盘模型
@@ -94,6 +120,10 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 审计见 `docs/audits/permission_and_sandbox_audit_2026-07-13.md`。
 
 ## 持续集成
+
+`.github/workflows/cross-platform-ci.yml` 在 Windows 2025、macOS 15 和 Ubuntu 24.04
+上使用同一份 frozen lock：运行核心测试、构建 PyInstaller onedir 包，再从冻结产物
+内部跑课程闯关与产品主流程。三个 unsigned QA 包会作为流水线 artifact 保留 14 天。
 
 `.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
 使用 GitHub 的 `macos-15` arm64 runner 执行完整测试并构建 App。流水线会在安装依赖前
