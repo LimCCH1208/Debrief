@@ -6,6 +6,8 @@ import platform
 from threading import Event, Timer
 from pathlib import Path
 
+import pytest
+
 from debrief.engine import exercise_sandbox
 
 
@@ -57,17 +59,78 @@ def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch,
         str(tmp_path / "exercise.py"),
     ]
 
-    probe = exercise_sandbox.build_sandbox_probe_command(tmp_path / "outside.txt", tmp_path / "worker")
+    probe = exercise_sandbox.build_sandbox_probe_command(
+        tmp_path / "outside.txt",
+        tmp_path / "worker",
+        43123,
+    )
     assert probe[0] == "/usr/bin/sandbox-exec"
-    assert probe[-3:] == [
+    assert probe[-4:] == [
         "/Applications/debrief.app/Contents/MacOS/debrief-exercise-worker",
         "--probe",
         str(tmp_path / "outside.txt"),
+        "43123",
     ]
 
     environment = exercise_sandbox._worker_environment(tmp_path)
     assert environment["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert "_PYI_ARCHIVE_FILE" not in environment
+
+
+def test_packaged_linux_command_uses_bubblewrap_without_host_network(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    bundle = tmp_path / "debrief"
+    bundle.mkdir()
+    executable = bundle / "debrief"
+    worker = bundle / "debrief-exercise-worker"
+    executable.touch()
+    worker.touch()
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    script = work_dir / "exercise.py"
+    script.write_text("print(12)\n", encoding="utf-8")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox.sys, "executable", str(executable))
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(exercise_sandbox.shutil, "which", lambda _name: "/usr/bin/bwrap")
+
+    command = exercise_sandbox.build_exercise_command(script, work_dir)
+
+    assert command[0] == "/usr/bin/bwrap"
+    assert "--unshare-all" in command
+    assert "--share-net" not in command
+    assert "PYINSTALLER_RESET_ENVIRONMENT" in command
+    assert ["--ro-bind", str(bundle), "/app"] == command[
+        command.index(str(bundle)) - 1:command.index(str(bundle)) + 2
+    ]
+    assert ["--bind", str(work_dir), "/work"] == command[
+        command.index(str(work_dir)) - 1:command.index(str(work_dir)) + 2
+    ]
+    assert command[-3:] == [
+        "/app/debrief-exercise-worker",
+        "--run",
+        "/work/exercise.py",
+    ]
+
+
+def test_linux_runner_fails_closed_without_bubblewrap(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(exercise_sandbox.shutil, "which", lambda _name: None)
+
+    with pytest.raises(exercise_sandbox.ExerciseSandboxUnavailable, match="bubblewrap"):
+        exercise_sandbox.build_exercise_command(tmp_path / "exercise.py", tmp_path)
+
+
+def test_windows_runner_fails_closed_until_appcontainer_is_available(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+
+    with pytest.raises(exercise_sandbox.ExerciseSandboxUnavailable, match="AppContainer"):
+        exercise_sandbox.build_exercise_command(tmp_path / "exercise.py", tmp_path)
 
 
 def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
@@ -182,6 +245,29 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
     )
     monkeypatch.setattr(exercise_sandbox, "run_sandbox_boundary_probe", lambda: (False, "network allowed"))
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+
+def test_windows_packaged_contract_requires_explicit_fail_closed_result(monkeypatch) -> None:
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(
+            125,
+            "",
+            "Windows 练习沙箱尚未接入 AppContainer",
+            2,
+        ),
+    )
+
+    assert exercise_sandbox.run_packaged_sandbox_contract_smoke() == 0
+
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
+    )
+    assert exercise_sandbox.run_packaged_sandbox_contract_smoke() == 1
 
 
 def test_boundary_probe_worker_fails_without_an_os_sandbox(tmp_path) -> None:

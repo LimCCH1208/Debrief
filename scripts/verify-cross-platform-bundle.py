@@ -54,7 +54,11 @@ def main() -> int:
 
         env["DEBRIEF_USE_KEYCHAIN"] = "0"
         env.pop("DEBRIEF_SMOKE_EXIT_MS", None)
-        for mode in ("--quest-flow-smoke", "--product-flow-smoke"):
+        for mode in (
+            "--exercise-sandbox-contract-smoke",
+            "--quest-flow-smoke",
+            "--product-flow-smoke",
+        ):
             result = subprocess.run(
                 [str(executable), mode],
                 cwd=ROOT,

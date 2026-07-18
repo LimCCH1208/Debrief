@@ -41,6 +41,7 @@ def test_cross_platform_ci_builds_and_smokes_all_three_desktop_targets() -> None
         "uv run pytest tests -q",
         "uv run pyinstaller installer/debrief.spec --noconfirm --clean",
         "uv run python scripts/verify-cross-platform-bundle.py",
+        "sudo apt-get update && sudo apt-get install -y bubblewrap",
         "actions/upload-artifact@v4",
         "if-no-files-found: error",
     ):
@@ -55,6 +56,7 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert '"debrief.exe" if os.name == "nt" else "debrief"' in source
     assert '"--quest-flow-smoke"' in source
     assert '"--product-flow-smoke"' in source
+    assert '"--exercise-sandbox-contract-smoke"' in source
     assert '"QT_QPA_PLATFORM": "offscreen"' in source
     assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
     assert '"DEBRIEF_SMOKE_EXIT_MS": "350"' in source

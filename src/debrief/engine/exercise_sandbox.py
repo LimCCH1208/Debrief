@@ -1,8 +1,8 @@
 """Restricted runner for short beginner Python exercises.
 
-The UI process never executes learner code itself. On macOS the child is
-started through ``sandbox-exec`` with no network access and no filesystem
-access outside a private temporary directory plus the Python runtime.
+The UI process never executes learner code itself. macOS uses Seatbelt and
+Linux uses Bubblewrap; both deny network access and hide user files outside a
+private temporary directory plus the Python runtime.
 """
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ import errno
 import json
 import os
 import platform
+import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -49,8 +51,8 @@ class ExerciseRunResult:
 def validate_exercise_code(code: str) -> str | None:
     """Return a user-facing blocked capability, or ``None`` when accepted.
 
-    This validator is defense in depth. The macOS sandbox remains the actual
-    security boundary; AST checks keep obviously unsafe code out of the child.
+    This validator is defense in depth. The operating-system sandbox remains
+    the actual security boundary; AST checks keep obviously unsafe code out.
     """
     if len(code.encode("utf-8")) > _MAX_CODE_BYTES:
         return "代码长度超过 64 KB"
@@ -95,6 +97,88 @@ def _exercise_worker_executable() -> Path:
     if getattr(sys, "frozen", False):
         return executable.with_name("debrief-exercise-worker")
     return executable.resolve()
+
+
+def _linux_system_mounts() -> list[str]:
+    mounts: list[str] = []
+    for raw_path in ("/usr", "/bin", "/lib", "/lib64", "/etc"):
+        path = Path(raw_path)
+        if path.is_symlink():
+            mounts.extend(("--symlink", os.readlink(path), raw_path))
+        elif path.exists():
+            mounts.extend(("--ro-bind", raw_path, raw_path))
+    return mounts
+
+
+def _linux_bubblewrap_command(
+    script_path: Path,
+    work_dir: Path,
+    *,
+    probe: bool = False,
+    network_probe_port: int = 0,
+) -> list[str]:
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        raise ExerciseSandboxUnavailable(
+            "Linux 练习沙箱不可用：请安装 bubblewrap (bwrap)"
+        )
+
+    executable = _exercise_worker_executable()
+    mounts = _linux_system_mounts()
+    if getattr(sys, "frozen", False):
+        bundle_root = executable.resolve().parent
+        mounts.extend(("--ro-bind", str(bundle_root), "/app"))
+        worker = [
+            f"/app/{executable.name}",
+            "--probe" if probe else "--run",
+            str(script_path) if probe else f"/work/{script_path.name}",
+        ]
+    else:
+        runtime_executable = Path(sys.executable).resolve()
+        runtime_root = runtime_executable.parent.parent
+        source_file = Path(__file__).resolve()
+        mounts.extend((
+            "--ro-bind", str(runtime_root), "/runtime",
+            "--dir", "/worker",
+            "--ro-bind", str(source_file), "/worker/exercise_sandbox.py",
+        ))
+        worker = [
+            f"/runtime/bin/{runtime_executable.name}",
+            "-I",
+            "/worker/exercise_sandbox.py",
+            "--probe-worker" if probe else "--worker",
+            str(script_path) if probe else f"/work/{script_path.name}",
+        ]
+    if probe:
+        worker.append(str(max(0, int(network_probe_port))))
+
+    sandbox_environment = [
+        "--setenv", "HOME", "/work",
+        "--setenv", "TMPDIR", "/work",
+        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+        "--setenv", "PYTHONIOENCODING", "utf-8",
+        "--setenv", "LANG", "C.UTF-8",
+    ]
+    if getattr(sys, "frozen", False):
+        sandbox_environment.extend(("--setenv", "PYINSTALLER_RESET_ENVIRONMENT", "1"))
+
+    return [
+        str(Path(bwrap).resolve()),
+        "--unshare-all",
+        "--die-with-parent",
+        "--new-session",
+        "--cap-drop", "ALL",
+        *mounts,
+        "--proc", "/proc",
+        "--dev", "/dev",
+        "--tmpfs", "/tmp",
+        "--bind", str(work_dir.resolve()), "/work",
+        "--chdir", "/work",
+        "--clearenv",
+        *sandbox_environment,
+        "--",
+        *worker,
+    ]
 
 
 def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
@@ -164,8 +248,11 @@ def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
             "--worker", str(script_path),
         ]
 
-    if platform.system().lower() != "darwin":
-        raise ExerciseSandboxUnavailable("当前系统暂不支持安全的练习运行环境")
+    system = platform.system().lower()
+    if system == "linux":
+        return _linux_bubblewrap_command(script_path, work_dir)
+    if system != "darwin":
+        raise ExerciseSandboxUnavailable("Windows 练习沙箱尚未接入 AppContainer")
     sandbox_exec = Path("/usr/bin/sandbox-exec")
     if not sandbox_exec.is_file():
         raise ExerciseSandboxUnavailable("macOS 练习沙箱不可用")
@@ -173,18 +260,34 @@ def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
     return [str(sandbox_exec), "-p", profile, *worker]
 
 
-def build_sandbox_probe_command(sentinel_path: Path, work_dir: Path) -> list[str]:
+def build_sandbox_probe_command(
+    sentinel_path: Path,
+    work_dir: Path,
+    network_probe_port: int = 0,
+) -> list[str]:
     """Return the release-only worker that proves file and network denial."""
     executable = _exercise_worker_executable()
     if getattr(sys, "frozen", False):
-        worker = [str(executable), "--probe", str(sentinel_path)]
+        worker = [
+            str(executable), "--probe", str(sentinel_path),
+            str(max(0, int(network_probe_port))),
+        ]
     else:
         worker = [
             str(executable), "-I", str(Path(__file__).resolve()),
             "--probe-worker", str(sentinel_path),
+            str(max(0, int(network_probe_port))),
         ]
-    if platform.system().lower() != "darwin":
-        raise ExerciseSandboxUnavailable("当前系统暂不支持安全的练习运行环境")
+    system = platform.system().lower()
+    if system == "linux":
+        return _linux_bubblewrap_command(
+            sentinel_path,
+            work_dir,
+            probe=True,
+            network_probe_port=network_probe_port,
+        )
+    if system != "darwin":
+        raise ExerciseSandboxUnavailable("Windows 练习沙箱尚未接入 AppContainer")
     sandbox_exec = Path("/usr/bin/sandbox-exec")
     if not sandbox_exec.is_file():
         raise ExerciseSandboxUnavailable("macOS 练习沙箱不可用")
@@ -291,6 +394,9 @@ def run_exercise_code(
         stderr = _read_limited(stderr_path)
         if exit_code == 71 and stderr.startswith("sandbox-exec:"):
             exit_code = 125
+        if exit_code != 0 and stderr.startswith("bwrap:"):
+            exit_code = 125
+            stderr = f"Linux 练习沙箱启动失败: {stderr}"
         if exit_code == -signal.SIGXFSZ and not stderr:
             stderr = "输出超过 64 KB，练习已终止"
         return ExerciseRunResult(exit_code, stdout, stderr, elapsed)
@@ -345,22 +451,33 @@ def run_worker_file(script_path: str | Path) -> int:
     return 0
 
 
-def run_sandbox_probe_worker(sentinel_path: str | Path) -> int:
-    """Trusted release probe; succeeds only when Seatbelt denies both boundaries."""
+def run_sandbox_probe_worker(
+    sentinel_path: str | Path,
+    network_probe_port: int = 0,
+) -> int:
+    """Trusted release probe; succeeds only when the OS denies both boundaries."""
     file_denied = False
     try:
         Path(sentinel_path).read_bytes()
     except OSError as exc:
-        file_denied = exc.errno in {errno.EACCES, errno.EPERM}
+        file_denied = exc.errno in {errno.EACCES, errno.ENOENT, errno.EPERM}
 
     network_denied = False
-    try:
-        import socket
-
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.bind(("127.0.0.1", 0))
-    except OSError as exc:
-        network_denied = exc.errno in {errno.EACCES, errno.EPERM}
+    if network_probe_port > 0:
+        try:
+            with socket.create_connection(
+                ("127.0.0.1", int(network_probe_port)),
+                timeout=0.5,
+            ):
+                pass
+        except OSError:
+            network_denied = True
+    else:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(("127.0.0.1", 0))
+        except OSError as exc:
+            network_denied = exc.errno in {errno.EACCES, errno.EPERM}
 
     if file_denied and network_denied:
         print("sandbox boundary probe passed")
@@ -383,17 +500,24 @@ def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
         sentinel.write_text("outside sandbox", encoding="utf-8")
         sentinel.chmod(0o600)
         try:
-            command = build_sandbox_probe_command(sentinel, work_dir)
-            completed = subprocess.run(
-                command,
-                cwd=work_dir,
-                env=_worker_environment(work_dir),
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(1)
+                command = build_sandbox_probe_command(
+                    sentinel,
+                    work_dir,
+                    listener.getsockname()[1],
+                )
+                completed = subprocess.run(
+                    command,
+                    cwd=work_dir,
+                    env=_worker_environment(work_dir),
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
         except (ExerciseSandboxUnavailable, OSError, subprocess.TimeoutExpired) as exc:
             return False, str(exc)
         detail = (completed.stderr or completed.stdout or "").strip()
@@ -401,7 +525,7 @@ def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
 
 
 def run_packaged_sandbox_smoke() -> int:
-    """Release gate: prove the frozen app can execute inside Seatbelt."""
+    """Release gate: prove the frozen app can execute inside the OS sandbox."""
     result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
     safe_code_passed = result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr
     boundaries_passed, boundary_detail = run_sandbox_boundary_probe()
@@ -416,9 +540,25 @@ def run_packaged_sandbox_smoke() -> int:
     return 1
 
 
+def run_packaged_sandbox_contract_smoke() -> int:
+    """Cross-platform gate: run a real sandbox or prove failure is closed."""
+    if platform.system().lower() != "windows":
+        return run_packaged_sandbox_smoke()
+    result = run_exercise_code("print(12)\n", timeout=2.0)
+    if result.exit_code == 125 and "AppContainer" in result.stderr:
+        print("exercise sandbox fail-closed contract passed")
+        return 0
+    print(
+        f"exercise sandbox fail-closed contract failed: exit={result.exit_code} "
+        f"stderr={result.stderr.strip()}",
+        file=sys.stderr,
+    )
+    return 1
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--worker":
         raise SystemExit(run_worker_file(sys.argv[2]))
-    if len(sys.argv) == 3 and sys.argv[1] == "--probe-worker":
-        raise SystemExit(run_sandbox_probe_worker(sys.argv[2]))
+    if len(sys.argv) == 4 and sys.argv[1] == "--probe-worker":
+        raise SystemExit(run_sandbox_probe_worker(sys.argv[2], int(sys.argv[3])))
     raise SystemExit("exercise sandbox is an internal worker")
