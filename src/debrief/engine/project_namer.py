@@ -11,8 +11,6 @@ LLM 失败 / 超时 / 没有 key → 返回 None, UI 退化为文件夹名显示
 from __future__ import annotations
 
 import json
-import os
-import platform
 import re
 import tomllib
 from pathlib import Path
@@ -20,6 +18,7 @@ from pathlib import Path
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
+from ..util.platform_paths import ensure_private_directory, user_data_dir
 from .project_scanner import (
     is_ignored_project_directory_name,
     is_safe_project_file,
@@ -31,19 +30,7 @@ _MAX_README_LINES = 60
 _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
 def _appdata() -> Path:
-    override = os.environ.get("DEBRIEF_DATA_DIR")
-    if override:
-        p = Path(override).expanduser()
-    else:
-        system = platform.system().lower()
-        if system == "darwin":
-            p = Path.home() / "Library" / "Application Support" / "debrief"
-        elif system == "windows":
-            p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-        else:
-            p = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
-    p.mkdir(parents=True, exist_ok=True)
-    return p
+    return ensure_private_directory(user_data_dir())
 
 
 def _cache_path() -> Path:

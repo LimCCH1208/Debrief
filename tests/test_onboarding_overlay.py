@@ -3,6 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def test_onboarding_flag_honors_isolated_data_directory(monkeypatch, tmp_path) -> None:
+    data_dir = tmp_path / "isolated-data"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "unrelated-appdata"))
+    from debrief.ui.onboarding_overlay import _flag_path
+
+    assert _flag_path() == data_dir / "onboarding_seen.json"
+
+
 def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path))

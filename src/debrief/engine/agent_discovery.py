@@ -23,6 +23,8 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+from ..util.platform_paths import ensure_private_directory, user_data_dir
 from typing import Callable, Iterable
 
 from loguru import logger
@@ -1005,17 +1007,7 @@ def _hermes_scan_session(jsonl: Path) -> Path | None:
 
 
 def _hermes_cache_path() -> Path:
-    override = os.environ.get("DEBRIEF_DATA_DIR")
-    if override:
-        root = Path(override).expanduser()
-    elif sys.platform == "darwin":
-        root = Path.home() / "Library" / "Application Support" / "debrief"
-    elif os.name == "nt":
-        root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-    else:
-        root = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
-    root.mkdir(parents=True, exist_ok=True)
-    return root / "hermes_session_cache.json"
+    return ensure_private_directory(user_data_dir()) / "hermes_session_cache.json"
 
 
 def _hermes_load_cache() -> dict[str, str]:

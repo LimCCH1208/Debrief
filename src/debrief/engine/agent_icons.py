@@ -9,29 +9,19 @@ Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接�
 from __future__ import annotations
 
 import math
-import os
-import platform
 from pathlib import Path
 
+from ..util.platform_paths import ensure_private_directory, user_data_dir
 from .agent_profiles import AgentProfile, all_known_profiles, profile_for_agent
 
 
 def _appdata_root() -> Path:
-    override = os.environ.get("DEBRIEF_DATA_DIR")
-    if override:
-        return Path(override).expanduser()
-    system = platform.system().lower()
-    if system == "darwin":
-        return Path.home() / "Library" / "Application Support" / "debrief"
-    if system == "windows":
-        return Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
+    return user_data_dir()
 
 
 def cache_dir() -> Path:
-    d = _appdata_root() / "agent-icons"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    root = ensure_private_directory(_appdata_root())
+    return ensure_private_directory(root / "agent-icons")
 
 
 # 项目内 assets/agents/ 目录 (打包后 PyInstaller 会拷过去, frozen 时走 _MEIPASS)

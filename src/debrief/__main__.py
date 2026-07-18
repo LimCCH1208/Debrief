@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
 import sys
 import time
 from pathlib import Path
@@ -16,24 +15,15 @@ from . import __version__
 from .data.config_store import ConfigManager
 from .data.db import DB
 from .util.logger import setup_logger
+from .util.platform_paths import ensure_private_directory, user_data_dir
 
 
 def _default_user_data_dir() -> Path:
-    override = os.environ.get("DEBRIEF_DATA_DIR")
-    if override:
-        return Path(override).expanduser()
-    system = platform.system().lower()
-    if system == "darwin":
-        return Path.home() / "Library" / "Application Support" / "debrief"
-    if system == "windows":
-        return Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
+    return user_data_dir()
 
 
 def _ensure_private_directory(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        path.chmod(0o700)
+    ensure_private_directory(path)
 
 
 def _project_dir() -> Path:

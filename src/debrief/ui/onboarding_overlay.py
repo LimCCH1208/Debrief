@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -27,6 +26,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from ..util.platform_paths import ensure_private_directory, user_data_dir
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
@@ -244,9 +245,7 @@ class _GuideProgressRail(QWidget):
 
 
 def _flag_path() -> Path:
-    root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-    root.mkdir(parents=True, exist_ok=True)
-    return root / "onboarding_seen.json"
+    return ensure_private_directory(user_data_dir()) / "onboarding_seen.json"
 
 
 def has_seen() -> bool:

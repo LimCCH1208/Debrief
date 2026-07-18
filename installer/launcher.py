@@ -3,7 +3,7 @@
 不直接拿 src/debrief/__main__.py 做 entry: PyInstaller 把它当顶层模块跑,
 `from . import ...` 会炸。包一层做绝对 import。
 
-新增 crash catcher: 把启动期异常写到 %APPDATA%/debrief/crash.log,
+新增 crash catcher: 把启动期异常写到平台用户数据目录/debrief/crash.log,
 不然 windowed 模式下用户看不到任何错误。
 """
 from __future__ import annotations

@@ -5,16 +5,14 @@
 - 阶段 B (generate_lesson_detail): 用户点开 lesson N 时按需调 LLM 出详情 (content_md + predict output 例题)
 - 阶段 C (grade_exercise): 用户答完判分
 
-缓存: %APPDATA%/debrief/curriculum_<project_id>.json
+缓存: 平台数据目录/debrief/curriculum/curriculum_<project_id>.json
 所有 LLM 调用都用 JSON mode + 失败兜底 parse.
 """
 from __future__ import annotations
 
 import ast
 import json
-import os
 import re
-import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +22,7 @@ from loguru import logger
 
 from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
+from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
 from .project_scanner import (
     first_code_file,
@@ -686,17 +685,8 @@ class Curriculum:
 # =============== 缓存路径 ===============
 
 def _appdata() -> Path:
-    override = os.environ.get("DEBRIEF_DATA_DIR")
-    if override:
-        p = Path(override).expanduser() / "curriculum"
-    elif os.name == "nt":
-        p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
-    elif sys.platform == "darwin":
-        p = Path.home() / "Library" / "Application Support" / "debrief" / "curriculum"
-    else:
-        p = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief" / "curriculum"
-    p.mkdir(parents=True, exist_ok=True)
-    return p
+    root = ensure_private_directory(user_data_dir())
+    return ensure_private_directory(root / "curriculum")
 
 
 def cache_path(project_id: int) -> Path:
@@ -1444,7 +1434,7 @@ def _recover_truncated_json(s: str) -> str | None:
 # =============== 阶段 A: 生成骨架 ===============
 
 def _dump_raw_for_debug(stage: str, model: str, raw: str) -> Path | None:
-    """LLM 输出解析挂了时, dump 原始内容到 %APPDATA%/debrief/dump_*.txt 让我们能复盘."""
+    """LLM 输出解析挂了时, dump 到平台课程缓存目录让我们能复盘."""
     try:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_model = model.replace("/", "-")
