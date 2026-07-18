@@ -413,6 +413,60 @@ def test_vscode_merges_workspaces_across_installed_channels(monkeypatch, tmp_pat
     }
 
 
+def test_profile_roots_translate_macos_registry_paths_to_windows_and_linux(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    appdata = tmp_path / "appdata"
+    xdg_config = tmp_path / "xdg-config"
+    monkeypatch.setenv("APPDATA", str(appdata))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
+    cline_root = "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev"
+
+    assert agent_discovery._platform_profile_roots(cline_root, "win32") == [
+        appdata / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"
+    ]
+    assert agent_discovery._platform_profile_roots(cline_root, "linux") == [
+        xdg_config / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"
+    ]
+
+
+def test_generic_agent_discovers_linux_xdg_trace_without_promoting_agent_state(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    home = tmp_path / "home"
+    project = home / "Projects" / "qoder-course"
+    project.mkdir(parents=True)
+    (project / "pyproject.toml").write_text("[project]\nname='qoder-course'\n", encoding="utf-8")
+    xdg_config = home / ".config"
+    trace_root = xdg_config / "Qoder"
+    trace_root.mkdir(parents=True)
+    (trace_root / "session.jsonl").write_text(
+        json.dumps({"cwd": str(project)}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
+    monkeypatch.setattr(agent_discovery.sys, "platform", "linux")
+
+    info = agent_discovery.discover_generic_agent(profile_for_agent("qoder"), max_files=10)
+
+    assert info is not None
+    assert [Path(item.path).resolve() for item in info.projects] == [project.resolve()]
+
+
+def test_windows_appdata_is_never_promoted_to_a_user_project(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    internal = home / "AppData" / "Roaming" / "Qoder" / "cached-workspace"
+    internal.mkdir(parents=True)
+    (internal / "pyproject.toml").write_text("[project]\nname='cache'\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    assert agent_discovery._is_agent_internal_path(internal)
+    assert not agent_discovery._is_discoverable_user_project(internal)
+
+
 def test_configured_generic_agent_root_cannot_promote_internal_state(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     internal = home / ".qoder" / "runtime-project"

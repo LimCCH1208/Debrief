@@ -591,16 +591,49 @@ def _profile_memory_roots(profile: AgentProfile) -> list[tuple[Path, bool]]:
     env_value = os.environ.get(env_key, "")
     for raw in env_value.split(os.pathsep):
         if raw.strip():
-            roots.append((Path(raw.strip()).expanduser(), True))
+            roots.append((Path(os.path.expandvars(raw.strip())).expanduser(), True))
     for raw in profile.memory_roots:
-        if raw.strip():
-            roots.append((Path(raw).expanduser(), False))
-    return roots
+        roots.extend((path, False) for path in _platform_profile_roots(raw))
+    unique: list[tuple[Path, bool]] = []
+    seen: set[str] = set()
+    for root, configured in roots:
+        key = os.path.normcase(str(root))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append((root, configured))
+    return unique
+
+
+_MAC_APP_SUPPORT_PREFIX = "~/Library/Application Support/"
+
+
+def _platform_profile_roots(
+    raw: str,
+    platform_name: str | None = None,
+) -> list[Path]:
+    """Translate a registered macOS app-state root to the active platform."""
+    raw = raw.strip()
+    if not raw:
+        return []
+    system = platform_name or sys.platform
+    if not raw.startswith(_MAC_APP_SUPPORT_PREFIX):
+        return [Path(os.path.expandvars(raw)).expanduser()]
+
+    suffix = Path(raw[len(_MAC_APP_SUPPORT_PREFIX):])
+    if system == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    elif system == "win32":
+        base = Path(os.environ.get("APPDATA") or Path.home())
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return [base / suffix]
 
 
 _AGENT_INTERNAL_HOME_DIRS = {
     ".aider", ".claude", ".codex", ".config", ".cursor", ".gemini",
     ".hermes", ".local", ".opencode", ".qoder", ".trae", ".vscode",
+    "appdata", "application data",
 }
 
 
