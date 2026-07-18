@@ -4,12 +4,16 @@
 缺少稳定品牌图标的 agent 再回落到 debrief 的像素名称牌:
 黑底、冷白像素缩写和极轻 IDE 线条, 不主观重绘品牌图形。
 
-Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接命中。
+Cache 到平台数据目录/debrief/agent-icons/<id>-official.png 或
+<id>-fallback.png，第二次启动直接命中。
 """
 from __future__ import annotations
 
 import math
 import os
+import plistlib
+import re
+import sys
 from pathlib import Path
 
 from ..util.platform_paths import ensure_private_directory, user_data_dir
@@ -25,23 +29,105 @@ def cache_dir() -> Path:
     return ensure_private_directory(root / "agent-icons")
 
 
-# 项目内 assets/agents/ 目录 (打包后 PyInstaller 会拷过去, frozen 时走 _MEIPASS)
-def _bundled_asset(filename: str) -> str | None:
-    import sys
-    base = getattr(sys, "_MEIPASS", None)
-    if base:
-        p = Path(base) / "assets" / "agents" / filename
-        if p.exists():
-            return str(p)
-    # 开发模式 (src/debrief/engine/ → 往上两级到 repo 根)
-    p = Path(__file__).resolve().parent.parent.parent.parent / "assets" / "agents" / filename
-    if p.exists():
-        return str(p)
-    return None
+_APPLICATION_NAMES: dict[str, tuple[str, ...]] = {
+    "codex": ("ChatGPT",),
+    "cursor": ("Cursor",),
+    "vscode": ("Visual Studio Code", "Code"),
+    "hermes": ("Hermes",),
+    "antigravity": ("Antigravity",),
+    "qoder": ("Qoder",),
+    "zcode": ("ZCode",),
+    "trae": ("Trae",),
+    "windsurf": ("Windsurf",),
+    "zed": ("Zed",),
+    "augment": ("Augment",),
+    "void": ("Void",),
+    "pearai": ("PearAI",),
+    "kiro": ("Kiro",),
+}
+
+_RESOURCE_ICON_NAMES: dict[str, tuple[str, ...]] = {
+    "codex": ("icon-codex-dark-color.png", "icon-codex-light.png"),
+}
 
 
-def _local_paths_for(profile: AgentProfile) -> list[str | None]:
-    return [_bundled_asset(filename) for filename in profile.asset_names] + list(profile.local_paths)
+def _platform_family() -> str:
+    if sys.platform == "darwin":
+        return "macos"
+    if os.name == "nt" or sys.platform.startswith("win"):
+        return "windows"
+    return "linux"
+
+
+def _application_names(profile: AgentProfile) -> tuple[str, ...]:
+    return _APPLICATION_NAMES.get(profile.id, (profile.name,))
+
+
+def _macos_bundle_icon_candidates(bundle: Path, profile: AgentProfile) -> list[str]:
+    resources = bundle / "Contents" / "Resources"
+    candidates = [str(resources / name) for name in _RESOURCE_ICON_NAMES.get(profile.id, ())]
+    info_plist = bundle / "Contents" / "Info.plist"
+    try:
+        with info_plist.open("rb") as handle:
+            icon_name = plistlib.load(handle).get("CFBundleIconFile")
+        if isinstance(icon_name, str) and icon_name.strip():
+            icon_file = icon_name.strip()
+            if not Path(icon_file).suffix:
+                icon_file = f"{icon_file}.icns"
+            candidates.append(str(resources / icon_file))
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        pass
+
+    for filename in (
+        *profile.asset_names,
+        "icon.icns",
+        "electron.icns",
+    ):
+        candidates.append(str(resources / filename))
+    return candidates
+
+
+def _platform_icon_candidates(profile: AgentProfile) -> list[str]:
+    family = _platform_family()
+    names = _application_names(profile)
+    candidates: list[str] = []
+    if family == "macos":
+        for root in (Path("/Applications"), Path("~/Applications").expanduser()):
+            for name in names:
+                candidates.extend(_macos_bundle_icon_candidates(root / f"{name}.app", profile))
+        return candidates
+
+    if family == "windows":
+        roots = ("$LOCALAPPDATA/Programs", "$LOCALAPPDATA", "$PROGRAMFILES", "$PROGRAMFILES(X86)")
+        for root in roots:
+            for name in names:
+                app_root = f"{root}/{name}"
+                candidates.extend(
+                    (
+                        f"{app_root}/resources/app/resources/win32/code_70x70.png",
+                        f"{app_root}/resources/icon.png",
+                        f"{app_root}/resources/icon.ico",
+                        f"{app_root}/{name}.ico",
+                        f"{app_root}/icon.ico",
+                    )
+                )
+        return candidates
+
+    for name in names:
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        for root in (
+            "~/.local/share/icons/hicolor/256x256/apps",
+            "/usr/local/share/icons/hicolor/256x256/apps",
+            "/usr/share/icons/hicolor/256x256/apps",
+            "/usr/share/pixmaps",
+        ):
+            candidates.append(f"{root}/{slug}.png")
+    return candidates
+
+
+def local_icon_paths(profile: AgentProfile) -> list[str | None]:
+    """Return bounded installed-app icon candidates for the current platform."""
+    return [*profile.local_paths, *_platform_icon_candidates(profile)]
 
 
 def _brand_spec(profile: AgentProfile) -> dict[str, object]:
@@ -50,12 +136,12 @@ def _brand_spec(profile: AgentProfile) -> dict[str, object]:
         "name": profile.name,
         "color": profile.color_rgb,
         "display_text": profile.code,
-        "local_paths": _local_paths_for(profile),
+        "local_paths": local_icon_paths(profile),
     }
 
 
-# local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径.
-# 找不到官方/本机 logo 时, profile 会生成 debrief 自己的来源协议图标.
+# 只读取用户本机已安装应用的官方图标，不随 debrief 重分发第三方品牌资产。
+# 找不到本机图标时，profile 会生成 debrief 自己的像素名称牌。
 AGENT_BRAND = {profile.id: _brand_spec(profile) for profile in all_known_profiles()}
 
 
@@ -310,6 +396,20 @@ def _try_load_local(paths: list[str | None]) -> "Image.Image | None":
     return None
 
 
+def _first_existing_local_path(paths: list[str | None]) -> Path | None:
+    for candidate in paths:
+        if not candidate:
+            continue
+        path = Path(os.path.expandvars(candidate)).expanduser()
+        if path.is_file() and path.suffix.lower() != ".exe":
+            return path
+    return None
+
+
+def is_fallback_icon_path(path: Path | str | None) -> bool:
+    return bool(path and Path(path).name.endswith("-fallback.png"))
+
+
 def _to_white_silhouette(img: "Image.Image", threshold: int = 180) -> "Image.Image":
     """二值化剪影 (锐利, 不留中间灰糊):
 
@@ -370,16 +470,25 @@ _ADAPT_MODE = {profile.id: "passthrough" for profile in all_known_profiles()}
 
 
 def ensure_icon(agent_id: str, force: bool = False) -> Path:
-    """保证 <cache_dir>/<id>.png 存在并返回路径. force=True 重新生成."""
+    """Return an installed-app icon cache or a provider-neutral fallback."""
     profile = profile_for_agent(agent_id)
-    cache = cache_dir() / f"{profile.id}.png"
-    if cache.exists() and not force:
-        return cache
     spec = AGENT_BRAND.get(profile.id) or _brand_spec(profile)
-    official = _try_load_local(spec["local_paths"])  # type: ignore[arg-type]
+    local_paths = spec["local_paths"]  # type: ignore[assignment]
+    source = _first_existing_local_path(local_paths)  # type: ignore[arg-type]
+    if source is not None:
+        cache = cache_dir() / f"{profile.id}-official.png"
+        if cache.exists() and not force and cache.stat().st_mtime_ns >= source.stat().st_mtime_ns:
+            return cache
+        official = _try_load_local([str(source)])
+    else:
+        official = None
+
     if official is not None:
         img = _adapt_for_dark_bg(official, _ADAPT_MODE.get(profile.id, "passthrough"))
     else:
+        cache = cache_dir() / f"{profile.id}-fallback.png"
+        if cache.exists() and not force:
+            return cache
         img = _make_letter_icon(spec["color"], spec["display_text"])  # type: ignore[arg-type]
     img.save(cache, "PNG")
     return cache

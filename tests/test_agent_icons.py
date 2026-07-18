@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 from pathlib import Path
 
 from PIL import Image
@@ -21,7 +22,7 @@ def test_local_agent_icon_paths_expand_the_user_home(monkeypatch, tmp_path) -> N
     assert loaded.size == (256, 256)
 
 
-def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkeypatch, tmp_path) -> None:
+def test_agent_icon_cache_uses_installed_icon_then_pixel_title(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path))
 
     expected_codes = {
@@ -69,53 +70,28 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
     for agent_id, code in expected_codes.items():
         assert agent_icons.AGENT_BRAND[agent_id]["display_text"] == code
 
+    for spec in agent_icons.AGENT_BRAND.values():
+        monkeypatch.setitem(spec, "local_paths", [])
+    installed_icon = tmp_path / "cursor.png"
+    Image.new("RGBA", (64, 64), (30, 120, 220, 255)).save(installed_icon)
+    monkeypatch.setitem(agent_icons.AGENT_BRAND["cursor"], "local_paths", [str(installed_icon)])
+
     paths = agent_icons.ensure_all_icons(force=True)
     assert set(expected_codes).issubset(paths)
 
-    official_asset_ids = {
-        "claude_code",
-        "codex",
-        "cursor",
-        "hermes",
-        "vscode",
-        "qoder",
-        "zcode",
-        "trae",
-        "antigravity",
-        "windsurf",
-        "zed",
-        "augment",
-        "void",
-        "pearai",
-        "continue",
-        "cline",
-        "roo_code",
-        "opencode",
-        "gemini_cli",
-        "github_copilot",
-        "kiro",
-        "amp",
-        "factory_droid",
-        "supermaven",
-        "blackbox",
-        "bolt",
-        "lovable",
-        "v0",
-        "tabnine",
-        "devin",
-        "jules",
-        "replit_agent",
-    }
     for agent_id in expected_codes:
         path = paths[agent_id]
         assert path.exists(), agent_id
         img = Image.open(path).convert("RGBA")
         assert img.size == (256, 256)
 
-        if agent_id in official_asset_ids:
-            assert _visible_pixels(img.crop((36, 36, 220, 220))) > 3000, agent_id
+        if agent_id == "cursor":
+            assert path.name == "cursor-official.png"
+            assert img.getpixel((128, 128)) == (30, 120, 220, 255)
             continue
 
+        assert path.name == f"{agent_id}-fallback.png"
+        assert agent_icons.is_fallback_icon_path(path)
         center = img.crop((58, 72, 198, 184))
         assert _visible_pixels(center) > 1200, agent_id
         assert _opaque_pixels(img.crop((58, 58, 198, 198))) > 12000, agent_id
@@ -133,40 +109,35 @@ def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> No
     assert profile.blurb == "任务代理记忆"
 
     path = agent_icons.ensure_icon("super-agent-os", force=True)
-    assert path.name == "super_agent_os.png"
+    assert path.name == "super_agent_os-fallback.png"
     assert path.exists()
     img = Image.open(path).convert("RGBA")
     assert img.size == (256, 256)
     assert _visible_pixels(img.crop((58, 72, 198, 184))) > 1200
 
 
-def test_dark_agent_assets_preserve_brand_carriers_where_needed() -> None:
-    """Dark-field logos keep their original carrier when cutouts would erase identity."""
-    assets = Path("assets/agents")
+def test_macos_app_icon_uses_bundle_metadata(tmp_path) -> None:
+    profile = profile_for_agent("cursor")
+    bundle = tmp_path / "Cursor.app"
+    resources = bundle / "Contents" / "Resources"
+    resources.mkdir(parents=True)
+    with (bundle / "Contents" / "Info.plist").open("wb") as handle:
+        plistlib.dump({"CFBundleIconFile": "BrandIcon"}, handle)
+    icon = resources / "BrandIcon.icns"
+    icon.touch()
 
-    qoder = Image.open(assets / "qoder.png").convert("RGBA")
-    assert qoder.getpixel((8, 8))[3] > 220
-    assert _dark_pixels(qoder) > 30000
-    assert _light_pixels(qoder) > 6000
+    candidates = agent_icons._macos_bundle_icon_candidates(bundle, profile)
 
-    roo = Image.open(assets / "roo_code.png").convert("RGBA")
-    assert roo.getpixel((8, 8))[3] > 220
-    assert _dark_pixels(roo) > 30000
-    assert _light_pixels(roo) > 5000
+    assert candidates[0] == str(icon)
 
-    hermes = Image.open(assets / "hermes.png").convert("RGBA")
-    assert hermes.getpixel((24, 24))[3] > 120
-    assert _dark_pixels(hermes) > 5000
-    assert _light_pixels(hermes) > 12000
 
-    void = Image.open(assets / "void.png").convert("RGBA")
-    assert void.getpixel((128, 24))[3] > 220
-    assert _light_pixels(void) > 14000
-    assert _dark_pixels(void) > 3000
+def test_public_bundle_does_not_ship_provider_brand_images() -> None:
+    spec = Path("installer/debrief.spec").read_text(encoding="utf-8")
+    policy = Path("THIRD_PARTY_ASSETS.md").read_text(encoding="utf-8")
 
-    zcode = Image.open(assets / "zcode.png").convert("RGBA")
-    assert zcode.getpixel((8, 8))[3] == 0
-    assert _visible_pixels(zcode.crop((34, 34, 222, 222))) > 9000
+    assert "assets/agents" not in spec
+    assert "does not distribute third-party Agent logos" in policy
+    assert "provider-neutral pixel title" in policy
 
 
 def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:

@@ -29,6 +29,9 @@ temp/
 .playwright-mcp/
 reference_*_2026-*.png
 
+# Optional local Agent brand references are never redistributed.
+assets/agents/
+
 # IDE
 .vscode/
 .idea/

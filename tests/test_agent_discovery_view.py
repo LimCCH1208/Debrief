@@ -740,16 +740,21 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         cell.close()
 
 
-def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
+def test_agent_brand_avatars_use_resolved_icons_or_pixel_titles(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PIL import Image
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import _AgentBrandAvatar
 
     app = QApplication.instance() or QApplication([])
+    icon_path = tmp_path / "codex.png"
+    Image.new("RGBA", (64, 64), (80, 140, 240, 255)).save(icon_path)
+    fallback_path = tmp_path / "hermes-fallback.png"
+    Image.new("RGBA", (64, 64), (20, 24, 28, 255)).save(fallback_path)
     claude = _AgentBrandAvatar("claude_code", "Claude Code")
-    codex = _AgentBrandAvatar("codex", "Codex")
-    hermes = _AgentBrandAvatar("hermes", "Hermes")
+    codex = _AgentBrandAvatar("codex", "Codex", icon_path)
+    hermes = _AgentBrandAvatar("hermes", "Hermes", fallback_path)
     qoder = _AgentBrandAvatar("qoder", "Qoder")
     zcode = _AgentBrandAvatar("zcode", "ZCode")
     trae = _AgentBrandAvatar("trae", "Trae")
@@ -764,25 +769,17 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
             assert avatar.uses_cursor_scale_micro_symbols()
             assert avatar.width() == 34
             assert avatar.height() == 34
-        assert claude.uses_claude_pixel_robot_avatar()
-        assert claude.uses_claude_official_pixel_robot_avatar()
-        assert claude.uses_direct_official_icon_asset()
-        assert claude.uses_claude_pixel_robot_details()
-        assert codex.uses_codex_terminal_bubble_avatar()
+        assert not claude.uses_direct_official_icon_asset()
+        assert claude.uses_pixel_name_fallback_avatar()
         assert codex.uses_direct_official_icon_asset()
-        assert not hermes.uses_codex_terminal_bubble_avatar()
-        assert hermes.uses_direct_official_icon_asset()
-        assert hermes.uses_hermes_official_short_hair_headband_icon()
-        assert hermes.uses_hermes_short_hair_headband_details()
+        assert not codex.uses_pixel_name_fallback_avatar()
+        assert not hermes.uses_direct_official_icon_asset()
+        assert hermes.uses_pixel_name_fallback_avatar()
         assert not qoder.uses_family_agent_avatar()
-        assert qoder.uses_direct_official_icon_asset()
-        assert not qoder.uses_pixel_name_fallback_avatar()
-        assert zcode.uses_direct_official_icon_asset()
-        assert not zcode.uses_pixel_name_fallback_avatar()
-        assert trae.uses_direct_official_icon_asset()
-        assert not trae.uses_pixel_name_fallback_avatar()
-        assert antigravity.uses_direct_official_icon_asset()
-        assert not antigravity.uses_pixel_name_fallback_avatar()
+        assert qoder.uses_pixel_name_fallback_avatar()
+        assert zcode.uses_pixel_name_fallback_avatar()
+        assert trae.uses_pixel_name_fallback_avatar()
+        assert antigravity.uses_pixel_name_fallback_avatar()
         codex.set_active(True)
         codex.set_hovered(True)
         assert codex._active

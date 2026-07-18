@@ -19,9 +19,9 @@ macOS 是当前真实 GUI 验收环境，但不是产品边界。
 - GitHub Actions 在 Windows、macOS、Ubuntu 上运行核心测试并构建 unsigned QA 包。
 - 真实 `config.json` 不进仓库；优先在 App 的“选择大模型”页面连接，或从
   `config.example.json` 复制后本地填写。
-- 当前尚未选定源码许可证；`assets/agents/` 的品牌图标也仍需逐项完成来源与重分发
-  条款审查。在这两个门禁关闭前，不能把整个仓库描述成已经可自由重分发，详见
-  [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)。
+- 当前尚未选定源码许可证，因此还不能把整个仓库描述成已经可自由重分发。Agent
+  品牌图标不进入源码或安装包：debrief 只读取本机已安装应用的图标，找不到时使用
+  自有像素标题，详见 [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)。
 
 旧版数据库首次升级前会在同目录保留 `debrief.db.pre-v3.bak`。迁移使用
 SQLite 事务，任一步失败都会回滚并停止启动，不会带着半迁移的数据继续进入课程；

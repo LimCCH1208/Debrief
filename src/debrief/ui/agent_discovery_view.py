@@ -65,22 +65,6 @@ _NAMED_PROTOCOL_SIGNATURES = (
 )
 
 
-def _bundled_agent_icon_path(agent_id: str) -> Path | None:
-    import sys
-
-    profile = profile_for_agent(agent_id)
-    bases: list[Path] = []
-    if getattr(sys, "_MEIPASS", None):
-        bases.append(Path(getattr(sys, "_MEIPASS")) / "assets" / "agents")
-    bases.append(Path(__file__).resolve().parent.parent.parent.parent / "assets" / "agents")
-    for filename in profile.asset_names:
-        for base in bases:
-            candidate = base / filename
-            if candidate.exists():
-                return candidate
-    return None
-
-
 def _agent_accent(agent_id: str) -> str:
     return profile_for_agent(agent_id).accent
 
@@ -4616,14 +4600,17 @@ class _AgentProjectCountRing(QFrame):
 class _AgentBrandAvatar(QFrame):
     """Small brand-coded source avatar shown next to the agent name."""
 
-    def __init__(self, agent_id: str, name: str, parent=None):
+    def __init__(self, agent_id: str, name: str, icon_path: Path | None = None, parent=None):
         super().__init__(parent)
         self._agent_id = profile_for_agent(agent_id, name).id
         self._name = name or profile_for_agent(agent_id, name).name
         self._active = False
         self._hovered = False
-        self._official_icon_path = _bundled_agent_icon_path(self._agent_id)
+        self._official_icon_path = Path(icon_path) if icon_path and Path(icon_path).is_file() else None
         self._official_pixmap = QPixmap(str(self._official_icon_path)) if self._official_icon_path else QPixmap()
+        self._resolved_icon_is_fallback = bool(
+            self._official_icon_path and self._official_icon_path.name.endswith("-fallback.png")
+        )
         self.setFixedSize(34, 34)
         self.setAccessibleName(f"{self._name} Agent 头像标记")
         self.setAccessibleDescription("用于快速识别 AI agent 的小型品牌头像, 与 Agent 名称并列显示")
@@ -4650,7 +4637,11 @@ class _AgentBrandAvatar(QFrame):
         return True
 
     def uses_direct_official_icon_asset(self) -> bool:
-        return bool(self._official_icon_path and not self._official_pixmap.isNull())
+        return bool(
+            self._official_icon_path
+            and not self._resolved_icon_is_fallback
+            and not self._official_pixmap.isNull()
+        )
 
     def uses_claude_pixel_robot_avatar(self) -> bool:
         return self._agent_id == "claude_code"
@@ -4687,7 +4678,7 @@ class _AgentBrandAvatar(QFrame):
         dark = QColor(dark_hex)
         lift = self._active or self._hovered
 
-        if self.uses_direct_official_icon_asset():
+        if not self._official_pixmap.isNull():
             self._paint_official_icon_asset(painter, rect)
             painter.end()
             return
@@ -4891,7 +4882,7 @@ class AgentSourceCell(QToolButton):
         title_row = QHBoxLayout()
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.setSpacing(10)
-        self._brand_avatar = _AgentBrandAvatar(agent.id, agent.name)
+        self._brand_avatar = _AgentBrandAvatar(agent.id, agent.name, agent.icon_path)
         title_row.addWidget(self._brand_avatar, 0, Qt.AlignmentFlag.AlignVCenter)
         name = _PixelLabel(agent.name.upper(), scale=2, color=_with_alpha(theme.FG, 232))
         name.set_lit(True)

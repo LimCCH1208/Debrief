@@ -90,14 +90,6 @@ schema_file = PROJECT_ROOT / "src" / "debrief" / "data" / "schema.sql"
 if schema_file.exists():
     datas.append((str(schema_file), "debrief/data"))
 
-# v0.3d: assets/agents/ 官方 logo 打入 _MEIPASS
-agents_dir = PROJECT_ROOT / "assets" / "agents"
-if agents_dir.exists():
-    for f in agents_dir.iterdir():
-        # 只打官方 logo (跳过 .preview.png 调试文件)
-        if f.is_file() and f.suffix.lower() in (".ico", ".png") and ".preview" not in f.name:
-            datas.append((str(f), "assets/agents"))
-
 # Workflow B: assets/icons/ (Lucide SVG) + assets/fonts/ (Inter/JetBrains TTF) 打入
 icons_dir = PROJECT_ROOT / "assets" / "icons"
 if icons_dir.exists():

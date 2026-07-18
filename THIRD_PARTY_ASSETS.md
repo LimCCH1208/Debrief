@@ -13,18 +13,11 @@ treated as if they share one license.
 
 ## Provider brand identifiers
 
-Files under `assets/agents/` are product identifiers used to help users match a
-local Agent source with the corresponding project history. They are not covered
-by a future debrief source-code license. Product names and marks remain property
-of their respective owners; inclusion does not imply endorsement.
+debrief does not distribute third-party Agent logos. At runtime it may read an
+icon from an Agent application already installed by the user. This is a local
+recognition aid only; the image is copied into debrief's private cache and is
+never uploaded or added to an exported project.
 
-The current repository recovery history does not preserve a complete official
-source URL and redistribution-terms record for every image. Therefore public
-release is blocked until each file is either:
-
-1. linked to an official source with reviewed usage terms;
-2. replaced by a provider-neutral debrief source glyph; or
-3. downloaded at runtime under terms accepted by the user instead of committed.
-
-Do not copy these files into another project merely because this repository is
-later assigned an open-source license.
+When an installed application does not expose a usable icon, debrief displays
+its own provider-neutral pixel title. Product names and marks remain property
+of their respective owners; recognition in debrief does not imply endorsement.
