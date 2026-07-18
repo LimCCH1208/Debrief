@@ -1193,7 +1193,7 @@ def discover_vscode(icon: Path | None = None) -> AgentInfo:
 
 
 def _uri_to_path(uri: str) -> str | None:
-    """file:///c%3A/Users/foo -> C:\\Users\\foo; file:///Users/a/foo -> /Users/a/foo."""
+    """file:///c%3A/Users/name/project -> C:\\Users\\name\\project; macOS keeps /Users/name/project."""
     if not uri.startswith("file://"):
         return None
     from urllib.parse import unquote

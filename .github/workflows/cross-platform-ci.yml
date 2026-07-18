@@ -10,8 +10,31 @@ permissions:
   contents: read
 
 jobs:
+  public-source:
+    name: Public source gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Audit public source snapshot
+        run: >-
+          python scripts/check_public_source.py --allow-missing-license
+          --output build/public-source-report.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debrief-public-source-report
+          path: build/public-source-report.json
+          if-no-files-found: error
+          retention-days: 14
+
   source-and-bundle:
     name: ${{ matrix.os }} / Python 3.11
+    needs: public-source
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

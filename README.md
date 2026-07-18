@@ -137,8 +137,23 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 ## 持续集成
 
 `.github/workflows/cross-platform-ci.yml` 在 Windows 2025、macOS 15 和 Ubuntu 24.04
-上使用同一份 frozen lock：运行核心测试、构建 PyInstaller onedir 包，再从冻结产物
-内部跑课程闯关与产品主流程。三个 unsigned QA 包会作为流水线 artifact 保留 14 天。
+上使用同一份 frozen lock。三平台矩阵启动前，独立的 public-source job 会先拒绝密钥、
+用户数据库、开发者绝对路径、未审查品牌素材和超过 GitHub 单文件上限的文件，并产出
+机器可读报告。随后矩阵运行核心测试、构建 PyInstaller onedir 包，再从冻结产物内部
+跑沙箱边界、课程闯关与产品主流程。三个 unsigned QA 包会作为流水线 artifact 保留
+14 天。
+
+当前私有工程仓库保留完整视觉审计历史；公开源码快照会按 `public-source.toml` 排除
+`docs/audits/`、`docs/design/` 和 `tools/test_reports/`。选择许可证后可直接生成一个
+独立、已提交的 Git 仓库：
+
+```bash
+python scripts/check_public_source.py --output build/public-source-report.json
+python scripts/export_public_repository.py /tmp/debrief-public
+```
+
+许可证尚未选择时，只能用 `--allow-missing-license` 生成内部 QA 快照，报告会保持
+`publish_ready: false`，不会把它误写成可公开发布。
 
 `.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
 使用 GitHub 的 `macos-15` arm64 runner 执行完整测试并构建 App。流水线会在安装依赖前

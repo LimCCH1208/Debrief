@@ -1041,7 +1041,7 @@ def main() -> None:
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",
         "目录里没有找到可复盘的代码或文档文件。",
-        path_text="/Users/lim/Projects/empty-folder",
+        path_text="/Users/name/Projects/empty-folder",
         failed_step=1,
     )
     render(app, issue, "07-import-recovery.png", (860, 560), close=False)
@@ -1050,7 +1050,7 @@ def main() -> None:
     course_issue = ProjectImportIssueDialog(
         "课程路线暂时没有打开",
         "项目文件和 Agent 轨迹已经完成索引，这次只是课程页面没有成功初始化。",
-        path_text="/Users/lim/Projects/indexed-project",
+        path_text="/Users/name/Projects/indexed-project",
         recovery=(
             "回到项目入口后重新选择这个项目即可复用本地索引，不会重新扫描；"
             "如果仍然失败，再检查复盘模型连接。"

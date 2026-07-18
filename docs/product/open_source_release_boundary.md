@@ -13,13 +13,14 @@
 - Windows 冻结包使用无网络 capability 的 AppContainer 私有 profile 运行自包含练习 worker。
 - macOS 保留更严格的 Seatbelt 练习沙箱、原生崩溃和签名门禁。
 - Agent 品牌图标不再提交或打入安装包；运行时只读取本机应用图标，缺失时使用自有像素标题。
+- 公开源码门禁会拒绝敏感运行数据、密钥形态、开发者绝对路径、超大文件和未审查品牌素材。
+- `public-source.toml` 把完整内部视觉审计留在工程仓库，公开快照由脚本生成独立 Git 仓库。
 
 ## 当前发布阻塞
 
 | 阻塞 | 当前证据 | 公开发布前动作 |
 | --- | --- | --- |
 | 代码许可证未选择 | 仓库没有 `LICENSE` | 项目所有者选择 SPDX 许可证后再添加，不由实现者代替作法律决定 |
-| 仓库历史偏大 | `.git` 约 135 MB，`docs/` 约 70 MB，包含大量内部审计 GIF | 公共仓库仅保留精选验收证据；完整审计放 release artifact 或独立归档仓库 |
 | Hosted CI 尚无远端结果 | 当前仓库没有 Git remote | 创建公开仓库后首次推送，三平台任务全部绿色才提升支持声明 |
 | Windows 沙箱缺 hosted 证据 | AppContainer 实现和冻结包拒绝探针已进入仓库，但本机不是 Windows | 首次 GitHub Windows runner 必须通过安全代码及文件/网络拒绝探针 |
 | Linux 沙箱缺 hosted 证据 | Bubblewrap 实现与 CI 安装步骤已进入仓库，但仓库没有 remote | 首次 GitHub Ubuntu runner 必须通过安全代码及文件/网络拒绝探针 |

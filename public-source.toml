@@ -1,0 +1,8 @@
+exclude = [
+  "docs/audits/**",
+  "docs/design/**",
+  "tools/extract_teacher_portraits.py",
+  "tools/test_reports/**",
+]
+
+max_file_bytes = 104857600
