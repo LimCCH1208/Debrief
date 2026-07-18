@@ -6,6 +6,7 @@ import threading
 from debrief.data.config_store import (
     ConfigManager,
     MacKeychainSecretStore,
+    SystemKeyringSecretStore,
     _default_secret_store,
 )
 
@@ -166,6 +167,88 @@ def test_frozen_smoke_can_explicitly_disable_keychain(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "0")
 
     assert _default_secret_store() is None
+
+
+def test_frozen_windows_uses_native_system_credential_store(monkeypatch) -> None:
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "win32")
+    monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+
+    store = _default_secret_store()
+
+    assert isinstance(store, SystemKeyringSecretStore)
+    assert store.storage_label == "Windows 凭据管理器"
+
+
+def test_frozen_linux_uses_native_system_credential_store(monkeypatch) -> None:
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "linux")
+    monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+
+    store = _default_secret_store()
+
+    assert isinstance(store, SystemKeyringSecretStore)
+    assert store.storage_label == "Linux 密钥环"
+
+
+def test_unavailable_system_keyring_never_leaves_legacy_key_on_disk(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key": "sk-legacy"}', encoding="utf-8")
+    store = SystemKeyringSecretStore(backend=None, platform_name="linux")
+
+    config = ConfigManager(path, secret_store=store)
+
+    assert config.get("api_key") == "sk-legacy"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+    assert config.api_key_storage_label() == "仅当前会话"
+
+
+def test_system_keyring_store_uses_native_backend_api() -> None:
+    class _Backend:
+        priority = 5
+
+        def __init__(self):
+            self.value = "sk-native"
+            self.writes: list[tuple[str, str, str]] = []
+            self.deletes: list[tuple[str, str]] = []
+
+        def get_password(self, service: str, account: str):
+            return self.value
+
+        def set_password(self, service: str, account: str, value: str):
+            self.writes.append((service, account, value))
+            self.value = value
+
+        def delete_password(self, service: str, account: str):
+            self.deletes.append((service, account))
+            self.value = ""
+
+    backend = _Backend()
+    store = SystemKeyringSecretStore(backend=backend, platform_name="win32")
+
+    assert store.read() == "sk-native"
+    assert store.write("sk-replaced")
+    assert backend.writes == [(store.service, store.account, "sk-replaced")]
+    assert store.delete()
+    assert backend.deletes == [(store.service, store.account)]
+
+
+def test_system_keyring_read_timeout_does_not_block_app_startup() -> None:
+    release = threading.Event()
+
+    class _BlockedBackend:
+        def get_password(self, service: str, account: str):
+            release.wait(1)
+            return "sk-late"
+
+    store = SystemKeyringSecretStore(
+        backend=_BlockedBackend(),
+        read_timeout_seconds=0.05,
+        platform_name="linux",
+    )
+
+    try:
+        assert store.read() == ""
+    finally:
+        release.set()
 
 
 def test_keychain_store_uses_native_backend_without_spawning_a_process() -> None:

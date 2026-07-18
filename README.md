@@ -31,6 +31,7 @@ macOS/Linux 下应用数据目录权限为 `0700`，主数据库、配置回退�
 | --- | --- | --- | --- |
 | 源码启动与课程 UI | 目标支持 | 已真实验收 | 目标支持 |
 | Agent 项目发现 | 支持常见用户目录与本地轨迹 | 已真实验收 | 支持常见用户目录与本地轨迹 |
+| 模型 API Key | Windows 凭据管理器 | macOS 钥匙串 | Secret Service 密钥环 |
 | PyInstaller unsigned QA 包 | CI 构建 | CI + 本机打包 | CI 构建 |
 | 学员代码安全执行 | 暂时失败关闭 | Seatbelt 沙箱 | 暂时失败关闭 |
 
@@ -72,7 +73,10 @@ DEBRIEF_DATA_DIR=/tmp/debrief-dev uv run debrief
 - OpenAI 兼容中转站：根据自定义 `API Base` 调用 `/models`，并通过中转站执行复盘请求。
 - 未开放模型列表的中转站：保留手动模型名称入口。
 
-选择结果会写入本机 `config.json`，并立即更新当前会话的 LiteLLM 路由。macOS/Linux 下该文件权限会收紧为仅当前用户可读写。
+模型名称、API Base 和生成参数会写入本机 `config.json`，并立即更新当前会话的
+LiteLLM 路由。打包版的 API Key 分别进入 Windows 凭据管理器、macOS 钥匙串或
+Linux Secret Service，不写入 `config.json`；安全存储不可用或写入失败时，密钥只
+保留在当前会话。macOS/Linux 下配置文件权限会收紧为仅当前用户可读写。
 
 ## macOS 打包
 

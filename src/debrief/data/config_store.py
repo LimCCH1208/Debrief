@@ -24,6 +24,7 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
 _RETIRED_CONFIG_KEYS = frozenset({"teacher_id", "teacher_presence"})
 
 _DEFAULT_SECRET_STORE = object()
+_AUTO_KEYRING_BACKEND = object()
 
 
 class _CFDictionaryKeyCallBacks(ctypes.Structure):
@@ -347,7 +348,112 @@ class MacKeychainSecretStore:
         return status in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}
 
 
-def _default_secret_store() -> MacKeychainSecretStore | None:
+class SystemKeyringSecretStore:
+    """Store model credentials in the native Windows or Linux keyring."""
+
+    default_service = "com.debrief.app.llm-api-key"
+    default_account = "default"
+
+    def __init__(
+        self,
+        service: str | None = None,
+        account: str | None = None,
+        *,
+        backend: Any = _AUTO_KEYRING_BACKEND,
+        read_timeout_seconds: float = 1.5,
+        platform_name: str | None = None,
+    ):
+        self.service = (
+            (service or self.default_service).strip() or self.default_service
+        )
+        self.account = (
+            (account or self.default_account).strip() or self.default_account
+        )
+        self.platform_name = platform_name or sys.platform
+        self._read_timeout_seconds = max(0.05, float(read_timeout_seconds))
+        self._backend = None
+        if backend is not _AUTO_KEYRING_BACKEND:
+            self._backend = backend
+            return
+        try:
+            import keyring
+
+            candidate = keyring.get_keyring()
+            priority = float(getattr(candidate, "priority", 0))
+            if priority > 0:
+                self._backend = candidate
+            else:
+                logger.warning("系统凭据存储不可用，API Key 将仅保留在当前会话")
+        except (ImportError, OSError, RuntimeError, TypeError, ValueError):
+            logger.exception("系统凭据存储初始化失败")
+
+    @property
+    def available(self) -> bool:
+        return self._backend is not None
+
+    @property
+    def storage_label(self) -> str:
+        if self.platform_name == "win32":
+            return "Windows 凭据管理器"
+        if self.platform_name.startswith("linux"):
+            return "Linux 密钥环"
+        return "系统安全存储"
+
+    def read(self) -> str:
+        if self._backend is None:
+            return ""
+        completed = threading.Event()
+        result: dict[str, Any] = {}
+
+        def read_keyring() -> None:
+            try:
+                result["value"] = self._backend.get_password(
+                    self.service,
+                    self.account,
+                )
+            except Exception as exc:
+                result["error"] = exc
+            finally:
+                completed.set()
+
+        threading.Thread(
+            target=read_keyring,
+            name="debrief-system-keyring-read",
+            daemon=True,
+        ).start()
+        if not completed.wait(self._read_timeout_seconds):
+            logger.warning("系统凭据存储读取超时，跳过本次自动恢复")
+            return ""
+        if "error" in result:
+            logger.warning("系统凭据存储读取失败，继续使用当前会话配置")
+            return ""
+        return str(result.get("value") or "").rstrip("\r\n")
+
+    def write(self, value: str) -> bool:
+        secret = (value or "").strip()
+        if not secret:
+            return self.delete()
+        if self._backend is None:
+            return False
+        try:
+            self._backend.set_password(self.service, self.account, secret)
+        except Exception:
+            logger.warning("系统凭据存储写入失败，API Key 仅保留在当前会话")
+            return False
+        return True
+
+    def delete(self) -> bool:
+        if self._backend is None:
+            return False
+        try:
+            self._backend.delete_password(self.service, self.account)
+        except Exception:
+            logger.warning("系统凭据存储清理失败")
+            return False
+        return True
+
+
+def _default_secret_store() -> MacKeychainSecretStore | SystemKeyringSecretStore | None:
     if os.getenv("DEBRIEF_USE_KEYCHAIN") == "0":
         return None
     use_keychain = (
@@ -356,6 +462,11 @@ def _default_secret_store() -> MacKeychainSecretStore | None:
     )
     if sys.platform == "darwin" and use_keychain:
         return MacKeychainSecretStore(
+            service=os.getenv("DEBRIEF_KEYCHAIN_SERVICE") or None,
+            account=os.getenv("DEBRIEF_KEYCHAIN_ACCOUNT") or None,
+        )
+    if sys.platform in {"win32", "linux"} and use_keychain:
+        return SystemKeyringSecretStore(
             service=os.getenv("DEBRIEF_KEYCHAIN_SERVICE") or None,
             account=os.getenv("DEBRIEF_KEYCHAIN_ACCOUNT") or None,
         )
@@ -493,6 +604,10 @@ class ConfigManager:
                 return "仅当前会话"
             if isinstance(self._secret_store, MacKeychainSecretStore):
                 return "macOS 钥匙串"
+            if isinstance(self._secret_store, SystemKeyringSecretStore):
+                if not self._secret_store.available:
+                    return "系统安全存储不可用"
+                return self._secret_store.storage_label
             if self._secret_store is not None:
                 return "系统安全存储"
             return "权限受限的 config.json"

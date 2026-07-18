@@ -11,6 +11,8 @@ def test_project_installs_a_cross_platform_gui_entrypoint() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert metadata["project"]["gui-scripts"]["debrief"] == "debrief.__main__:main"
+    dependencies = metadata["project"]["dependencies"]
+    assert "keyring>=25.7" in dependencies
     assert "uv" not in metadata.get("tool", {})
 
 
@@ -22,6 +24,8 @@ def test_frozen_lock_is_not_restricted_to_macos_arm64() -> None:
     assert "required-markers =" not in lock
     assert 'name = "pefile"' in lock
     assert 'name = "pywin32-ctypes"' in lock
+    assert 'name = "keyring"' in lock
+    assert 'name = "secretstorage"' in lock
 
 
 def test_cross_platform_ci_builds_and_smokes_all_three_desktop_targets() -> None:
@@ -52,6 +56,9 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert '"--quest-flow-smoke"' in source
     assert '"--product-flow-smoke"' in source
     assert '"QT_QPA_PLATFORM": "offscreen"' in source
+    assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
+    assert '"DEBRIEF_SMOKE_EXIT_MS": "350"' in source
+    assert "native credential-store startup failed" in source
 
 
 def test_pyinstaller_applies_the_project_icon_to_desktop_executables() -> None:

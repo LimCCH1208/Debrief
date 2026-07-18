@@ -26,9 +26,34 @@ def main() -> int:
         env = dict(os.environ)
         env.update({
             "DEBRIEF_DATA_DIR": data_dir,
-            "DEBRIEF_USE_KEYCHAIN": "0",
+            "DEBRIEF_SMOKE_EXIT_MS": "350",
+            "HOME": data_dir,
+            "USERPROFILE": data_dir,
+            "APPDATA": str(Path(data_dir) / "AppData" / "Roaming"),
+            "LOCALAPPDATA": str(Path(data_dir) / "AppData" / "Local"),
+            "XDG_CONFIG_HOME": str(Path(data_dir) / ".config"),
+            "XDG_DATA_HOME": str(Path(data_dir) / ".local" / "share"),
             "QT_QPA_PLATFORM": "offscreen",
         })
+        env.pop("DEBRIEF_USE_KEYCHAIN", None)
+        startup = subprocess.run(
+            [str(executable)],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=30,
+            check=False,
+        )
+        if startup.returncode != 0:
+            sys.stderr.write(startup.stdout)
+            raise SystemExit(
+                f"native credential-store startup failed with exit code {startup.returncode}"
+            )
+
+        env["DEBRIEF_USE_KEYCHAIN"] = "0"
+        env.pop("DEBRIEF_SMOKE_EXIT_MS", None)
         for mode in ("--quest-flow-smoke", "--product-flow-smoke"):
             result = subprocess.run(
                 [str(executable), mode],
