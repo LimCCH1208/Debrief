@@ -1,8 +1,8 @@
 """Restricted runner for short beginner Python exercises.
 
-The UI process never executes learner code itself. macOS uses Seatbelt and
-Linux uses Bubblewrap; both deny network access and hide user files outside a
-private temporary directory plus the Python runtime.
+The UI process never executes learner code itself. macOS uses Seatbelt, Linux
+uses Bubblewrap, and frozen Windows builds use AppContainer. All three deny
+network access and hide user files outside a private temporary directory.
 """
 from __future__ import annotations
 
@@ -95,7 +95,12 @@ def _app_bundle_root(executable: Path) -> Path | None:
 def _exercise_worker_executable() -> Path:
     executable = Path(sys.executable)
     if getattr(sys, "frozen", False):
-        return executable.with_name("debrief-exercise-worker")
+        worker_name = (
+            "debrief-exercise-worker.exe"
+            if executable.suffix.lower() == ".exe"
+            else "debrief-exercise-worker"
+        )
+        return executable.with_name(worker_name)
     return executable.resolve()
 
 
@@ -296,6 +301,22 @@ def build_sandbox_probe_command(
 
 
 def _worker_environment(work_dir: Path) -> dict[str, str]:
+    if platform.system().lower() == "windows":
+        system_root = os.environ.get("SystemRoot", r"C:\Windows")
+        env = {
+            "HOME": str(work_dir),
+            "USERPROFILE": str(work_dir),
+            "TEMP": str(work_dir),
+            "TMP": str(work_dir),
+            "SystemRoot": system_root,
+            "WINDIR": system_root,
+            "PATH": str(Path(system_root) / "System32"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONIOENCODING": "utf-8",
+        }
+        if getattr(sys, "frozen", False):
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        return env
     env = {
         "HOME": str(work_dir),
         "TMPDIR": str(work_dir),
@@ -322,7 +343,7 @@ def _read_limited(path: Path) -> str:
     return text
 
 
-def _stop_process(process: subprocess.Popen) -> None:
+def _stop_process(process) -> None:
     if process.poll() is not None:
         return
     process.terminate()
@@ -331,6 +352,76 @@ def _stop_process(process: subprocess.Popen) -> None:
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait(timeout=0.5)
+
+
+def _wait_for_process(
+    process,
+    timeout: float,
+    stop_event: Event | None,
+    stderr_path: Path,
+) -> int:
+    deadline = time.monotonic() + timeout + 1.0
+    while process.poll() is None:
+        if stop_event is not None and stop_event.wait(0.05):
+            _stop_process(process)
+            stderr_path.write_text("练习已取消", encoding="utf-8")
+            return 130
+        if time.monotonic() >= deadline:
+            _stop_process(process)
+            stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
+            return -1
+        if stop_event is None:
+            time.sleep(0.05)
+    return int(process.returncode)
+
+
+def _windows_appcontainer_session(worker: Path):
+    from debrief.engine.windows_appcontainer import appcontainer_run
+
+    return appcontainer_run(worker)
+
+
+def _run_windows_exercise_code(
+    code: str,
+    timeout: float,
+    stop_event: Event | None,
+    started: float,
+) -> ExerciseRunResult:
+    if not getattr(sys, "frozen", False):
+        elapsed = int((time.monotonic() - started) * 1000)
+        return ExerciseRunResult(
+            125,
+            "",
+            "Windows 练习沙箱仅支持 debrief 冻结包；请先构建应用",
+            elapsed,
+        )
+    process = None
+    try:
+        with _windows_appcontainer_session(_exercise_worker_executable()) as isolated:
+            script_path = isolated.work_dir / "exercise.py"
+            stdout_path = isolated.work_dir / "stdout.txt"
+            stderr_path = isolated.work_dir / "stderr.txt"
+            script_path.write_text(code, encoding="utf-8")
+            command = [
+                str(isolated.worker_path),
+                "--run-to-files",
+                str(script_path),
+                str(stdout_path),
+                str(stderr_path),
+            ]
+            process = isolated.start(command, _worker_environment(isolated.work_dir))
+            exit_code = _wait_for_process(process, timeout, stop_event, stderr_path)
+            stdout = _read_limited(stdout_path)
+            stderr = _read_limited(stderr_path)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        exit_code = 125
+        stdout = ""
+        stderr = f"Windows 练习沙箱启动失败: {exc}"
+    finally:
+        if process is not None:
+            process.close()
+    elapsed = int((time.monotonic() - started) * 1000)
+    return ExerciseRunResult(exit_code, stdout, stderr, elapsed)
 
 
 def run_exercise_code(
@@ -343,6 +434,8 @@ def run_exercise_code(
     if blocked:
         return ExerciseRunResult(126, "", f"练习沙箱拦截: {blocked}", 0)
     started = time.monotonic()
+    if platform.system().lower() == "windows":
+        return _run_windows_exercise_code(code, timeout, stop_event, started)
     with tempfile.TemporaryDirectory(prefix="debrief-exercise-") as raw_dir:
         work_dir = Path(raw_dir).resolve()
         if os.name != "nt":
@@ -369,22 +462,7 @@ def run_exercise_code(
                     stdout=stdout_file,
                     stderr=stderr_file,
                 )
-                deadline = time.monotonic() + timeout + 1.0
-                while process.poll() is None:
-                    if stop_event is not None and stop_event.wait(0.05):
-                        _stop_process(process)
-                        exit_code = 130
-                        stderr_path.write_text("练习已取消", encoding="utf-8")
-                        break
-                    if time.monotonic() >= deadline:
-                        _stop_process(process)
-                        exit_code = -1
-                        stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
-                        break
-                    if stop_event is None:
-                        time.sleep(0.05)
-                else:
-                    exit_code = process.returncode
+                exit_code = _wait_for_process(process, timeout, stop_event, stderr_path)
         except OSError as exc:
             exit_code = 125
             stderr_path.write_text(f"练习沙箱启动失败: {exc}", encoding="utf-8")
@@ -503,6 +581,12 @@ def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
                 listener.bind(("127.0.0.1", 0))
                 listener.listen(1)
+                if platform.system().lower() == "windows":
+                    return _run_windows_boundary_probe(
+                        sentinel,
+                        listener.getsockname()[1],
+                        timeout,
+                    )
                 command = build_sandbox_probe_command(
                     sentinel,
                     work_dir,
@@ -524,6 +608,43 @@ def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
         return completed.returncode == 0, detail
 
 
+def _run_windows_boundary_probe(
+    sentinel: Path,
+    network_probe_port: int,
+    timeout: float,
+) -> tuple[bool, str]:
+    if not getattr(sys, "frozen", False):
+        return False, "Windows AppContainer 边界探针仅支持 debrief 冻结包"
+    process = None
+    try:
+        with _windows_appcontainer_session(_exercise_worker_executable()) as isolated:
+            stdout_path = isolated.work_dir / "stdout.txt"
+            stderr_path = isolated.work_dir / "stderr.txt"
+            command = [
+                str(isolated.worker_path),
+                "--probe-to-files",
+                str(sentinel),
+                str(max(0, int(network_probe_port))),
+                str(stdout_path),
+                str(stderr_path),
+            ]
+            process = isolated.start(command, _worker_environment(isolated.work_dir))
+            try:
+                exit_code = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _stop_process(process)
+                return False, "Windows AppContainer 边界探针超时"
+            stdout = _read_limited(stdout_path)
+            stderr = _read_limited(stderr_path)
+            detail = (stderr or stdout).strip()
+            return exit_code == 0, detail
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    finally:
+        if process is not None:
+            process.close()
+
+
 def run_packaged_sandbox_smoke() -> int:
     """Release gate: prove the frozen app can execute inside the OS sandbox."""
     result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
@@ -541,19 +662,8 @@ def run_packaged_sandbox_smoke() -> int:
 
 
 def run_packaged_sandbox_contract_smoke() -> int:
-    """Cross-platform gate: run a real sandbox or prove failure is closed."""
-    if platform.system().lower() != "windows":
-        return run_packaged_sandbox_smoke()
-    result = run_exercise_code("print(12)\n", timeout=2.0)
-    if result.exit_code == 125 and "AppContainer" in result.stderr:
-        print("exercise sandbox fail-closed contract passed")
-        return 0
-    print(
-        f"exercise sandbox fail-closed contract failed: exit={result.exit_code} "
-        f"stderr={result.stderr.strip()}",
-        file=sys.stderr,
-    )
-    return 1
+    """Cross-platform gate: run safe code and prove file and network denial."""
+    return run_packaged_sandbox_smoke()
 
 
 if __name__ == "__main__":

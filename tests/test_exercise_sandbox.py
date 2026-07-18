@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import platform
+from contextlib import nullcontext
 from threading import Event, Timer
 from pathlib import Path
 
@@ -123,14 +124,63 @@ def test_linux_runner_fails_closed_without_bubblewrap(monkeypatch, tmp_path) -> 
         exercise_sandbox.build_exercise_command(tmp_path / "exercise.py", tmp_path)
 
 
-def test_windows_runner_fails_closed_until_appcontainer_is_available(
+def test_windows_source_runner_fails_closed_until_a_frozen_worker_is_available(
     monkeypatch,
-    tmp_path,
 ) -> None:
     monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", False, raising=False)
 
-    with pytest.raises(exercise_sandbox.ExerciseSandboxUnavailable, match="AppContainer"):
-        exercise_sandbox.build_exercise_command(tmp_path / "exercise.py", tmp_path)
+    result = exercise_sandbox.run_exercise_code("print(12)\n", timeout=2.0)
+
+    assert result.exit_code == 125
+    assert "冻结包" in result.stderr
+
+
+def test_windows_frozen_worker_keeps_the_exe_suffix(monkeypatch) -> None:
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox.sys, "executable", r"C:\debrief\debrief.exe")
+
+    worker = exercise_sandbox._exercise_worker_executable()
+
+    assert worker.name == "debrief-exercise-worker.exe"
+
+
+def test_windows_frozen_runner_uses_appcontainer_private_files(monkeypatch, tmp_path) -> None:
+    class FakeProcess:
+        returncode = 0
+
+        def poll(self):
+            return 0
+
+        def close(self):
+            return None
+
+    class FakeRun:
+        worker_path = tmp_path / "debrief-exercise-worker.exe"
+        work_dir = tmp_path / "container"
+
+        def start(self, command, environment):
+            self.work_dir.mkdir(exist_ok=True)
+            assert command[1] == "--run-to-files"
+            assert environment["TEMP"] == str(self.work_dir)
+            Path(command[3]).write_text("12\n", encoding="utf-8")
+            Path(command[4]).write_text("", encoding="utf-8")
+            return FakeProcess()
+
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    FakeRun.work_dir.mkdir()
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_windows_appcontainer_session",
+        lambda _worker: nullcontext(FakeRun()),
+    )
+
+    result = exercise_sandbox.run_exercise_code("print(12)\n", timeout=2.0)
+
+    assert result.exit_code == 0
+    assert result.stdout == "12\n"
+    assert result.stderr == ""
 
 
 def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
@@ -155,6 +205,33 @@ def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) 
     )
     assert unsafe_run.returncode == 126
     assert "pathlib" in unsafe_run.stderr
+
+
+def test_worker_file_output_entry_supports_windows_appcontainer_launch(tmp_path) -> None:
+    script = tmp_path / "safe.py"
+    stdout = tmp_path / "stdout.txt"
+    stderr = tmp_path / "stderr.txt"
+    script.write_text("import math\nprint(int(math.sqrt(121)))\n", encoding="utf-8")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "installer/exercise_worker.py",
+            "--run-to-files",
+            str(script),
+            str(stdout),
+            str(stderr),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0
+    assert completed.stdout == ""
+    assert completed.stderr == ""
+    assert stdout.read_text(encoding="utf-8") == "11\n"
+    assert stderr.read_text(encoding="utf-8") == ""
 
 
 def test_parent_runner_sanitizes_secrets_and_collects_bounded_result(monkeypatch) -> None:
@@ -247,27 +324,22 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
 
 
-def test_windows_packaged_contract_requires_explicit_fail_closed_result(monkeypatch) -> None:
-    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
-    monkeypatch.setattr(
-        exercise_sandbox,
-        "run_exercise_code",
-        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(
-            125,
-            "",
-            "Windows 练习沙箱尚未接入 AppContainer",
-            2,
-        ),
-    )
-
+def test_packaged_contract_requires_the_real_sandbox_smoke(monkeypatch) -> None:
+    monkeypatch.setattr(exercise_sandbox, "run_packaged_sandbox_smoke", lambda: 0)
     assert exercise_sandbox.run_packaged_sandbox_contract_smoke() == 0
 
-    monkeypatch.setattr(
-        exercise_sandbox,
-        "run_exercise_code",
-        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
-    )
+    monkeypatch.setattr(exercise_sandbox, "run_packaged_sandbox_smoke", lambda: 1)
     assert exercise_sandbox.run_packaged_sandbox_contract_smoke() == 1
+
+
+def test_windows_appcontainer_has_no_network_capability_and_uses_native_attribute() -> None:
+    source = Path("src/debrief/engine/windows_appcontainer.py").read_text(encoding="utf-8")
+
+    assert "_PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009" in source
+    assert "_SECURITY_CAPABILITIES(sid, None, 0, 0)" in source
+    assert "internetClient" not in source
+    assert "CreateProcessW" in source
+    assert "GetAppContainerFolderPath" in source
 
 
 def test_boundary_probe_worker_fails_without_an_os_sandbox(tmp_path) -> None:

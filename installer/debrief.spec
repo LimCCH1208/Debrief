@@ -250,11 +250,14 @@ worker_a = Analysis(
     optimize=0,
 )
 worker_pyz = PYZ(worker_a.pure)
+worker_is_onefile = sys.platform == "win32"
 worker_exe = EXE(
     worker_pyz,
     worker_a.scripts,
+    worker_a.binaries if worker_is_onefile else [],
+    worker_a.datas if worker_is_onefile else [],
     [],
-    exclude_binaries=True,
+    exclude_binaries=not worker_is_onefile,
     name="debrief-exercise-worker",
     debug=False,
     bootloader_ignore_signals=False,
@@ -265,14 +268,16 @@ worker_exe = EXE(
     codesign_identity=CODESIGN_IDENTITY,
     entitlements_file=str(ENTITLEMENTS_FILE) if CODESIGN_IDENTITY else None,
 )
+worker_collect_binaries = [] if worker_is_onefile else worker_a.binaries
+worker_collect_datas = [] if worker_is_onefile else worker_a.datas
 
 coll = COLLECT(
     exe,
     worker_exe,
     a.binaries,
     a.datas,
-    worker_a.binaries,
-    worker_a.datas,
+    worker_collect_binaries,
+    worker_collect_datas,
     strip=False,
     upx=False,
     upx_exclude=[],

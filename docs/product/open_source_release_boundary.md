@@ -10,6 +10,7 @@
 - VS Code Stable、Insiders、VSCodium 项目历史按三平台标准目录聚合。
 - Linux 有明确的中文字体和等宽字体回退，不再错误依赖微软雅黑。
 - Linux 练习使用 Bubblewrap 隔离文件、网络和进程；缺少 `bwrap` 时失败关闭。
+- Windows 冻结包使用无网络 capability 的 AppContainer 私有 profile 运行自包含练习 worker。
 - macOS 保留更严格的 Seatbelt 练习沙箱、原生崩溃和签名门禁。
 
 ## 当前发布阻塞
@@ -20,7 +21,7 @@
 | Agent 品牌图标来源不完整 | `assets/agents/` 有 32 个 PNG，但缺逐项官方 URL 与条款 | 完成来源清单，或改为运行时下载/中性来源图形 |
 | 仓库历史偏大 | `.git` 约 135 MB，`docs/` 约 70 MB，包含大量内部审计 GIF | 公共仓库仅保留精选验收证据；完整审计放 release artifact 或独立归档仓库 |
 | Hosted CI 尚无远端结果 | 当前仓库没有 Git remote | 创建公开仓库后首次推送，三平台任务全部绿色才提升支持声明 |
-| Windows 练习执行无安全 runner | 当前明确失败关闭，Job Object 不算完整边界 | 实现并证明 AppContainer 文件、网络和进程隔离 |
+| Windows 沙箱缺 hosted 证据 | AppContainer 实现和冻结包拒绝探针已进入仓库，但本机不是 Windows | 首次 GitHub Windows runner 必须通过安全代码及文件/网络拒绝探针 |
 | Linux 沙箱缺 hosted 证据 | Bubblewrap 实现与 CI 安装步骤已进入仓库，但仓库没有 remote | 首次 GitHub Ubuntu runner 必须通过安全代码及文件/网络拒绝探针 |
 
 ## 首个公开版本的支持口径
@@ -28,7 +29,7 @@
 - Windows、macOS、Linux：项目发现、模型连接、代码复盘、课程地图、关卡教学、进度保存。
 - macOS：额外支持本地安全练习执行与签名 App 验收。
 - Linux：安装 Bubblewrap 后支持本地安全练习；缺少依赖时明确失败关闭。
-- Windows：在 AppContainer 完成前，练习运行按钮明确显示平台能力不足，其他教学流程继续可用。
+- Windows：冻结包支持 AppContainer 安全练习；源码模式没有自包含 worker 时明确失败关闭。
 
 ## 停止条件
 

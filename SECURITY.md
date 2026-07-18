@@ -14,8 +14,10 @@ not available. A change that executes learner code without an OS-level boundary
 is considered a security regression even if AST validation remains enabled.
 macOS uses Seatbelt and Linux uses Bubblewrap with an empty mount namespace,
 an unshared network/process namespace, and no inherited model credentials.
-Windows remains fail-closed until the AppContainer boundary is implemented and
-proven; a Job Object alone is not treated as filesystem or network isolation.
+Frozen Windows builds use a dedicated AppContainer profile with no network
+capabilities. The self-contained worker and each run stay inside that profile;
+the release smoke must prove both outside-file and localhost denial. Windows
+source mode fails closed instead of running learner code without AppContainer.
 
 Packaged builds keep model API keys in the operating system credential store:
 Windows Credential Manager, macOS Keychain, or Linux Secret Service. If that

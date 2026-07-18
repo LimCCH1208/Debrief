@@ -33,12 +33,13 @@ macOS/Linux 下应用数据目录权限为 `0700`，主数据库、配置回退�
 | Agent 项目发现 | 支持常见用户目录与本地轨迹 | 已真实验收 | 支持常见用户目录与本地轨迹 |
 | 模型 API Key | Windows 凭据管理器 | macOS 钥匙串 | Secret Service 密钥环 |
 | PyInstaller unsigned QA 包 | CI 构建 | CI + 本机打包 | CI 构建 |
-| 学员代码安全执行 | 暂时失败关闭 | Seatbelt 沙箱 | Bubblewrap 沙箱 |
+| 学员代码安全执行 | AppContainer 沙箱 | Seatbelt 沙箱 | Bubblewrap 沙箱 |
 
 “目标支持”表示已经进入三平台 CI 门禁，但在对应 GitHub runner 首次产生绿色证据前，
 不把它写成正式发布。Linux 练习使用 Bubblewrap 的空挂载视图、独立网络和进程命名
-空间；未安装 `bwrap` 时明确失败关闭。Windows 的教学、复盘与课程流程可以运行，
-练习执行在 AppContainer 完成前同样失败关闭，不会退化为不安全的本地 `exec`。
+空间；未安装 `bwrap` 时明确失败关闭。Windows 冻结包把自包含练习 worker 放入
+无网络 capability 的 AppContainer 私有目录，并以安全代码、越界文件读取和本机网络
+拒绝探针作为发布门禁；源码开发模式不会绕过该边界直接执行学员代码。
 
 ## 开发环境
 
