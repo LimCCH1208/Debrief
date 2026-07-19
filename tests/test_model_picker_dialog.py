@@ -54,6 +54,37 @@ def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypa
         dialog.close()
 
 
+def test_model_picker_stylesheet_parses_without_qt_warnings(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import qInstallMessageHandler
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    messages: list[str] = []
+    previous_handler = qInstallMessageHandler(
+        lambda _kind, _context, message: messages.append(str(message))
+    )
+    dialog = None
+    try:
+        dialog = ModelPickerDialog({
+            "provider": "relay",
+            "model": "openai/gpt-5-mini",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        })
+        dialog.show()
+        app.processEvents()
+
+        assert not [
+            message for message in messages
+            if "Could not parse stylesheet" in message
+        ]
+    finally:
+        if dialog is not None:
+            dialog.close()
+        qInstallMessageHandler(previous_handler)
+
+
 def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

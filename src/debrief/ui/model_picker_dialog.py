@@ -375,7 +375,7 @@ class ModelPickerDialog(QDialog):
         self._model_list.setTextElideMode(Qt.TextElideMode.ElideNone)
         self._model_list.setStyleSheet(
             f"QListWidget {{ color: {theme.FG}; background: transparent; border: none; "
-            "outline: none; font-size: 12px; }}"
+            "outline: none; font-size: 12px; }"
             f"QListWidget::item {{ border-bottom: 1px solid {theme.BORDER}; padding: 10px 4px; }}"
             f"QListWidget::item:selected {{ color: {theme.FG}; background: {theme.BG_HOVER}; "
             f"border-bottom-color: {theme.FOCUS_RING}; }}"
