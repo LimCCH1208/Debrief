@@ -1090,16 +1090,18 @@ class _CodeRefBar(QFrame):
         self._route_label.setMinimumWidth(0)
         self._route_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         copy.addWidget(self._route_label)
-        h.addLayout(copy, 2)
-        h.addStretch(1)
         if why:
             self._why_label = _MiddleElideLabel(why, elide_mode=Qt.TextElideMode.ElideRight)
-            self._why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            self._why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
             self._why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             self._why_label.setToolTip(why)
-            h.addWidget(self._why_label, 2)
+            copy.addWidget(self._why_label)
+            self.setMinimumHeight(88)
         else:
             self._why_label = None
+            self.setMinimumHeight(68)
+        self._copy_layout = copy
+        h.addLayout(copy, 1)
 
     def uses_source_ports(self) -> bool:
         return True

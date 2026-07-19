@@ -286,6 +286,9 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
         assert bar._why_label.full_text == "项目入口把用户代码交给复盘流程"
         assert bar._why_label.elide_mode == Qt.TextElideMode.ElideRight
         assert bar._why_label.text() == "项目入口把用户代码交给复盘流程"
+        assert bar._copy_layout.indexOf(bar._why_label) >= 0
+        assert bar.minimumHeight() == 88
+        assert "font-size: 12px" in bar._why_label.styleSheet()
         assert round(bar._signal, 2) == 0.16
 
         opened: list[tuple[str, int]] = []
@@ -295,6 +298,30 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
 
         assert event.isAccepted()
         assert opened == [("src/debrief/app.py", 12)]
+    finally:
+        bar.close()
+
+
+def test_code_ref_bar_keeps_evidence_copy_visible_at_narrow_width(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _CodeRefBar
+
+    app = QApplication.instance() or QApplication([])
+    path = "src/debrief/app/curriculum_controller.py"
+    why = "这里把 Agent 轨迹、项目证据与练习状态接回一条复盘路线。"
+    bar = _CodeRefBar(path, [180, 212], why)
+    bar.resize(760, 88)
+    bar.show()
+    app.processEvents()
+
+    try:
+        assert bar._line_label.text() == path
+        assert bar._why_label is not None
+        assert bar._why_label.text() == why
+        assert bar.minimumHeight() == 88
+        assert bar.height() >= 88
     finally:
         bar.close()
 
