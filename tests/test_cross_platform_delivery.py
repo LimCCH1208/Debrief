@@ -1,10 +1,25 @@
 from __future__ import annotations
 
 from pathlib import Path
+import importlib.util
+import json
+import os
+import platform
+import stat
 import tomllib
+import zipfile
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_SPEC = importlib.util.spec_from_file_location(
+    "package_cross_platform_qa",
+    ROOT / "scripts" / "package_cross_platform_qa.py",
+)
+assert PACKAGE_SPEC and PACKAGE_SPEC.loader
+package_cross_platform_qa = importlib.util.module_from_spec(PACKAGE_SPEC)
+PACKAGE_SPEC.loader.exec_module(package_cross_platform_qa)
 
 
 def test_project_installs_a_cross_platform_gui_entrypoint() -> None:
@@ -57,12 +72,14 @@ def test_cross_platform_ci_builds_and_smokes_all_three_desktop_targets() -> None
         "uv run pytest tests -q",
         "uv run pyinstaller installer/debrief.spec --noconfirm --clean",
         "uv run python scripts/verify-cross-platform-bundle.py",
+        "uv run python scripts/package_cross_platform_qa.py",
         "sudo apt-get update && sudo apt-get install -y bubblewrap",
         "python scripts/export_public_repository.py",
         "actions/download-artifact@v4",
         "name: debrief-public-ci-source",
         "working-directory: public-repository",
-        "path: public-repository/dist/debrief/",
+        "path: public-repository/dist/qa-artifacts/",
+        "compression-level: 0",
         "actions/upload-artifact@v4",
         "if-no-files-found: error",
     ):
@@ -76,9 +93,90 @@ def test_cross_platform_ci_builds_the_exported_public_snapshot() -> None:
 
     matrix_steps = workflow.split("  source-and-bundle:", maxsplit=1)[1]
     assert "actions/checkout@v4" not in matrix_steps
-    assert matrix_steps.count("working-directory: public-repository") == 4
+    assert matrix_steps.count("working-directory: public-repository") == 5
     assert "include-hidden-files: true" in workflow
     assert "git -C build/public-repository status --porcelain" in workflow
+
+
+def _fake_bundle(dist: Path, *, windows: bool = False) -> Path:
+    bundle = dist / "debrief"
+    bundle.mkdir(parents=True)
+    extension = ".exe" if windows else ""
+    for name in (f"debrief{extension}", f"debrief-exercise-worker{extension}"):
+        executable = bundle / name
+        executable.write_bytes(b"qa executable")
+        executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+    return bundle
+
+
+def test_windows_qa_archive_contains_both_frozen_executables(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    _fake_bundle(dist, windows=True)
+
+    report = package_cross_platform_qa.package_qa_archive(
+        dist,
+        tmp_path / "out",
+        system="Windows",
+        machine="AMD64",
+    )
+
+    archive = Path(report["path"])
+    with zipfile.ZipFile(archive) as source:
+        assert "debrief/debrief.exe" in source.namelist()
+        assert "debrief/debrief-exercise-worker.exe" in source.namelist()
+    assert report["platform"] == "windows"
+    assert report["arch"] == "x64"
+    assert report["restorable"] is True
+    assert archive.with_name(f"{archive.name}.sha256").is_file()
+    assert json.loads(Path(report["report"]).read_text())["sha256"] == report["sha256"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink contract")
+def test_linux_qa_archive_preserves_executables_and_symlinks(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    bundle = _fake_bundle(dist)
+    target = bundle / "runtime.so.1"
+    target.write_bytes(b"runtime")
+    (bundle / "runtime.so").symlink_to(target.name)
+
+    report = package_cross_platform_qa.package_qa_archive(
+        dist,
+        tmp_path / "out",
+        system="Linux",
+        machine="x86_64",
+    )
+
+    assert report["platform"] == "linux"
+    assert report["arch"] == "x64"
+    assert report["source_symlinks"] == 1
+    assert str(report["archive"]).endswith(".tar.gz")
+
+
+@pytest.mark.skipif(platform.system() != "Darwin", reason="requires macOS ditto")
+def test_macos_qa_archive_preserves_app_executables_and_symlinks(tmp_path: Path) -> None:
+    app = tmp_path / "dist" / "debrief.app"
+    executables = app / "Contents" / "MacOS"
+    executables.mkdir(parents=True)
+    for name in ("debrief", "debrief-exercise-worker"):
+        executable = executables / name
+        executable.write_bytes(b"qa executable")
+        executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+    resources = app / "Contents" / "Resources"
+    resources.mkdir()
+    (resources / "runtime.bin").write_bytes(b"runtime")
+    (resources / "runtime-current").symlink_to("runtime.bin")
+
+    report = package_cross_platform_qa.package_qa_archive(
+        app.parent,
+        tmp_path / "out",
+        system="Darwin",
+        machine="arm64",
+    )
+
+    assert report["platform"] == "macos"
+    assert report["arch"] == "arm64"
+    assert report["source_symlinks"] == 1
+    assert str(report["archive"]).endswith(".zip")
 
 
 def test_contributor_guide_describes_current_three_platform_sandboxes() -> None:

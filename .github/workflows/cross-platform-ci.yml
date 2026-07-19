@@ -100,10 +100,15 @@ jobs:
         run: uv run python scripts/verify-cross-platform-bundle.py
         working-directory: public-repository
 
+      - name: Create and verify restorable QA archive
+        run: uv run python scripts/package_cross_platform_qa.py
+        working-directory: public-repository
+
       - name: Upload unsigned QA bundle
         uses: actions/upload-artifact@v4
         with:
           name: debrief-${{ runner.os }}-${{ runner.arch }}-unsigned-qa
-          path: public-repository/dist/debrief/
+          path: public-repository/dist/qa-artifacts/
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
