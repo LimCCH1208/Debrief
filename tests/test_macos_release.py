@@ -247,8 +247,9 @@ def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> N
     assert "contents: write" not in source
     assert "DEBRIEF_DEVELOPER_ID_P12_PASSWORD }}" in source
     assert "echo $DEVELOPER_ID_P12_PASSWORD" not in source
-    assert "installer/macos-build-number.txt" in source
-    assert "build_floor + ${{ github.run_number }}" in source
+    assert 'build_base="$(scripts/resolve-mac-build-number.sh)"' in source
+    assert "build_base + ${{ github.run_number }}" in source
+    assert "build_floor + ${{ github.run_number }}" not in source
     assert "runs-on: macos-14" not in source
 
 

@@ -150,8 +150,8 @@ jobs:
           set -euo pipefail
           build_number="${{ inputs.build_number }}"
           if [[ -z "$build_number" ]]; then
-            build_floor="$(tr -d '[:space:]' < installer/macos-build-number.txt)"
-            build_number="$((build_floor + ${{ github.run_number }}))"
+            build_base="$(scripts/resolve-mac-build-number.sh)"
+            build_number="$((build_base + ${{ github.run_number }}))"
           fi
           export DEBRIEF_BUILD_NUMBER="$build_number"
           export DEBRIEF_TARGET_ARCH=arm64
