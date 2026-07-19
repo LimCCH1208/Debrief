@@ -1,0 +1,11 @@
+Installed app: /Applications/debrief.app
+CFBundleShortVersionString: 0.1.0
+CFBundleVersion: 974
+Architecture: arm64
+Signature: ad-hoc; codesign --verify --deep --strict passed
+Launch command: open /Applications/debrief.app
+Observed process: /Applications/debrief.app/Contents/MacOS/debrief
+Startup result: Agent discovery completed with 9 sources and 11 projects in 0.148s
+Native crash reports created during startup window: 0
+GUI acceptance boundary: Mac locked; no installed-GUI click claim
+Backup: /Applications/debrief.app.build971-backup-20260720-000830
