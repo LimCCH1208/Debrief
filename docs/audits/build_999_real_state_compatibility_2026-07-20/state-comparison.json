@@ -1,0 +1,8 @@
+{
+  "database_bytes_unchanged": true,
+  "foreign_keys_clean_after": true,
+  "integrity_ok_after": true,
+  "logical_dump_unchanged": true,
+  "passed": true,
+  "table_counts_unchanged": true
+}
