@@ -1,0 +1,17 @@
+{
+  "source_commit": "2890686d1870989c93ae67cf73d498861871a8ef",
+  "tracked_files": 1129,
+  "public_files": 236,
+  "excluded_files": 893,
+  "public_bytes": 5698692,
+  "largest_file": "assets/app_icon.png",
+  "largest_file_bytes": 958529,
+  "license_present": false,
+  "source_dirty": false,
+  "violations": [],
+  "warnings": [
+    "LICENSE is not selected; the snapshot is not publish-ready"
+  ],
+  "technical_ready": true,
+  "publish_ready": false
+}
