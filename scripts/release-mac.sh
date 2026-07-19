@@ -14,10 +14,13 @@ TARGET_ARCH="${DEBRIEF_TARGET_ARCH:-arm64}"
 CODESIGN_IDENTITY="${DEBRIEF_CODESIGN_IDENTITY:-}"
 NOTARY_PROFILE="${DEBRIEF_NOTARY_PROFILE:-debrief-notary}"
 READINESS_REPORT="${DEBRIEF_RELEASE_READINESS_REPORT:-$PWD/build/macos-release-readiness.json}"
-if [[ -x "$PWD/.venv/bin/python" ]]; then
-  READINESS_PYTHON="$PWD/.venv/bin/python"
-else
-  READINESS_PYTHON="python3"
+READINESS_PYTHON="${DEBRIEF_READINESS_PYTHON:-}"
+if [[ -z "$READINESS_PYTHON" ]]; then
+  if [[ -x "$PWD/.venv/bin/python" ]]; then
+    READINESS_PYTHON="$PWD/.venv/bin/python"
+  else
+    READINESS_PYTHON="python3"
+  fi
 fi
 
 fail() {
@@ -26,6 +29,9 @@ fail() {
 }
 
 preflight() {
+  "$READINESS_PYTHON" -c 'import sys, tomllib; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' \
+    >/dev/null 2>&1 \
+    || fail "release preflight requires Python 3.11+; set DEBRIEF_READINESS_PYTHON to the project Python"
   DEBRIEF_TARGET_ARCH="$TARGET_ARCH" \
   DEBRIEF_CODESIGN_IDENTITY="$CODESIGN_IDENTITY" \
   DEBRIEF_NOTARY_PROFILE="$NOTARY_PROFILE" \

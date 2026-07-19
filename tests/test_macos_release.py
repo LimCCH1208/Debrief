@@ -700,6 +700,31 @@ def test_release_preflight_fails_closed_without_developer_identity() -> None:
     assert "set DEBRIEF_CODESIGN_IDENTITY" in result.stdout
 
 
+def test_release_preflight_rejects_an_incompatible_python_without_traceback(
+    tmp_path: Path,
+) -> None:
+    incompatible_python = tmp_path / "python3"
+    incompatible_python.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    incompatible_python.chmod(0o755)
+    env = dict(os.environ)
+    env["DEBRIEF_READINESS_PYTHON"] = str(incompatible_python)
+
+    result = subprocess.run(
+        ["bash", "scripts/release-mac.sh", "--preflight"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "release preflight requires Python 3.11+" in result.stdout
+    assert "DEBRIEF_READINESS_PYTHON" in result.stdout
+    assert "Traceback" not in result.stdout
+
+
 def test_local_qa_package_is_explicitly_not_a_release() -> None:
     source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
 
@@ -785,3 +810,10 @@ def test_release_script_has_valid_shell_syntax() -> None:
     )
 
     assert result.returncode == 0, result.stdout
+
+
+def test_release_script_supports_a_clean_worktree_python_override() -> None:
+    source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+
+    assert 'READINESS_PYTHON="${DEBRIEF_READINESS_PYTHON:-}"' in source
+    assert "import sys, tomllib" in source

@@ -196,6 +196,15 @@ DEBRIEF_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 scripts/release-mac.sh --preflight
 ```
 
+如果从不包含 `.venv` 的干净 release worktree 运行预检，可以显式复用工程的
+Python 3.11+ 解释器，避免退回过旧的系统 Python：
+
+```bash
+DEBRIEF_READINESS_PYTHON="/path/to/debrief/.venv/bin/python" \
+DEBRIEF_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+scripts/release-mac.sh --preflight
+```
+
 预检会把全部结果写入 `build/macos-release-readiness.json`，并分别报告本机构建、
 本机正式签名发布和 GitHub 托管发布是否就绪；缺少多个条件时会一次列全，不会在
 第一项失败后停止。报告只记录检查状态和修复动作，不记录证书内容或公证凭据。
