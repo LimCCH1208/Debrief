@@ -1,0 +1,7 @@
+installed_smoke=passed
+installed_build=991
+startup_observation_seconds=8
+db_integrity=ok
+foreign_key_violations=0
+new_native_crashes=0
+residual_processes=0
