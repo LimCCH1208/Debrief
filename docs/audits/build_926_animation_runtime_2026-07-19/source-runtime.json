@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "mode": "native-foreground-motion-idle",
+  "warmup_seconds": 4.0,
+  "sample_seconds": 7.601,
+  "application_state_start": "ApplicationActive",
+  "application_state_end": "ApplicationActive",
+  "foreground_motion_forced": true,
+  "active_visual_timers": 2,
+  "active_visual_timer_details": [
+    {
+      "name": "AgentDiscoveryAmbientTimer",
+      "owner": "AgentDiscoveryView",
+      "interval_ms": 800,
+      "single_shot": false
+    },
+    {
+      "name": "HomeLearningSignalTimer",
+      "owner": "HomeWidget",
+      "interval_ms": 800,
+      "single_shot": false
+    }
+  ],
+  "cpu_percent_one_core": 0.802,
+  "rss_start_mb": 189.438,
+  "rss_peak_mb": 189.453,
+  "rss_growth_mb": 0.016
+}
