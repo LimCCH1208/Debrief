@@ -1,0 +1,43 @@
+{
+  "audit": "cross-platform-cjk-font-bundle",
+  "date": "2026-07-19",
+  "build": 948,
+  "source_commit": "0186ee6c09af949d588d1359301c38cee9ec544f",
+  "public_root_commit": "5c31a65e80f92841de1d689d9cafc0064d57d54b",
+  "clean_public_repository": true,
+  "public_source": {
+    "public_files": 240,
+    "public_bytes": 22166036,
+    "technical_ready": true,
+    "publish_ready": false,
+    "violations": []
+  },
+  "font": {
+    "file": "assets/fonts/NotoSansCJKsc-Regular.otf",
+    "bytes": 16437364,
+    "sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
+    "upstream_commit": "f8d157532fbfaeda587e826d4cd5b21a49186f7c",
+    "license": "SIL Open Font License 1.1"
+  },
+  "verification": {
+    "dependencies_installed": 77,
+    "internal_tests": "775 passed in 21.59s",
+    "public_repository_tests": "775 passed in 43.37s",
+    "pyinstaller_macos_arm64": "passed",
+    "bundle_contract_smoke": "passed",
+    "frozen_startup_exit_code": 0,
+    "selected_family": "PingFang SC",
+    "bundled_families": [
+      "Noto Sans CJK SC",
+      "Ark Pixel 16px Prop zh_cn"
+    ],
+    "packaged_font_hash_matches_source": true
+  },
+  "remaining_external_gates": [
+    "github-hosted-windows-native-font-verification",
+    "github-hosted-linux-native-font-verification",
+    "spdx-license-selection",
+    "developer-id-signing",
+    "apple-notarization"
+  ]
+}
