@@ -86,5 +86,8 @@ for name in "${REQUIRED[@]}"; do
   mv -f "$temporary" "$target"
 done
 
+(cd "$TARGET_DIR" && shasum -a 256 -c "$PREFIX.sha256") \
+  || fail "exported artifact checksum verification failed"
+
 printf 'Clean Mac artifact exported: mode=%s commit=%s build=%s path=%s/%s\n' \
   "$MODE" "$COMMIT" "$BUILD_NUMBER" "$TARGET_DIR" "$PREFIX"

@@ -168,7 +168,7 @@ scripts/run-live-model-flow-smoke.sh "$VERIFY_APP/Contents/MacOS/debrief" \
   --expected-build "$BUILD_NUMBER" \
   --output "$CRASH_GATE_REPORT" \
   || fail "macOS wrote a native debrief crash report during signed release verification"
-shasum -a 256 "$DMG" > "$DMG.sha256"
+(cd "$RELEASE_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG.sha256")")
 .venv/bin/python scripts/write-macos-release-manifest.py \
   --dmg "$DMG" \
   --output "$MANIFEST" \

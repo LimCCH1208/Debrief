@@ -338,6 +338,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
     assert "notary log submission id does not match" in evidence_source
     assert "accepted notarization response has no submission id" in source
     assert 'git status --porcelain' in source
+    assert 'shasum -a 256 "$(basename "$DMG")"' in source
+    assert 'shasum -a 256 "$DMG"' not in source
     assert "check_macos_release_readiness.py" in source
     assert '"security", "find-identity"' in readiness_source
     assert '"xcrun",\n                "notarytool"' in readiness_source
@@ -402,7 +404,7 @@ def test_release_verifies_the_app_extracted_from_the_stapled_dmg() -> None:
     attach = source.index("diskutil image attach")
     extract = source.index('ditto "$VERIFY_MOUNT/debrief.app" "$VERIFY_APP"')
     verify = source.index('codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"')
-    checksum = source.index('shasum -a 256 "$DMG"')
+    checksum = source.index('shasum -a 256 "$(basename "$DMG")"')
 
     assert attach < extract < verify < checksum
     assert "trap cleanup_mount EXIT" in source
@@ -778,6 +780,8 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     assert '"native_crash_processes": ["debrief", "debrief-exercise-worker"]' in source
     assert "LOCAL QA BUILD ONLY" in source
     assert "notarytool" not in source
+    assert 'shasum -a 256 "$(basename "$DMG")"' in source
+    assert 'shasum -a 256 "$DMG"' not in source
 
 
 def test_release_rejects_a_background_only_app_bundle() -> None:
@@ -832,6 +836,7 @@ def test_clean_mac_artifact_builds_an_exact_commit_and_exports_all_evidence() ->
         '"notary-log-${VERSION}-${BUILD_NUMBER}.json"',
         'temporary="$target.incoming.$$"',
         'mv -f "$temporary" "$target"',
+        'shasum -a 256 -c "$PREFIX.sha256"',
     ):
         assert required in source
 

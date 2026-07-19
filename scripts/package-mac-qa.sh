@@ -170,7 +170,7 @@ trap - EXIT
   --expected-build "$BUILD_NUMBER" \
   --output "$CRASH_GATE_REPORT" \
   || fail "macOS wrote a native debrief crash report during QA packaging"
-shasum -a 256 "$DMG" > "$CHECKSUM"
+(cd "$QA_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$CHECKSUM")")
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
 printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "ad-hoc",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
   "$VERSION" "$BUILD_NUMBER" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
