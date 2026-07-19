@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "build": 968,
+  "commit": "57424615",
+  "installed_path": "/Applications/debrief.app",
+  "arch": "arm64",
+  "signature": "ad-hoc",
+  "tests_passed": 782,
+  "course_palette": {
+    "accepted": true,
+    "accent": "#91A39F",
+    "large_saturated_blue_removed": true,
+    "visual_source_commit": "395b374"
+  },
+  "keychain": {
+    "interaction_disabled_around_operations": true,
+    "protected_reads_skipped": true,
+    "unrelated_saves_touch_secret_store": false,
+    "real_installed_status": -25293,
+    "real_installed_elapsed_seconds": 0.009,
+    "startup_timeout": false,
+    "new_security_agent_process": false,
+    "plaintext_fallback": false
+  },
+  "qa": {
+    "dmg_verified": true,
+    "installed_launches": 3,
+    "installed_data_preserved": true,
+    "installed_database_preserved": true,
+    "cpu_percent_one_core": 3.301,
+    "rss_growth_mb": 0.0,
+    "package_crash_gate": true,
+    "installed_crash_gate": true
+  },
+  "dmg_sha256": "7f8dbe1f2dc52fffe63e0da88430bde643f18f93e01712873ba1b225885d7fdf",
+  "passed": true
+}

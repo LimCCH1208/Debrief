@@ -1,0 +1,5 @@
+2026-07-19 23:20:41.630 | INFO     | debrief.__main__:main:195 - debrief 启动: /Users/a1-6/Library/Application Support/debrief (logs: /Users/a1-6/Library/Application Support/debrief/temp/logs)
+2026-07-19 23:20:41.639 | WARNING  | debrief.data.config_store:read:377 - macOS Keychain 读取失败，状态码 -25293
+2026-07-19 23:20:41.833 | WARNING  | debrief.core.llm_router:__init__:147 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。
+2026-07-19 23:20:42.164 | INFO     | debrief.app.workers:run:70 - agent 后台准备完成: discovery=0.152s index=0.000s total=0.152s
+2026-07-19 23:20:42.176 | INFO     | debrief.ui.main_window:_on_agents_discovered:1082 - agent 扫描: 9 家 / 11 个项目
