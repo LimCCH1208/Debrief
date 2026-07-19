@@ -1,0 +1,11 @@
+version=0.1.0
+build=996
+bundle_id=ai.debrief.app
+main_arch=arm64
+worker_arch=arm64
+integrity=ok
+foreign_key_violations=0
+residual_processes=0
+product_flow_smoke=passed
+exercise_sandbox_smoke=passed
+native_crash_gate=passed
