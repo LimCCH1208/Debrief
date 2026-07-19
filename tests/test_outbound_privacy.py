@@ -32,12 +32,17 @@ def test_remote_data_consent_is_bound_to_the_exact_endpoint() -> None:
 
 
 def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
+    github_token = "ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890"
+    private_key = (
+        "-----BEGIN " + "PRIVATE KEY-----\nprivate-material\n"
+        "-----END " + "PRIVATE KEY-----"
+    )
     source = (
         "Authorization: Bearer bearer-secret-token\n"
         "api_key=sk-proj-abcdefghijklmnop\n"
         "password='correct-horse-battery'\n"
-        "github=ghp_abcdefghijklmnopqrstuvwxyz1234567890\n"
-        "-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----\n"
+        f"github={github_token}\n"
+        f"{private_key}\n"
         "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
     )
 

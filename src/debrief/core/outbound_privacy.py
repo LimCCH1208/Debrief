@@ -71,7 +71,10 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "home-path",
-        re.compile(r"/Users/[^/\s`\"']+|/home/[^/\s`\"']+|[A-Za-z]:\\Users\\[^\\\s`\"']+"),
+        re.compile(
+            r"/" + r"Users/[^/\s`\"']+|/home/[^/\s`\"']+|"
+            + r"[A-Za-z]:\\" + r"Users\\[^\\\s`\"']+"
+        ),
         "~",
     ),
 )

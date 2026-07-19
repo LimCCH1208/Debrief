@@ -22,6 +22,22 @@ _FALLBACK_GIT_PATHS = (
     Path("/opt/homebrew/bin/git"),
     Path("/usr/local/bin/git"),
 )
+_GIT_ENVIRONMENT_OVERRIDES = frozenset({
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_SYSTEM",
+    "GIT_DIR",
+    "GIT_EXEC_PATH",
+    "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_TEMPLATE_DIR",
+    "GIT_WORK_TREE",
+})
 
 # 可复盘的文件类型: 主流编程语言 + Markdown/配置 (AI 也常帮写文档/配置)
 PROGRAMMING_CODE_EXTENSIONS = frozenset({
@@ -77,6 +93,25 @@ def _find_git_executable() -> str | None:
     return None
 
 
+def _git_scan_environment() -> dict[str, str]:
+    """Keep project discovery independent from caller-injected Git config."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in _GIT_ENVIRONMENT_OVERRIDES
+        and not key.startswith("GIT_CONFIG_KEY_")
+        and not key.startswith("GIT_CONFIG_VALUE_")
+    }
+    env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GCM_INTERACTIVE": "Never",
+    })
+    return env
+
+
 def _git_project_files(root: Path) -> list[Path] | None:
     """Use Git's own ignore rules when the selected folder is a repository root."""
     if not (root / ".git").exists():
@@ -88,6 +123,12 @@ def _git_project_files(root: Path) -> list[Path] | None:
         result = subprocess.run(
             [
                 git,
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                f"core.hooksPath={os.devnull}",
+                "-c",
+                "core.untrackedCache=false",
                 "-C",
                 str(root),
                 "ls-files",
@@ -98,6 +139,7 @@ def _git_project_files(root: Path) -> list[Path] | None:
             ],
             check=False,
             capture_output=True,
+            env=_git_scan_environment(),
             timeout=8,
         )
     except (OSError, subprocess.TimeoutExpired):

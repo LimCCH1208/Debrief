@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from debrief.engine import project_scanner
 
 
@@ -170,6 +172,88 @@ def test_git_projects_follow_repository_ignore_rules(monkeypatch, tmp_path) -> N
     monkeypatch.setattr(project_scanner.subprocess, "run", lambda *_args, **_kwargs: _Result())
 
     assert project_scanner.list_code_files(project) == [tracked]
+
+
+def test_git_project_scan_disables_fsmonitor_and_injected_git_config(
+    monkeypatch, tmp_path
+) -> None:
+    project = tmp_path / "repo"
+    project.mkdir()
+    (project / ".git").mkdir()
+    source = project / "app.py"
+    source.write_text("print('ok')\n", encoding="utf-8")
+    captured: dict = {}
+
+    class _Result:
+        returncode = 0
+        stdout = b"app.py\0"
+
+    def fake_run(args, **kwargs):
+        captured["args"] = args
+        captured["env"] = kwargs["env"]
+        return _Result()
+
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "/tmp/untrusted-monitor")
+    monkeypatch.setenv("GIT_DIR", "/tmp/other-repository")
+    monkeypatch.setattr(project_scanner.shutil, "which", lambda _name: "/usr/bin/git")
+    monkeypatch.setattr(project_scanner.subprocess, "run", fake_run)
+
+    assert project_scanner.list_code_files(project) == [source]
+    assert captured["args"][:7] == [
+        "/usr/bin/git",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        f"core.hooksPath={project_scanner.os.devnull}",
+        "-c",
+        "core.untrackedCache=false",
+    ]
+    assert captured["env"]["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert captured["env"]["GIT_CONFIG_GLOBAL"] == project_scanner.os.devnull
+    assert captured["env"]["GIT_OPTIONAL_LOCKS"] == "0"
+    assert "GIT_CONFIG_COUNT" not in captured["env"]
+    assert "GIT_CONFIG_KEY_0" not in captured["env"]
+    assert "GIT_CONFIG_VALUE_0" not in captured["env"]
+    assert "GIT_DIR" not in captured["env"]
+
+
+@pytest.mark.skipif(
+    project_scanner.os.name == "nt" or project_scanner.shutil.which("git") is None,
+    reason="POSIX Git fsmonitor integration fixture",
+)
+def test_git_project_scan_does_not_execute_repository_fsmonitor(tmp_path) -> None:
+    project = tmp_path / "repo"
+    project.mkdir()
+    source = project / "app.py"
+    source.write_text("print('ok')\n", encoding="utf-8")
+    marker = project / "fsmonitor-ran"
+    monitor = project / "fsmonitor.sh"
+    monitor.write_text(
+        "#!/bin/sh\n"
+        f"printf touched > '{marker}'\n"
+        "printf 'unsupported\\n'\n",
+        encoding="utf-8",
+    )
+    monitor.chmod(0o700)
+    git = project_scanner.shutil.which("git")
+    assert git is not None
+    project_scanner.subprocess.run(
+        [git, "init", "-q", str(project)],
+        check=True,
+        capture_output=True,
+    )
+    project_scanner.subprocess.run(
+        [git, "-C", str(project), "config", "core.fsmonitor", str(monitor)],
+        check=True,
+        capture_output=True,
+    )
+
+    files = project_scanner.list_code_files(project)
+    assert source in files
+    assert monitor in files
+    assert not marker.exists()
 
 
 def test_git_lookup_uses_absolute_fallback_without_shell_path(monkeypatch, tmp_path) -> None:
