@@ -19,7 +19,10 @@
 """
 from __future__ import annotations
 
+import json
 import os
+import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -29,7 +32,59 @@ HERE = Path(SPECPATH).resolve()
 PROJECT_ROOT = HERE.parent
 PROJECT_METADATA = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 APP_VERSION = str(PROJECT_METADATA["version"])
-BUILD_NUMBER = os.environ.get("DEBRIEF_BUILD_NUMBER", "1").strip() or "1"
+PUBLIC_SOURCE_MANIFEST = PROJECT_ROOT / "PUBLIC_SOURCE_MANIFEST.json"
+
+
+def _git_commit() -> str:
+    env = os.environ.copy()
+    env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+    })
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            f"core.hooksPath={os.devnull}",
+            "rev-parse",
+            "HEAD",
+        ],
+        cwd=PROJECT_ROOT,
+        env=env,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    commit = result.stdout.strip()
+    return commit if re.fullmatch(r"[0-9a-f]{40,64}", commit) else "unknown"
+
+
+public_manifest = (
+    json.loads(PUBLIC_SOURCE_MANIFEST.read_text(encoding="utf-8"))
+    if PUBLIC_SOURCE_MANIFEST.is_file()
+    else {}
+)
+BUILD_NUMBER = (
+    os.environ.get("DEBRIEF_BUILD_NUMBER", "").strip()
+    or str(public_manifest.get("public_build_floor") or "1")
+)
+SOURCE_COMMIT = (
+    os.environ.get("DEBRIEF_SOURCE_COMMIT", "").strip()
+    or str(public_manifest.get("source_commit") or "").strip()
+    or _git_commit()
+)
+REPOSITORY_COMMIT = _git_commit()
+DELIVERY_KIND = (
+    os.environ.get("DEBRIEF_DELIVERY_KIND", "").strip()
+    or ("public-source-qa" if public_manifest else "local-build")
+)
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", BUILD_NUMBER):
+    raise ValueError("DEBRIEF_BUILD_NUMBER must contain digits and dots")
+if not re.fullmatch(r"[0-9a-f]{40,64}", SOURCE_COMMIT):
+    raise ValueError("DEBRIEF_SOURCE_COMMIT must be a full Git object id")
 TARGET_ARCH = os.environ.get("DEBRIEF_TARGET_ARCH", "").strip() or None
 CODESIGN_IDENTITY = os.environ.get("DEBRIEF_CODESIGN_IDENTITY", "").strip() or None
 ENTITLEMENTS_FILE = PROJECT_ROOT / "installer" / "debrief.entitlements"
@@ -83,7 +138,27 @@ hidden = [
 hidden += litellm_hiddenimports + pyside_hiddenimports + loguru_hiddenimports + pygments_hiddenimports
 
 # ---------- datas ----------
-datas = []
+build_provenance_file = PROJECT_ROOT / "build" / "debrief-build-provenance.json"
+build_provenance_file.parent.mkdir(parents=True, exist_ok=True)
+build_provenance_file.write_text(
+    json.dumps(
+        {
+            "schema_version": 1,
+            "product": "debrief",
+            "version": APP_VERSION,
+            "build": BUILD_NUMBER,
+            "source_commit": SOURCE_COMMIT,
+            "repository_commit": REPOSITORY_COMMIT,
+            "delivery_kind": DELIVERY_KIND,
+            "public_source_snapshot": bool(public_manifest),
+        },
+        indent=2,
+        sort_keys=True,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+datas = [(str(build_provenance_file), ".")]
 
 # schema.sql 必须打进去 —— DB.__init__ 要读它
 schema_file = PROJECT_ROOT / "src" / "debrief" / "data" / "schema.sql"

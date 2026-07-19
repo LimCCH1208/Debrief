@@ -45,7 +45,8 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
 
     assert metadata["project"]["version"]
     assert 'PROJECT_METADATA["version"]' in source
-    assert 'os.environ.get("DEBRIEF_BUILD_NUMBER", "1")' in source
+    assert 'os.environ.get("DEBRIEF_BUILD_NUMBER", "").strip()' in source
+    assert 'public_manifest.get("public_build_floor")' in source
     assert '"CFBundleVersion": BUILD_NUMBER' in source
     assert '"CFBundleShortVersionString": APP_VERSION' in source
     assert '"LSBackgroundOnly": False' in source

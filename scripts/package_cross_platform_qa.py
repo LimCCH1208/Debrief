@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import stat
 import subprocess
 import tarfile
@@ -55,6 +56,23 @@ def _safe_members(names: list[str]) -> None:
 
 def _symlink_count(root: Path) -> int:
     return sum(1 for path in root.rglob("*") if path.is_symlink())
+
+
+def _build_provenance(root: Path) -> dict[str, object]:
+    matches = list(root.rglob("debrief-build-provenance.json"))
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"QA bundle must contain exactly one build provenance file; found {len(matches)}"
+        )
+    report = json.loads(matches[0].read_text(encoding="utf-8"))
+    if report.get("schema_version") != 1 or report.get("product") != "debrief":
+        raise RuntimeError("QA bundle build provenance is invalid")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", str(report.get("build") or "")):
+        raise RuntimeError("QA bundle build number is invalid")
+    for field in ("source_commit", "repository_commit"):
+        if not re.fullmatch(r"[0-9a-f]{40,64}", str(report.get(field) or "")):
+            raise RuntimeError(f"QA bundle {field} is invalid")
+    return report
 
 
 def _assert_executable(path: Path) -> None:
@@ -155,6 +173,7 @@ def package_qa_archive(
         suffix = ".zip" if platform_id == "windows" else ".tar.gz"
     if not source.is_dir():
         raise RuntimeError(f"QA bundle is missing: {source}")
+    provenance = _build_provenance(source)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     archive = output_dir / f"debrief-{platform_id}-{arch_id}-unsigned-qa{suffix}"
@@ -202,6 +221,11 @@ def package_qa_archive(
         "bytes": archive.stat().st_size,
         "sha256": checksum,
         "source_symlinks": source_symlinks,
+        "version": provenance["version"],
+        "build": provenance["build"],
+        "source_commit": provenance["source_commit"],
+        "repository_commit": provenance["repository_commit"],
+        "delivery_kind": provenance["delivery_kind"],
         "restorable": True,
         "restored_startup_verified": verify_startup,
     }

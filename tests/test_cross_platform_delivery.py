@@ -106,6 +106,21 @@ def _fake_bundle(dist: Path, *, windows: bool = False) -> Path:
         executable = bundle / name
         executable.write_bytes(b"qa executable")
         executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+    (bundle / "debrief-build-provenance.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "product": "debrief",
+                "version": "0.1.0",
+                "build": "123",
+                "source_commit": "a" * 40,
+                "repository_commit": "b" * 40,
+                "delivery_kind": "test",
+                "public_source_snapshot": False,
+            }
+        ),
+        encoding="utf-8",
+    )
     return bundle
 
 
@@ -128,6 +143,8 @@ def test_windows_qa_archive_contains_both_frozen_executables(tmp_path: Path) -> 
     assert report["platform"] == "windows"
     assert report["arch"] == "x64"
     assert report["restorable"] is True
+    assert report["build"] == "123"
+    assert report["source_commit"] == "a" * 40
     assert archive.with_name(f"{archive.name}.sha256").is_file()
     assert json.loads(Path(report["report"]).read_text())["sha256"] == report["sha256"]
 
@@ -167,6 +184,21 @@ def test_macos_qa_archive_preserves_app_executables_and_symlinks(tmp_path: Path)
     resources.mkdir()
     (resources / "runtime.bin").write_bytes(b"runtime")
     (resources / "runtime-current").symlink_to("runtime.bin")
+    (resources / "debrief-build-provenance.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "product": "debrief",
+                "version": "0.1.0",
+                "build": "123",
+                "source_commit": "a" * 40,
+                "repository_commit": "b" * 40,
+                "delivery_kind": "test",
+                "public_source_snapshot": False,
+            }
+        ),
+        encoding="utf-8",
+    )
 
     report = package_cross_platform_qa.package_qa_archive(
         app.parent,
@@ -240,6 +272,10 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert "frozen app did not load the bundled CJK UI font" in source
     assert '"run_live_model_flow_smoke.py"' in source
     assert "cross-platform live model flow failed" in source
+    assert '"debrief-build-provenance.json"' in source
+    assert '"PUBLIC_SOURCE_MANIFEST.json"' in source
+    assert '"DEBRIEF_BUILD_NUMBER"' in source
+    assert '"DEBRIEF_SOURCE_COMMIT"' in source
 
 
 def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() -> None:
@@ -266,6 +302,17 @@ def test_pyinstaller_applies_the_project_icon_to_desktop_executables() -> None:
 
     assert 'app_icon = PROJECT_ROOT / "assets" / "app_icon.png"' in spec
     assert 'icon=str(app_icon)' in spec
+
+
+def test_pyinstaller_embeds_versioned_source_provenance() -> None:
+    spec = (ROOT / "installer" / "debrief.spec").read_text(encoding="utf-8")
+
+    assert 'PUBLIC_SOURCE_MANIFEST = PROJECT_ROOT / "PUBLIC_SOURCE_MANIFEST.json"' in spec
+    assert '"debrief-build-provenance.json"' in spec
+    assert '"source_commit": SOURCE_COMMIT' in spec
+    assert '"repository_commit": REPOSITORY_COMMIT' in spec
+    assert '"build": BUILD_NUMBER' in spec
+    assert 'datas = [(str(build_provenance_file), ".")]' in spec
 
 
 def test_linux_has_explicit_cjk_and_monospace_font_fallbacks() -> None:

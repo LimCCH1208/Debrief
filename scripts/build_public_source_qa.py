@@ -178,6 +178,8 @@ def build_public_source_qa(
             env = os.environ.copy()
             env.update({
                 "DEBRIEF_BUILD_NUMBER": str(build),
+                "DEBRIEF_SOURCE_COMMIT": commit,
+                "DEBRIEF_DELIVERY_KIND": "public-source-qa",
                 "LITELLM_LOCAL_MODEL_COST_MAP": "True",
                 "QT_QPA_PLATFORM": "offscreen",
             })
