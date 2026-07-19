@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 import subprocess
 
-from scripts.check_macos_release_readiness import collect_readiness
+import pytest
+
+from scripts.check_macos_release_readiness import (
+    _is_github_repository_origin,
+    collect_readiness,
+)
 
 
 IDENTITY = "Developer ID Application: Release Team (TEAM123)"
@@ -20,6 +25,35 @@ def _project(tmp_path: Path) -> Path:
 
 def _completed(command: list[str], returncode: int, stdout: str = ""):
     return subprocess.CompletedProcess(command, returncode, stdout)
+
+
+@pytest.mark.parametrize(
+    "remote",
+    (
+        "git@github.com:example/debrief.git",
+        "ssh://git@github.com/example/debrief.git",
+        "https://github.com/example/debrief.git",
+    ),
+)
+def test_release_readiness_accepts_github_repository_origins(remote: str) -> None:
+    assert _is_github_repository_origin(remote)
+
+
+@pytest.mark.parametrize(
+    "remote",
+    (
+        "/tmp/debrief-source",
+        "file:///tmp/debrief-source",
+        "https://gitlab.com/example/debrief.git",
+        "http://github.com/example/debrief.git",
+        "https://token@github.com/example/debrief.git",
+        "https://github.com/example",
+    ),
+)
+def test_release_readiness_rejects_non_github_or_credentialed_origins(
+    remote: str,
+) -> None:
+    assert not _is_github_repository_origin(remote)
 
 
 def test_release_readiness_reports_all_three_ready_levels(tmp_path: Path) -> None:

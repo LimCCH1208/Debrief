@@ -16,9 +16,14 @@ import subprocess
 import tempfile
 import tomllib
 from typing import Any
+from urllib.parse import urlsplit
 
 
 _BUILD_NUMBER = re.compile(r"^[0-9]+(?:[.][0-9]+)*$")
+_GITHUB_SCP_REMOTE = re.compile(
+    r"^(?:git|ssh)@github[.]com:[^/\s:]+/[^/\s:]+(?:[.]git)?$",
+    re.IGNORECASE,
+)
 _REQUIRED_COMMANDS = (
     "awk",
     "bash",
@@ -72,6 +77,30 @@ def _check(
         "status": "pass" if passed else "fail",
         "summary": summary,
         "remediation": "" if passed else remediation,
+    }
+
+
+def _is_github_repository_origin(value: str) -> bool:
+    """Accept only credential-free GitHub HTTPS or SSH repository remotes."""
+    remote = str(value or "").strip()
+    if _GITHUB_SCP_REMOTE.fullmatch(remote):
+        return True
+    parsed = urlsplit(remote)
+    if parsed.scheme not in {"https", "ssh"}:
+        return False
+    if (parsed.hostname or "").casefold() != "github.com":
+        return False
+    if parsed.password is not None:
+        return False
+    if parsed.scheme == "https" and parsed.username is not None:
+        return False
+    if parsed.scheme == "ssh" and parsed.username not in {None, "git"}:
+        return False
+    parts = [part for part in parsed.path.split("/") if part]
+    return len(parts) == 2 and parts[0] not in {".", ".."} and parts[1] not in {
+        ".git",
+        ".",
+        "..",
     }
 
 
@@ -283,12 +312,19 @@ def collect_readiness(
     ))
 
     remote_result = runner(["git", "remote", "get-url", "origin"], cwd=root)
-    has_remote = remote_result.returncode == 0 and bool(remote_result.stdout.strip())
+    remote_url = remote_result.stdout.strip() if remote_result.returncode == 0 else ""
+    has_remote = _is_github_repository_origin(remote_url)
+    if has_remote:
+        remote_summary = "GitHub origin is configured"
+    elif remote_url:
+        remote_summary = "Git origin is not a GitHub HTTPS/SSH repository"
+    else:
+        remote_summary = "Git origin is not configured"
     checks.append(_check(
         "git_origin",
         "hosted_release",
         has_remote,
-        "Git origin is configured" if has_remote else "Git origin is not configured",
+        remote_summary,
         "Add the intended GitHub repository as origin before running hosted release workflows.",
     ))
 
