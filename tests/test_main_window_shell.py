@@ -443,6 +443,14 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._active_evidence_tool is None
         assert len(window._evidence_content.accessible_sections()) == 1
 
+        # macOS AX changes a checkable tool's checked state directly instead
+        # of sending a normal mouse click. That path must open the same chapter.
+        window._evidence_tools._buttons["practice"].setChecked(True)
+        app.processEvents()
+        assert window._active_evidence_tool == "practice"
+        assert window._evidence_content.accessible_sections()[-1] is window._exercise
+        assert window._evidence_scroll.verticalScrollBar().value() > 0
+
         # macOS Accessibility invokes a checkable tool button through its
         # checked state, so the toggled path must route the real page too.
         window._app_nav._buttons["agent"].setChecked(True)

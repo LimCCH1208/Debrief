@@ -306,6 +306,7 @@ class _EvidenceToolsRail(QFrame):
 
         layout.addStretch(1)
 
+        self._syncing_active_tool = False
         self._buttons: dict[str, QToolButton] = {}
         for key, label, glyph, tooltip in self._TOOLS:
             button = QToolButton(self)
@@ -327,13 +328,23 @@ class _EvidenceToolsRail(QFrame):
                 f"color: {theme.ACCENT}; border-bottom: 1px solid {theme.ACCENT}; }}"
                 f"QToolButton:focus {{ color: {theme.FG}; border-bottom: 1px solid {theme.FG_FAINT}; }}"
             )
-            button.clicked.connect(lambda _checked=False, tool=key: self.tool_requested.emit(tool))
+            button.toggled.connect(
+                lambda checked, tool=key: self._on_tool_toggled(tool, checked)
+            )
             layout.addWidget(button)
             self._buttons[key] = button
 
+    def _on_tool_toggled(self, key: str, _checked: bool) -> None:
+        if not self._syncing_active_tool:
+            self.tool_requested.emit(key)
+
     def set_active_tool(self, key: str | None) -> None:
-        for tool, button in self._buttons.items():
-            button.setChecked(tool == key)
+        self._syncing_active_tool = True
+        try:
+            for tool, button in self._buttons.items():
+                button.setChecked(tool == key)
+        finally:
+            self._syncing_active_tool = False
         state = key or "已收起"
         self.setAccessibleDescription(f"辅助工具状态: {state}")
 
