@@ -28,3 +28,10 @@
 ## 实机边界
 
 打包完成后的 Mac 会话处于锁屏状态，自动化无法再次读取真实窗口，因此本轮没有把锁屏后的 AX 重放写成“已通过”。安装包级产品流和新增事件边界回归已经通过；下一次可访问桌面时应先重放 Codex 项目入口，再继续新的功能工作。
+
+## 持续验收
+
+- 2026-07-19 再次尝试读取已安装 Build 933 的 macOS Accessibility 状态，系统仍明确返回锁屏，未产生新的窗口证据。
+- `check_macos_release_readiness.py` 复核结果为 `local=ready`、`signed=blocked`、`hosted=blocked`。
+- 本地环境、原生 arm64、目标架构、版本、Build 933、Git 提交和发布工具均通过。
+- 剩余签名阻塞是 Developer ID Application 身份与可认证 Notary profile；托管阻塞是仓库尚未配置 Git origin。当前工作树还含预先存在的未提交审计文件，因此正式发布应从干净 worktree 执行。
