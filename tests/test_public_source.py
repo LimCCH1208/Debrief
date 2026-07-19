@@ -74,7 +74,13 @@ def test_public_source_release_requires_a_publish_ready_snapshot() -> None:
     assert "scripts/check_public_source.py --output" in workflow
     assert "scripts/export_public_repository.py" in workflow
     assert "uv sync --frozen --group dev" in workflow
-    assert "uv run pytest tests/test_public_source.py" in workflow
+    assert "timeout-minutes: 25" in workflow
+    assert "QT_QPA_PLATFORM: offscreen" in workflow
+    assert "bubblewrap" in workflow
+    assert "uv run pytest tests -q" in workflow
+    assert "--ignore=tests/test_macos_release.py" in workflow
+    assert "uv run pyinstaller installer/debrief.spec --noconfirm --clean" in workflow
+    assert "uv run python scripts/verify-cross-platform-bundle.py" in workflow
     assert "--allow-missing-license" not in workflow
     assert 'manifest.get("license_present")' in workflow
     assert 'manifest.get("publish_ready")' in workflow
