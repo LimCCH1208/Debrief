@@ -87,6 +87,27 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
     assert '"DEBRIEF_SMOKE_EXIT_MS": "350"' in source
     assert "native credential-store startup failed" in source
+    assert '"run_live_model_flow_smoke.py"' in source
+    assert "cross-platform live model flow failed" in source
+
+
+def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() -> None:
+    source = (ROOT / "scripts" / "run_live_model_flow_smoke.py").read_text(
+        encoding="utf-8"
+    )
+
+    for required in (
+        '"--live-model-flow-smoke"',
+        '"--live-model-flow-resume-smoke"',
+        '"/v1/models"',
+        '"/v1/chat/completions"',
+        '"runtime_evidence"',
+        '"same_process_restart_verified"',
+        '"separate_process_restart_verified"',
+        '"next_quest_entered"',
+        '"10-process-restarted-next-lesson.png"',
+    ):
+        assert required in source
 
 
 def test_pyinstaller_applies_the_project_icon_to_desktop_executables() -> None:

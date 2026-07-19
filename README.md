@@ -140,8 +140,9 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 上使用同一份 frozen lock。三平台矩阵启动前，独立的 public-source job 会先拒绝密钥、
 用户数据库、开发者绝对路径、未审查品牌素材和超过 GitHub 单文件上限的文件，并产出
 机器可读报告。随后矩阵运行核心测试、构建 PyInstaller onedir 包，再从冻结产物内部
-跑沙箱边界、课程闯关与产品主流程。三个 unsigned QA 包会作为流水线 artifact 保留
-14 天。
+跑沙箱边界、课程闯关与产品主流程，并使用仅监听回环地址的确定性模型服务验证模型
+发现、SSE 生成、判题重试、修复题、进度持久化和进程重启恢复。三个 unsigned QA 包
+会作为流水线 artifact 保留 14 天。
 
 当前私有工程仓库保留完整视觉审计历史；公开源码快照会按 `public-source.toml` 排除
 `docs/audits/`、`docs/design/` 和 `tools/test_reports/`。选择许可证后可直接生成一个

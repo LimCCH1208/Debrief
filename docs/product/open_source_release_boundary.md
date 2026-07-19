@@ -7,6 +7,7 @@
 - Python/PySide6 主程序使用 Windows、macOS、Linux 通用依赖锁。
 - `debrief` GUI entry point 可通过 `uv run debrief` 启动。
 - GitHub Actions 三平台矩阵运行核心测试、PyInstaller 构建和冻结包内产品冒烟。
+- 三平台冻结包通过回环模型服务验证模型发现、SSE 课程生成、判题重试、修复题与重启恢复。
 - VS Code Stable、Insiders、VSCodium 项目历史按三平台标准目录聚合。
 - Linux 有明确的中文字体和等宽字体回退，不再错误依赖微软雅黑。
 - Linux 练习使用 Bubblewrap 隔离文件、网络和进程；缺少 `bwrap` 时失败关闭。

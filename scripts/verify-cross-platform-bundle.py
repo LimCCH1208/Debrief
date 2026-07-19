@@ -72,6 +72,25 @@ def main() -> int:
             if result.returncode != 0:
                 sys.stderr.write(result.stdout)
                 raise SystemExit(f"{mode} failed with exit code {result.returncode}")
+        live_model = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "run_live_model_flow_smoke.py"),
+                str(executable),
+            ],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=720,
+            check=False,
+        )
+        if live_model.returncode != 0:
+            sys.stderr.write(live_model.stdout)
+            raise SystemExit(
+                f"cross-platform live model flow failed with exit code {live_model.returncode}"
+            )
     print(f"cross-platform bundle smoke passed: {executable}")
     return 0
 

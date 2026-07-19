@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Run the provider-neutral teaching journey against a frozen desktop bundle."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+_API_KEY = "sk-debrief-local-qa"
+_EXPECTED_SCREENSHOTS = {
+    "01-course-map.png",
+    "03-repair-route.png",
+    "04-settlement.png",
+    "08-process-restarted-course-map.png",
+    "09-process-restarted-next-quest.png",
+    "10-process-restarted-next-lesson.png",
+}
+
+
+def validate_evidence(
+    request_log: Path,
+    journey_report: Path,
+    screenshot_dir: Path,
+) -> None:
+    if not request_log.is_file():
+        raise RuntimeError("live model flow did not write a request log")
+    rows = [
+        json.loads(line)
+        for line in request_log.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    gets = [
+        row
+        for row in rows
+        if row.get("method") == "GET" and row.get("path") == "/v1/models"
+    ]
+    posts = [
+        row
+        for row in rows
+        if row.get("method") == "POST"
+        and row.get("path") == "/v1/chat/completions"
+    ]
+    if not gets:
+        raise RuntimeError("live model flow did not discover models")
+    if len(posts) < 12:
+        raise RuntimeError(
+            f"live model flow expected at least 12 streamed model calls, got {len(posts)}"
+        )
+    if any(row.get("model") != "debrief-qa-learning" for row in posts):
+        raise RuntimeError("live model flow changed the selected model")
+    if any(
+        row.get("stream") is not True or int(row.get("message_count") or 0) < 1
+        for row in posts
+    ):
+        raise RuntimeError("live model flow did not exercise SSE messages")
+    if sum(row.get("status") == 503 for row in posts) != 6:
+        raise RuntimeError("live model flow did not exhaust both visible retry paths")
+    successful_repairs = [
+        row
+        for row in posts
+        if row.get("retry_request") and row.get("status") == 200
+    ]
+    if not successful_repairs:
+        raise RuntimeError("live model flow did not request an adaptive repair exercise")
+    if not any(row.get("runtime_evidence") for row in successful_repairs):
+        raise RuntimeError("adaptive repair request did not carry sandbox runtime evidence")
+
+    if not journey_report.is_file():
+        raise RuntimeError("live model flow did not write a quest journey report")
+    report = json.loads(journey_report.read_text(encoding="utf-8"))
+    if report.get("settlement_stage_labels") != [
+        "EVIDENCE",
+        "TRANSFER",
+        "NEXT ROUTE",
+    ]:
+        raise RuntimeError("live model flow did not preserve a transfer receipt")
+    if not report.get("transfer_verified") or not report.get("transfer_scenario"):
+        raise RuntimeError("live model flow did not persist verified transfer evidence")
+    if not report.get("same_process_restart_verified"):
+        raise RuntimeError("live model flow did not verify same-process window recovery")
+    if not report.get("separate_process_restart_verified"):
+        raise RuntimeError("live model flow did not verify a separate-process restart")
+    if not report.get("next_quest_entered"):
+        raise RuntimeError("live model flow did not enter the unlocked next quest")
+    if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
+        raise RuntimeError("unlocked next quest did not preserve its checkpoint contract")
+
+    missing = sorted(
+        name for name in _EXPECTED_SCREENSHOTS if not (screenshot_dir / name).is_file()
+    )
+    if missing:
+        raise RuntimeError(f"live model flow missed screenshot evidence: {missing}")
+
+
+def _wait_for_relay(process: subprocess.Popen[str], ready_file: Path, relay_log: Path) -> int:
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        if ready_file.is_file() and ready_file.stat().st_size:
+            payload = json.loads(ready_file.read_text(encoding="utf-8"))
+            return int(payload["port"])
+        if process.poll() is not None:
+            details = relay_log.read_text(encoding="utf-8", errors="replace")
+            raise RuntimeError(f"QA relay exited before readiness\n{details}")
+        time.sleep(0.05)
+    raise RuntimeError("QA relay did not become ready within 10 seconds")
+
+
+def _run_app(executable: Path, mode: str, env: dict[str, str]) -> None:
+    result = subprocess.run(
+        [str(executable), mode],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=300,
+        check=False,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stdout)
+        raise RuntimeError(f"{mode} failed with exit code {result.returncode}")
+
+
+def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -> None:
+    executable = executable.resolve()
+    if not executable.is_file():
+        raise RuntimeError(f"frozen debrief executable is missing: {executable}")
+    if os.name != "nt" and not os.access(executable, os.X_OK):
+        raise RuntimeError(f"frozen debrief executable is not executable: {executable}")
+
+    with tempfile.TemporaryDirectory(prefix="debrief-live-model-") as temporary:
+        temp_root = Path(temporary)
+        ready_file = temp_root / "ready.json"
+        request_log = temp_root / "requests.jsonl"
+        relay_log = temp_root / "relay.log"
+        failure_file = temp_root / "fail-next-chat.txt"
+        screenshot_dir = temp_root / "screenshots"
+        journey_report = temp_root / "journey.json"
+        data_dir = temp_root / "data"
+
+        relay_command = [
+            sys.executable,
+            str(ROOT / "tools" / "qa_openai_relay.py"),
+            "--port",
+            "0",
+            "--api-key",
+            _API_KEY,
+            "--request-log",
+            str(request_log),
+            "--ready-file",
+            str(ready_file),
+            "--failure-control-file",
+            str(failure_file),
+        ]
+        with relay_log.open("w", encoding="utf-8") as relay_output:
+            relay = subprocess.Popen(
+                relay_command,
+                cwd=ROOT,
+                text=True,
+                stdout=relay_output,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                port = _wait_for_relay(relay, ready_file, relay_log)
+                env = dict(os.environ)
+                env.update({
+                    "DEBRIEF_QA_RELAY_BASE": f"http://127.0.0.1:{port}/v1",
+                    "DEBRIEF_QA_RELAY_KEY": _API_KEY,
+                    "DEBRIEF_QA_FAILURE_FILE": str(failure_file),
+                    "DEBRIEF_QA_SCREENSHOT_DIR": str(screenshot_dir),
+                    "DEBRIEF_QA_JOURNEY_REPORT": str(journey_report),
+                    "DEBRIEF_DATA_DIR": str(data_dir),
+                    "DEBRIEF_REDUCE_MOTION": "1",
+                    "DEBRIEF_USE_KEYCHAIN": "0",
+                    "QT_QPA_PLATFORM": "offscreen",
+                    "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+                    "HOME": str(temp_root),
+                    "USERPROFILE": str(temp_root),
+                    "APPDATA": str(temp_root / "AppData" / "Roaming"),
+                    "LOCALAPPDATA": str(temp_root / "AppData" / "Local"),
+                    "XDG_CONFIG_HOME": str(temp_root / ".config"),
+                    "XDG_DATA_HOME": str(temp_root / ".local" / "share"),
+                })
+                _run_app(executable, "--live-model-flow-smoke", env)
+                _run_app(executable, "--live-model-flow-resume-smoke", env)
+                validate_evidence(request_log, journey_report, screenshot_dir)
+
+                if audit_dir is not None:
+                    audit_dir = audit_dir.resolve()
+                    if audit_dir.exists():
+                        shutil.rmtree(audit_dir)
+                    audit_dir.mkdir(parents=True)
+                    shutil.copy2(journey_report, audit_dir / "journey.json")
+                    shutil.copy2(request_log, audit_dir / "requests.jsonl")
+                    shutil.copytree(screenshot_dir, audit_dir / "screenshots")
+            finally:
+                if relay.poll() is None:
+                    relay.terminate()
+                    try:
+                        relay.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        relay.kill()
+                        relay.wait(timeout=5)
+
+    print(f"cross-platform live model flow passed: {executable}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("--audit-dir", type=Path)
+    args = parser.parse_args(argv)
+    audit_dir = args.audit_dir
+    if audit_dir is None:
+        configured = os.environ.get("DEBRIEF_QA_AUDIT_DIR", "").strip()
+        audit_dir = Path(configured) if configured else None
+    run_live_model_flow_smoke(args.executable, audit_dir)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

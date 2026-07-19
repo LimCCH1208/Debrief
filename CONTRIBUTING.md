@@ -37,7 +37,9 @@ uv run python scripts/verify-cross-platform-bundle.py
 ```
 
 GitHub Actions 会在 Windows、macOS 和 Ubuntu 上运行核心测试、构建 unsigned QA 包，
-再从冻结产物内部跑课程闯关与产品主流程。macOS 另有原生崩溃、签名和 DMG 门禁。
+再从冻结产物内部跑课程闯关、产品主流程和本地模型全链路。该模型门禁会真实经过模型
+发现、SSE、判题失败重试、修复题、进度保存与重启恢复，但只连接 CI 自己启动的回环
+服务，不上传项目代码。macOS 另有原生崩溃、签名和 DMG 门禁。
 
 练习代码在 macOS 使用 Seatbelt、在 Linux 使用 Bubblewrap、在冻结 Windows 包使用
 AppContainer。Windows 源码开发模式会失败关闭，不会为了“能运行”而退化为仅依赖
