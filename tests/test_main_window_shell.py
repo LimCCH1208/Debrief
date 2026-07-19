@@ -1081,6 +1081,47 @@ def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeyp
         db.close()
 
 
+def test_project_and_route_clicks_return_before_page_loading(monkeypatch, tmp_path) -> None:
+    """Keep macOS accessibility actions outside project and route restoration."""
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "queued-course-project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+
+    try:
+        window._agent_view.project_selected.emit(str(project))
+        assert window._project_id is None
+        assert window._stack.currentWidget() is window._agent_page
+
+        app.processEvents()
+        assert window._project_id == project_id
+        assert window._stack.currentWidget() is window._curriculum_view
+
+        window._show_agent_view()
+        window._app_nav.view_selected.emit("curriculum")
+        assert window._stack.currentWidget() is window._agent_page
+
+        app.processEvents()
+        assert window._stack.currentWidget() is window._curriculum_view
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+        db.close()
+
+
 def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

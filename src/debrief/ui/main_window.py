@@ -388,12 +388,18 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._stack, 1)
 
         self._app_nav = AppNavigationRail()
-        self._app_nav.view_selected.connect(self._on_navigation_selected)
+        self._app_nav.view_selected.connect(
+            self._on_navigation_selected,
+            Qt.ConnectionType.QueuedConnection,
+        )
         shell_layout.addWidget(self._app_nav)
 
         self._agent_view = AgentDiscoveryView()
         self._agent_view.agent_opened.connect(self._on_agent_opened)
-        self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
+        self._agent_view.project_selected.connect(
+            self._import_ctrl.on_agent_project_selected,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._agent_view.project_browse_requested.connect(self._choose_project_folder)
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
         self._agent_page = QScrollArea()
