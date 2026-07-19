@@ -1,0 +1,66 @@
+{
+  "audit": "current-installed-qa",
+  "date": "2026-07-19",
+  "build": 951,
+  "source_commit": "0484b29e8e7c412dfa0e1f4e6e75f541e81076d6",
+  "clean_detached_worktree": true,
+  "tests": "775 passed in 43.40s",
+  "artifact": {
+    "path": "dist/qa/debrief-0.1.0-951-arm64-local-qa.dmg",
+    "sha256": "16e167a6c7718b8f24e16f6d038674ebd001f44cb962ec3c0d1d472fb9397ef0",
+    "arch": "arm64",
+    "signature": "ad-hoc",
+    "notarized": false
+  },
+  "qa_gates": {
+    "mounted_dmg_startup": "passed",
+    "exercise_sandbox": "passed",
+    "quest_flow": "passed",
+    "product_flow": "passed",
+    "local_model_flow": "passed",
+    "installed_launches": 3,
+    "installed_database_preserved": true,
+    "idle_cpu_percent_one_core": 3.793,
+    "idle_rss_growth_mb": 0.0,
+    "native_crash_gate": "passed"
+  },
+  "installed_app": {
+    "path": "/Applications/debrief.app",
+    "build": 951,
+    "previous_build_backup": "/Applications/debrief.app.build936-backup-20260719-200910",
+    "post_install_quest_flow": "passed",
+    "post_install_product_flow": "passed",
+    "post_install_exercise_sandbox": "passed",
+    "real_data_startup_exit_code": 0,
+    "agent_providers": 9,
+    "agent_projects": 10,
+    "agent_restore_seconds": 0.116,
+    "database_integrity": "ok",
+    "database_projects": 12,
+    "database_concepts": 13735,
+    "database_learning_nodes": 69,
+    "selected_font": "PingFang SC",
+    "bundled_fonts": [
+      "Noto Sans CJK SC",
+      "Ark Pixel 16px Prop zh_cn"
+    ],
+    "new_native_crashes": 0
+  },
+  "visual_evidence": {
+    "source_equivalent_renders": [
+      "01-agent-entry.png",
+      "02-course-quest-feedback.png"
+    ],
+    "installed_window_capture": false,
+    "reason": "macOS desktop locked"
+  },
+  "remaining_external_gates": [
+    "build-951-live-ax-replay",
+    "github-hosted-windows",
+    "github-hosted-linux",
+    "spdx-license-selection",
+    "developer-id-signing",
+    "apple-notarization",
+    "real-provider-billing-flow"
+  ]
+}
