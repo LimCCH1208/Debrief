@@ -566,7 +566,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert not view.uses_curriculum_route_plane()
         assert view.uses_curriculum_black_field()
         assert view.uses_black_field_lumen()
-        assert not view.uses_low_power_motion_accents()
+        assert view.uses_low_power_motion_accents()
         assert not view.uses_twinkling_star_specks()
         assert not view.uses_rotating_wire_geometry()
         assert view.uses_quiet_curriculum_command_rows()
@@ -1189,7 +1189,7 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         assert view._timer.isActive()
         assert view._learning_cue._animation.state().name == "Running"
         assert view._learning_cue._motion == "observe"
-        assert view._timer.interval() >= 100
+        assert view._timer.interval() == 800
         state = view._sidebar_state_field
         assert state is not None
         assert not view._handoff_rail._timer.isActive()
@@ -1202,13 +1202,28 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
             state._signal_strip._phase,
             state._live_queue._phase,
         )
-        QTest.qWait(220)
+        QTest.qWait(900)
         app.processEvents()
         assert view._phase > phases[0]
         assert view._learning_cue._ambient_phase > phases[1]
         assert view._handoff_rail._phase > phases[2]
         assert state._signal_strip._phase > phases[3]
         assert state._live_queue._phase > phases[4]
+
+        view.set_curriculum(_sample_curriculum())
+        view.show_course_map()
+        map_phase = view._quest_map._phase
+        row_phase = view._lesson_rows["l2"]._phase
+        view._advance_background()
+        assert view._quest_map._phase > map_phase
+        assert view._lesson_rows["l2"]._phase == row_phase
+
+        view._body_stack.setCurrentIndex(1)
+        map_phase = view._quest_map._phase
+        row_phase = view._lesson_rows["l2"]._phase
+        view._advance_background()
+        assert view._quest_map._phase == map_phase
+        assert view._lesson_rows["l2"]._phase > row_phase
 
         view.hide()
         app.processEvents()

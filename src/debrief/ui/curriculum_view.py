@@ -61,6 +61,8 @@ _QUEST_CHAPTER_PALETTES = {
     4: ("#AAA4BC", "#3D3A48", "#B7AA84"),
 }
 
+_CURRICULUM_AMBIENT_INTERVAL_MS = 800
+
 
 def _tone(color: str | QColor, alpha: int) -> QColor:
     value = QColor(color)
@@ -3630,7 +3632,7 @@ class CurriculumView(QWidget):
         self._pending_unlock_lesson_id = ""
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(132)
+        self._timer.setInterval(_CURRICULUM_AMBIENT_INTERVAL_MS)
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet("background: transparent;")
         self._build()
@@ -3651,17 +3653,18 @@ class CurriculumView(QWidget):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self._phase = (self._phase + 0.018) % 1.0
+        self._phase = (self._phase + 0.11) % 1.0
         self._learning_cue.set_animation_phase(self._phase)
         self._progress.set_visual_phase(self._phase)
         self._handoff_rail.set_animation_phase(self._phase)
         if self._sidebar_state_field is not None:
             self._sidebar_state_field._signal_strip.set_animation_phase(self._phase)
             self._sidebar_state_field._live_queue.set_animation_phase(self._phase)
-        for row in self._lesson_rows.values():
-            row.set_visual_phase(self._phase)
-        self._quest_map.set_visual_phase(self._phase)
-        self.update()
+        if self._body_stack.currentWidget() is self._map_scroll:
+            self._quest_map.set_visual_phase(self._phase)
+        else:
+            for row in self._lesson_rows.values():
+                row.set_visual_phase(self._phase)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         if hasattr(self, "_beat_overlay"):
@@ -3686,7 +3689,7 @@ class CurriculumView(QWidget):
         return True
 
     def uses_low_power_motion_accents(self) -> bool:
-        return False
+        return True
 
     def uses_twinkling_star_specks(self) -> bool:
         return False
