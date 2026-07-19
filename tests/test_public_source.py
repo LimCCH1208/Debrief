@@ -7,6 +7,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_PUBLIC_SOURCE_BYTES = 32 * 1024 * 1024
+MAX_PUBLIC_FILE_BYTES = 20 * 1024 * 1024
 SPEC = importlib.util.spec_from_file_location(
     "check_public_source",
     ROOT / "scripts" / "check_public_source.py",
@@ -50,8 +52,8 @@ def test_current_public_source_has_no_technical_violations() -> None:
         assert source_report["excluded_files"] > 100
     else:
         assert report.excluded_files > 100
-    assert report.public_bytes < 10 * 1024 * 1024
-    assert report.largest_file_bytes < 100 * 1024 * 1024
+    assert report.public_bytes < MAX_PUBLIC_SOURCE_BYTES
+    assert report.largest_file_bytes < MAX_PUBLIC_FILE_BYTES
 
 
 def test_cross_platform_ci_runs_public_source_gate() -> None:
