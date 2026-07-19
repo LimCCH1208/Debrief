@@ -162,6 +162,12 @@ python scripts/export_public_repository.py /tmp/debrief-public
 许可证尚未选择时，只能用 `--allow-missing-license` 生成内部 QA 快照，报告会保持
 `publish_ready: false`，不会把它误写成可公开发布。
 
+选择许可证并推送到 GitHub 后，手动运行 `Public source release` workflow。它不会
+接受缺少许可证或带有未提交公开文件的快照；通过后会同时产出可直接审阅的源码
+`tar.gz`、保留独立提交历史的 Git bundle、公开源码清单和 `SHA256SUMS`。日常
+`Cross-platform CI` 仍使用 `--allow-missing-license`，只代表技术 QA 通过，不代表
+已经取得公开发布所需的法律授权。
+
 `.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
 使用 GitHub 的 `macos-15` arm64 runner 执行完整测试并构建 App。流水线会在安装依赖前
 确认宿主为原生 Apple Silicon 且没有运行在 Rosetta，再复核产品版本、单调构建号、

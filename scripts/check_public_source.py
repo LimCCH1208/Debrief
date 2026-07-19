@@ -41,6 +41,7 @@ _FORBIDDEN_PREFIXES = (
 )
 _REQUIRED_PATHS = {
     ".github/workflows/cross-platform-ci.yml",
+    ".github/workflows/public-source-release.yml",
     "CONTRIBUTING.md",
     "README.md",
     "SECURITY.md",

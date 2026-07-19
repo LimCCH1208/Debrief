@@ -14,6 +14,13 @@ assert SPEC and SPEC.loader
 check_public_source = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = check_public_source
 SPEC.loader.exec_module(check_public_source)
+EXPORT_SPEC = importlib.util.spec_from_file_location(
+    "export_public_repository",
+    ROOT / "scripts" / "export_public_repository.py",
+)
+assert EXPORT_SPEC and EXPORT_SPEC.loader
+export_public_repository = importlib.util.module_from_spec(EXPORT_SPEC)
+EXPORT_SPEC.loader.exec_module(export_public_repository)
 
 
 def test_public_source_configuration_excludes_internal_visual_evidence() -> None:
@@ -47,3 +54,44 @@ def test_cross_platform_ci_runs_public_source_gate() -> None:
     assert "public-source" in workflow
     assert "scripts/check_public_source.py --allow-missing-license" in workflow
     assert "build/public-source-report.json" in workflow
+
+
+def test_public_source_release_requires_a_publish_ready_snapshot() -> None:
+    workflow = (
+        ROOT / ".github" / "workflows" / "public-source-release.yml"
+    ).read_text(encoding="utf-8")
+
+    assert "scripts/check_public_source.py --output" in workflow
+    assert "scripts/export_public_repository.py" in workflow
+    assert "--allow-missing-license" not in workflow
+    assert 'manifest.get("license_present")' in workflow
+    assert 'manifest.get("publish_ready")' in workflow
+    assert 'manifest.get("source_commit") != os.environ["GITHUB_SHA"]' in workflow
+    assert "git bundle verify" in workflow
+    assert "debrief-public-source.tar.gz" in workflow
+    assert "SHA256SUMS" in workflow
+
+
+def test_public_export_does_not_run_global_git_hooks(monkeypatch) -> None:
+    captured = {}
+
+    def fake_run(args, *, cwd, env, check):
+        captured.update(args=args, cwd=cwd, env=env, check=check)
+
+    monkeypatch.setattr(export_public_repository.subprocess, "run", fake_run)
+    export_public_repository._run_git("status", cwd=ROOT)
+
+    assert captured["args"][:5] == [
+        "git",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        f"core.hooksPath={export_public_repository.os.devnull}",
+    ]
+    assert captured["args"][-1] == "status"
+    assert captured["env"]["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert (
+        captured["env"]["GIT_CONFIG_GLOBAL"]
+        == export_public_repository.os.devnull
+    )
+    assert captured["check"] is True

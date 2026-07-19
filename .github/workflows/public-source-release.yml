@@ -1,0 +1,89 @@
+name: Public source release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-source-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Require a publish-ready source snapshot
+        run: python scripts/check_public_source.py --output build/public-source-report.json
+
+      - name: Export and verify the public Git repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          export_dir="$RUNNER_TEMP/debrief-public"
+          artifact_dir="$GITHUB_WORKSPACE/dist/public-source"
+          python scripts/export_public_repository.py "$export_dir"
+          [[ -z "$(git -C "$export_dir" status --porcelain)" ]]
+
+          export EXPORT_DIR="$export_dir"
+          export ARTIFACT_DIR="$artifact_dir"
+          mkdir -p "$artifact_dir"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          export_dir = Path(os.environ["EXPORT_DIR"])
+          artifact_dir = Path(os.environ["ARTIFACT_DIR"])
+          manifest = json.loads(
+              (export_dir / "PUBLIC_SOURCE_MANIFEST.json").read_text(encoding="utf-8")
+          )
+          if not manifest.get("license_present") or not manifest.get("publish_ready"):
+              raise SystemExit("public export is not publish-ready")
+          if manifest.get("source_dirty"):
+              raise SystemExit("public export was produced from a dirty source snapshot")
+          if manifest.get("source_commit") != os.environ["GITHUB_SHA"]:
+              raise SystemExit("public export source commit does not match this workflow run")
+          (artifact_dir / "PUBLIC_SOURCE_MANIFEST.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+          git -C "$export_dir" bundle create \
+            "$artifact_dir/debrief-public-source.bundle" --all
+          git -C "$export_dir" archive \
+            --format=tar.gz \
+            --prefix=debrief/ \
+            --output="$artifact_dir/debrief-public-source.tar.gz" \
+            HEAD
+          git bundle verify "$artifact_dir/debrief-public-source.bundle"
+          tar -tzf "$artifact_dir/debrief-public-source.tar.gz" \
+            > "$RUNNER_TEMP/public-source-archive-files.txt"
+          grep -Fxq 'debrief/PUBLIC_SOURCE_MANIFEST.json' \
+            "$RUNNER_TEMP/public-source-archive-files.txt"
+          cp build/public-source-report.json "$artifact_dir/public-source-report.json"
+          (cd "$artifact_dir" && sha256sum \
+            debrief-public-source.bundle \
+            debrief-public-source.tar.gz \
+            PUBLIC_SOURCE_MANIFEST.json \
+            public-source-report.json \
+            > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debrief-public-source-${{ github.sha }}
+          path: dist/public-source/
+          if-no-files-found: error
+          retention-days: 30

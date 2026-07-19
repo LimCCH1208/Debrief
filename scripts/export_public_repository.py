@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,8 +12,25 @@ import subprocess
 from check_public_source import ROOT, audit_public_source, public_paths
 
 
-def _run(*args: str, cwd: Path) -> None:
-    subprocess.run(args, cwd=cwd, check=True)
+def _run_git(*args: str, cwd: Path) -> None:
+    env = os.environ.copy()
+    env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+    })
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            f"core.hooksPath={os.devnull}",
+            *args,
+        ],
+        cwd=cwd,
+        env=env,
+        check=True,
+    )
 
 
 def export_repository(
@@ -44,10 +62,9 @@ def export_repository(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    _run("git", "init", "-b", "main", cwd=output)
-    _run("git", "add", ".", cwd=output)
-    _run(
-        "git",
+    _run_git("init", "-b", "main", cwd=output)
+    _run_git("add", ".", cwd=output)
+    _run_git(
         "-c",
         "user.name=debrief public export",
         "-c",
