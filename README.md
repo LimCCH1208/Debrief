@@ -121,6 +121,23 @@ scripts/package-mac-qa.sh
 `notarized: false` 清单。该产物不能替代 Developer ID 签名和 Apple 公证，只用于
 发布前本机验证。
 
+工作区包含尚未提交的设计稿或审计资料时，不需要移动或清理它们。以下入口会从指定
+Git 提交建立临时 detached worktree，在其中创建独立冻结环境并执行同一套 QA 门禁，
+最后只把完整产物和机器可读证据原子复制回 `dist/qa/`：
+
+```bash
+scripts/build-clean-mac-artifact.sh qa HEAD
+```
+
+取得 Developer ID 与公证凭据后，同一入口可把正式签名发布链路放进干净 worktree，
+并将 DMG、校验和、发布清单、公证响应和原生崩溃报告复制到 `dist/releases/`：
+
+```bash
+scripts/build-clean-mac-artifact.sh release HEAD
+```
+
+两个命令都只构建已提交的精确 Git revision；当前工作区的未提交内容不会混入产物。
+
 已经在独立目录完成构建时，可以在不覆盖 `dist/debrief.app` 的情况下复用同一套
 QA 门禁。脚本直接读取 App 内的构建号，不需要额外设置临时环境变量：
 

@@ -800,6 +800,42 @@ def test_local_qa_package_script_has_valid_shell_syntax() -> None:
     assert result.returncode == 0, result.stdout
 
 
+def test_clean_mac_artifact_script_has_valid_shell_syntax() -> None:
+    result = subprocess.run(
+        ["bash", "-n", "scripts/build-clean-mac-artifact.sh"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_clean_mac_artifact_builds_an_exact_commit_and_exports_all_evidence() -> None:
+    source = (ROOT / "scripts" / "build-clean-mac-artifact.sh").read_text(
+        encoding="utf-8"
+    )
+
+    for required in (
+        'rev-parse --verify "$REVISION^{commit}"',
+        'TEMP_ROOT="$(cd "$TEMP_ROOT" && pwd -P)"',
+        'worktree add --detach "$WORKTREE" "$COMMIT"',
+        'worktree remove --force "$WORKTREE"',
+        '"$UV_BIN" sync --frozen --group dev',
+        "scripts/package-mac-qa.sh",
+        "scripts/release-mac.sh",
+        '"$PREFIX.manifest.json"',
+        '"$PREFIX.native-crash-gate.json"',
+        '"$PREFIX.idle-power.json"',
+        '"notary-log-${VERSION}-${BUILD_NUMBER}.json"',
+        'temporary="$target.incoming.$$"',
+        'mv -f "$temporary" "$target"',
+    ):
+        assert required in source
+
+
 def test_release_script_has_valid_shell_syntax() -> None:
     result = subprocess.run(
         ["bash", "-n", "scripts/release-mac.sh"],
