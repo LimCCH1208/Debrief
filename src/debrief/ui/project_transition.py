@@ -353,6 +353,7 @@ class ProjectTransitionOverlay(QWidget):
         self.setGeometry(self.parentWidget().rect())
         self._step_index = 0
         self._title.setText(project_path.name or "当前项目")
+        apply_pixel_title(self._title, 22, accent_light=True)
         if previous and previous != project_path:
             self.setAccessibleName("项目切换复盘转场")
             self.setAccessibleDescription(f"从 {previous.name or previous} 切换到 {project_path.name or project_path}")

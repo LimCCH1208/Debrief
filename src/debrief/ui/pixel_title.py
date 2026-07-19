@@ -13,7 +13,6 @@ from . import theme
 
 _FONT_FILENAME = "ark-pixel-16px-proportional-zh_cn.ttf"
 _FONT_FAMILY: str | None = None
-_CJK_PIXEL_MIN_SIZE = 18
 
 
 def _contains_cjk(text: str) -> bool:
@@ -21,9 +20,10 @@ def _contains_cjk(text: str) -> bool:
 
 
 def _uses_pixel_face(text: str, point_size: int) -> bool:
-    # Compact CJK bitmap glyphs become visually noisy in dense teaching rows.
-    # Keep the pixel face for hero titles while preserving legibility below 18pt.
-    return not _contains_cjk(text) or point_size >= _CJK_PIXEL_MIN_SIZE
+    del point_size
+    # CJK bitmap strokes become visually noisy at both compact and display sizes.
+    # Pixel type remains the machine-label language; teaching copy stays readable.
+    return not _contains_cjk(text)
 
 
 def _font_candidates() -> list[Path]:
@@ -78,7 +78,7 @@ def apply_pixel_title(
     color: str = theme.FG,
     accent_light: bool = False,
 ) -> QLabel:
-    """Use pixel type for machine labels and large CJK display headings."""
+    """Use pixel type for machine labels and a readable face for CJK headings."""
     uses_pixel = _uses_pixel_face(label.text(), point_size)
     label.setFont(pixel_title_font(point_size) if uses_pixel else interface_title_font(point_size))
     label.setProperty("debriefPixelTitle", uses_pixel)
