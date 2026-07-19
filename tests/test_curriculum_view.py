@@ -163,7 +163,11 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _quest_chapter_palette
+    from debrief.ui.curriculum_view import (
+        CurriculumView,
+        _COURSE_ACCENT,
+        _quest_chapter_palette,
+    )
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -179,6 +183,7 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
 
     try:
         assert view._quest_map.uses_gameplay_contrast_layer()
+        assert _COURSE_ACCENT == "#91A39F"
         assert _quest_chapter_palette(1) == ("#9CAAA8", "#29312F", "#B7AA84")
         assert view._quest_map.uses_event_bound_world_state()
         assert view._quest_map.uses_low_power_chapter_fields()

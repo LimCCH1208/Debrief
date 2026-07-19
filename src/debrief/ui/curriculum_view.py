@@ -61,6 +61,7 @@ _QUEST_CHAPTER_PALETTES = {
     4: ("#AAA4BC", "#3D3A48", "#B7AA84"),
 }
 
+_COURSE_ACCENT = "#91A39F"
 _CURRICULUM_AMBIENT_INTERVAL_MS = 800
 
 
@@ -284,7 +285,7 @@ class _LearningGuideCue(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        accent = QColor("#8CCCE4")
+        accent = QColor(_COURSE_ACCENT)
         pulse = math.sin(self._progress * math.pi)
         shift, lift, scale, angle = self._motion_pose()
 
@@ -446,14 +447,16 @@ class _ProjectHandoffRail(QFrame):
         painter.drawLine(left, right)
         painter.setPen(QPen(QColor(243, 241, 234, 74), 0.92))
         painter.drawLine(left, mid)
-        painter.setPen(QPen(QColor(140, 183, 210, 42), 0.92))
+        route_tone = QColor(_COURSE_ACCENT)
+        route_tone.setAlpha(42)
+        painter.setPen(QPen(route_tone, 0.92))
         painter.drawLine(QPointF(mid.x() + 1.5, mid.y()), right)
 
         for idx, (code, value, point) in enumerate(nodes):
             active = idx == 1
             size = 6.0 if active else 4.0
             node_rect = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
-            painter.setBrush(QColor(theme.ACCENT if active else theme.FG))
+            painter.setBrush(QColor(_COURSE_ACCENT if active else theme.FG))
             painter.setPen(QPen(QColor(214, 232, 238, 112 if active else 58), 0.7))
             painter.drawRect(node_rect)
 
@@ -837,7 +840,7 @@ class _LessonProgressRail(QFrame):
         width = max(1.0, right - left)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(QColor(theme.ACCENT), 1.0))
+        painter.setPen(QPen(QColor(_COURSE_ACCENT), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(left + width * ratio, y))
 
         count = maximum if maximum <= 8 else 4
@@ -846,7 +849,7 @@ class _LessonProgressRail(QFrame):
             x = left + width * t
             completed = t < ratio - 0.001
             current = abs(t - ratio) <= 0.18 / max(1, count - 1)
-            tone = QColor(theme.FG if completed else theme.ACCENT if current else theme.FG_FAINT)
+            tone = QColor(theme.FG if completed else _COURSE_ACCENT if current else theme.FG_FAINT)
             tone.setAlpha(170 if completed else 190 if current else 72)
             size = 4.2 if current else 3.2
             painter.setPen(Qt.PenStyle.NoPen)
@@ -1499,7 +1502,9 @@ class _LessonRouteRow(QFrame):
         engaged = self._active or self._hover or self.hasFocus()
         if engaged:
             field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            field.setColorAt(0.0, QColor(140, 183, 210, 9 if self._active else 4))
+            accent = QColor(_COURSE_ACCENT)
+            accent.setAlpha(9 if self._active else 4)
+            field.setColorAt(0.0, accent)
             field.setColorAt(0.42, QColor(255, 255, 255, 3 if self._active else 1))
             field.setColorAt(1.0, QColor(0, 0, 0, 22))
             painter.setPen(Qt.PenStyle.NoPen)
@@ -1507,7 +1512,7 @@ class _LessonRouteRow(QFrame):
             painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
         if self._active:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(theme.ACCENT))
+            painter.setBrush(QColor(_COURSE_ACCENT))
             painter.drawRect(QRectF(rect.left(), rect.top() + 18, 2.0, rect.height() - 36))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -3296,7 +3301,7 @@ class _LessonRepairSignal(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
         painter.drawLine(left, right)
-        painter.setPen(QPen(QColor(theme.ACCENT), 1.0))
+        painter.setPen(QPen(QColor(_COURSE_ACCENT), 1.0))
         painter.drawLine(left, mid)
 
         self._draw_node(painter, left, 6.4, theme.DEBT_MUTED)
@@ -3856,7 +3861,7 @@ class CurriculumView(QWidget):
             "QScrollArea { background: transparent; border: none; }"
             "QScrollArea > QWidget > QWidget { background: transparent; }"
             "QScrollBar:vertical { background: transparent; width: 5px; margin: 18px 2px; }"
-            "QScrollBar::handle:vertical { background: rgba(166,211,227,24); min-height: 44px; }"
+            "QScrollBar::handle:vertical { background: rgba(145,163,159,24); min-height: 44px; }"
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }"
         )
         self._quest_map = _CourseQuestMap()
@@ -3877,7 +3882,7 @@ class CurriculumView(QWidget):
         self._map_btn.setStyleSheet(
             f"QPushButton {{ color: {theme.FG}; background: transparent; border: none; "
             "padding: 7px 3px; font-size: 13px; font-weight: 700; text-align: left; }"
-            f"QPushButton:hover {{ color: {theme.ACCENT}; }}"
+            f"QPushButton:hover {{ color: {_COURSE_ACCENT}; }}"
             f"QPushButton:focus {{ border-bottom: 1px solid {theme.FOCUS_RING}; }}"
         )
         self._map_btn.clicked.connect(self.show_course_map)
