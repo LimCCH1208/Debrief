@@ -13,7 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QStyle, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
@@ -31,6 +31,7 @@ from ..engine.gameful_learning import (
 from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .icon_loader import load_icon
 from .lesson_page import LessonPage
 from .pixel_title import apply_pixel_title
 from .visual_helpers import (
@@ -1811,9 +1812,8 @@ class _QuestLaunchDock(QFrame):
         left.addWidget(self._meta)
 
         self._start_button = QPushButton("开始关卡")
-        self._start_button.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
-        )
+        self._start_button.setIcon(load_icon("play", 14, "#D8DEDC"))
+        self._start_button.setIconSize(QSize(14, 14))
         self._start_button.setFixedSize(158, 44)
         self._start_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._start_button.setAccessibleName("开始当前关卡")

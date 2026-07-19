@@ -210,6 +210,16 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert "#2563EB" not in action_style
         assert "rgba(140,183,210,92)" not in action_style
         assert "rgba(140,183,210,34)" not in action_style
+        action_icon = view._quest_map._launch_dock._start_button.icon().pixmap(14, 14)
+        action_icon_image = action_icon.toImage()
+        visible_pixels = [
+            action_icon_image.pixelColor(x, y)
+            for y in range(action_icon.height())
+            for x in range(action_icon.width())
+            if action_icon_image.pixelColor(x, y).alpha() > 0
+        ]
+        assert visible_pixels
+        assert max(pixel.lightness() for pixel in visible_pixels) >= 180
     finally:
         view.close()
 
