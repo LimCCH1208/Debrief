@@ -1,0 +1,20 @@
+{
+  "database_bytes": 30048256,
+  "foreign_key_violations": 0,
+  "integrity_check": "ok",
+  "logical_dump_sha256": "1f02083c8ea40630d4f74a86ed0947295cac40f6eb7bcfa92d1a0230d0f4303a",
+  "table_counts": {
+    "agent_history": 8611,
+    "concept": 13735,
+    "daily_summary": 0,
+    "exercise_attempt": 0,
+    "learning_event": 0,
+    "learning_node_state": 69,
+    "learning_progress": 0,
+    "learning_quest_run": 1,
+    "message": 10,
+    "project": 12,
+    "session": 4,
+    "user_knowledge": 5
+  }
+}

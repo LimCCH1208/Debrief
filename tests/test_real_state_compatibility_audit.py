@@ -37,6 +37,27 @@ def test_database_snapshot_is_stable_and_does_not_modify_database(tmp_path: Path
     assert database.stat().st_mtime_ns == before_mtime
 
 
+def test_database_snapshot_reads_an_immutable_database_without_sidecars(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "debrief.db"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE project (id INTEGER PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+    database.chmod(0o400)
+    tmp_path.chmod(0o500)
+    try:
+        snapshot = MODULE.database_snapshot(database)
+    finally:
+        tmp_path.chmod(0o700)
+        database.chmod(0o600)
+
+    assert snapshot["integrity_check"] == "ok"
+    assert not database.with_name("debrief.db-shm").exists()
+    assert not database.with_name("debrief.db-wal").exists()
+
+
 def test_sanitized_environment_removes_provider_credentials() -> None:
     environment, removed = MODULE.sanitized_environment({
         "PATH": "/usr/bin",
@@ -97,6 +118,7 @@ def test_script_requires_explicit_paths_and_expected_build() -> None:
     assert 'parser.add_argument("--output-dir", type=Path, required=True)' in source
     assert 'parser.add_argument("--expected-build", required=True)' in source
     assert "(version 1)(allow default)(deny network*)" in source
+    assert '"&immutable=1" if immutable else ""' in source
     assert '"DEBRIEF_USE_KEYCHAIN": "0"' in source
     assert os.path.expanduser("~") not in source
 

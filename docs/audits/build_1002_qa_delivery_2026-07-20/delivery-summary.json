@@ -1,0 +1,21 @@
+{
+  "arch": "arm64",
+  "build": "1002",
+  "checks": {
+    "artifact_manifest_passed": true,
+    "installed_build_is_1002": true,
+    "installed_smoke_database_healthy": true,
+    "installed_smoke_native_crash_gate_passed": true,
+    "real_state_gate_passed": true
+  },
+  "full_tests_passed": 809,
+  "idle_cpu_percent_one_core": 4.031,
+  "idle_rss_growth_mb": 0.0,
+  "idle_rss_peak_mb": 290.141,
+  "passed": true,
+  "qa_dmg_bytes": 84289536,
+  "qa_dmg_sha256": "0d4a56f0b247b21051bdade947947044017667353db5ed71f2241e2cea388a69",
+  "schema_version": 1,
+  "source_commit": "a838d0066aecceb52470779dcb51e6206aeaf32e",
+  "version": "0.1.0"
+}

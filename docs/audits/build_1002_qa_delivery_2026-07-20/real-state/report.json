@@ -1,0 +1,20 @@
+{
+  "app_build": "1002",
+  "app_version": "0.1.0",
+  "copy_database_unchanged": true,
+  "discovery": {
+    "project_count": 11,
+    "provider_count": 9,
+    "seconds": 0.115
+  },
+  "environment_credential_keys_removed": 0,
+  "exit_code": 0,
+  "failures": [],
+  "native_crash_gate_passed": true,
+  "network_denied_by_seatbelt": true,
+  "passed": true,
+  "residual_processes": [],
+  "run_seconds": 8.0,
+  "schema_version": 1,
+  "source_database_unchanged": true
+}

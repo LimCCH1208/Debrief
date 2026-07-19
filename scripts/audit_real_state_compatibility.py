@@ -39,12 +39,13 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     )
 
 
-def database_snapshot(path: Path) -> dict[str, Any]:
+def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
     """Return a read-only logical fingerprint without exposing row contents."""
     resolved = path.expanduser().resolve()
     if not resolved.is_file():
         raise ValueError(f"database does not exist: {resolved}")
-    uri = f"file:{quote(str(resolved), safe='/')}?mode=ro"
+    immutable_query = "&immutable=1" if immutable else ""
+    uri = f"file:{quote(str(resolved), safe='/')}?mode=ro{immutable_query}"
     connection = sqlite3.connect(uri, uri=True)
     try:
         connection.execute("PRAGMA query_only=ON")
@@ -225,7 +226,7 @@ def main() -> int:
             )
 
         copied_database = copied_state / "temp" / "debrief.db"
-        copy_before = database_snapshot(copied_database)
+        copy_before = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-pre-run-state.json", copy_before)
         marker.touch()
 
@@ -275,7 +276,7 @@ def main() -> int:
         if discovery_time:
             discovery_seconds = float(discovery_time.group(1))
 
-        copy_after = database_snapshot(copied_database)
+        copy_after = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-post-run-state.json", copy_after)
 
     source_after = database_snapshot(source_database)

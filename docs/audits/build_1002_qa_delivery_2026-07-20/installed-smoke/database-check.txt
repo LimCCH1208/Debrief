@@ -1,0 +1,4 @@
+{
+  "foreign_key_violations": 0,
+  "integrity_check": "ok"
+}

@@ -9,7 +9,8 @@ new gate against the same current state.
 
 - The source user-state directory must be supplied explicitly.
 - The output directory must be outside the source directory.
-- The source database is opened with SQLite `mode=ro` and `query_only`.
+- The source database is opened with SQLite `mode=ro`, `immutable=1`, and
+  `query_only`, so the audit cannot create WAL locking sidecars beside it.
 - The full state is copied to a private temporary directory before launch.
 - Symlinks that resolve outside the copy fail the audit before launch.
 - API key and provider token environment variables are removed.
