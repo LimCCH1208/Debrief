@@ -408,7 +408,8 @@ def test_release_verifies_the_app_extracted_from_the_stapled_dmg() -> None:
 
     assert attach < extract < verify < checksum
     assert "trap cleanup_mount EXIT" in source
-    assert "hdiutil detach" in source
+    assert "diskutil eject" in source
+    assert "hdiutil detach" not in source
 
 
 def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -> None:
@@ -751,6 +752,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "diskutil image create from",
         "hdiutil verify",
         "diskutil image attach",
+        "diskutil eject",
         "DEBRIEF_USE_KEYCHAIN=0",
         "DEBRIEF_SMOKE_EXIT_MS=1200",
         "packaged app data directory is not private",
@@ -780,6 +782,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     assert '"native_crash_processes": ["debrief", "debrief-exercise-worker"]' in source
     assert "LOCAL QA BUILD ONLY" in source
     assert "notarytool" not in source
+    assert "hdiutil detach" not in source
     assert 'shasum -a 256 "$(basename "$DMG")"' in source
     assert 'shasum -a 256 "$DMG"' not in source
 

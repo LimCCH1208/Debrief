@@ -125,7 +125,7 @@ mkdir -p "$VERIFY_MOUNT"
 MOUNT_ATTACHED=0
 cleanup_mount() {
   if [[ "$MOUNT_ATTACHED" == "1" ]]; then
-    hdiutil detach "$VERIFY_MOUNT" >/dev/null 2>&1 || true
+    diskutil eject "$VERIFY_MOUNT" >/dev/null 2>&1 || true
     MOUNT_ATTACHED=0
   fi
 }

@@ -86,7 +86,7 @@ hdiutil verify "$DMG"
 rm -rf "$MOUNT_DIR"
 mkdir -p "$MOUNT_DIR"
 cleanup_mount() {
-  hdiutil detach "$MOUNT_DIR" >/dev/null 2>&1 || true
+  diskutil eject "$MOUNT_DIR" >/dev/null 2>&1 || true
   rmdir "$MOUNT_DIR" >/dev/null 2>&1 || true
 }
 trap cleanup_mount EXIT
