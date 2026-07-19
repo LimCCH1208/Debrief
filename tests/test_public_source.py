@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -38,10 +39,17 @@ def test_current_public_source_has_no_technical_violations() -> None:
     report = check_public_source.audit_public_source(ROOT)
 
     assert report.technical_ready, report.violations
-    assert not report.license_present
-    assert not report.publish_ready
+    assert report.publish_ready == (
+        report.license_present and not report.source_dirty
+    )
     assert report.public_files > 100
-    assert report.excluded_files > 100
+    export_manifest = ROOT / "PUBLIC_SOURCE_MANIFEST.json"
+    if export_manifest.is_file():
+        source_report = json.loads(export_manifest.read_text(encoding="utf-8"))
+        assert report.excluded_files == 0
+        assert source_report["excluded_files"] > 100
+    else:
+        assert report.excluded_files > 100
     assert report.public_bytes < 10 * 1024 * 1024
     assert report.largest_file_bytes < 100 * 1024 * 1024
 
@@ -63,6 +71,8 @@ def test_public_source_release_requires_a_publish_ready_snapshot() -> None:
 
     assert "scripts/check_public_source.py --output" in workflow
     assert "scripts/export_public_repository.py" in workflow
+    assert "uv sync --frozen --group dev" in workflow
+    assert "uv run pytest tests/test_public_source.py" in workflow
     assert "--allow-missing-license" not in workflow
     assert 'manifest.get("license_present")' in workflow
     assert 'manifest.get("publish_ready")' in workflow
