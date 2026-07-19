@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import json
 import threading
 
@@ -352,6 +353,31 @@ def test_keychain_queries_use_noninteractive_authentication_modes() -> None:
 
     assert backend._authentication_entry(skip_protected=True) == (101, 303)
     assert backend._authentication_entry(skip_protected=False) == (101, 202)
+
+
+def test_keychain_bridge_disables_process_interaction_around_operations() -> None:
+    class _Security:
+        def __init__(self):
+            self.allowed = 1
+            self.changes: list[int] = []
+
+        def SecKeychainGetUserInteractionAllowed(self, pointer):
+            ctypes.cast(pointer, ctypes.POINTER(ctypes.c_ubyte))[0] = self.allowed
+            return 0
+
+        def SecKeychainSetUserInteractionAllowed(self, value):
+            self.allowed = int(value.value)
+            self.changes.append(self.allowed)
+            return 0
+
+    backend = object.__new__(_MacSecurityFramework)
+    backend._security = _Security()
+
+    with backend._without_user_interaction():
+        assert backend._security.allowed == 0
+
+    assert backend._security.allowed == 1
+    assert backend._security.changes == [0, 1]
 
 
 def test_keychain_read_timeout_does_not_block_app_startup() -> None:

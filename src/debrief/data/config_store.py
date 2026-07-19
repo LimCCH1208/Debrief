@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 
@@ -57,6 +58,7 @@ class _MacSecurityFramework:
     _ERR_DUPLICATE_ITEM = -25299
     _ERR_ITEM_NOT_FOUND = -25300
     _UTF8 = 0x08000100
+    _interaction_lock = threading.RLock()
 
     def __init__(self, service: str, account: str):
         security_path = ctypes.util.find_library("Security")
@@ -153,6 +155,14 @@ class _MacSecurityFramework:
         self._security.SecItemUpdate.restype = ctypes.c_int32
         self._security.SecItemDelete.argtypes = [ctypes.c_void_p]
         self._security.SecItemDelete.restype = ctypes.c_int32
+        self._security.SecKeychainGetUserInteractionAllowed.argtypes = [
+            ctypes.POINTER(ctypes.c_ubyte)
+        ]
+        self._security.SecKeychainGetUserInteractionAllowed.restype = ctypes.c_int32
+        self._security.SecKeychainSetUserInteractionAllowed.argtypes = [
+            ctypes.c_ubyte
+        ]
+        self._security.SecKeychainSetUserInteractionAllowed.restype = ctypes.c_int32
 
     def _string(self, value: str) -> int:
         ref = self._core.CFStringCreateWithCString(
@@ -204,6 +214,32 @@ class _MacSecurityFramework:
         )
         return self._k_sec_use_authentication_ui, mode
 
+    @contextmanager
+    def _without_user_interaction(self):
+        with self._interaction_lock:
+            previous = ctypes.c_ubyte(1)
+            previous_status = int(
+                self._security.SecKeychainGetUserInteractionAllowed(
+                    ctypes.byref(previous)
+                )
+            )
+            status = int(
+                self._security.SecKeychainSetUserInteractionAllowed(
+                    ctypes.c_ubyte(0)
+                )
+            )
+            if status != self._ERR_SUCCESS:
+                raise OSError(
+                    f"failed to disable Keychain interaction: {status}"
+                )
+            try:
+                yield
+            finally:
+                restore = previous.value if previous_status == self._ERR_SUCCESS else 1
+                self._security.SecKeychainSetUserInteractionAllowed(
+                    ctypes.c_ubyte(restore)
+                )
+
     def read(self) -> tuple[str, int]:
         entries, owned = self._identity_entries()
         query = self._dictionary(
@@ -216,15 +252,19 @@ class _MacSecurityFramework:
         )
         result = ctypes.c_void_p()
         try:
-            status = int(
-                self._security.SecItemCopyMatching(query, ctypes.byref(result))
-            )
-            if status != self._ERR_SUCCESS or not result.value:
-                return "", status
-            length = self._core.CFDataGetLength(result.value)
-            pointer = self._core.CFDataGetBytePtr(result.value)
-            raw = ctypes.string_at(pointer, length) if length > 0 else b""
-            return raw.decode("utf-8"), status
+            with self._without_user_interaction():
+                status = int(
+                    self._security.SecItemCopyMatching(
+                        query,
+                        ctypes.byref(result),
+                    )
+                )
+                if status != self._ERR_SUCCESS or not result.value:
+                    return "", status
+                length = self._core.CFDataGetLength(result.value)
+                pointer = self._core.CFDataGetBytePtr(result.value)
+                raw = ctypes.string_at(pointer, length) if length > 0 else b""
+                return raw.decode("utf-8"), status
         finally:
             if result.value:
                 self._core.CFRelease(result.value)
@@ -240,19 +280,20 @@ class _MacSecurityFramework:
         query = self._dictionary(entries + noninteractive)
         attrs = self._dictionary([(self._k_sec_value_data, secret)])
         try:
-            status = int(self._security.SecItemUpdate(query, attrs))
-            if status != self._ERR_ITEM_NOT_FOUND:
-                return status
-            add_query = self._dictionary(
-                entries + [(self._k_sec_value_data, secret)] + noninteractive
-            )
-            try:
-                status = int(self._security.SecItemAdd(add_query, None))
-                if status == self._ERR_DUPLICATE_ITEM:
-                    return int(self._security.SecItemUpdate(query, attrs))
-                return status
-            finally:
-                self._core.CFRelease(add_query)
+            with self._without_user_interaction():
+                status = int(self._security.SecItemUpdate(query, attrs))
+                if status != self._ERR_ITEM_NOT_FOUND:
+                    return status
+                add_query = self._dictionary(
+                    entries + [(self._k_sec_value_data, secret)] + noninteractive
+                )
+                try:
+                    status = int(self._security.SecItemAdd(add_query, None))
+                    if status == self._ERR_DUPLICATE_ITEM:
+                        return int(self._security.SecItemUpdate(query, attrs))
+                    return status
+                finally:
+                    self._core.CFRelease(add_query)
         finally:
             self._core.CFRelease(attrs)
             self._core.CFRelease(query)
@@ -269,7 +310,8 @@ class _MacSecurityFramework:
             ]
         )
         try:
-            return int(self._security.SecItemDelete(query))
+            with self._without_user_interaction():
+                return int(self._security.SecItemDelete(query))
         finally:
             self._core.CFRelease(query)
             for ref in owned:
