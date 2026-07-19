@@ -2,19 +2,24 @@ from debrief.data.db import DB
 from debrief.engine.learning_progress import record_grade, record_lesson_completed
 
 
+def _create_project(db: DB, tmp_path, name: str = "project") -> int:
+    return db.upsert_project(str(tmp_path / name), name)
+
+
 def test_learning_event_is_deduplicated_and_persisted(tmp_path) -> None:
     path = tmp_path / "debrief.sqlite3"
     db = DB(path)
+    project_id = _create_project(db, tmp_path)
     first = record_grade(
         db,
-        project_id=7,
+        project_id=project_id,
         lesson_key="lesson-1#0",
         grade="correct",
         occurred_at="2026-07-09T10:00:00",
     )
     duplicate = record_grade(
         db,
-        project_id=7,
+        project_id=project_id,
         lesson_key="lesson-1#0",
         grade="correct",
         occurred_at="2026-07-09T10:01:00",
@@ -34,9 +39,10 @@ def test_learning_event_is_deduplicated_and_persisted(tmp_path) -> None:
 def test_wrong_answer_records_evidence_without_rewarding_failure(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         award = record_grade(
             db,
-            project_id=3,
+            project_id=project_id,
             lesson_key="lesson-2#0",
             grade="wrong",
             occurred_at="2026-07-09T10:00:00",
@@ -51,16 +57,17 @@ def test_wrong_answer_records_evidence_without_rewarding_failure(tmp_path) -> No
 def test_correcting_a_miss_earns_repair_bonus_once(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         record_grade(
             db,
-            project_id=3,
+            project_id=project_id,
             lesson_key="lesson-2#0",
             grade="wrong",
             occurred_at="2026-07-09T10:00:00",
         )
         repaired = record_grade(
             db,
-            project_id=3,
+            project_id=project_id,
             lesson_key="lesson-2#0",
             grade="correct",
             occurred_at="2026-07-09T10:04:00",
@@ -75,23 +82,24 @@ def test_correcting_a_miss_earns_repair_bonus_once(tmp_path) -> None:
 def test_generated_retry_index_closes_one_lesson_repair_loop(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         record_grade(
             db,
-            project_id=12,
+            project_id=project_id,
             lesson_key="lesson-4#0",
             grade="wrong",
             occurred_at="2026-07-09T10:00:00",
         )
         repaired = record_grade(
             db,
-            project_id=12,
+            project_id=project_id,
             lesson_key="lesson-4#1",
             grade="correct",
             occurred_at="2026-07-09T10:02:00",
         )
         next_correct = record_grade(
             db,
-            project_id=12,
+            project_id=project_id,
             lesson_key="lesson-4#2",
             grade="correct",
             occurred_at="2026-07-09T10:04:00",
@@ -106,10 +114,11 @@ def test_generated_retry_index_closes_one_lesson_repair_loop(tmp_path) -> None:
 def test_meaningful_learning_days_advance_streak(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         for index, day in enumerate(("2026-07-07", "2026-07-08", "2026-07-09")):
             record_grade(
                 db,
-                project_id=9,
+                project_id=project_id,
                 lesson_key=f"lesson-{index}#0",
                 grade="correct",
                 occurred_at=f"{day}T20:00:00",
@@ -125,10 +134,11 @@ def test_meaningful_learning_days_advance_streak(tmp_path) -> None:
 def test_gap_restarts_current_streak_without_losing_longest(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         for index, day in enumerate(("2026-07-01", "2026-07-02", "2026-07-05")):
             record_grade(
                 db,
-                project_id=4,
+                project_id=project_id,
                 lesson_key=f"lesson-{index}#0",
                 grade="partial",
                 occurred_at=f"{day}T08:00:00",
@@ -143,15 +153,16 @@ def test_gap_restarts_current_streak_without_losing_longest(tmp_path) -> None:
 def test_lesson_completion_award_is_deduplicated(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         first = record_lesson_completed(
             db,
-            project_id=8,
+            project_id=project_id,
             lesson_id="lesson-3",
             occurred_at="2026-07-09T12:00:00",
         )
         duplicate = record_lesson_completed(
             db,
-            project_id=8,
+            project_id=project_id,
             lesson_id="lesson-3",
             occurred_at="2026-07-09T12:01:00",
         )
@@ -165,10 +176,11 @@ def test_lesson_completion_award_is_deduplicated(tmp_path) -> None:
 def test_stale_streak_reads_as_zero_without_erasing_longest(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         for index, day in enumerate(("2026-07-07", "2026-07-08")):
             record_grade(
                 db,
-                project_id=11,
+                project_id=project_id,
                 lesson_key=f"lesson-{index}#0",
                 grade="correct",
                 occurred_at=f"{day}T10:00:00",
@@ -184,8 +196,9 @@ def test_stale_streak_reads_as_zero_without_erasing_longest(tmp_path) -> None:
 def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> None:
     path = tmp_path / "debrief.sqlite3"
     db = DB(path)
+    project_id = _create_project(db, tmp_path)
     db.upsert_learning_quest_run(
-        project_id=4,
+        project_id=project_id,
         lesson_id="lesson-2#1",
         beat="checkpoint_clear",
         checkpoint_index=2,
@@ -194,7 +207,7 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
         mistakes=1,
     )
     db.upsert_learning_quest_run(
-        project_id=4,
+        project_id=project_id,
         lesson_id="lesson-2",
         beat="repair_open",
         checkpoint_index=3,
@@ -206,7 +219,7 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
 
     reopened = DB(path)
     try:
-        run = reopened.get_learning_quest_run(4, "lesson-2")
+        run = reopened.get_learning_quest_run(project_id, "lesson-2")
         assert run is not None
         assert run["beat"] == "repair_open"
         assert run["checkpoint_index"] == 3
@@ -220,13 +233,14 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
 def test_daily_quest_counts_meaningful_progress_without_penalizing_miss(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
+        project_id = _create_project(db, tmp_path)
         record_grade(
-            db, project_id=2, lesson_key="one#0", grade="wrong",
+            db, project_id=project_id, lesson_key="one#0", grade="wrong",
             occurred_at="2026-07-15T08:00:00",
         )
         assert db.get_daily_quest_progress("2026-07-15")["completed"] == 0
         record_grade(
-            db, project_id=2, lesson_key="one#0", grade="correct",
+            db, project_id=project_id, lesson_key="one#0", grade="correct",
             occurred_at="2026-07-15T08:03:00",
         )
         daily = db.get_daily_quest_progress("2026-07-15")

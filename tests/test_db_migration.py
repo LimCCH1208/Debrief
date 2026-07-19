@@ -79,18 +79,31 @@ def test_current_database_reopen_does_not_create_migration_backup(tmp_path) -> N
     assert not (tmp_path / "debrief.db.pre-v3.bak").exists()
 
 
-def test_database_uses_wal_journaling_and_keeps_busy_timeout(tmp_path) -> None:
+def test_database_enables_wal_timeout_and_foreign_keys(tmp_path) -> None:
     from debrief.data.db import DB
 
     database = DB(tmp_path / "debrief.db")
     try:
         journal_mode = database._conn.execute("PRAGMA journal_mode").fetchone()[0]
         busy_timeout = database._conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        foreign_keys = database._conn.execute("PRAGMA foreign_keys").fetchone()[0]
     finally:
         database.close()
 
     assert journal_mode == "wal"
     assert busy_timeout == 2000
+    assert foreign_keys == 1
+
+
+def test_database_rejects_rows_for_unknown_projects(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    database = DB(tmp_path / "debrief.db")
+    try:
+        with pytest.raises(sqlite3.IntegrityError):
+            database.create_session(999, "missing.py", 1)
+    finally:
+        database.close()
 
 
 def test_database_and_parent_permissions_are_repaired_on_posix(tmp_path) -> None:
