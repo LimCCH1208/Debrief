@@ -1,0 +1,17 @@
+{
+  "source_commit": "337a2e55411c59414823374d29b5c953742dab28",
+  "tracked_files": 1219,
+  "public_files": 240,
+  "excluded_files": 979,
+  "public_bytes": 22184517,
+  "largest_file": "assets/fonts/NotoSansCJKsc-Regular.otf",
+  "largest_file_bytes": 16437364,
+  "license_present": false,
+  "source_dirty": false,
+  "violations": [],
+  "warnings": [
+    "LICENSE is not selected; the snapshot is not publish-ready"
+  ],
+  "technical_ready": true,
+  "publish_ready": false
+}
