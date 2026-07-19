@@ -163,7 +163,7 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView
+    from debrief.ui.curriculum_view import CurriculumView, _quest_chapter_palette
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -179,6 +179,7 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
 
     try:
         assert view._quest_map.uses_gameplay_contrast_layer()
+        assert _quest_chapter_palette(1) == ("#9CAAA8", "#29312F", "#B7AA84")
         assert view._quest_map.uses_event_bound_world_state()
         assert view._quest_map.uses_low_power_chapter_fields()
         assert view._quest_map.uses_backend_unlock_reveal()
@@ -199,8 +200,11 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert available.isEnabled()
         assert not locked.isEnabled()
         action_style = view._quest_map._launch_dock._start_button.styleSheet()
-        assert "background-color: rgba(18,23,25,246)" in action_style
+        assert "background-color: rgba(17,20,19,246)" in action_style
+        assert "rgba(156,170,168,72)" in action_style
         assert "#2563EB" not in action_style
+        assert "rgba(140,183,210,92)" not in action_style
+        assert "rgba(140,183,210,34)" not in action_style
     finally:
         view.close()
 

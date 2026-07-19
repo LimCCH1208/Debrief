@@ -45,8 +45,8 @@ from .visual_helpers import (
 _NODE_STATE_STYLE = {
     "locked-risk": ("待解锁", "LOCK", "#626A70"),
     "available": ("可开始", "OPEN", "#8A918D"),
-    "observing": ("观察中", "OBS", "#8CB7D2"),
-    "predicting": ("预测中", "PRE", "#A9C0CF"),
+    "observing": ("观察中", "OBS", "#9CAAA8"),
+    "predicting": ("预测中", "PRE", "#BAC2BF"),
     "validating": ("验证中", "RUN", "#E2E9EC"),
     "repairing": ("修复中", "FIX", "#FFB45C"),
     "verified": ("已验证", "PASS", "#89B4A5"),
@@ -55,7 +55,7 @@ _NODE_STATE_STYLE = {
 }
 
 _QUEST_CHAPTER_PALETTES = {
-    1: ("#8CB7D2", "#263B49", "#B7AA84"),
+    1: ("#9CAAA8", "#29312F", "#B7AA84"),
     2: ("#89B4A5", "#29413D", "#B89B92"),
     3: ("#B7AA84", "#4B4037", "#9FB8C7"),
     4: ("#AAA4BC", "#3D3A48", "#B7AA84"),
@@ -80,8 +80,8 @@ def _quest_beat_palette(tone: str) -> tuple[str, str, str]:
         "success": ("#89B4A5", "#29413D", "#B7AA84"),
         "bright": ("#9FB8C7", "#334550", "#B7AA84"),
         "repair": ("#B7AA84", "#403C34", "#8FAFC0"),
-        "focus": ("#8CB7D2", "#263B49", "#A7BEB5"),
-    }.get(str(tone or "focus"), ("#8CB7D2", "#263B49", "#A7BEB5"))
+        "focus": ("#9CAAA8", "#29312F", "#B7AA84"),
+    }.get(str(tone or "focus"), ("#9CAAA8", "#29312F", "#B7AA84"))
 
 
 def _exercise_chain_complete(exercises: list) -> bool:
@@ -1851,12 +1851,12 @@ class _QuestLaunchDock(QFrame):
         self._start_button.setText(brief.action_label)
         self._start_button.setAccessibleName(brief.action_label)
         self._start_button.setStyleSheet(
-            "QPushButton { color: #EEF2F2; background-color: rgba(18,23,25,246); "
-            "border: 1px solid rgba(140,183,210,92); padding: 8px 14px; "
+            f"QPushButton {{ color: {theme.FG}; background-color: rgba(17,20,19,246); "
+            "border: 1px solid rgba(156,170,168,72); padding: 8px 14px; "
             "font-size: 13px; font-weight: 700; text-align: center; }"
-            "QPushButton:hover { background-color: rgba(140,183,210,34); "
-            "border-color: rgba(169,192,207,138); color: #F7F8F5; }"
-            "QPushButton:pressed { background-color: rgba(140,183,210,22); }"
+            "QPushButton:hover { background-color: rgba(156,170,168,22); "
+            "border-color: rgba(193,202,199,118); color: #F7F6F1; }"
+            "QPushButton:pressed { background-color: rgba(156,170,168,16); }"
             f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
         self.setAccessibleDescription(
@@ -1979,7 +1979,7 @@ class _DailyQuestPulse(QFrame):
         self._body.setToolTip(signal.body)
         self._count.setText(signal.progress_label)
         self._streak.setText(signal.streak_label)
-        tone = "#89B4A5" if signal.done else "#8CB7D2"
+        tone = "#89B4A5" if signal.done else "#9CAAA8"
         self._eyebrow.setStyleSheet(f"color: {tone}; background: transparent; border: none;")
         self._title.setStyleSheet(f"color: {theme.FG}; background: transparent; border: none;")
         self._body.setStyleSheet(
@@ -2019,7 +2019,7 @@ class _DailyQuestPulse(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        accent = QColor("#89B4A5" if self._signal.done else "#8CB7D2")
+        accent = QColor("#89B4A5" if self._signal.done else "#9CAAA8")
         response = math.sin(self._response_progress * math.pi)
 
         field = QLinearGradient(rect.topLeft(), rect.topRight())
@@ -2200,10 +2200,10 @@ class _CourseQuestMap(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         base = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        base.setColorAt(0.0, QColor(10, 13, 13, 252))
-        base.setColorAt(0.38, QColor(8, 11, 11, 252))
-        base.setColorAt(0.72, QColor(12, 11, 13, 252))
-        base.setColorAt(1.0, QColor(7, 9, 9, 252))
+        base.setColorAt(0.0, QColor(11, 13, 12, 252))
+        base.setColorAt(0.38, QColor(8, 10, 9, 252))
+        base.setColorAt(0.72, QColor(11, 11, 10, 252))
+        base.setColorAt(1.0, QColor(8, 9, 8, 252))
         painter.fillRect(rect, QBrush(base))
 
         nodes = list(self._nodes.values())
@@ -2241,16 +2241,16 @@ class _CourseQuestMap(QWidget):
                 painter.drawPath(contour)
 
         header_field = QLinearGradient(QPointF(0, 0), QPointF(rect.width(), 270))
-        header_field.setColorAt(0.0, QColor(15, 18, 18, 232))
-        header_field.setColorAt(0.54, QColor(9, 12, 12, 220))
-        header_field.setColorAt(1.0, QColor(17, 14, 18, 190))
+        header_field.setColorAt(0.0, QColor(16, 18, 16, 232))
+        header_field.setColorAt(0.54, QColor(10, 12, 10, 220))
+        header_field.setColorAt(1.0, QColor(13, 13, 12, 190))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(header_field))
         painter.drawRect(QRectF(0, 0, rect.width(), 270))
 
-        _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(232, 242, 246, 220))
+        _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(243, 241, 234, 220))
         painter.setFont(_ui_font(13))
-        painter.setPen(QColor(210, 221, 226, 190))
+        painter.setPen(QColor(200, 204, 198, 190))
         painter.drawText(
             QRectF(54, 78, max(260.0, rect.width() - 500.0), 38),
             Qt.TextWordWrap,
@@ -2282,7 +2282,7 @@ class _CourseQuestMap(QWidget):
             painter.setPen(QPen(QBrush(gradient), 2.2 if unlocked else 0.72))
             painter.drawPath(path)
             if unlocked:
-                painter.setPen(QPen(_tone("#F6FBFF", 92), 0.55))
+                painter.setPen(QPen(_tone(theme.FG, 86), 0.55))
                 painter.drawPath(path)
             if unlocked and not theme.reduce_motion_enabled():
                 signal_progress = (self._phase + index * 0.17) % 1.0
@@ -2313,7 +2313,7 @@ class _CourseQuestMap(QWidget):
                 )
                 reveal_gradient = QLinearGradient(start, center)
                 reveal_gradient.setColorAt(0.0, _tone(primary, int(175 * response)))
-                reveal_gradient.setColorAt(0.54, _tone("#F6FBFF", int(228 * response)))
+                reveal_gradient.setColorAt(0.54, _tone(theme.FG, int(228 * response)))
                 reveal_gradient.setColorAt(1.0, _tone(secondary, int(205 * response)))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.setPen(QPen(QBrush(reveal_gradient), 8.0))
@@ -2347,7 +2347,7 @@ class _CourseQuestMap(QWidget):
                 angle = particle_index * math.tau / 10.0 + progress * 0.7
                 radius = 46.0 + (particle_index % 3) * 17.0 + progress * 28.0
                 point = center + QPointF(math.cos(angle), math.sin(angle)) * radius
-                tone = (primary, "#F6FBFF", "#F5D77A")[particle_index % 3]
+                tone = (primary, theme.FG, "#F5D77A")[particle_index % 3]
                 size = 2.0 + particle_index % 2
                 painter.setBrush(_tone(tone, int((130 + particle_index * 8) * response)))
                 painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
