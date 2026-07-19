@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "build": 953,
+  "commit": "89829516ec6a1009fefa71fc534276682c90f858",
+  "installed_path": "/Applications/debrief.app",
+  "installed_version_verified": true,
+  "dmg_sha256": "e23cc9a6995cbea49d31e7c7615419de2b0560179cfd30c1c94deba6c2944812",
+  "clean_worktree_tests": {
+    "passed": 777,
+    "duration_seconds": 43.46
+  },
+  "post_install_smokes": {
+    "quest_flow": true,
+    "product_flow": true,
+    "exercise_sandbox": true,
+    "font_alias_warning_absent": true
+  },
+  "real_user_data": {
+    "database_integrity": "ok",
+    "agent_families": 9,
+    "projects": 10,
+    "startup_seconds": 0.122,
+    "new_native_crash_reports": 0
+  },
+  "codesign_verified": true,
+  "native_visual_ax_retested": false,
+  "native_visual_ax_note": "No same-build visible desktop and AX claim was made in this font-only delivery round."
+}
