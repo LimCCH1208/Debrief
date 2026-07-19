@@ -1,0 +1,15 @@
+{
+  "arch": "arm64",
+  "archive": "debrief-macos-arm64-unsigned-qa.zip",
+  "build": "1016",
+  "bytes": 84156339,
+  "delivery_kind": "public-source-qa",
+  "platform": "macos",
+  "repository_commit": "a52b8645b2f6a7d8652a438c6a0d015ada319d15",
+  "restorable": true,
+  "restored_startup_verified": true,
+  "sha256": "072b4c41ae18ca6576e12d59d69df856d1aa2318b6759f9a382ba041d12ad52a",
+  "source_commit": "7f5c8f2b0e1feb171dd9511eddd7f6582958cf16",
+  "source_symlinks": 124,
+  "version": "0.1.0"
+}

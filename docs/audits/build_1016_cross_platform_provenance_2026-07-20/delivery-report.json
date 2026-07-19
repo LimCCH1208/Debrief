@@ -1,0 +1,22 @@
+{
+  "build": 1016,
+  "delivery_kind": "internal-qa",
+  "gates": {
+    "frozen_dependencies": true,
+    "frozen_product_flow": true,
+    "full_tests": true,
+    "git_bundle_restore": true,
+    "git_fsck": true,
+    "public_source_policy": true,
+    "restorable_host_archive": true
+  },
+  "host_arch": "arm64",
+  "host_platform": "Darwin",
+  "license_present": false,
+  "public_repository_commit": "a52b8645b2f6a7d8652a438c6a0d015ada319d15",
+  "publish_ready": false,
+  "schema_version": 1,
+  "source_commit": "7f5c8f2b0e1feb171dd9511eddd7f6582958cf16",
+  "source_publish_ready": false,
+  "tests_passed": 817
+}
