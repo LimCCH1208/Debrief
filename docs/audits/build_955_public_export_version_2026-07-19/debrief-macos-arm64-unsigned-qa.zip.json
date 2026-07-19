@@ -1,0 +1,10 @@
+{
+  "arch": "arm64",
+  "archive": "debrief-macos-arm64-unsigned-qa.zip",
+  "bytes": 84147861,
+  "platform": "macos",
+  "restorable": true,
+  "restored_startup_verified": true,
+  "sha256": "e6591ff51f4234a97a8e0e7c45a6c95d1db165d9e07962d92c0e3910ba64cddf",
+  "source_symlinks": 123
+}
