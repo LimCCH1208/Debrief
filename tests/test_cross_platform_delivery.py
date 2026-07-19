@@ -118,6 +118,7 @@ def test_windows_qa_archive_contains_both_frozen_executables(tmp_path: Path) -> 
         tmp_path / "out",
         system="Windows",
         machine="AMD64",
+        verify_startup=False,
     )
 
     archive = Path(report["path"])
@@ -144,6 +145,7 @@ def test_linux_qa_archive_preserves_executables_and_symlinks(tmp_path: Path) -> 
         tmp_path / "out",
         system="Linux",
         machine="x86_64",
+        verify_startup=False,
     )
 
     assert report["platform"] == "linux"
@@ -171,12 +173,37 @@ def test_macos_qa_archive_preserves_app_executables_and_symlinks(tmp_path: Path)
         tmp_path / "out",
         system="Darwin",
         machine="arm64",
+        verify_startup=False,
     )
 
     assert report["platform"] == "macos"
     assert report["arch"] == "arm64"
     assert report["source_symlinks"] == 1
     assert str(report["archive"]).endswith(".zip")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="uses a POSIX executable fixture")
+def test_restored_qa_archive_runs_with_isolated_state(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    bundle = _fake_bundle(dist)
+    main = bundle / "debrief"
+    main.write_text(
+        "#!/bin/sh\n"
+        "test -n \"$DEBRIEF_DATA_DIR\"\n"
+        "test \"$DEBRIEF_USE_KEYCHAIN\" = 0\n"
+        "test \"$QT_QPA_PLATFORM\" = offscreen\n",
+        encoding="utf-8",
+    )
+    main.chmod(main.stat().st_mode | stat.S_IXUSR)
+
+    report = package_cross_platform_qa.package_qa_archive(
+        dist,
+        tmp_path / "out",
+        system="Linux",
+        machine="x86_64",
+    )
+
+    assert report["restored_startup_verified"] is True
 
 
 def test_contributor_guide_describes_current_three_platform_sandboxes() -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import stat
@@ -61,6 +62,39 @@ def _assert_executable(path: Path) -> None:
         raise RuntimeError(f"QA archive lost an executable: {path}")
 
 
+def _verify_restored_startup(executable: Path, state_root: Path) -> None:
+    data_dir = state_root / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update({
+        "DEBRIEF_DATA_DIR": str(data_dir),
+        "DEBRIEF_SMOKE_EXIT_MS": "350",
+        "DEBRIEF_USE_KEYCHAIN": "0",
+        "HOME": str(state_root),
+        "USERPROFILE": str(state_root),
+        "APPDATA": str(state_root / "AppData" / "Roaming"),
+        "LOCALAPPDATA": str(state_root / "AppData" / "Local"),
+        "XDG_CONFIG_HOME": str(state_root / ".config"),
+        "XDG_DATA_HOME": str(state_root / ".local" / "share"),
+        "QT_QPA_PLATFORM": "offscreen",
+    })
+    result = subprocess.run(
+        [str(executable)],
+        cwd=executable.parent,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode != 0:
+        output = result.stdout[-4000:]
+        raise RuntimeError(
+            f"restored QA executable failed with exit code {result.returncode}: {output}"
+        )
+
+
 def _write_windows_zip(source: Path, archive: Path) -> None:
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as target:
         for path in sorted(source.rglob("*")):
@@ -109,6 +143,7 @@ def package_qa_archive(
     *,
     system: str | None = None,
     machine: str | None = None,
+    verify_startup: bool = True,
 ) -> dict[str, object]:
     platform_id = _platform_id(system)
     arch_id = _arch_id(machine)
@@ -154,6 +189,8 @@ def package_qa_archive(
                     "QA archive did not preserve symlinks: "
                     f"source={source_symlinks} restored={restored_symlinks}"
                 )
+        if verify_startup:
+            _verify_restored_startup(main, extracted_root / "state")
 
     checksum = _sha256(archive)
     checksum_file = archive.with_name(f"{archive.name}.sha256")
@@ -166,6 +203,7 @@ def package_qa_archive(
         "sha256": checksum,
         "source_symlinks": source_symlinks,
         "restorable": True,
+        "restored_startup_verified": verify_startup,
     }
     report_path = archive.with_name(f"{archive.name}.json")
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
