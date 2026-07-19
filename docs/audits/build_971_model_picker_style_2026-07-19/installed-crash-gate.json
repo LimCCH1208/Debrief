@@ -1,0 +1,12 @@
+{
+  "app": "/Applications/debrief.app",
+  "expected_build": "971",
+  "new_crash_reports": [],
+  "passed": true,
+  "processes": [
+    "debrief",
+    "debrief-exercise-worker"
+  ],
+  "scope": "installed startup window",
+  "schema_version": 1
+}
