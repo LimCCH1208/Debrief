@@ -1,4 +1,4 @@
-"""pytest 配置 — 把 src/ 加入 sys.path 让 `from debrief.xxx` 能 import."""
+"""pytest 配置 — 让应用源码和仓库内发布工具都能稳定导入."""
 from __future__ import annotations
 
 import sys
@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 
-_SRC = Path(__file__).resolve().parent.parent / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
+_ROOT = Path(__file__).resolve().parent.parent
+for path in (_ROOT, _ROOT / "src"):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
 
 @pytest.fixture(autouse=True)
