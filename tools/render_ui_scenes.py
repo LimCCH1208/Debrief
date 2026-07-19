@@ -54,6 +54,7 @@ from debrief.ui.project_transition import ProjectTransitionOverlay
 from debrief.ui.settings_dialog import SettingsDialog
 from debrief.ui.quest_celebration import QuestCelebrationOverlay
 from debrief.ui.thinking_indicator import ThinkingIndicator
+from debrief.util.platform_paths import user_data_dir
 
 
 OUTPUT = Path(os.environ.get(
@@ -398,7 +399,7 @@ def render_practice_state(app: QApplication, state: str) -> None:
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    onboarding_flag = Path(os.environ["APPDATA"]) / "debrief" / "onboarding_seen.json"
+    onboarding_flag = user_data_dir() / "onboarding_seen.json"
     onboarding_flag.parent.mkdir(parents=True, exist_ok=True)
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
@@ -513,12 +514,12 @@ def main() -> None:
     curriculum._beat_overlay._animation.stop()
     curriculum._beat_overlay._set_progress(0.42)
     render(app, curriculum, "01d-quest-chain-feedback.png", (1400, 920), close=False)
-    curriculum._beat_overlay.hide()
+    curriculum._beat_overlay.dismiss()
     curriculum._open_lesson(spec.id)
     curriculum._beat_overlay._animation.stop()
     curriculum._beat_overlay._set_progress(0.42)
     render(app, curriculum, "01e-quest-story-beat.png", (1400, 920), close=False)
-    curriculum._beat_overlay.hide()
+    curriculum._beat_overlay.dismiss()
     curriculum.show_course_map()
     render(app, curriculum, "01b-curriculum-narrow.png", (1040, 760))
 
