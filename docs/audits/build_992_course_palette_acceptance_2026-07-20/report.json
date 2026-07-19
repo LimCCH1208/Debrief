@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "build": "992",
+  "source_commit": "0fb3900c267e1ebb4362a311a864b6ceb14908cc",
+  "render": {
+    "file": "course-route-current.png",
+    "width": 1400,
+    "height": 920,
+    "pixels": 1288000,
+    "sha256": "c758926f02030c94e2236d5864e7d932e54a9c13cf632eafeb80cc6effa337f7"
+  },
+  "narrow_render": {
+    "file": "course-route-narrow.png",
+    "width": 1040,
+    "height": 760,
+    "sha256": "40561c9c46b7be93fbfb932515dc110164ad45cf80e9e984710ecb37bc24290a"
+  },
+  "palette": {
+    "course_accent": "#91A39F",
+    "chapter_1": ["#9CAAA8", "#29312F", "#B7AA84"]
+  },
+  "pixel_check": {
+    "bright_strongly_blue_pixels": 0,
+    "bright_strongly_blue_ratio": 0.0,
+    "high_saturation_bright_pixels": 0,
+    "high_saturation_bright_ratio": 0.0
+  }
+}
