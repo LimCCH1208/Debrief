@@ -1,0 +1,34 @@
+{
+  "audit": "restorable-cross-platform-qa-artifacts",
+  "date": "2026-07-19",
+  "source_commit": "8a72bc9074b251fb8da375717b77781c71ebf1f0",
+  "public_root_commit": "2bd774be5dfa7ef6d14a03782abfbfca79bf3ea7",
+  "contract": {
+    "windows": "zip",
+    "macos": "ditto-zip",
+    "linux": "tar.gz",
+    "pre_upload_extraction_check": true,
+    "checksum": "sha256",
+    "machine_readable_report": true
+  },
+  "local_validation": {
+    "platform": "macOS arm64",
+    "source_symlinks": 123,
+    "restored_symlinks": 123,
+    "main_executable_preserved": true,
+    "worker_executable_preserved": true,
+    "archive_bytes": 70550068,
+    "archive_sha256": "137242565f22342abeca916b7c7fa733f2d76b3a430dff6020bf7047345119bf",
+    "matrix_tests": "722 passed in 39.09s",
+    "internal_tests": "771 passed in 21.17s",
+    "frozen_product_flow": "passed"
+  },
+  "remaining_external_gates": [
+    "github-hosted-windows-artifact",
+    "github-hosted-macos-artifact",
+    "github-hosted-linux-artifact",
+    "spdx-license-selection",
+    "developer-id-signing",
+    "apple-notarization"
+  ]
+}
