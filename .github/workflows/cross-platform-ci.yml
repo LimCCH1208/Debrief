@@ -25,12 +25,29 @@ jobs:
           python scripts/check_public_source.py --allow-missing-license
           --output build/public-source-report.json
 
+      - name: Export the exact repository used by platform builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/export_public_repository.py \
+            build/public-repository \
+            --allow-missing-license
+          [[ -z "$(git -C build/public-repository status --porcelain)" ]]
+
       - uses: actions/upload-artifact@v4
         with:
           name: debrief-public-source-report
           path: build/public-source-report.json
           if-no-files-found: error
           retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debrief-public-ci-source
+          path: build/public-repository/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   source-and-bundle:
     name: ${{ matrix.os }} / Python 3.11
@@ -45,7 +62,10 @@ jobs:
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: debrief-public-ci-source
+          path: public-repository
 
       - uses: actions/setup-python@v5
         with:
@@ -56,6 +76,7 @@ jobs:
 
       - name: Sync frozen dependencies
         run: uv sync --frozen --group dev
+        working-directory: public-repository
 
       - name: Install Linux exercise sandbox
         if: runner.os == 'Linux'
@@ -69,17 +90,20 @@ jobs:
           --ignore=tests/test_macos_packaging.py
           --ignore=tests/test_macos_crash_gate.py
           --ignore=tests/test_soak_mac_runtime.py
+        working-directory: public-repository
 
       - name: Build unsigned desktop bundle
         run: uv run pyinstaller installer/debrief.spec --noconfirm --clean
+        working-directory: public-repository
 
       - name: Verify packaged product flow
         run: uv run python scripts/verify-cross-platform-bundle.py
+        working-directory: public-repository
 
       - name: Upload unsigned QA bundle
         uses: actions/upload-artifact@v4
         with:
           name: debrief-${{ runner.os }}-${{ runner.arch }}-unsigned-qa
-          path: dist/debrief/
+          path: public-repository/dist/debrief/
           if-no-files-found: error
           retention-days: 14

@@ -58,10 +58,27 @@ def test_cross_platform_ci_builds_and_smokes_all_three_desktop_targets() -> None
         "uv run pyinstaller installer/debrief.spec --noconfirm --clean",
         "uv run python scripts/verify-cross-platform-bundle.py",
         "sudo apt-get update && sudo apt-get install -y bubblewrap",
+        "python scripts/export_public_repository.py",
+        "actions/download-artifact@v4",
+        "name: debrief-public-ci-source",
+        "working-directory: public-repository",
+        "path: public-repository/dist/debrief/",
         "actions/upload-artifact@v4",
         "if-no-files-found: error",
     ):
         assert required in workflow
+
+
+def test_cross_platform_ci_builds_the_exported_public_snapshot() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "cross-platform-ci.yml").read_text(
+        encoding="utf-8"
+    )
+
+    matrix_steps = workflow.split("  source-and-bundle:", maxsplit=1)[1]
+    assert "actions/checkout@v4" not in matrix_steps
+    assert matrix_steps.count("working-directory: public-repository") == 4
+    assert "include-hidden-files: true" in workflow
+    assert "git -C build/public-repository status --porcelain" in workflow
 
 
 def test_contributor_guide_describes_current_three_platform_sandboxes() -> None:
