@@ -46,22 +46,31 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
         "-----BEGIN " + "PRIVATE KEY-----\nprivate-material\n"
         "-----END " + "PRIVATE KEY-----"
     )
+    jwt = "eyJheaderheader.payloadpayload.signaturevalue"
+    stripe_token = "sk_" + "live_abcdefghijklmnopqrstuvwx"
     source = (
         "Authorization: Bearer bearer-secret-token\n"
         "api_key=sk-proj-abcdefghijklmnop\n"
         "password='correct-horse-battery'\n"
         f"github={github_token}\n"
         f"{private_key}\n"
+        "DATABASE_URL=postgresql://db-user:db-password@db.example.com/app\n"
+        f"session={jwt}\n"
+        f"stripe={stripe_token}\n"
         "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
     )
 
     redacted, report = redact_model_text(source)
 
-    assert report.total >= 6
+    assert report.total >= 9
     assert "bearer-secret-token" not in redacted
     assert "sk-proj-abcdefghijklmnop" not in redacted
     assert "correct-horse-battery" not in redacted
     assert "private-material" not in redacted
+    assert "db-password" not in redacted
+    assert "db.example.com/app" in redacted
+    assert jwt not in redacted
+    assert stripe_token not in redacted
     assert "/Users/alice" not in redacted
     assert "C:\\Users\\bob" not in redacted
     assert "~" in redacted
@@ -81,3 +90,26 @@ def test_sanitize_model_messages_preserves_code_and_does_not_mutate_input() -> N
     assert "sk-abcdefghijklmnop" in messages[0]["content"]
     assert sanitized is not messages
     assert sanitized[0] is not messages[0]
+
+
+def test_sanitize_model_messages_recurses_into_structured_content() -> None:
+    api_key = "sk-" + "live-value-is-not-a-real-key"
+    messages = [{
+        "role": "user",
+        "content": [
+            {
+                "type": "text",
+                "text": "connect postgresql://student:private-pass@db.example.com/course",
+            },
+            {"type": "text", "text": f"token {api_key}"},
+        ],
+    }]
+
+    sanitized, report = sanitize_model_messages(messages)
+
+    content = sanitized[0]["content"]
+    assert report.total == 2
+    assert "private-pass" not in content[0]["text"]
+    assert "db.example.com/course" in content[0]["text"]
+    assert api_key not in content[1]["text"]
+    assert "private-pass" in messages[0]["content"][0]["text"]

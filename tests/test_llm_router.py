@@ -224,7 +224,13 @@ def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None
     ))
     messages = [{
         "role": "user",
-        "content": "read /Users/alice/app.py with api_key=sk-abcdefghijklmnop",
+        "content": [{
+            "type": "text",
+            "text": (
+                "read /Users/alice/app.py with api_key=sk-abcdefghijklmnop "
+                "and postgresql://student:private-pass@db.example.com/course"
+            ),
+        }],
     }]
 
     async def consume() -> None:
@@ -233,9 +239,12 @@ def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None
 
     asyncio.run(consume())
 
-    assert "sk-abcdefghijklmnop" not in captured["messages"][0]["content"]
-    assert "/Users/alice" not in captured["messages"][0]["content"]
-    assert "sk-abcdefghijklmnop" in messages[0]["content"]
+    sent_text = captured["messages"][0]["content"][0]["text"]
+    assert "sk-abcdefghijklmnop" not in sent_text
+    assert "/Users/alice" not in sent_text
+    assert "private-pass" not in sent_text
+    assert "db.example.com/course" in sent_text
+    assert "sk-abcdefghijklmnop" in messages[0]["content"][0]["text"]
 
 
 @pytest.mark.parametrize(

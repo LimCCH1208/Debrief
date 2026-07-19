@@ -56,8 +56,25 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "<redacted:cloud-token>",
     ),
     (
+        "service-token",
+        re.compile(
+            r"\b(?:glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|"
+            r"pypi-[A-Za-z0-9_-]{20,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|"
+            r"whsec_[A-Za-z0-9]{16,})\b"
+        ),
+        "<redacted:service-token>",
+    ),
+    (
+        "jwt",
+        re.compile(
+            r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\."
+            r"[A-Za-z0-9_-]{10,}\b"
+        ),
+        "<redacted:jwt>",
+    ),
+    (
         "credential-url",
-        re.compile(r"(?i)\b(https?://)[^\s/@:]+:[^\s/@]+@"),
+        re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@"),
         r"\1<redacted:credentials>@",
     ),
     (
@@ -160,9 +177,31 @@ def sanitize_model_messages(
     for message in messages:
         copied = dict(message)
         content = copied.get("content")
-        if isinstance(content, str):
-            copied["content"], report = redact_model_text(content)
+        if isinstance(content, (str, list, tuple, dict)):
+            copied["content"], report = _sanitize_model_content(content)
             total += report.total
             kinds.update(report.kinds)
         sanitized.append(copied)
     return sanitized, RedactionReport(total=total, kinds=tuple(sorted(kinds)))
+
+
+def _sanitize_model_content(value: Any) -> tuple[Any, RedactionReport]:
+    if isinstance(value, str):
+        return redact_model_text(value)
+    if isinstance(value, (list, tuple)):
+        items = [_sanitize_model_content(item) for item in value]
+        total = sum(report.total for _, report in items)
+        kinds = sorted({kind for _, report in items for kind in report.kinds})
+        values = [item for item, _ in items]
+        sanitized = tuple(values) if isinstance(value, tuple) else values
+        return sanitized, RedactionReport(total=total, kinds=tuple(kinds))
+    if isinstance(value, dict):
+        sanitized: dict[Any, Any] = {}
+        total = 0
+        kinds: set[str] = set()
+        for key, item in value.items():
+            sanitized[key], report = _sanitize_model_content(item)
+            total += report.total
+            kinds.update(report.kinds)
+        return sanitized, RedactionReport(total=total, kinds=tuple(sorted(kinds)))
+    return value, RedactionReport(total=0, kinds=())
