@@ -72,6 +72,7 @@ class DB:
             self.path.chmod(0o600)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout = 2000")
+        self._conn.execute("PRAGMA journal_mode = WAL")
         try:
             self._init_schema()
         except BaseException:

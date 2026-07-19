@@ -79,6 +79,20 @@ def test_current_database_reopen_does_not_create_migration_backup(tmp_path) -> N
     assert not (tmp_path / "debrief.db.pre-v3.bak").exists()
 
 
+def test_database_uses_wal_journaling_and_keeps_busy_timeout(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    database = DB(tmp_path / "debrief.db")
+    try:
+        journal_mode = database._conn.execute("PRAGMA journal_mode").fetchone()[0]
+        busy_timeout = database._conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    finally:
+        database.close()
+
+    assert journal_mode == "wal"
+    assert busy_timeout == 2000
+
+
 def test_database_and_parent_permissions_are_repaired_on_posix(tmp_path) -> None:
     if os.name == "nt":
         pytest.skip("Windows uses ACLs instead of POSIX file modes")

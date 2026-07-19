@@ -113,7 +113,7 @@ def test_current_database_opens_while_another_process_holds_a_write_reservation(
     path = tmp_path / "debrief.db"
     DB(path).close()
     blocker = sqlite3.connect(path, timeout=0, isolation_level=None)
-    blocker.execute("BEGIN IMMEDIATE")
+    blocker.execute("BEGIN EXCLUSIVE")
     started = time.perf_counter()
     reopened = None
     try:
