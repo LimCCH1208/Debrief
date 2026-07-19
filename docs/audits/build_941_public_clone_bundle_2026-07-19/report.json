@@ -1,0 +1,33 @@
+{
+  "audit": "public-clone-native-bundle",
+  "date": "2026-07-19",
+  "platform": "macOS arm64",
+  "internal_source_commit": "2d4c4abbfb6248cd59d4a16dc92fd5308e37a41e",
+  "public_root_commit": "84f9d6d1a69e5eb714008e89a1e7224bc51e937a",
+  "public_tracked_files": 237,
+  "public_worktree_clean": true,
+  "build": {
+    "command": "uv run pyinstaller installer/debrief.spec --noconfirm --clean",
+    "exit_code": 0,
+    "executable_format": "Mach-O 64-bit executable arm64",
+    "one_folder_mib": 142,
+    "app_bundle_mib": 143
+  },
+  "verification": {
+    "command": "uv run python scripts/verify-cross-platform-bundle.py",
+    "exit_code": 0,
+    "native_credential_startup": "passed",
+    "exercise_sandbox_contract": "passed",
+    "quest_flow": "passed",
+    "product_flow": "passed",
+    "local_model_flow": "passed"
+  },
+  "technical_result": "passed",
+  "remaining_external_gates": [
+    "spdx-license-selection",
+    "windows-hosted-runner",
+    "linux-hosted-runner",
+    "developer-id-signing",
+    "apple-notarization"
+  ]
+}
