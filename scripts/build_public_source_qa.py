@@ -206,7 +206,7 @@ def build_public_source_qa(
                 cwd=public,
                 env=env,
             )
-            qa_dir = staged / "host-qa"
+            qa_dir = temp / "host-qa"
             _run(
                 [
                     "uv",

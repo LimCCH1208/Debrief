@@ -107,6 +107,8 @@ def test_local_public_source_qa_builder_is_restorable_and_fail_closed() -> None:
     assert '"installer/debrief.spec"' in source
     assert '"scripts/verify-cross-platform-bundle.py"' in source
     assert '"scripts/package_cross_platform_qa.py"' in source
+    assert 'qa_dir = temp / "host-qa"' in source
+    assert 'qa_dir = staged / "host-qa"' not in source
     assert '"bundle", "verify"' in source
     assert '"clone", str(bundle), str(clone)' in source
     assert '"fsck", "--full"' in source
