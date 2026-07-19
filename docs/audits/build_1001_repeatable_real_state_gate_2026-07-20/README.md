@@ -58,6 +58,25 @@ The installed-App run used:
   --run-seconds 8
 ```
 
+## Clean-checkout release preflight
+
+Commit `e27cbaa683b10605098cb960e35b61c756e66c1a` was checked again from an
+independent clean detached worktree:
+
+- Resolved build: 1001
+- Native arm64 host and target: passed
+- Required release commands: passed
+- Clean worktree: passed
+- Local build ready: yes
+- Public snapshot: 242 files, 0 violations, `technical_ready: true`
+- Public publish ready: no, because the project owner has not selected an SPDX
+  license
+- Signed/hosted release ready: no, because Developer ID, an authenticated
+  notary profile, and a GitHub `origin` are not available
+
+The machine-readable results are retained in `release-readiness.json` and
+`public-source-check.json`.
+
 ## Remaining boundary
 
 This is a repeatable local recovery and corruption gate. It does not replace a
