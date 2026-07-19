@@ -63,16 +63,18 @@ def _notify_accessibility_page_change(
     widget: QWidget,
     *,
     announce: bool = False,
+    settled: bool = False,
 ) -> None:
-    """Refresh the native accessibility cache after a lazy stack-page switch."""
+    """Publish one bounded accessibility update for a stack-page transition."""
     if not QAccessible.isActive():
         return
-    for target, event_type in (
-        (stack, QAccessible.Event.PageChanged),
-        (widget, QAccessible.Event.ObjectShow),
-        (widget, QAccessible.Event.VisibleDataChanged),
-    ):
-        QAccessible.updateAccessibility(QAccessibleEvent(target, event_type))
+    target = widget if settled else stack
+    event_type = (
+        QAccessible.Event.VisibleDataChanged
+        if settled
+        else QAccessible.Event.PageChanged
+    )
+    QAccessible.updateAccessibility(QAccessibleEvent(target, event_type))
     if announce:
         message = "。".join(
             value.strip()
@@ -857,10 +859,12 @@ class MainWindow(QMainWindow):
         if widget is not getattr(self, "_knowledge_tree_view", None):
             self._knowledge_entrance_timer.stop()
         if self._stack.currentWidget() is widget:
-            _notify_accessibility_page_change(self._stack, widget, announce=True)
+            _notify_accessibility_page_change(
+                self._stack, widget, announce=True, settled=True,
+            )
             return
         self._stack.setCurrentWidget(widget)
-        _notify_accessibility_page_change(self._stack, widget, announce=True)
+        _notify_accessibility_page_change(self._stack, widget)
         self._pending_accessibility_page = widget
         self._page_accessibility_timer.start(0)
         if theme.reduce_motion_enabled() or duration_ms <= 0:
@@ -910,13 +914,15 @@ class MainWindow(QMainWindow):
         self._page_animation_effect = None
         self._page_anims.clear()
         if page is not None and self._stack.currentWidget() is page:
-            _notify_accessibility_page_change(self._stack, page)
+            _notify_accessibility_page_change(self._stack, page, settled=True)
 
     def _refresh_current_page_accessibility(self) -> None:
         page = self._pending_accessibility_page
         self._pending_accessibility_page = None
         if page is not None and self._stack.currentWidget() is page:
-            _notify_accessibility_page_change(self._stack, page)
+            _notify_accessibility_page_change(
+                self._stack, page, announce=True, settled=True,
+            )
 
     def _play_current_knowledge_entrance(self) -> None:
         page = getattr(self, "_knowledge_tree_view", None)

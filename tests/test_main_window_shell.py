@@ -541,9 +541,13 @@ def test_page_switch_notifies_native_accessibility(monkeypatch) -> None:
 
     assert events == [
         (stack, QAccessible.Event.PageChanged, ""),
-        (page, QAccessible.Event.ObjectShow, ""),
-        (page, QAccessible.Event.VisibleDataChanged, ""),
         (page, QAccessible.Event.Announcement, "概念账本页面。共 2 个概念，1 个已固化"),
+    ]
+
+    events.clear()
+    _notify_accessibility_page_change(stack, page, settled=True)
+    assert events == [
+        (page, QAccessible.Event.VisibleDataChanged, ""),
     ]
 
 
@@ -584,6 +588,7 @@ def test_main_window_pages_expose_complete_accessible_route(monkeypatch, tmp_pat
     try:
         for show_route, expected_name in routes:
             show_route()
+            app.processEvents()
             page = window._stack.currentWidget()
             assert page.accessibleName() == expected_name
             assert page.accessibleDescription()

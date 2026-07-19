@@ -130,3 +130,13 @@ def test_macos_build_refuses_to_replace_a_running_bundle() -> None:
 
     assert "lsof -t -a -c debrief" in build_script
     assert "Quit that app before rebuilding" in build_script
+
+
+def test_macos_accessibility_audit_targets_product_windows() -> None:
+    audit = Path("tools/audit_macos_accessibility.swift").read_text(encoding="utf-8")
+
+    assert "kAXFocusedWindowAttribute" in audit
+    assert "kAXMainWindowAttribute" in audit
+    assert "kAXWindowsAttribute" in audit
+    assert "system menus are not a valid app audit" in audit
+    assert "walk(root, depth: 0)" not in audit

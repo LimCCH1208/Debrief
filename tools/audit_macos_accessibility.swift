@@ -48,16 +48,27 @@ func children(_ element: AXUIElement) -> [AXUIElement] {
     attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
 }
 
+func element(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+    var value: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+    guard error == .success, let value else { return nil }
+    return (value as! AXUIElement)
+}
+
+func elements(_ element: AXUIElement, _ name: String) -> [AXUIElement] {
+    attribute(element, name) as? [AXUIElement] ?? []
+}
+
 func clean(_ value: String) -> String {
     value.replacingOccurrences(of: "\n", with: " ")
         .replacingOccurrences(of: "\t", with: " ")
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-func walk(_ element: AXUIElement, depth: Int) {
-    guard emitted < nodeLimit else { return }
+func emit(_ element: AXUIElement, depth: Int) -> Bool {
+    guard emitted < nodeLimit else { return false }
     let identity = CFHash(element)
-    guard visited.insert(identity).inserted else { return }
+    guard visited.insert(identity).inserted else { return false }
 
     let role = text(element, kAXRoleAttribute)
     let subrole = text(element, kAXSubroleAttribute)
@@ -65,8 +76,6 @@ func walk(_ element: AXUIElement, depth: Int) {
     let description = text(element, kAXDescriptionAttribute)
     let value = text(element, kAXValueAttribute)
     let identifier = text(element, kAXIdentifierAttribute)
-    let childNodes = children(element)
-
     let fields = [
         role.isEmpty ? "AXUnknown" : role,
         subrole,
@@ -77,13 +86,45 @@ func walk(_ element: AXUIElement, depth: Int) {
     ].map(clean).filter { !$0.isEmpty }
     print(String(repeating: "  ", count: depth) + fields.joined(separator: " | "))
     emitted += 1
+    return true
+}
 
-    for child in childNodes {
+func walk(_ element: AXUIElement, depth: Int) {
+    guard emit(element, depth: depth) else { return }
+
+    for child in children(element) {
         walk(child, depth: depth + 1)
     }
 }
 
-walk(root, depth: 0)
+_ = emit(root, depth: 0)
+
+var windowRoots: [AXUIElement] = []
+if let focusedWindow = element(root, kAXFocusedWindowAttribute) {
+    windowRoots.append(focusedWindow)
+}
+if let mainWindow = element(root, kAXMainWindowAttribute) {
+    windowRoots.append(mainWindow)
+}
+windowRoots.append(contentsOf: elements(root, kAXWindowsAttribute))
+
+var uniqueWindows: [AXUIElement] = []
+var windowIdentities = Set<CFHashCode>()
+for window in windowRoots where windowIdentities.insert(CFHash(window)).inserted {
+    uniqueWindows.append(window)
+}
+
+guard !uniqueWindows.isEmpty else {
+    fputs(
+        "No accessible product window found for target \(target); system menus are not a valid app audit.\n",
+        stderr
+    )
+    exit(4)
+}
+
+for window in uniqueWindows {
+    walk(window, depth: 1)
+}
 if emitted >= nodeLimit {
     fputs("Node limit reached: \(nodeLimit)\n", stderr)
 }
