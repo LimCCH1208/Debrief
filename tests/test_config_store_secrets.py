@@ -34,6 +34,22 @@ def test_fresh_config_has_no_implicit_provider_endpoint_or_model(tmp_path) -> No
     assert config.get("api_base") == ""
     assert config.get("model") == ""
     assert config.get("api_key") == ""
+    assert config.get("remote_data_consent_version") == 0
+    assert config.get("remote_data_consent_scope") == ""
+
+
+def test_remote_data_consent_scope_persists_without_being_treated_as_a_secret(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    config = ConfigManager(path, secret_store=None)
+
+    config.update({
+        "remote_data_consent_version": 1,
+        "remote_data_consent_scope": "relay|https://relay.example.com/v1",
+    })
+
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["remote_data_consent_version"] == 1
+    assert saved["remote_data_consent_scope"] == "relay|https://relay.example.com/v1"
 
 
 def test_config_removes_retired_teacher_fields_on_load(tmp_path) -> None:

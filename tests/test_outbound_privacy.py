@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    consent_is_current,
+    redact_model_text,
+    remote_data_scope,
+    sanitize_model_messages,
+)
+
+
+class _Config:
+    def __init__(self, values: dict):
+        self._values = values
+
+    def get(self, key: str, default=None):
+        return self._values.get(key, default)
+
+
+def test_remote_data_consent_is_bound_to_the_exact_endpoint() -> None:
+    api_base = "https://relay.example.com/v1"
+    config = _Config({
+        "provider": "relay",
+        "api_base": api_base,
+        "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        "remote_data_consent_scope": remote_data_scope("relay", api_base),
+    })
+
+    assert consent_is_current(config)
+    config._values["api_base"] = "https://other.example.com/v1"
+    assert not consent_is_current(config)
+
+
+def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
+    source = (
+        "Authorization: Bearer bearer-secret-token\n"
+        "api_key=sk-proj-abcdefghijklmnop\n"
+        "password='correct-horse-battery'\n"
+        "github=ghp_abcdefghijklmnopqrstuvwxyz1234567890\n"
+        "-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----\n"
+        "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
+    )
+
+    redacted, report = redact_model_text(source)
+
+    assert report.total >= 6
+    assert "bearer-secret-token" not in redacted
+    assert "sk-proj-abcdefghijklmnop" not in redacted
+    assert "correct-horse-battery" not in redacted
+    assert "private-material" not in redacted
+    assert "/Users/alice" not in redacted
+    assert "C:\\Users\\bob" not in redacted
+    assert "~" in redacted
+
+
+def test_sanitize_model_messages_preserves_code_and_does_not_mutate_input() -> None:
+    messages = [{
+        "role": "user",
+        "content": "async def build_route():\n    token = 'sk-abcdefghijklmnop'\n    return 1",
+    }]
+
+    sanitized, report = sanitize_model_messages(messages)
+
+    assert report.total == 1
+    assert "async def build_route" in sanitized[0]["content"]
+    assert "<redacted:api-key>" in sanitized[0]["content"]
+    assert "sk-abcdefghijklmnop" in messages[0]["content"]
+    assert sanitized is not messages
+    assert sanitized[0] is not messages[0]

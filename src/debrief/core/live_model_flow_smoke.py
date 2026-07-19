@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from .llm_router import LLMConfig, LLMRouter
 from .model_catalog import ModelCatalog, runtime_api_base, validate_api_base
+from .outbound_privacy import CURRENT_REMOTE_DATA_CONSENT_VERSION, remote_data_scope
 
 
 _QA_MODEL_ID = "debrief-qa-learning"
@@ -397,6 +398,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             "model": option.routing_model,
             "api_key": api_key,
             "api_base": api_base,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope("relay", api_base),
             "max_tokens": 16000,
             "temperature": 0.0,
         })

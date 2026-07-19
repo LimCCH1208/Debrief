@@ -1,7 +1,21 @@
 from __future__ import annotations
 
 from debrief.core.model_catalog import DiscoveryResult, ModelOption
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
 from debrief.ui.model_picker_dialog import ModelPickerDialog
+
+
+def _consented(values: dict) -> dict:
+    configured = dict(values)
+    configured["remote_data_consent_version"] = CURRENT_REMOTE_DATA_CONSENT_VERSION
+    configured["remote_data_consent_scope"] = remote_data_scope(
+        str(configured.get("provider") or "auto"),
+        str(configured.get("api_base") or ""),
+    )
+    return configured
 
 
 def _result() -> DiscoveryResult:
@@ -46,12 +60,12 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "deepseek",
             "model": "deepseek/deepseek-v4-pro",
             "api_base": "https://api.deepseek.com/v1",
             "api_key": "",
-        }
+        })
     )
     dialog.show()
     app.processEvents()
@@ -72,18 +86,46 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
         dialog.close()
 
 
+def test_model_picker_requires_consent_and_clears_it_when_endpoint_changes(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog({
+        "provider": "relay",
+        "model": "openai/gpt-5-mini",
+        "api_base": "https://relay.example.com/v1",
+        "api_key": "sk-relay",
+    })
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "确认项目数据发送范围后可用"
+        dialog._privacy_consent.setChecked(True)
+        assert dialog._use.isEnabled()
+
+        dialog._api_base.setText("https://other.example.com/v1")
+        app.processEvents()
+        assert not dialog._privacy_consent.isChecked()
+        assert not dialog._use.isEnabled()
+    finally:
+        dialog.close()
+
+
 def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "auto",
             "model": "openai/gpt-5-mini",
             "api_base": "https://relay.example.com/v1",
             "api_key": "sk-relay",
-        }
+        })
     )
     dialog.show()
     app.processEvents()
@@ -115,12 +157,12 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
     previous_font = app.font()
     app.setFont(QFont("PingFang SC", 10))
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "relay",
             "model": "",
             "api_base": "https://relay.example.com/v1",
             "api_key": "sk-relay",
-        }
+        })
     )
     dialog._apply_discovery_result(_result())
     app.processEvents()
@@ -154,6 +196,10 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
             "model": "openai/claude-sonnet-4",
             "api_base": "https://relay.example.com/v1",
             "api_key": "sk-relay",
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope(
+                "relay", "https://relay.example.com/v1"
+            ),
         }
     finally:
         dialog.close()
@@ -166,12 +212,12 @@ def test_model_picker_does_not_repeat_an_identical_display_name_and_id(monkeypat
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "relay",
             "model": "",
             "api_base": "https://relay.example.com/v1",
             "api_key": "sk-relay",
-        }
+        })
     )
     dialog._render_models([
         ModelOption(
@@ -196,13 +242,14 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
-    dialog = ModelPickerDialog(
+    dialog = ModelPickerDialog(_consented(
         {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"}
-    )
+    ))
     deepseek_index = dialog._provider.findData("deepseek")
     dialog._provider.setCurrentIndex(deepseek_index)
     dialog._api_key.setText("deepseek-key")
     dialog._manual_model.setText("deepseek-v4-pro")
+    dialog._privacy_consent.setChecked(True)
     dialog._accept_selection()
     app.processEvents()
 
@@ -219,12 +266,12 @@ def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "deepseek",
             "model": "deepseek/deepseek-v4-pro",
             "api_base": "https://api.deepseek.com/v1",
             "api_key": "deepseek-secret",
-        }
+        })
     )
     dialog.show()
     app.processEvents()
@@ -245,6 +292,7 @@ def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -
 
         dialog._api_key.setText("openai-secret")
         dialog._manual_model.setText("gpt-5-mini")
+        dialog._privacy_consent.setChecked(True)
         dialog._accept_selection()
         assert dialog.result() == dialog.DialogCode.Accepted
         assert dialog.selected_values()["provider"] == "openai"
@@ -275,9 +323,9 @@ def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> Non
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
-    dialog = ModelPickerDialog(
+    dialog = ModelPickerDialog(_consented(
         {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"}
-    )
+    ))
     dialog._apply_discovery_error("该地址没有提供模型列表接口，可以改用手动模型名称")
     dialog._manual_model.setText("custom-recap-model")
     dialog._accept_selection()
@@ -286,9 +334,9 @@ def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> Non
     assert dialog.result() == dialog.DialogCode.Accepted
     assert dialog.selected_values()["model"] == "openai/custom-recap-model"
 
-    second = ModelPickerDialog(
+    second = ModelPickerDialog(_consented(
         {"provider": "relay", "model": "anthropic/claude-opus-4-6", "api_base": "https://relay.example.com/v1", "api_key": "key"}
-    )
+    ))
     second._accept_selection()
     assert second.selected_values()["model"] == "openai/anthropic/claude-opus-4-6"
     second.close()
@@ -307,7 +355,7 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"},
+        _consented({"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"}),
         catalog_factory=_Catalog,
     )
     dialog._scan.click()
@@ -333,16 +381,16 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
 
 def test_model_picker_exposes_a_real_small_window_layout(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
 
     app = QApplication.instance() or QApplication([])
     dialog = ModelPickerDialog(
-        {
+        _consented({
             "provider": "relay",
             "model": "openai/gpt-5-mini",
             "api_base": "https://relay.example.com/v1",
             "api_key": "key",
-        }
+        })
     )
     dialog.resize(760, 640)
     dialog.show()
@@ -352,5 +400,12 @@ def test_model_picker_exposes_a_real_small_window_layout(monkeypatch) -> None:
         assert dialog.width() == 760
         assert dialog._model_list.width() >= 280
         assert dialog._route.width() >= 680
+        labels = {
+            label.text(): label.geometry()
+            for label in dialog.findChildren(QLabel)
+            if label.text() in {"API Base", "API Key"}
+        }
+        assert dialog._provider.geometry().bottom() < labels["API Base"].top()
+        assert dialog._api_base.geometry().bottom() < labels["API Key"].top()
     finally:
         dialog.close()

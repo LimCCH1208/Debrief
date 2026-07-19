@@ -1,6 +1,8 @@
 """Shared readiness check for model-backed application work."""
 from __future__ import annotations
 
+from ..core.outbound_privacy import consent_is_current
+
 
 def has_model_credentials(config, router) -> bool:
     """Return whether either persisted or active routing has a key and model."""
@@ -9,4 +11,7 @@ def has_model_credentials(config, router) -> bool:
     router_config = getattr(router, "config", None)
     routed_key = str(getattr(router_config, "api_key", "") or "").strip()
     routed_model = str(getattr(router_config, "model", "") or "").strip()
-    return bool(configured_key or routed_key) and bool(configured_model or routed_model)
+    credentials_ready = bool(configured_key or routed_key) and bool(
+        configured_model or routed_model
+    )
+    return credentials_ready and consent_is_current(config)

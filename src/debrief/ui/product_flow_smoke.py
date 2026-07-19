@@ -13,6 +13,10 @@ def run_packaged_product_flow_smoke() -> int:
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
     from ..app.curriculum_controller import CurriculumController
+    from ..core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
     from ..data.config_store import ConfigManager
     from ..data.db import DB
     from ..engine.agent_discovery import AgentInfo, AgentProject
@@ -38,6 +42,10 @@ def run_packaged_product_flow_smoke() -> int:
                 "model": "openai/smoke-teaching-model",
                 "api_key": "sk-smoke-only",
                 "api_base": "https://relay.example/v1",
+                "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                "remote_data_consent_scope": remote_data_scope(
+                    "relay", "https://relay.example/v1"
+                ),
             }
 
         def deleteLater(self):

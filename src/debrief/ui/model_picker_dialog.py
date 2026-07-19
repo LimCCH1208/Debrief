@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QFrame,
@@ -31,6 +32,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
 from ..core.model_catalog import (
     PROVIDERS,
     DiscoveryResult,
@@ -123,7 +128,7 @@ class _ProviderRouteRail(QFrame):
         self._state = "idle"
         self._provider = "等待来源"
         self._phase = 0.0
-        self.setFixedHeight(58)
+        self.setFixedHeight(50)
         self.setAccessibleName("模型服务连接路线")
         self.setStyleSheet("background: transparent; border: none;")
         self._timer = QTimer(self)
@@ -261,10 +266,16 @@ class ModelPickerDialog(QDialog):
         self._models: list[ModelOption] = []
         self._resolved_provider = ""
         self._active_provider_id: str | None = None
+        self._saved_consent_version = int(
+            values.get("remote_data_consent_version", 0) or 0
+        )
+        self._saved_consent_scope = str(
+            values.get("remote_data_consent_scope", "") or ""
+        )
 
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 26, 32, 24)
-        root.setSpacing(22)
+        root.setSpacing(8)
 
         header = QVBoxLayout()
         header.setSpacing(8)
@@ -274,7 +285,7 @@ class ModelPickerDialog(QDialog):
             f"color: {theme.FG}; font-size: 24px; font-weight: 680; background: transparent;"
         )
         header.addWidget(title)
-        subtitle = QLabel("连接官方 API 或中转站，读取当前账号真正可用的文本模型。密钥只保存在本机。")
+        subtitle = QLabel("连接官方 API 或中转站。密钥只保存在本机，项目内容仅在你确认后发送。")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         header.addWidget(subtitle)
         root.addLayout(header)
@@ -286,7 +297,7 @@ class ModelPickerDialog(QDialog):
         body.setSpacing(22)
 
         connection = QVBoxLayout()
-        connection.setSpacing(12)
+        connection.setSpacing(7)
         connection.addWidget(self._section_label("连接来源", "PROVIDER / ENDPOINT / KEY"))
 
         self._provider = QComboBox()
@@ -307,7 +318,7 @@ class ModelPickerDialog(QDialog):
         self._api_base = _PickerField(str(values.get("api_base") or ""))
         self._api_base.setAccessibleName("API Base")
         self._api_base.setPlaceholderText("选择官方服务后自动填写，或输入你的中转站地址")
-        self._api_base.textChanged.connect(self._sync_use_state)
+        self._api_base.textChanged.connect(self._sync_privacy_scope)
         connection.addWidget(self._field_label("API Base"))
         connection.addWidget(self._api_base)
 
@@ -346,7 +357,7 @@ class ModelPickerDialog(QDialog):
         body.addWidget(separator)
 
         models = QVBoxLayout()
-        models.setSpacing(12)
+        models.setSpacing(8)
         models.addWidget(self._section_label("可用模型", "LIVE MODEL CATALOG"))
         self._search = _PickerField()
         self._search.setPlaceholderText("筛选模型")
@@ -394,6 +405,26 @@ class ModelPickerDialog(QDialog):
         body.addWidget(right, 6)
         root.addLayout(body, 1)
 
+        privacy = QVBoxLayout()
+        privacy.setSpacing(6)
+        self._privacy_note = QLabel()
+        self._privacy_note.setWordWrap(True)
+        self._privacy_note.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 11px; line-height: 145%; "
+            "background: transparent;"
+        )
+        privacy.addWidget(self._privacy_note)
+        self._privacy_consent = QCheckBox("我同意将上述必要内容发送到当前服务")
+        self._privacy_consent.setAccessibleName("允许向当前模型服务发送复盘所需内容")
+        self._privacy_consent.setStyleSheet(
+            f"QCheckBox {{ color: {theme.FG}; font-size: 12px; spacing: 9px; }}"
+            f"QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {theme.BORDER_HOT}; }}"
+            f"QCheckBox::indicator:checked {{ background: {theme.FOCUS_RING}; border-color: {theme.FOCUS_RING}; }}"
+        )
+        self._privacy_consent.toggled.connect(self._sync_use_state)
+        privacy.addWidget(self._privacy_consent)
+        root.addLayout(privacy)
+
         actions = QHBoxLayout()
         actions.addStretch(1)
         cancel = _PickerCommand("取消")
@@ -411,7 +442,8 @@ class ModelPickerDialog(QDialog):
         QWidget.setTabOrder(self._scan, self._search)
         QWidget.setTabOrder(self._search, self._model_list)
         QWidget.setTabOrder(self._model_list, self._manual_model)
-        QWidget.setTabOrder(self._manual_model, cancel)
+        QWidget.setTabOrder(self._manual_model, self._privacy_consent)
+        QWidget.setTabOrder(self._privacy_consent, cancel)
         QWidget.setTabOrder(cancel, self._use)
 
         selected_provider = str(values.get("provider") or "auto")
@@ -431,7 +463,7 @@ class ModelPickerDialog(QDialog):
     def uses_official_provider_protocols(self) -> bool:
         return True
 
-    def selected_values(self) -> dict[str, str]:
+    def selected_values(self) -> dict[str, object]:
         provider_id = self._resolved_provider or self._current_provider_id()
         if provider_id == "auto":
             provider_id = detect_provider(self._api_base.text())
@@ -445,6 +477,16 @@ class ModelPickerDialog(QDialog):
             ),
             "api_base": self._api_base.text().strip(),
             "api_key": self._api_key.text().strip(),
+            "remote_data_consent_version": (
+                CURRENT_REMOTE_DATA_CONSENT_VERSION
+                if self._privacy_consent.isChecked()
+                else 0
+            ),
+            "remote_data_consent_scope": (
+                self._current_consent_scope()
+                if self._privacy_consent.isChecked()
+                else ""
+            ),
         }
 
     def _current_provider_id(self) -> str:
@@ -489,6 +531,33 @@ class ModelPickerDialog(QDialog):
         self._resolved_provider = "" if provider_id == "auto" else provider_id
         self._status.setText("等待连接")
         self._route.set_route("idle", spec.label if provider_id == "auto" else self._provider.currentText())
+        self._sync_privacy_scope()
+        self._sync_use_state()
+
+    def _current_consent_scope(self) -> str:
+        try:
+            return remote_data_scope(
+                self._resolved_provider or self._current_provider_id(),
+                self._api_base.text(),
+            )
+        except RuntimeError:
+            return ""
+
+    def _sync_privacy_scope(self) -> None:
+        scope = self._current_consent_scope()
+        endpoint = self._api_base.text().strip() or "尚未选择的模型服务"
+        self._privacy_note.setText(
+            "课程复盘会把必要的项目文件树、代码片段、Agent 对话片段和练习回答发送到 "
+            f"{endpoint}。发送前会自动遮盖常见密钥；请只使用你信任的服务。"
+        )
+        approved = bool(
+            scope
+            and self._saved_consent_version == CURRENT_REMOTE_DATA_CONSENT_VERSION
+            and self._saved_consent_scope == scope
+        )
+        self._privacy_consent.blockSignals(True)
+        self._privacy_consent.setChecked(approved)
+        self._privacy_consent.blockSignals(False)
         self._sync_use_state()
 
     def _discover(self) -> None:
@@ -602,6 +671,8 @@ class ModelPickerDialog(QDialog):
             reason = "填写 API Key 后可用"
         elif not self._manual_model.text().strip():
             reason = "选择或填写模型后可用"
+        elif not self._privacy_consent.isChecked():
+            reason = "确认项目数据发送范围后可用"
         else:
             reason = "保存此模型并返回课程"
         enabled = reason == "保存此模型并返回课程"
@@ -623,6 +694,10 @@ class ModelPickerDialog(QDialog):
         except ModelDiscoveryError as exc:
             self._status.setText(str(exc))
             self._route.set_route("error", self._provider.currentText())
+            return
+        if not self._privacy_consent.isChecked():
+            self._status.setText("请先确认项目数据的发送范围")
+            self._privacy_consent.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         self.accept()
 

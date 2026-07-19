@@ -1058,6 +1058,12 @@ class SettingsDialog(QDialog):
         self._temperature = _SettingsField(str(config.get("temperature", 0.3)))
         self._temperature.setAccessibleName("温度")
         self._provider_id = str(config.get("provider", "auto") or "auto")
+        self._remote_data_consent_version = int(
+            config.get("remote_data_consent_version", 0) or 0
+        )
+        self._remote_data_consent_scope = str(
+            config.get("remote_data_consent_scope", "") or ""
+        )
 
         rows = [
             ("模型", self._model, _NODE_MID, "MODEL", False),
@@ -1178,6 +1184,8 @@ class SettingsDialog(QDialog):
             "model": model,
             "api_key": api_key,
             "api_base": api_base,
+            "remote_data_consent_version": self._remote_data_consent_version,
+            "remote_data_consent_scope": self._remote_data_consent_scope,
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
         })
@@ -1190,6 +1198,8 @@ class SettingsDialog(QDialog):
                 "model": self._model.text().strip(),
                 "api_key": self._api_key.text().strip(),
                 "api_base": self._api_base.text().strip(),
+                "remote_data_consent_version": self._remote_data_consent_version,
+                "remote_data_consent_scope": self._remote_data_consent_scope,
             },
             self,
         )
@@ -1201,5 +1211,11 @@ class SettingsDialog(QDialog):
             self._model.setText(selected["model"])
             self._api_key.setText(selected["api_key"])
             self._api_base.setText(selected["api_base"])
+            self._remote_data_consent_version = int(
+                selected.get("remote_data_consent_version", 0) or 0
+            )
+            self._remote_data_consent_scope = str(
+                selected.get("remote_data_consent_scope", "") or ""
+            )
         finally:
             picker.deleteLater()

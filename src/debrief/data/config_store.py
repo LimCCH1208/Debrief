@@ -18,6 +18,8 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "model":       ("MODEL", ""),
     "api_key":     ("API_KEY", ""),
     "api_base":    ("API_BASE", ""),
+    "remote_data_consent_version": ("REMOTE_DATA_CONSENT_VERSION", 0),
+    "remote_data_consent_scope":   ("REMOTE_DATA_CONSENT_SCOPE", ""),
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
 }

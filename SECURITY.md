@@ -23,3 +23,13 @@ Packaged builds keep model API keys in the operating system credential store:
 Windows Credential Manager, macOS Keychain, or Linux Secret Service. If that
 store is unavailable or rejects a write, debrief keeps the key only for the
 current process and does not silently fall back to plaintext `config.json`.
+
+Remote model providers and OpenAI-compatible relays are external trust
+boundaries. Before any model request can include project data, the user must
+confirm the exact provider endpoint in the model picker. Consent is versioned
+and bound to that endpoint, so changing the API base invalidates it. The shared
+model router copies and redacts every outbound message for common API keys,
+Bearer tokens, private keys, passwords, credential URLs, and home-directory
+usernames before loading the provider client. Redaction is best effort: users
+should connect only services they trust and should not rely on pattern matching
+as a complete secret-management system.

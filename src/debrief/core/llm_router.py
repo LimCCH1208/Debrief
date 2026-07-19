@@ -17,6 +17,7 @@ from typing import AsyncIterator, Callable
 from loguru import logger
 
 from .model_catalog import validate_api_base
+from .outbound_privacy import require_remote_data_consent, sanitize_model_messages
 
 
 _LITELLM: ModuleType | None = None
@@ -108,6 +109,10 @@ class LLMConfig:
     model: str
     api_key: str | None = None
     api_base: str | None = None
+    provider: str = "auto"
+    data_endpoint: str | None = None
+    remote_data_consent_version: int = 0
+    remote_data_consent_scope: str = ""
     max_tokens: int = 2048
     temperature: float = 0.3
 
@@ -117,6 +122,14 @@ class LLMConfig:
             model=os.getenv(f"{prefix}MODEL", ""),
             api_key=os.getenv(f"{prefix}API_KEY"),
             api_base=os.getenv(f"{prefix}API_BASE") or None,
+            provider=os.getenv(f"{prefix}MODEL_PROVIDER", "auto"),
+            data_endpoint=os.getenv(f"{prefix}API_BASE"),
+            remote_data_consent_version=int(
+                os.getenv(f"{prefix}REMOTE_DATA_CONSENT_VERSION", "0")
+            ),
+            remote_data_consent_scope=os.getenv(
+                f"{prefix}REMOTE_DATA_CONSENT_SCOPE", ""
+            ),
             max_tokens=int(os.getenv(f"{prefix}MAX_TOKENS", "2048")),
             temperature=float(os.getenv(f"{prefix}TEMPERATURE", "0.3")),
         )
@@ -157,9 +170,23 @@ class LLMRouter:
 
         重试始终保持原 provider/model。流一旦输出过字符就不再重试，避免重复内容。
         """
+        if self.config.data_endpoint is not None:
+            require_remote_data_consent(
+                provider_id=self.config.provider,
+                api_base=self.config.data_endpoint,
+                consent_version=self.config.remote_data_consent_version,
+                consent_scope=self.config.remote_data_consent_scope,
+            )
+        safe_messages, redaction = sanitize_model_messages(messages)
+        if redaction.total:
+            logger.info(
+                "模型请求已遮盖 {} 处敏感内容: {}",
+                redaction.total,
+                ",".join(redaction.kinds),
+            )
         kwargs: dict = {
             "model": model or self.config.model,
-            "messages": messages,
+            "messages": safe_messages,
             "stream": True,
             # Retry only in this router so attempt caps and UI progress events
             # match the actual provider requests.

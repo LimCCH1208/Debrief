@@ -778,6 +778,12 @@ class MainWindow(QMainWindow):
                 "model": self._cfg.get("model", ""),
                 "api_key": self._cfg.get("api_key", ""),
                 "api_base": self._cfg.get("api_base", ""),
+                "remote_data_consent_version": self._cfg.get(
+                    "remote_data_consent_version", 0
+                ),
+                "remote_data_consent_scope": self._cfg.get(
+                    "remote_data_consent_scope", ""
+                ),
             },
             self,
         )
@@ -813,16 +819,33 @@ class MainWindow(QMainWindow):
         return LLMConfig(
             model=str(self._cfg.get("model", "")),
             api_key=str(self._cfg.get("api_key") or "") or None,
+            provider=str(self._cfg.get("provider", "auto") or "auto"),
             api_base=runtime_api_base(
                 str(self._cfg.get("provider", "auto") or "auto"),
                 str(self._cfg.get("api_base") or ""),
+            ),
+            data_endpoint=str(self._cfg.get("api_base") or ""),
+            remote_data_consent_version=int(
+                self._cfg.get("remote_data_consent_version", 0) or 0
+            ),
+            remote_data_consent_scope=str(
+                self._cfg.get("remote_data_consent_scope", "") or ""
             ),
             max_tokens=int(self._cfg.get("max_tokens", 2048)),
             temperature=float(self._cfg.get("temperature", 0.3)),
         )
 
     def _on_config_changed(self, changed: dict) -> None:
-        if any(k in changed for k in ("provider", "model", "api_key", "api_base", "max_tokens", "temperature")):
+        if any(k in changed for k in (
+            "provider",
+            "model",
+            "api_key",
+            "api_base",
+            "remote_data_consent_version",
+            "remote_data_consent_scope",
+            "max_tokens",
+            "temperature",
+        )):
             self._router.update_config(self._build_llm_config())
 
     # ------------------ App-shell navigation ------------------

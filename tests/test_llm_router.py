@@ -8,6 +8,11 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from debrief.core.llm_router import LLMConfig, LLMRouter
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    RemoteDataConsentRequired,
+    remote_data_scope,
+)
 
 
 class _Stream:
@@ -123,6 +128,70 @@ def test_llm_router_never_sends_credentials_to_public_http(monkeypatch) -> None:
     with pytest.raises(RuntimeError, match="必须使用 HTTPS"):
         asyncio.run(consume())
     assert not called
+
+
+def test_llm_router_blocks_remote_data_before_loading_provider_without_consent(
+    monkeypatch,
+) -> None:
+    called = False
+
+    def load_provider():
+        nonlocal called
+        called = True
+
+    monkeypatch.setattr("debrief.core.llm_router._get_litellm", load_provider)
+    router = LLMRouter(LLMConfig(
+        model="openai/custom",
+        api_key="secret",
+        provider="relay",
+        api_base="https://relay.example.com/v1",
+        data_endpoint="https://relay.example.com/v1",
+    ))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            pass
+
+    with pytest.raises(RemoteDataConsentRequired, match="确认项目数据"):
+        asyncio.run(consume())
+    assert not called
+
+
+def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None:
+    captured: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _Stream([])
+
+    endpoint = "https://relay.example.com/v1"
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(
+        model="openai/custom",
+        api_key="secret",
+        provider="relay",
+        api_base=endpoint,
+        data_endpoint=endpoint,
+        remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_consent_scope=remote_data_scope("relay", endpoint),
+    ))
+    messages = [{
+        "role": "user",
+        "content": "read /Users/alice/app.py with api_key=sk-abcdefghijklmnop",
+    }]
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(messages):
+            pass
+
+    asyncio.run(consume())
+
+    assert "sk-abcdefghijklmnop" not in captured["messages"][0]["content"]
+    assert "/Users/alice" not in captured["messages"][0]["content"]
+    assert "sk-abcdefghijklmnop" in messages[0]["content"]
 
 
 @pytest.mark.parametrize(

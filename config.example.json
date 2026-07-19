@@ -3,6 +3,8 @@
   "api_base": "",
   "api_key": "",
   "model": "",
+  "remote_data_consent_version": 0,
+  "remote_data_consent_scope": "",
   "max_tokens": 2048,
   "temperature": 0.3
 }
