@@ -198,6 +198,9 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert available.width() >= 430 and available.height() >= 132
         assert available.isEnabled()
         assert not locked.isEnabled()
+        action_style = view._quest_map._launch_dock._start_button.styleSheet()
+        assert "background-color: rgba(18,23,25,246)" in action_style
+        assert "#2563EB" not in action_style
     finally:
         view.close()
 
