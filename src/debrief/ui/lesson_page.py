@@ -58,6 +58,8 @@ _ACTIVATION_KEYS = {
     Qt.Key.Key_Space,
 }
 
+_LESSON_AMBIENT_INTERVAL_MS = 800
+
 
 def _checkpoint_role(exercise, position: int, total: int) -> str:
     role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
@@ -2794,7 +2796,7 @@ class _StepperProgressAperture(QFrame):
         self._current = 0
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(134)
+        self._timer.setInterval(_LESSON_AMBIENT_INTERVAL_MS)
         self._timer.timeout.connect(self._advance)
         self.setFixedSize(118, 48)
         self.setAccessibleName("复盘进度")
@@ -2845,7 +2847,7 @@ class _StepperProgressAperture(QFrame):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self.set_animation_phase(self._phase + 0.018)
+        self.set_animation_phase(self._phase + 0.107)
 
     def _sync_accessibility(self) -> None:
         self.setAccessibleDescription(f"复盘进度 {self._current + 1}/{self._total}")

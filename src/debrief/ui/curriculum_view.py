@@ -3641,17 +3641,27 @@ class CurriculumView(QWidget):
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._learning_cue.play_event("lesson_opened")
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
+        self._sync_ambient_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
             self._timer.stop()
         super().hideEvent(event)
 
-    def _advance_background(self) -> None:
-        if theme.reduce_motion_enabled():
+    def _sync_ambient_timer(self) -> None:
+        should_run = (
+            self.isVisible()
+            and not self._model_setup_required
+            and not theme.reduce_motion_enabled()
+        )
+        if should_run and not self._timer.isActive():
+            self._timer.start()
+        elif not should_run and self._timer.isActive():
             self._timer.stop()
+
+    def _advance_background(self) -> None:
+        if self._model_setup_required or theme.reduce_motion_enabled():
+            self._sync_ambient_timer()
             return
         self._phase = (self._phase + 0.11) % 1.0
         self._learning_cue.set_animation_phase(self._phase)
@@ -3972,6 +3982,7 @@ class CurriculumView(QWidget):
                 f"正在用 {self._applying_model_route_name} 重新编排完整课程。",
             )
         self._model_setup_required = False
+        self._sync_ambient_timer()
         self._progress.set_state_code("ROUTE / BUILD")
         self._progress.setFormat("生成中")
         self._set_sidebar_state(
@@ -3992,6 +4003,7 @@ class CurriculumView(QWidget):
 
     def show_lesson_loading(self, lesson_id: str) -> None:
         self._model_setup_required = False
+        self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
         spec = self._find_spec(lesson_id)
         if spec:
@@ -4073,6 +4085,7 @@ class CurriculumView(QWidget):
 
     def show_no_project(self) -> None:
         self._model_setup_required = False
+        self._sync_ambient_timer()
         self._progress.set_state_code("PROJECT / WAIT")
         self._progress.setFormat("等待项目")
         self.set_project_context(None)
@@ -4088,6 +4101,7 @@ class CurriculumView(QWidget):
     def show_error(self, msg: str) -> None:
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
         self._model_setup_required = False
+        self._sync_ambient_timer()
         self._progress.set_state_code("ROUTE / ERROR")
         self._progress.setFormat("需处理")
         self._set_sidebar_state(
@@ -4109,6 +4123,7 @@ class CurriculumView(QWidget):
     def show_model_required(self, msg: str, *, retry_enabled: bool = False) -> None:
         """Show a direct recovery command when no review model is configured."""
         self._model_setup_required = True
+        self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat("等待模型")
         self._set_sidebar_state(
@@ -4130,6 +4145,7 @@ class CurriculumView(QWidget):
     def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
         """Keep the course map visible while one uncached lesson waits for a model."""
         self._model_setup_required = True
+        self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat("当前关卡等待模型")
         self._set_active_lesson(lesson_id)
@@ -4146,6 +4162,7 @@ class CurriculumView(QWidget):
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
         """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
         self._model_setup_required = True
+        self._sync_ambient_timer()
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
@@ -4159,6 +4176,7 @@ class CurriculumView(QWidget):
 
     def set_curriculum(self, curr: Curriculum) -> None:
         self._model_setup_required = False
+        self._sync_ambient_timer()
         replacing_course = self._curriculum is not curr
         already_rendered = (
             not replacing_course
@@ -4328,6 +4346,7 @@ class CurriculumView(QWidget):
         self._active_lesson_id = None
         self._quest_map.set_active_lesson(None)
         self._show_course_brief()
+        self._sync_ambient_timer()
 
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
@@ -4464,6 +4483,7 @@ class CurriculumView(QWidget):
         if not spec or not detail:
             return
         self._model_setup_required = False
+        self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
         self.clear_lesson_progress(lesson_id)
         self._body_stack.setCurrentIndex(1)

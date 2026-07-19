@@ -119,6 +119,32 @@ def test_stepper_progress_aperture_respects_reduced_motion(monkeypatch) -> None:
         progress.close()
 
 
+def test_stepper_progress_aperture_uses_low_power_timer(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _StepperProgressAperture
+
+    app = QApplication.instance() or QApplication([])
+    progress = _StepperProgressAperture(3)
+    progress.show()
+    app.processEvents()
+
+    try:
+        assert progress._timer.interval() == 800
+        assert progress._timer.isActive()
+        initial_phase = progress._phase
+        QTest.qWait(850)
+        assert progress._phase != initial_phase
+        progress.hide()
+        app.processEvents()
+        assert not progress._timer.isActive()
+    finally:
+        progress.close()
+
+
 def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

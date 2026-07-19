@@ -114,7 +114,7 @@ class _AppShellRoot(QWidget):
         self._scene_key = "agent"
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(800)
+        self._timer.setInterval(3000)
         self._timer.timeout.connect(self._advance)
         app = QApplication.instance()
         if app is not None:
@@ -188,7 +188,7 @@ class _AppShellRoot(QWidget):
         ):
             self._sync_motion()
             return
-        self._phase = (self._phase + 0.0038) % 1.0
+        self._phase = (self._phase + 0.01425) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override

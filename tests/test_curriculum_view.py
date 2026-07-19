@@ -897,6 +897,7 @@ def test_curriculum_model_required_offers_direct_recovery(monkeypatch) -> None:
 
     try:
         assert view.needs_model_setup()
+        assert not view._timer.isActive()
         assert not view._regen_btn.isEnabled()
         assert view._progress.format() == "等待模型"
         assert view._progress.state_code() == "MODEL / WAIT"
@@ -949,6 +950,7 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
     try:
         assert list(view._lesson_rows) == original_rows
         assert view.needs_model_setup()
+        assert not view._timer.isActive()
         assert view._progress.format() == "当前关卡等待模型"
         assert view._lesson_page._state_action_button is not None
         assert view._lesson_page._state_action_button.text() == "选择复盘模型"
