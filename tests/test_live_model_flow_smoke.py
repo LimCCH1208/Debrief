@@ -54,6 +54,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
+    monkeypatch.setenv("DEBRIEF_QA_RELAY_KEY", api_key)
     journey_report = tmp_path / "journey.json"
     monkeypatch.setenv("DEBRIEF_QA_JOURNEY_REPORT", str(journey_report))
     try:

@@ -205,7 +205,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
         assert dialog._field_slots[1].accessibleName() == "API Key输入源槽"
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段已填写，内容隐藏"
-        assert dialog._api_key.accessibleDescription() == "保存在权限受限的 config.json"
+        assert dialog._api_key.accessibleDescription() == "保存在仅当前会话"
         assert len(dialog._source_nodes) == 3
         assert all(isinstance(node, _SettingsSourceNode) for node in dialog._source_nodes)
         assert all(node.uses_source_ports() for node in dialog._source_nodes)

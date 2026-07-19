@@ -151,6 +151,32 @@ def test_environment_api_key_is_never_persisted_without_a_secret_store(monkeypat
     assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_api_key_is_session_only_without_a_secret_store(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    config = ConfigManager(path, secret_store=None)
+
+    config.set("api_key", "sk-session-only")
+
+    assert config.get("api_key") == "sk-session-only"
+    assert config.api_key_storage_label() == "仅当前会话"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+    assert ConfigManager(path, secret_store=None).get("api_key") == ""
+
+
+def test_legacy_plaintext_key_is_removed_when_secure_storage_is_disabled(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps({"api_key": "sk-legacy-session", "provider": "relay"}),
+        encoding="utf-8",
+    )
+
+    config = ConfigManager(path, secret_store=None)
+
+    assert config.get("api_key") == "sk-legacy-session"
+    assert config.api_key_storage_label() == "仅当前会话"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
     class _MissingBackend:
         def read(self):
@@ -167,6 +193,7 @@ def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
 def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
     monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+    monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "1")
     monkeypatch.setenv("DEBRIEF_KEYCHAIN_SERVICE", "com.debrief.app.qa-model-key")
     monkeypatch.setenv("DEBRIEF_KEYCHAIN_ACCOUNT", "build-qa")
 
@@ -188,6 +215,7 @@ def test_frozen_smoke_can_explicitly_disable_keychain(monkeypatch) -> None:
 def test_frozen_windows_uses_native_system_credential_store(monkeypatch) -> None:
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "win32")
     monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+    monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "1")
 
     store = _default_secret_store()
 
@@ -198,11 +226,20 @@ def test_frozen_windows_uses_native_system_credential_store(monkeypatch) -> None
 def test_frozen_linux_uses_native_system_credential_store(monkeypatch) -> None:
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "linux")
     monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+    monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "1")
 
     store = _default_secret_store()
 
     assert isinstance(store, SystemKeyringSecretStore)
     assert store.storage_label == "Linux 密钥环"
+
+
+def test_source_mode_uses_native_credential_store_by_default(monkeypatch) -> None:
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
+    monkeypatch.setattr("debrief.data.config_store.sys.frozen", False, raising=False)
+    monkeypatch.delenv("DEBRIEF_USE_KEYCHAIN", raising=False)
+
+    assert isinstance(_default_secret_store(), MacKeychainSecretStore)
 
 
 def test_unavailable_system_keyring_never_leaves_legacy_key_on_disk(tmp_path) -> None:

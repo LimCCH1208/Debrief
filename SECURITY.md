@@ -19,10 +19,12 @@ capabilities. The self-contained worker and each run stay inside that profile;
 the release smoke must prove both outside-file and localhost denial. Windows
 source mode fails closed instead of running learner code without AppContainer.
 
-Packaged builds keep model API keys in the operating system credential store:
-Windows Credential Manager, macOS Keychain, or Linux Secret Service. If that
-store is unavailable or rejects a write, debrief keeps the key only for the
-current process and does not silently fall back to plaintext `config.json`.
+Source and packaged builds keep model API keys in the operating system
+credential store: Windows Credential Manager, macOS Keychain, or Linux Secret
+Service. If that store is unavailable or rejects a write, debrief keeps the key
+only for the current process and does not silently fall back to plaintext
+`config.json`. Isolated QA can explicitly set `DEBRIEF_USE_KEYCHAIN=0` so tests
+never read or modify a developer's real credential store.
 
 Remote model providers and OpenAI-compatible relays are external trust
 boundaries. Before any model request can include project data, the user must

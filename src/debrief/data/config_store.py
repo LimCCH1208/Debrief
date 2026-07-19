@@ -261,7 +261,7 @@ class _MacSecurityFramework:
 
 
 class MacKeychainSecretStore:
-    """Store the packaged app's model credential in the user's login keychain."""
+    """Store the model credential in the user's macOS login keychain."""
 
     default_service = "com.debrief.app.llm-api-key"
     default_account = "default"
@@ -458,16 +458,12 @@ class SystemKeyringSecretStore:
 def _default_secret_store() -> MacKeychainSecretStore | SystemKeyringSecretStore | None:
     if os.getenv("DEBRIEF_USE_KEYCHAIN") == "0":
         return None
-    use_keychain = (
-        bool(getattr(sys, "frozen", False))
-        or os.getenv("DEBRIEF_USE_KEYCHAIN") == "1"
-    )
-    if sys.platform == "darwin" and use_keychain:
+    if sys.platform == "darwin":
         return MacKeychainSecretStore(
             service=os.getenv("DEBRIEF_KEYCHAIN_SERVICE") or None,
             account=os.getenv("DEBRIEF_KEYCHAIN_ACCOUNT") or None,
         )
-    if sys.platform in {"win32", "linux"} and use_keychain:
+    if sys.platform in {"win32", "linux"}:
         return SystemKeyringSecretStore(
             service=os.getenv("DEBRIEF_KEYCHAIN_SERVICE") or None,
             account=os.getenv("DEBRIEF_KEYCHAIN_ACCOUNT") or None,
@@ -550,12 +546,12 @@ class ConfigManager:
                         merged["api_key"] = stored_secret
                     self._secret_session_only = False
             elif not self._api_key_from_env:
-                self._secret_session_only = False
+                self._secret_session_only = bool(plaintext_api_key)
             self._values = merged
-            if self._secret_store is not None and plaintext_api_key and not self._api_key_from_env:
-                # Migrate legacy plaintext into secure storage. If the secure
-                # write fails, save() removes the disk copy and keeps the key
-                # only in this process.
+            if plaintext_api_key and not self._api_key_from_env:
+                # Migrate legacy plaintext into secure storage. If no secure
+                # store is active or the write fails, remove the disk copy and
+                # keep the key only in this process.
                 self.save()
             elif retired_keys_present:
                 self.save()
@@ -577,6 +573,9 @@ class ConfigManager:
                             # Keychain delete from restoring an older key on
                             # the next launch.
                             data["api_key"] = ""
+            elif not self._api_key_from_env:
+                secret = str(data.pop("api_key", "") or "").strip()
+                self._secret_session_only = bool(secret)
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(
@@ -612,7 +611,7 @@ class ConfigManager:
                 return self._secret_store.storage_label
             if self._secret_store is not None:
                 return "系统安全存储"
-            return "权限受限的 config.json"
+            return "仅当前会话"
 
     def set(self, key: str, value: Any, save: bool = True) -> None:
         with self._lock:

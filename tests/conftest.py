@@ -22,7 +22,7 @@ def isolate_user_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
     monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local" / "share"))
     monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
-    monkeypatch.delenv("DEBRIEF_USE_KEYCHAIN", raising=False)
+    monkeypatch.setenv("DEBRIEF_USE_KEYCHAIN", "0")
     for key in (
         "API_KEY",
         "OPENAI_API_KEY",

@@ -85,9 +85,9 @@ DEBRIEF_DATA_DIR=/tmp/debrief-dev uv run debrief
 - 未开放模型列表的中转站：保留手动模型名称入口。
 
 模型名称、API Base 和生成参数会写入本机 `config.json`，并立即更新当前会话的
-LiteLLM 路由。打包版的 API Key 分别进入 Windows 凭据管理器、macOS 钥匙串或
-Linux Secret Service，不写入 `config.json`；安全存储不可用或写入失败时，密钥只
-保留在当前会话。macOS/Linux 下配置文件权限会收紧为仅当前用户可读写。
+LiteLLM 路由。源码启动与打包版的 API Key 都分别进入 Windows 凭据管理器、macOS
+钥匙串或 Linux Secret Service，不写入 `config.json`；安全存储不可用或写入失败时，
+密钥只保留在当前会话。macOS/Linux 下配置文件权限会收紧为仅当前用户可读写。
 
 模型服务是明确的远程数据边界。用户必须在模型选择页确认当前服务地址后，debrief
 才会向该地址发送课程所需的项目文件树、代码片段、Agent 对话片段、练习回答和运行

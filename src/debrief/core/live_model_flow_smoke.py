@@ -680,6 +680,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             db.close()
 
         restart_config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        restart_config.set("api_key", api_key, save=False)
         reopened = DB(ui_data_root / "temp" / "debrief.db")
         restart_window = None
         original_refresh = MainWindow._refresh_agents
@@ -936,6 +937,9 @@ def run_packaged_live_model_resume_smoke() -> int:
             raise RuntimeError("resume smoke lost its persisted project fixture")
 
         config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        resume_api_key = os.environ.get("DEBRIEF_QA_RELAY_KEY", "").strip()
+        if resume_api_key:
+            config.set("api_key", resume_api_key, save=False)
         db = DB(ui_data_root / "temp" / "debrief.db")
         window = None
         original_refresh = MainWindow._refresh_agents
