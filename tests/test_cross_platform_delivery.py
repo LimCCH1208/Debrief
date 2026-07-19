@@ -149,6 +149,34 @@ def test_windows_qa_archive_contains_both_frozen_executables(tmp_path: Path) -> 
     assert json.loads(Path(report["report"]).read_text())["sha256"] == report["sha256"]
 
 
+def test_qa_archive_accepts_identical_macos_style_provenance_mirrors(
+    tmp_path: Path,
+) -> None:
+    bundle = _fake_bundle(tmp_path / "dist")
+    mirror = bundle / "Contents" / "Resources" / "debrief-build-provenance.json"
+    mirror.parent.mkdir(parents=True)
+    mirror.write_bytes((bundle / "debrief-build-provenance.json").read_bytes())
+
+    report = package_cross_platform_qa._build_provenance(bundle)
+
+    assert report["build"] == "123"
+    assert report["source_commit"] == "a" * 40
+
+
+def test_qa_archive_rejects_conflicting_provenance_mirrors(tmp_path: Path) -> None:
+    bundle = _fake_bundle(tmp_path / "dist")
+    mirror = bundle / "Contents" / "Resources" / "debrief-build-provenance.json"
+    mirror.parent.mkdir(parents=True)
+    conflicting = json.loads(
+        (bundle / "debrief-build-provenance.json").read_text(encoding="utf-8")
+    )
+    conflicting["build"] = "999"
+    mirror.write_text(json.dumps(conflicting), encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="conflicting build provenance"):
+        package_cross_platform_qa._build_provenance(bundle)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="POSIX symlink contract")
 def test_linux_qa_archive_preserves_executables_and_symlinks(tmp_path: Path) -> None:
     dist = tmp_path / "dist"

@@ -25,11 +25,12 @@ def _executable(dist_dir: Path | None = None) -> Path:
 
 def _verify_build_provenance(bundle: Path) -> dict[str, object]:
     matches = list(bundle.rglob("debrief-build-provenance.json"))
-    if len(matches) != 1:
-        raise SystemExit(
-            f"frozen bundle must contain exactly one build provenance file; found {len(matches)}"
-        )
-    report = json.loads(matches[0].read_text(encoding="utf-8"))
+    if not matches:
+        raise SystemExit("frozen bundle is missing its build provenance")
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in matches]
+    report = reports[0]
+    if any(candidate != report for candidate in reports[1:]):
+        raise SystemExit("frozen bundle contains conflicting build provenance copies")
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     expected_version = str(metadata["project"]["version"])
     if report.get("schema_version") != 1 or report.get("product") != "debrief":

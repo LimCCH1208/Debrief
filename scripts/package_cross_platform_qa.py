@@ -60,11 +60,12 @@ def _symlink_count(root: Path) -> int:
 
 def _build_provenance(root: Path) -> dict[str, object]:
     matches = list(root.rglob("debrief-build-provenance.json"))
-    if len(matches) != 1:
-        raise RuntimeError(
-            f"QA bundle must contain exactly one build provenance file; found {len(matches)}"
-        )
-    report = json.loads(matches[0].read_text(encoding="utf-8"))
+    if not matches:
+        raise RuntimeError("QA bundle is missing its build provenance")
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in matches]
+    report = reports[0]
+    if any(candidate != report for candidate in reports[1:]):
+        raise RuntimeError("QA bundle contains conflicting build provenance copies")
     if report.get("schema_version") != 1 or report.get("product") != "debrief":
         raise RuntimeError("QA bundle build provenance is invalid")
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", str(report.get("build") or "")):
