@@ -1,0 +1,37 @@
+{
+  "audit": "public-ci-artifact-contract",
+  "date": "2026-07-19",
+  "source_commit": "857d21967cd738e81bf8b8998232cd5a9160f75f",
+  "public_root_commit": "ccc31944c825a31fbdb97f378df55bc41fc8e4cb",
+  "public_source": {
+    "public_files": 236,
+    "excluded_files": 915,
+    "bytes": 5705552,
+    "source_dirty": false,
+    "technical_ready": true,
+    "publish_ready": false
+  },
+  "workflow_contract": {
+    "artifact": "debrief-public-ci-source",
+    "platforms": ["windows-2025", "macos-15", "ubuntu-24.04"],
+    "builds_exported_snapshot": true,
+    "preserves_hidden_source_files": true,
+    "uploads_unsigned_qa_bundles": true
+  },
+  "local_equivalent": {
+    "platform": "macOS arm64",
+    "dependencies_installed": 77,
+    "matrix_tests": "719 passed in 39.26s",
+    "internal_tests": "768 passed in 21.43s",
+    "pyinstaller": "passed",
+    "frozen_product_flow": "passed",
+    "one_folder_mib": 142,
+    "app_bundle_mib": 143
+  },
+  "remaining_external_gates": [
+    "github-hosted-windows-run",
+    "github-hosted-macos-run",
+    "github-hosted-linux-run",
+    "spdx-license-selection"
+  ]
+}
