@@ -345,6 +345,10 @@ class _NavIconButton(QToolButton):
         super().__init__(parent)
         self._key = key
         self._glyph_name = glyph_name
+        # Paint events must stay memory-only. Reading an SVG here once avoids
+        # blocking the macOS main thread when a page switch changes icon tone.
+        self._glyph_active = load_pixmap(glyph_name, 22, theme.FG)
+        self._glyph_dim = load_pixmap(glyph_name, 22, theme.FG_DIM)
         self._route_index, self._route_code = _VIEW_COORDS.get(key, ("00", "SRC"))
         self._phase = 0.0
 
@@ -413,8 +417,7 @@ class _NavIconButton(QToolButton):
         focused = enabled and self.hasFocus()
         cell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
         port = QRectF(cell.center().x() - 12.0, cell.top() + 18.0, 24.0, 24.0)
-        glyph_color = theme.FG if checked and enabled else theme.FG_DIM
-        glyph = load_pixmap(self._glyph_name, 22, glyph_color)
+        glyph = self._glyph_active if checked and enabled else self._glyph_dim
         painter.save()
         painter.setOpacity(0.18 if not enabled else 0.96 if checked else 0.68 if hover or focused else 0.46)
         painter.drawPixmap(port.toRect(), glyph)

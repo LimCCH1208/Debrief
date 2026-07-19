@@ -207,6 +207,33 @@ def test_app_navigation_rail_exposes_visible_ax_items_in_route_order(monkeypatch
         rail.close()
 
 
+def test_app_navigation_rail_never_loads_icon_files_while_painting(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui import app_navigation_rail
+
+    app = QApplication.instance() or QApplication([])
+    rail = app_navigation_rail.AppNavigationRail()
+    late_loads: list[tuple] = []
+    monkeypatch.setattr(
+        app_navigation_rail,
+        "load_pixmap",
+        lambda *args, **kwargs: late_loads.append((args, kwargs)),
+    )
+    rail.show()
+    app.processEvents()
+
+    try:
+        rail.set_project_context("demo-app")
+        rail.set_current("curriculum")
+        rail.repaint()
+        app.processEvents()
+        assert late_loads == []
+    finally:
+        rail.close()
+
+
 def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/app_navigation_rail.py").read_text(encoding="utf-8")
 
