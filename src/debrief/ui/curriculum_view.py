@@ -483,10 +483,7 @@ def _color(color: str | QColor, alpha: int) -> QColor:
 
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
-    families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-    if families and families[0]:
-        font.setFamily(families[0])
-    font.setStyleHint(QFont.StyleHint.Monospace)
+    font.setFamilies(list(theme.FONT_MONO_FAMILIES))
     font.setPointSize(point_size)
     font.setWeight(weight)
     return font

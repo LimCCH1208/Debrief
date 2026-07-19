@@ -2159,8 +2159,8 @@ class ChatPanel(QWidget):
             self._current_line = None
             self._current_file_path = None
             self._anchor_retry_available = False
-            self._context_label.setText("尚未选中代码")
             self._context_label.setTextFormat(Qt.TextFormat.PlainText)
+            self._context_label.setText("尚未选中代码")
             self._quick_btn.setText("复盘这一行")
             self._quick_btn.setAccessibleName("复盘这一行")
             self._quick_btn.setEnabled(False)
@@ -2186,11 +2186,12 @@ class ChatPanel(QWidget):
             short_path = "/".join(parts[-2:]) if len(parts) > 2 else file_path
         except Exception:
             short_path = file_path
-        self._context_label.setText(
-            f"<b>代码证据</b> <code>{short_path}</code>:{line} — "
-            f"<span style='color:{theme.FG_FAINT}'>{snippet}</span>"
-        )
         self._context_label.setTextFormat(Qt.TextFormat.RichText)
+        self._context_label.setText(
+            f"<b>代码证据</b> "
+            f"<span style='font-family:{theme.FONT_MONO}'>{_escape(short_path)}</span>:{line} — "
+            f"<span style='color:{theme.FG_FAINT}'>{_escape(snippet)}</span>"
+        )
         self._lens.set_context(short_path, line, line_text)
         # Step 2 Part A: 按钮文字带行号 + 启用
         self._current_line = line

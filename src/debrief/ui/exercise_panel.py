@@ -1127,9 +1127,7 @@ class _PracticeOutputLedger(QTextEdit):
         self.setAutoFillBackground(False)
         self.viewport().setAutoFillBackground(False)
         f = QFont()
-        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-        f.setFamilies(families)
-        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setFamilies(list(theme.FONT_MONO_FAMILIES))
         f.setPointSize(10)
         self.setFont(f)
         self.setStyleSheet(

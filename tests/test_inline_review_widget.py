@@ -3,6 +3,17 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def test_inline_markdown_uses_explicit_code_font_without_qt_alias() -> None:
+    from debrief.ui import theme
+    from debrief.ui.inline_review_widget import _mini_md_to_html
+
+    rendered = _mini_md_to_html("读取 `value < limit`")
+
+    assert "<code>" not in rendered
+    assert f"font-family:{theme.FONT_MONO}" in rendered
+    assert "value &lt; limit" in rendered
+
+
 def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

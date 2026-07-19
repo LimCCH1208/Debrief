@@ -262,8 +262,9 @@ class _AppShellRoot(QWidget):
             painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
     def _paint_code_residue(self, painter: QPainter, rect: QRectF, phase: float) -> None:
-        font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'), 9)
-        font.setStyleHint(QFont.StyleHint.Monospace)
+        font = QFont()
+        font.setFamilies(list(theme.FONT_MONO_FAMILIES))
+        font.setPointSize(9)
         painter.setFont(font)
         metrics = painter.fontMetrics()
         top = rect.top() + 54.0 + math.sin(phase * math.tau * 0.18) * 1.2

@@ -205,7 +205,8 @@ class _ProviderRouteRail(QFrame):
             painter.setPen(QPen(QColor(169, 224, 247, 100), 0.9))
             painter.drawLine(QPointF(xs[0], y), QPointF(xs[completed_to], y))
 
-        label_font = QFont(theme.FONT_MONO)
+        label_font = QFont()
+        label_font.setFamilies(list(theme.FONT_MONO_FAMILIES))
         label_font.setPixelSize(8)
         painter.setFont(label_font)
         for index, (x, label, state) in enumerate(zip(xs, self._LABELS, states)):

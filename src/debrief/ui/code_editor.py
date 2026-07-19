@@ -350,9 +350,7 @@ class CodeEditor(QPlainTextEdit):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setTabChangesFocus(False)
         f = QFont()
-        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-        f.setFamilies(families)
-        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setFamilies(list(theme.FONT_MONO_FAMILIES))
         f.setPointSize(11)
         self.setFont(f)
         # Tab 宽度 = 4 字符

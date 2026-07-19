@@ -9,6 +9,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.chat_panel import (
         ChatPanel,
         _ChatComposerFrame,
@@ -97,6 +98,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._input_shell.accessibleDescription() == "输入尚未绑定代码证据"
 
         panel.set_current_context("src/app.py", 12, "await run_task()")
+        context_html = panel._context_label.text()
+        assert "<code>" not in context_html
+        assert f"font-family:{theme.FONT_MONO}" in context_html
         assert panel._composer_scope.text() == "绑定第 12 行"
         assert panel._quick_btn.isEnabled()
         assert panel._quick_btn.accessibleName() == "复盘第 12 行"
@@ -111,6 +115,26 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert sent == ["为什么这里要 await？"]
         assert panel._input.toPlainText() == ""
         assert panel._has_messages
+    finally:
+        panel.close()
+
+
+def test_chat_context_escapes_local_code_evidence(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+
+    try:
+        panel.set_current_context("src/<entry>.py", 3, "value < threshold")
+
+        context_html = panel._context_label.text()
+        assert "&lt;entry&gt;" in context_html
+        assert "value &lt; threshold" in context_html
+        assert "<entry>" not in context_html
     finally:
         panel.close()
 

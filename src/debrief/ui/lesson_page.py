@@ -198,7 +198,12 @@ def _exercise_feedback_source_html(
     explanation: str,
 ) -> str:
     safe_feedback = html.escape(feedback or "")
-    safe_expected = html.escape(expected or "(无输出)")
+    safe_expected = (
+        html.escape(expected or "(无输出)")
+        .replace("\t", "&nbsp;" * 4)
+        .replace(" ", "&nbsp;")
+        .replace("\n", "<br>")
+    )
     safe_explanation = html.escape(explanation or "")
     return (
         f"<font color='{color}'><b>RESULT TRACE / {html.escape(label)}</b></font>"
@@ -208,7 +213,7 @@ def _exercise_feedback_source_html(
         f"<font color='{theme.FG_DIM}'>EXPECTED OUTPUT SOURCE</font>"
         f"<table width='100%' bgcolor='{theme.BG_EDITOR}' cellspacing='0' cellpadding='8'>"
         "<tr><td>"
-        f"<font face='Menlo' color='{theme.FG}'><pre>{safe_expected}</pre></font>"
+        f"<font face='Menlo' color='{theme.FG}'>{safe_expected}</font>"
         "</td></tr>"
         "</table>"
         "<br>"
@@ -419,10 +424,7 @@ def _paint_signal_specks(
 
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
-    families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-    if families and families[0]:
-        font.setFamily(families[0])
-    font.setStyleHint(QFont.StyleHint.Monospace)
+    font.setFamilies(list(theme.FONT_MONO_FAMILIES))
     font.setPointSize(point_size)
     font.setWeight(weight)
     return font
@@ -1063,7 +1065,7 @@ class _CodeRefBar(QFrame):
         self._line_label = _MiddleElideLabel(file)
         self._line_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 12px; font-weight: 700; "
-            "font-family: Menlo, Monaco, monospace;"
+            f"font-family: {theme.FONT_MONO};"
         )
         self._line_label.setTextFormat(Qt.TextFormat.PlainText)
         self._line_label.setToolTip(f"{file}:{line_text}")
@@ -1078,7 +1080,7 @@ class _CodeRefBar(QFrame):
             "border: none; border-top: 1px solid rgba(255,255,255,32); "
             "border-bottom: 1px solid rgba(255,255,255,10); "
             "padding: 1px 5px; "
-            "font-family: Menlo, Monaco, monospace;"
+            f"font-family: {theme.FONT_MONO};"
         )
         self._line_node.setToolTip(f"{file}:{line_text}")
         code_row.addWidget(self._line_node, 0, Qt.AlignmentFlag.AlignVCenter)

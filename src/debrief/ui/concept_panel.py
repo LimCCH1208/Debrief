@@ -152,11 +152,6 @@ def _status_source_code(status: str) -> str:
     }.get(status, "NODE")
 
 
-def _mono_family() -> str:
-    families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-    return families[0] if families and families[0] else "Menlo"
-
-
 def _paint_corner_frame(
     painter: QPainter,
     rect: QRectF,
@@ -753,8 +748,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         evidence_label = f"{evidence_count} 处证据"
         meta = " · ".join(part for part in (kind, evidence_label, loc) if part)
         meta_font = QFont()
-        meta_font.setFamily(_mono_family())
-        meta_font.setStyleHint(QFont.StyleHint.Monospace)
+        meta_font.setFamilies(list(theme.FONT_MONO_FAMILIES))
         meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))

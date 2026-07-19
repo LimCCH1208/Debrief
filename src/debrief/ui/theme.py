@@ -97,6 +97,9 @@ else:
     FONT_UI = '"Noto Sans CJK SC", "Noto Sans SC", "DejaVu Sans", "Liberation Sans", sans-serif'
     FONT_MONO = '"JetBrains Mono", "Noto Sans Mono CJK SC", "DejaVu Sans Mono", monospace'
 
+FONT_UI_FAMILIES = tuple(name.strip().strip('"') for name in FONT_UI.split(","))
+FONT_MONO_FAMILIES = tuple(name.strip().strip('"') for name in FONT_MONO.split(","))
+
 
 # ---------- spacing token ----------
 SPACE_XS  = 4

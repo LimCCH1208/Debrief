@@ -224,6 +224,12 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert '"debrief.exe" if os.name == "nt" else "debrief"' in source
     assert '"--quest-flow-smoke"' in source
     assert '"--product-flow-smoke"' in source
+    product_smoke = (ROOT / "src" / "debrief" / "ui" / "product_flow_smoke.py").read_text(
+        encoding="utf-8"
+    )
+    assert "qInstallMessageHandler" in product_smoke
+    assert 'missing font family "Monospace"' in product_smoke
+    assert "product flow resolved a missing Monospace font alias" in product_smoke
     assert '"--exercise-sandbox-contract-smoke"' in source
     assert '"QT_QPA_PLATFORM": "offscreen"' in source
     assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
@@ -265,11 +271,19 @@ def test_pyinstaller_applies_the_project_icon_to_desktop_executables() -> None:
 def test_linux_has_explicit_cjk_and_monospace_font_fallbacks() -> None:
     theme = (ROOT / "src" / "debrief" / "ui" / "theme.py").read_text(encoding="utf-8")
     main = (ROOT / "src" / "debrief" / "__main__.py").read_text(encoding="utf-8")
+    ui_source = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (ROOT / "src" / "debrief" / "ui").glob("*.py")
+    )
 
     assert '_PLATFORM == "windows"' in theme
     assert '"Noto Sans CJK SC"' in theme
     assert '"DejaVu Sans Mono"' in theme
+    assert "FONT_MONO_FAMILIES" in theme
     assert '"Noto Sans CJK SC"' in main
+    assert "StyleHint.Monospace" not in ui_source
+    assert "QFont(theme.FONT_MONO" not in ui_source
+    assert "setFamily(theme.FONT_MONO)" not in ui_source
 
 
 def test_frozen_app_registers_bundled_cjk_font_from_immutable_resources(monkeypatch) -> None:

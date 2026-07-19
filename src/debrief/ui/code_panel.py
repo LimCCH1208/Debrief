@@ -661,9 +661,7 @@ class CodeView(QPlainTextEdit):
         self.setCursorWidth(2)
         self.setStyleSheet(_code_viewport_qss())
         f = QFont()
-        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-        f.setFamilies(families)
-        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setFamilies(list(theme.FONT_MONO_FAMILIES))
         f.setPointSize(11)
         self.setFont(f)
         self._line_number_area = _LineNumberArea(self)

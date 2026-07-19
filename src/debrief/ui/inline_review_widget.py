@@ -24,7 +24,14 @@ def _mini_md_to_html(md: str) -> str:
     """Tiny markdown renderer used by lesson paragraph labels."""
     out = html.escape(md or "")
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(
+        r"`([^`]+)`",
+        lambda match: (
+            f"<span style='font-family:{theme.FONT_MONO}'>"
+            f"{match.group(1)}</span>"
+        ),
+        out,
+    )
     lines = []
     for raw in out.split("\n"):
         s = raw.rstrip()

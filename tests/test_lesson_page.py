@@ -253,6 +253,7 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
     from PySide6.QtGui import QKeyEvent
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.lesson_page import _CodeEvidenceGlyph, _CodeRefBar, _MiddleElideLabel
 
     app = QApplication.instance() or QApplication([])
@@ -277,6 +278,8 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
         assert bar._line_label.full_text == "src/debrief/app.py"
         assert bar._line_node.text() == "L12,18"
         assert bar._line_node.accessibleName() == "代码证据行号源节点"
+        assert f"font-family: {theme.FONT_MONO};" in bar._line_label.styleSheet()
+        assert f"font-family: {theme.FONT_MONO};" in bar._line_node.styleSheet()
         assert bar._route_label.text() == "代码证据 → 复盘路线 → 练习"
         assert bar._why_label is not None
         assert isinstance(bar._why_label, _MiddleElideLabel)
@@ -443,6 +446,7 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
         assert widget.uses_source_feedback_receipt()
         assert "EXPECTED OUTPUT SOURCE" in widget._last_feedback_html
         assert f"bgcolor='{theme.BG_EDITOR}'" in widget._last_feedback_html
+        assert "<pre>" not in widget._last_feedback_html
         assert "#020304" not in widget._last_feedback_html
         assert "QScrollBar::handle:vertical:hover" in widget._feedback_view.verticalScrollBar().styleSheet()
     finally:

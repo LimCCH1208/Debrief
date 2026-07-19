@@ -4,11 +4,12 @@ from __future__ import annotations
 
 def run_packaged_product_flow_smoke() -> int:
     import os
+    import sys
     from pathlib import Path
     from tempfile import TemporaryDirectory
     from time import monotonic
 
-    from PySide6.QtCore import QEvent, QEventLoop, QTimer, Qt
+    from PySide6.QtCore import QEvent, QEventLoop, QTimer, Qt, qInstallMessageHandler
     from PySide6.QtGui import QFont, QKeyEvent
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
@@ -66,6 +67,17 @@ def run_packaged_product_flow_smoke() -> int:
 
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
+    qt_messages: list[str] = []
+    previous_qt_handler = None
+
+    def capture_qt_message(kind, context, message: str) -> None:
+        qt_messages.append(str(message))
+        if previous_qt_handler is not None:
+            previous_qt_handler(kind, context, message)
+        else:
+            sys.stderr.write(f"{message}\n")
+
+    previous_qt_handler = qInstallMessageHandler(capture_qt_message)
     previous_data_dir = os.environ.get("DEBRIEF_DATA_DIR")
     previous_reduce_motion = os.environ.get("DEBRIEF_REDUCE_MOTION")
 
@@ -476,6 +488,7 @@ def run_packaged_product_flow_smoke() -> int:
             if window is not None and window.isVisible():
                 raise RuntimeError("product window did not close cleanly")
     finally:
+        qInstallMessageHandler(previous_qt_handler)
         if previous_data_dir is None:
             os.environ.pop("DEBRIEF_DATA_DIR", None)
         else:
@@ -484,6 +497,16 @@ def run_packaged_product_flow_smoke() -> int:
             os.environ.pop("DEBRIEF_REDUCE_MOTION", None)
         else:
             os.environ["DEBRIEF_REDUCE_MOTION"] = previous_reduce_motion
+
+    font_alias_warnings = [
+        message for message in qt_messages
+        if "font family aliases" in message or 'missing font family "Monospace"' in message
+    ]
+    if font_alias_warnings:
+        raise RuntimeError(
+            "product flow resolved a missing Monospace font alias: "
+            + font_alias_warnings[0]
+        )
 
     print("product flow smoke passed")
     return 0

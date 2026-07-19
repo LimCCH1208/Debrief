@@ -1553,8 +1553,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         meta_font = QFont()
-        meta_font.setFamily(theme.FONT_MONO)
-        meta_font.setStyleHint(QFont.StyleHint.Monospace)
+        meta_font.setFamilies(list(theme.FONT_MONO_FAMILIES))
         meta_font.setPointSize(11)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))

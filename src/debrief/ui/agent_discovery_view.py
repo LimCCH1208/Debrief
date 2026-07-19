@@ -5593,8 +5593,9 @@ class AgentDiscoveryView(QWidget):
 
         painter.save()
         phase = 0.0 if self._reduced_motion else self._phase
-        font = QFont(theme.FONT_MONO, 14)
-        font.setStyleHint(QFont.StyleHint.Monospace)
+        font = QFont()
+        font.setFamilies(list(theme.FONT_MONO_FAMILIES))
+        font.setPointSize(14)
         painter.setFont(font)
         metrics = painter.fontMetrics()
         line_h = 27.0
