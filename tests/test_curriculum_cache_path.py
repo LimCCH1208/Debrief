@@ -310,6 +310,33 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     assert curriculum.skeleton[3].user_code_refs[0].lines == [1]
 
 
+def test_cached_course_with_complete_evidence_does_not_reopen_project_files(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+
+    project = tmp_path / "project"
+    project.mkdir()
+    curriculum = Curriculum(
+        project_id=23,
+        project_path=str(project),
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(
+            id="entry",
+            title="程序从哪里开始运行",
+            user_code_refs=[CodeRef(file="main.py", lines=[1])],
+        )],
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "first_code_file",
+        lambda _root: (_ for _ in ()).throw(AssertionError("project file reopened")),
+    )
+
+    assert not curriculum_planner.bind_curriculum_evidence(curriculum, [])
+
+
 def test_cached_course_does_not_bind_stale_or_missing_evidence(tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         Curriculum,

@@ -1021,6 +1021,8 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
     Model-generated caches may keep valid progress while carrying no code refs.
     This binder only uses files that still exist inside the selected project.
     """
+    if all(spec.user_code_refs for spec in curriculum.skeleton):
+        return False
     project_root = Path(curriculum.project_path)
     if not project_root.is_dir():
         return False
