@@ -107,3 +107,37 @@ def test_public_export_does_not_run_global_git_hooks(monkeypatch) -> None:
         == export_public_repository.os.devnull
     )
     assert captured["check"] is True
+
+
+def test_public_export_materializes_the_resolved_source_build_floor(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    (source / "installer").mkdir(parents=True)
+    (output / "installer").mkdir(parents=True)
+    (source / "installer" / "macos-build-number.txt").write_text(
+        "922\n",
+        encoding="ascii",
+    )
+    (output / "installer" / "macos-build-number.txt").write_text(
+        "922\n",
+        encoding="ascii",
+    )
+    monkeypatch.setattr(
+        export_public_repository,
+        "_git_output",
+        lambda *_args, **_kwargs: "954",
+    )
+
+    build = export_public_repository._materialize_public_build_floor(source, output)
+
+    assert build == {
+        "source_build_floor": 922,
+        "source_commit_count": 954,
+        "public_build_floor": 954,
+    }
+    assert (
+        output / "installer" / "macos-build-number.txt"
+    ).read_text(encoding="ascii") == "954\n"

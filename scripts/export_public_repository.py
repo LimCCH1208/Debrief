@@ -33,6 +33,52 @@ def _run_git(*args: str, cwd: Path) -> None:
     )
 
 
+def _git_output(*args: str, cwd: Path) -> str:
+    env = os.environ.copy()
+    env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+    })
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            f"core.hooksPath={os.devnull}",
+            *args,
+        ],
+        cwd=cwd,
+        env=env,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def _materialize_public_build_floor(source_root: Path, output: Path) -> dict[str, object]:
+    relative = Path("installer/macos-build-number.txt")
+    source_floor_text = (source_root / relative).read_text(encoding="utf-8").strip()
+    commit_count_text = _git_output("rev-list", "--count", "HEAD", cwd=source_root)
+    if not source_floor_text.isdigit() or not commit_count_text.isdigit():
+        raise RuntimeError("public export cannot resolve a numeric macOS build floor")
+
+    source_floor = int(source_floor_text)
+    commit_count = int(commit_count_text)
+    resolved_build = max(source_floor, commit_count)
+    target = output / relative
+    if not target.is_file():
+        raise RuntimeError("public export is missing the macOS build floor")
+    target.write_text(f"{resolved_build}\n", encoding="ascii")
+    return {
+        "source_build_floor": source_floor,
+        "source_commit_count": commit_count,
+        "public_build_floor": resolved_build,
+    }
+
+
 def export_repository(
     output: Path,
     *,
@@ -58,6 +104,7 @@ def export_repository(
 
     manifest = report.to_dict()
     manifest["source_dirty"] = report.source_dirty
+    manifest.update(_materialize_public_build_floor(ROOT, output))
     (output / "PUBLIC_SOURCE_MANIFEST.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
