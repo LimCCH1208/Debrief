@@ -1,0 +1,30 @@
+{
+  "audit": "restored-artifact-startup",
+  "date": "2026-07-19",
+  "source_commit": "88fd0be22bf4a3bcf3a2e2019372c6de7b0c3133",
+  "public_root_commit": "a9349c5850cd50eade8b2161d0e724f8f5ac18f0",
+  "clean_public_repository": true,
+  "verification": {
+    "dependencies_installed": 77,
+    "matrix_tests": "723 passed in 40.12s",
+    "internal_tests": "772 passed in 21.42s",
+    "pyinstaller": "passed",
+    "source_bundle_product_flow": "passed",
+    "archive_restore": "passed",
+    "restored_startup": "passed",
+    "restored_symlinks": 123
+  },
+  "artifact": {
+    "name": "debrief-macos-arm64-unsigned-qa.zip",
+    "bytes": 70546990,
+    "sha256": "fc5efeba72f996aa9d75b7ba513a5efc51ddbff96bdf3757be2d79243c31c063"
+  },
+  "remaining_external_gates": [
+    "github-hosted-windows-restored-startup",
+    "github-hosted-macos-restored-startup",
+    "github-hosted-linux-restored-startup",
+    "spdx-license-selection",
+    "developer-id-signing",
+    "apple-notarization"
+  ]
+}
