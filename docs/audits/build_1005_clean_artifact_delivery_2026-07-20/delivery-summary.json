@@ -1,0 +1,22 @@
+{
+  "arch": "arm64",
+  "build": "1005",
+  "checks": {
+    "clean_worktree_removed": true,
+    "exported_checksum_verified": true,
+    "installed_build_is_1005": true,
+    "installed_smokes_passed": true,
+    "native_crash_gate_passed": true,
+    "real_state_gate_passed": true
+  },
+  "full_tests_passed": 812,
+  "idle_cpu_percent_one_core": 3.885,
+  "idle_rss_growth_mb": 0.0,
+  "idle_rss_peak_mb": 290.672,
+  "passed": true,
+  "qa_dmg_bytes": 84283392,
+  "qa_dmg_sha256": "780381c2fb69ec692f728022efc4d9fb342e8032559d916c38320edaf9c2ffbc",
+  "schema_version": 1,
+  "source_commit": "af7fec0b390eea32c069bfc249078d1af25cf9f8",
+  "version": "0.1.0"
+}

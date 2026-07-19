@@ -1,4 +1,4 @@
-# debrief 交付完成度矩阵（更新至 2026-07-20 / 公开快照 Build 997；Mac 安装包 Build 1002；Hosted 发布门禁 Build 985）
+# debrief 交付完成度矩阵（更新至 2026-07-20 / 公开快照 Build 997；Mac 安装包 Build 1005；Hosted 发布门禁 Build 985）
 
 本矩阵按总目标逐项核验证据。`已验证` 表示当前代码、测试与运行证据一致；`待外部验收` 表示实现已存在，但缺少真实凭据或外部服务；不以“有代码”替代完成声明。
 
@@ -23,6 +23,12 @@
 | Apple Silicon Mac 打包 | 已验证（Build 1002） | `build_1002_qa_delivery_2026-07-20/README.md`；`debrief-0.1.0-1002-arm64-local-qa.dmg` 从提交 `a838d006` 的独立干净 worktree 和全新 Python 3.11 环境构建并通过 809 项测试、arm64 冻结、ad-hoc 签名、只读镜像、隔离安装与覆盖重装、数据库保留、练习沙箱、闯关与五路由主链路、确定性模型中继、503 恢复、跨进程续学、前台功耗和双进程原生崩溃门禁；DMG 为 84289536 字节，SHA-256 为 `0d4a56f0b247b21051bdade947947044017667353db5ed71f2241e2cea388a69`；已原子替换 `/Applications/debrief.app`，`CFBundleVersion=1002`，最终安装版再次通过练习、闯关、产品主链、隔离数据库和原生崩溃检查；真实状态门禁又在系统级断网和禁用钥匙串条件下恢复当前 372 MB 状态副本，9 类 Agent 来源与 11 个项目在 0.115 秒完成发现，副本与原始库均未变化 | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证；锁屏解除后补一次 Build 1002 安装版课程页实体点击验收 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，并覆盖镜像内启动、复制安装、覆盖重装、第二次启动与用户数据库保留；正式 `scripts/release-mac.sh` 要求完整 notary log 覆盖 `debrief.app`，挂载最终 stapled DMG 并验证实际分发 App 的版本、Build、bundle id、arm64、签名、Gatekeeper、练习沙箱、课程闯关、产品主链路和实时模型 UI 闭环；Build 876 起要求整轮零新增 macOS 原生崩溃；Build 880 的正式 manifest 独立要求报告显式覆盖主程序与练习进程；Build 882 再取消可手填的公证状态与提交 ID；Build 929 让无 `.venv` 的干净 release worktree 可显式复用锁定 Python；Build 960 在独立干净 worktree 中确认本机正式发布条件完整；Build 964 修复 hosted workflow 使用旧 committed floor 计算默认构建号的断点，改为复用统一解析器，并证明首次 run 会从当前 Build 964 单调前进到 965，详见 `build_960_release_boundary_2026-07-19/README.md`、`build_964_hosted_release_number_2026-07-19/README.md` | 当前机器没有可用 Developer ID Application 身份和可认证 Notary profile，仓库无 remote；需要真实凭据后执行一次 Apple 验收 |
 
+Build 1005 进一步把 Build 1002 的人工 detached-worktree 打包流程固化为
+`build-clean-mac-artifact.sh`：指定 Git 提交、独立冻结环境、完整 QA/正式发布门禁、
+产物原子导出、便携 SHA-256 自校验和临时 worktree 清理均由同一入口负责；当前安装版
+已更新到 Build 1005，并通过真实状态恢复与双进程原生崩溃复核。证据见
+`build_1005_clean_artifact_delivery_2026-07-20/README.md`。
+
 ## 大型项目修复
 
 此前从 Agent 卡片进入项目时会无条件重新导入，并且代码页先把整个项目的 Python 文件全部列出后才打开第一份证据。对 203GB 量化项目，这会造成没有必要的全目录扫描和内存压力。
@@ -38,4 +44,4 @@
 
 ## 当前停止条件
 
-内部 QA 代码、稳定性、课程闭环和最新完整 QA DMG 已更新到 Build 1002，公开源码快照为 Build 997，hosted 发布门禁为 Build 985；Build 848 已跑通完整闯关闭环，Build 853 完成多语言真实项目索引，Build 866 消除实体安装版 Agent 冷启动阻塞，Build 876-890 固化原生崩溃、公证证据、持久闯关、统一重试和首次项目导入门禁，Build 891-915 对齐代码证据、课程任务、执行场和结算凭据，Build 918/919 又把迁移验证纳入完成条件；Build 924 将远程数据端点同意改为统一 fail-closed；Build 936 将静态课程等待态从 34.7%-42.2% 单核占用压到 6.775%；Build 958 把代码证据页的默认辅助功能树从约 240 个节点压到 33 个，并在安装版完成练习与概念章节的 AX 展开、切换和收起重放；Build 968 完成课程配色验收并关闭旧 ACL 密钥导致的延迟系统授权框；Build 978 修复完整课程缓存仍同步重读项目清单造成的实体安装版卡死；Build 985 将发布预检收紧为仅接受无凭据的 GitHub HTTPS/SSH `origin`；Build 991 将结构化外发脱敏带入安装版；Build 997 导出并恢复验证独立公开仓库；Build 1001 将真实状态兼容固化为可重复门禁；Build 1002 又从干净提交生成当前 QA DMG，原子安装后通过隔离启动、真实状态恢复、性能和原生崩溃复核。当前仍缺 Build 1002 锁屏后的实体点击补验、SPDX 许可证决定、GitHub-hosted 三平台证据、Developer ID/公证凭据和真实供应商计费链路验收，因此正式发布目标不能标记为完成。
+内部 QA 代码、稳定性、课程闭环和最新完整 QA DMG 已更新到 Build 1005，公开源码快照为 Build 997，hosted 发布门禁为 Build 985；Build 848 已跑通完整闯关闭环，Build 853 完成多语言真实项目索引，Build 866 消除实体安装版 Agent 冷启动阻塞，Build 876-890 固化原生崩溃、公证证据、持久闯关、统一重试和首次项目导入门禁，Build 891-915 对齐代码证据、课程任务、执行场和结算凭据，Build 918/919 又把迁移验证纳入完成条件；Build 924 将远程数据端点同意改为统一 fail-closed；Build 936 将静态课程等待态从 34.7%-42.2% 单核占用压到 6.775%；Build 958 把代码证据页的默认辅助功能树从约 240 个节点压到 33 个，并在安装版完成练习与概念章节的 AX 展开、切换和收起重放；Build 968 完成课程配色验收并关闭旧 ACL 密钥导致的延迟系统授权框；Build 978 修复完整课程缓存仍同步重读项目清单造成的实体安装版卡死；Build 985 将发布预检收紧为仅接受无凭据的 GitHub HTTPS/SSH `origin`；Build 991 将结构化外发脱敏带入安装版；Build 997 导出并恢复验证独立公开仓库；Build 1001 将真实状态兼容固化为可重复门禁；Build 1002 曾从干净提交生成完整 QA DMG；Build 1005 进一步固化自动干净提交打包并更新当前安装版，通过隔离启动、真实状态恢复、性能和原生崩溃复核。当前仍缺 Build 1005 锁屏后的实体点击补验、SPDX 许可证决定、GitHub-hosted 三平台证据、Developer ID/公证凭据和真实供应商计费链路验收，因此正式发布目标不能标记为完成。

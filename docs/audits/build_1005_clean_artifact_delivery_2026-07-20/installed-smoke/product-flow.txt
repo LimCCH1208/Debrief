@@ -1,0 +1,48 @@
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 parent_concept
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 domain
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 subdomain
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 mastery_level
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 xp
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 last_practiced_at
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 next_review_due_at
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 prerequisites
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 tree_x
+2026-07-20 04:40:05.010 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 tree_y
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 parent_concept
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 domain
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 subdomain
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 mastery_level
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 xp
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 last_practiced_at
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 next_review_due_at
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 prerequisites
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 tree_x
+2026-07-20 04:40:05.012 | INFO     | debrief.data.db:_init_schema:128 - migrate v3: 加列 tree_y
+2026-07-20 04:40:05.013 | WARNING  | debrief.core.llm_router:__init__:147 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:05.239 | WARNING  | debrief.core.llm_router:__init__:147 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:05.319 | INFO     | debrief.app.import_controller:import_project:81 - import_project 触发: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/async-lab
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:07.396 | INFO     | debrief.app.import_controller:on_import_done:181 - on_import_done 触发: root=/private/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/async-lab, project_id=1, files=1
+2026-07-20 04:40:07.396 | INFO     | debrief.app.curriculum_controller:show_curriculum:46 - show_curriculum 触发: project_id=1, project_root=/private/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/async-lab
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:08.020 | INFO     | debrief.app.curriculum_controller:show_curriculum:46 - show_curriculum 触发: project_id=1, project_root=/private/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/async-lab
+2026-07-20 04:40:08.146 | INFO     | debrief.app.curriculum_controller:show_curriculum:46 - show_curriculum 触发: project_id=1, project_root=/private/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/async-lab
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:08.307 | INFO     | debrief.data.config_store:save:657 - config.json 已保存: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/data/config.json
+2026-07-20 04:40:08.308 | INFO     | debrief.core.llm_router:update_config:153 - LLMRouter 配置切换: model= → openai/smoke-teaching-model
+2026-07-20 04:40:08.488 | INFO     | debrief.data.config_store:save:657 - config.json 已保存: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/data/config.json
+2026-07-20 04:40:08.488 | INFO     | debrief.core.llm_router:update_config:153 - LLMRouter 配置切换: model=openai/smoke-teaching-model → openai/smoke-teaching-model
+2026-07-20 04:40:08.492 | INFO     | debrief.data.config_store:save:657 - config.json 已保存: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/data/config.json
+2026-07-20 04:40:08.493 | INFO     | debrief.core.llm_router:update_config:153 - LLMRouter 配置切换: model=openai/smoke-teaching-model → openai/smoke-teaching-model
+2026-07-20 04:40:08.530 | INFO     | debrief.data.config_store:save:657 - config.json 已保存: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-product-flow-7ivxvc_r/data/config.json
+2026-07-20 04:40:08.530 | INFO     | debrief.core.llm_router:update_config:153 - LLMRouter 配置切换: model=openai/smoke-teaching-model → openai/smoke-teaching-model
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+2026-07-20 04:40:09.292 | INFO     | debrief.util.async_worker:run:72 - AsyncWorker DebtWorker 已取消
+product flow smoke passed
