@@ -193,6 +193,18 @@ python scripts/check_public_source.py --output build/public-source-report.json
 python scripts/export_public_repository.py /tmp/debrief-public
 ```
 
+在尚未选择许可证、但需要验证最新提交能否独立恢复时，可生成明确标记为
+`publish_ready: false` 的内部 QA 交付。该命令从指定提交创建隔离 worktree，在导出的
+公开仓库内完成冻结依赖、完整测试、宿主平台 PyInstaller 与产品主流程验证，并生成
+可自克隆校验的 Git bundle、源码 tar 和宿主平台 unsigned QA 包：
+
+```bash
+python scripts/build_public_source_qa.py HEAD
+```
+
+产物位于 `dist/public-source-qa/build-<number>/`。该 QA 入口不能替代 SPDX 许可证决定，
+也不会把缺少许可证的快照标记为可公开发布。
+
 许可证尚未选择时，只能用 `--allow-missing-license` 生成内部 QA 快照，报告会保持
 `publish_ready: false`，不会把它误写成可公开发布。
 

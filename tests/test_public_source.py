@@ -93,6 +93,29 @@ def test_public_source_release_requires_a_publish_ready_snapshot() -> None:
     assert "SHA256SUMS" in workflow
 
 
+def test_local_public_source_qa_builder_is_restorable_and_fail_closed() -> None:
+    source = (ROOT / "scripts" / "build_public_source_qa.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert '"worktree", "add", "--detach"' in source
+    assert '"--allow-missing-license"' in source
+    assert 'manifest.get("publish_ready")' in source
+    assert '"uv", "sync", "--frozen", "--group", "dev"' in source
+    assert '"pytest", "tests", "-q"' in source
+    assert '"pyinstaller"' in source
+    assert '"installer/debrief.spec"' in source
+    assert '"scripts/verify-cross-platform-bundle.py"' in source
+    assert '"scripts/package_cross_platform_qa.py"' in source
+    assert '"bundle", "verify"' in source
+    assert '"clone", str(bundle), str(clone)' in source
+    assert '"fsck", "--full"' in source
+    assert '"delivery_kind": "internal-qa"' in source
+    assert '"publish_ready": False' in source
+    assert '"source_publish_ready": bool(manifest.get("publish_ready"))' in source
+    assert '"SHA256SUMS"' in source
+
+
 def test_public_export_does_not_run_global_git_hooks(monkeypatch) -> None:
     captured = {}
 
