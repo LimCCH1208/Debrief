@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "bundle_clone_restored": true,
+    "bundle_fsck_passed": true,
+    "cross_platform_bundle_smoke_passed": true,
+    "exported_repository_clean": true,
+    "mac_qa_archive_restored": true,
+    "source_archive_verified": true
+  },
+  "full_tests_passed": 812,
+  "license_present": false,
+  "passed": true,
+  "public_build_floor": 1006,
+  "public_commit": "d2e59e046c28d27bec2eff3d270b69bc9b203db1",
+  "public_files": 243,
+  "public_policy_violations": 0,
+  "publish_ready": false,
+  "qa_archive_bytes": 84155078,
+  "qa_archive_sha256": "9667a166d1a99247e515ef88b9e30f0feabe45b475ec5f34e4f7e4e082533b86",
+  "schema_version": 1,
+  "source_commit": "e4c948d87e6cbb90c5b9dd6c0244f28496f6559f",
+  "technical_ready": true
+}
