@@ -17,6 +17,10 @@ from debrief.app.workers import (
     TaglineWorker,
 )
 from debrief.core.llm_router import LLMConfig, LLMRouter
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
 
 
 def test_model_tasks_freeze_provider_configuration_at_construction() -> None:
@@ -102,10 +106,14 @@ def test_chat_stream_keeps_the_model_selected_when_the_stream_was_created(
             self.builder = builder
             self.model = model
 
+    endpoint = "https://relay.example/v1"
     router = LLMRouter(LLMConfig(
         model="openai/original-model",
         api_key="original-key",
-        api_base="https://relay.example/v1",
+        api_base=endpoint,
+        data_endpoint=endpoint,
+        remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_consent_scope=remote_data_scope("relay", endpoint),
     ))
     chat_panel = _ChatPanel()
     mw = SimpleNamespace(
@@ -116,7 +124,13 @@ def test_chat_stream_keeps_the_model_selected_when_the_stream_was_created(
         _project_id=None,
         _current_session_id=None,
         _concepts=[],
-        _cfg={"api_key": "original-key"},
+        _cfg={
+            "api_key": "original-key",
+            "provider": "relay",
+            "api_base": endpoint,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope("relay", endpoint),
+        },
         _router=router,
     )
 

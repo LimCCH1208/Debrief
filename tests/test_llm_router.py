@@ -39,6 +39,29 @@ class _HTTPError(RuntimeError):
         self.status_code = status_code
 
 
+_TEST_DATA_ENDPOINT = "https://relay.example.com/v1"
+
+
+def _consented_config(model: str, **kwargs) -> LLMConfig:
+    endpoint = str(
+        kwargs.get("data_endpoint")
+        or kwargs.get("api_base")
+        or _TEST_DATA_ENDPOINT
+    )
+    provider = str(kwargs.get("provider") or "relay")
+    kwargs.setdefault("provider", provider)
+    kwargs.setdefault("data_endpoint", endpoint)
+    kwargs.setdefault(
+        "remote_data_consent_version",
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    )
+    kwargs.setdefault(
+        "remote_data_consent_scope",
+        remote_data_scope(provider, endpoint),
+    )
+    return LLMConfig(model=model, **kwargs)
+
+
 def test_litellm_uses_the_pinned_local_cost_catalog_by_default(monkeypatch) -> None:
     from debrief.core import llm_router
 
@@ -68,7 +91,7 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="test/model", api_key="secret"))
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
 
     async def consume() -> None:
         async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
@@ -92,7 +115,7 @@ def test_llm_router_timeout_bounds_the_whole_stream(monkeypatch) -> None:
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="test/model", api_key="secret"))
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
 
     async def consume() -> None:
         async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
@@ -157,6 +180,27 @@ def test_llm_router_blocks_remote_data_before_loading_provider_without_consent(
     assert not called
 
 
+def test_llm_router_blocks_missing_data_endpoint_before_loading_provider(
+    monkeypatch,
+) -> None:
+    called = False
+
+    def load_provider():
+        nonlocal called
+        called = True
+
+    monkeypatch.setattr("debrief.core.llm_router._get_litellm", load_provider)
+    router = LLMRouter(LLMConfig(model="openai/custom", api_key="secret"))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            pass
+
+    with pytest.raises(RemoteDataConsentRequired, match="数据端点未配置"):
+        asyncio.run(consume())
+    assert not called
+
+
 def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None:
     captured: dict = {}
 
@@ -216,7 +260,7 @@ def test_llm_router_retries_transient_failure_on_same_model_before_first_token(
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    router = LLMRouter(_consented_config(model="openai/selected", api_key="secret"))
     events: list[dict] = []
 
     async def consume() -> str:
@@ -259,7 +303,7 @@ def test_llm_router_recovers_from_timeout_before_first_token(monkeypatch) -> Non
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    router = LLMRouter(_consented_config(model="openai/selected", api_key="secret"))
 
     async def consume() -> str:
         return "".join([
@@ -286,7 +330,7 @@ def test_llm_router_does_not_retry_auth_failure(monkeypatch) -> None:
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    router = LLMRouter(_consented_config(model="openai/selected", api_key="secret"))
 
     async def consume() -> None:
         async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
@@ -311,7 +355,7 @@ def test_llm_router_does_not_retry_after_partial_stream(monkeypatch) -> None:
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    router = LLMRouter(_consented_config(model="openai/selected", api_key="secret"))
     chunks: list[str] = []
 
     async def consume() -> None:
@@ -339,7 +383,7 @@ def test_llm_router_stops_after_configured_attempt_limit(monkeypatch) -> None:
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
     )
-    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    router = LLMRouter(_consented_config(model="openai/selected", api_key="secret"))
 
     async def consume() -> None:
         async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):

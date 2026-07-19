@@ -9,6 +9,10 @@ from openai import AsyncOpenAI
 
 from debrief.core.llm_router import LLMConfig, LLMRouter
 from debrief.core.model_catalog import ModelCatalog, runtime_api_base
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
 
 
 class _CatalogSession:
@@ -150,6 +154,12 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
                 model=option.routing_model,
                 api_key="sk-local-only",
                 api_base=runtime_api_base(discovered.provider_id, api_base),
+                data_endpoint=api_base,
+                remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                remote_data_consent_scope=remote_data_scope(
+                    discovered.provider_id,
+                    api_base,
+                ),
                 max_tokens=256,
             )
         )

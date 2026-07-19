@@ -396,6 +396,10 @@ def test_debt_generation_waits_when_api_key_has_no_model(monkeypatch) -> None:
 def test_debt_generation_starts_after_model_route_is_complete(monkeypatch, tmp_path) -> None:
     from debrief.app import workers
     from debrief.app.import_controller import ImportController
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
 
     class _DebtWorker:
         def __init__(self, router, concepts, project_name) -> None:
@@ -420,10 +424,18 @@ def test_debt_generation_starts_after_model_route_is_complete(monkeypatch, tmp_p
     monkeypatch.setattr(workers, "DebtWorker", _DebtWorker)
     project = tmp_path / "ready-project"
     project.mkdir()
+    endpoint = "https://relay.example.com/v1"
     router = SimpleNamespace(config=SimpleNamespace(api_key="saved-key", model="openai/selected"))
     concepts = [{"name": "async", "kind": "concept"}]
     mw = SimpleNamespace(
-        _cfg={"api_key": "saved-key", "model": "openai/selected"},
+        _cfg={
+            "api_key": "saved-key",
+            "model": "openai/selected",
+            "provider": "relay",
+            "api_base": endpoint,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope("relay", endpoint),
+        },
         _router=router,
         _debt_banner=_Banner(),
         _debt_worker=None,

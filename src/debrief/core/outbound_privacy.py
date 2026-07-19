@@ -98,14 +98,12 @@ def remote_data_scope(provider_id: str, api_base: str) -> str:
 
 
 def consent_is_current(config: Any) -> bool:
-    """Check persisted consent while tolerating narrow legacy test doubles."""
+    """Check persisted consent and fail closed when consent fields are absent."""
     getter = getattr(config, "get", None)
     if not callable(getter):
         return False
     version = getter("remote_data_consent_version", None)
     stored_scope = getter("remote_data_consent_scope", None)
-    if version is None and stored_scope is None:
-        return True
     try:
         expected = remote_data_scope(
             str(getter("provider", "auto") or "auto"),

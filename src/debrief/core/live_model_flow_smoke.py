@@ -67,11 +67,15 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         raise RuntimeError("QA relay model discovery did not return the expected model")
 
     progress_events: list[dict] = []
+    consent_scope = remote_data_scope(discovered.provider_id, api_base)
     router = LLMRouter(
         LLMConfig(
             model=option.routing_model,
             api_key=api_key,
             api_base=runtime_api_base(discovered.provider_id, api_base),
+            data_endpoint=api_base,
+            remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            remote_data_consent_scope=consent_scope,
             max_tokens=16000,
             temperature=0.0,
         )

@@ -3,6 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
+
+
+_TEST_API_BASE = "https://relay.example.com/v1"
+
 
 class _DummyCurriculumView:
     def __init__(self) -> None:
@@ -125,7 +133,17 @@ class _DummyMainWindow:
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
-        self._cfg = {"api_key": "sk-test", "model": "test/model"}
+        self._cfg = {
+            "api_key": "sk-test",
+            "model": "test/model",
+            "provider": "relay",
+            "api_base": _TEST_API_BASE,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope(
+                "relay",
+                _TEST_API_BASE,
+            ),
+        }
         self._router = SimpleNamespace(
             config=SimpleNamespace(api_key="sk-test", model="test/model")
         )

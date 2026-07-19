@@ -31,6 +31,15 @@ def test_remote_data_consent_is_bound_to_the_exact_endpoint() -> None:
     assert not consent_is_current(config)
 
 
+def test_remote_data_consent_fails_closed_when_fields_are_missing() -> None:
+    config = _Config({
+        "provider": "relay",
+        "api_base": "https://relay.example.com/v1",
+    })
+
+    assert not consent_is_current(config)
+
+
 def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     github_token = "ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890"
     private_key = (

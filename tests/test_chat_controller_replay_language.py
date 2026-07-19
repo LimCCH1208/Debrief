@@ -1,5 +1,24 @@
 from __future__ import annotations
 
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    remote_data_scope,
+)
+
+
+_TEST_API_BASE = "https://relay.example.com/v1"
+
+
+def _consented_config(*, api_key: str, model: str) -> dict[str, object]:
+    return {
+        "api_key": api_key,
+        "model": model,
+        "provider": "relay",
+        "api_base": _TEST_API_BASE,
+        "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        "remote_data_consent_scope": remote_data_scope("relay", _TEST_API_BASE),
+    }
+
 
 def test_line_replay_controller_sends_replay_anchor_language() -> None:
     from debrief.app.chat_controller import ChatController
@@ -84,7 +103,10 @@ def test_replay_retry_reuses_one_user_cue_and_frozen_session(monkeypatch) -> Non
         _current_session_id=7,
         _project_id=None,
         _concepts=[],
-        _cfg={"api_key": "configured"},
+        _cfg=_consented_config(
+            api_key="configured",
+            model="openai/replay-model",
+        ),
         _db=DBStub(),
         _code_panel=SimpleNamespace(
             current_file_lines=lambda: ["async def build_route(agent, project):"],
@@ -148,8 +170,10 @@ def test_missing_api_key_opens_the_model_picker() -> None:
 
         def _open_model_picker(self) -> None:
             self.model_picker_calls += 1
-            self._cfg["api_key"] = "configured-by-picker"
-            self._cfg["model"] = "openai/selected"
+            self._cfg.update(_consented_config(
+                api_key="configured-by-picker",
+                model="openai/selected",
+            ))
 
     window = MainWindowStub()
     controller = ChatController(window)  # type: ignore[arg-type]
@@ -182,7 +206,10 @@ def test_existing_api_key_does_not_reopen_the_model_picker() -> None:
 
     class MainWindowStub:
         def __init__(self) -> None:
-            self._cfg = {"api_key": "already-configured", "model": "openai/selected"}
+            self._cfg = _consented_config(
+                api_key="already-configured",
+                model="openai/selected",
+            )
             self._router = None
             self.model_picker_calls = 0
 
@@ -201,7 +228,10 @@ def test_api_key_without_model_reopens_the_model_picker() -> None:
 
     class MainWindowStub:
         def __init__(self) -> None:
-            self._cfg = {"api_key": "already-configured", "model": ""}
+            self._cfg = _consented_config(
+                api_key="already-configured",
+                model="",
+            )
             self._router = None
             self.model_picker_calls = 0
 

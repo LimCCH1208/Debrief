@@ -17,7 +17,11 @@ from typing import AsyncIterator, Callable
 from loguru import logger
 
 from .model_catalog import validate_api_base
-from .outbound_privacy import require_remote_data_consent, sanitize_model_messages
+from .outbound_privacy import (
+    RemoteDataConsentRequired,
+    require_remote_data_consent,
+    sanitize_model_messages,
+)
 
 
 _LITELLM: ModuleType | None = None
@@ -170,13 +174,20 @@ class LLMRouter:
 
         重试始终保持原 provider/model。流一旦输出过字符就不再重试，避免重复内容。
         """
-        if self.config.data_endpoint is not None:
-            require_remote_data_consent(
-                provider_id=self.config.provider,
-                api_base=self.config.data_endpoint,
-                consent_version=self.config.remote_data_consent_version,
-                consent_scope=self.config.remote_data_consent_scope,
+        data_endpoint = self.config.data_endpoint
+        if data_endpoint is None:
+            data_endpoint = self.config.api_base
+        if not str(data_endpoint or "").strip():
+            raise RemoteDataConsentRequired(
+                "模型服务数据端点未配置，无法发送项目数据"
             )
+        data_endpoint = validate_api_base(str(data_endpoint))
+        require_remote_data_consent(
+            provider_id=self.config.provider,
+            api_base=data_endpoint,
+            consent_version=self.config.remote_data_consent_version,
+            consent_scope=self.config.remote_data_consent_scope,
+        )
         safe_messages, redaction = sanitize_model_messages(messages)
         if redaction.total:
             logger.info(
