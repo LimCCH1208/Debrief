@@ -128,6 +128,23 @@ QA 门禁。脚本直接读取 App 内的构建号，不需要额外设置临时
 scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 ```
 
+验证已安装 App 能否安全恢复当前用户状态时，先关闭正在运行的 debrief，再显式提供
+数据目录和预期构建号。该门禁只读源数据库，把完整状态复制到私有临时目录，在系统层
+禁止网络并禁用钥匙串，然后比较运行前后数据库指纹、检查残留进程和原生崩溃报告：
+
+```bash
+.venv/bin/python scripts/audit_real_state_compatibility.py \
+  --source-data-dir "$HOME/Library/Application Support/debrief" \
+  --app /Applications/debrief.app \
+  --output-dir "$PWD/build/real-state-audit" \
+  --expected-build "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
+    /Applications/debrief.app/Contents/Info.plist)"
+```
+
+审计输出只包含表计数、数据库大小、完整性结果和逻辑哈希，不记录项目名、源码、Agent
+消息或数据库行。临时副本会在结束时自动清理；发现外跳符号链接、网络隔离不可用、源
+数据库发生变化、App 崩溃或退出残留时，命令会失败关闭。
+
 ## 权限与自动化边界
 
 日常开发、测试、离屏 UI 验证和本地 QA 打包默认只读写本仓库与 `/tmp`，不需要

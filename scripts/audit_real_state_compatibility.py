@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Audit an installed macOS App against an isolated copy of user state."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import plistlib
+import re
+import signal
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+
+_FATAL_LOG_PATTERN = re.compile(
+    r"ERROR|CRITICAL|Traceback|Segmentation fault|\babort(?:ed)?\b",
+    re.IGNORECASE,
+)
+_DISCOVERY_PATTERN = re.compile(
+    r"agent 扫描:\s*(\d+) 家 / (\d+) 个项目"
+)
+_DISCOVERY_TIME_PATTERN = re.compile(
+    r"agent 后台准备完成: discovery=([0-9.]+)s"
+)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def database_snapshot(path: Path) -> dict[str, Any]:
+    """Return a read-only logical fingerprint without exposing row contents."""
+    resolved = path.expanduser().resolve()
+    if not resolved.is_file():
+        raise ValueError(f"database does not exist: {resolved}")
+    uri = f"file:{quote(str(resolved), safe='/')}?mode=ro"
+    connection = sqlite3.connect(uri, uri=True)
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        tables = [
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type='table' AND name <> 'sqlite_sequence' ORDER BY name"
+            )
+        ]
+        counts = {
+            table: int(
+                connection.execute(
+                    f'SELECT COUNT(*) FROM "{table.replace(chr(34), chr(34) * 2)}"'
+                ).fetchone()[0]
+            )
+            for table in tables
+        }
+        logical_dump = hashlib.sha256()
+        for line in connection.iterdump():
+            logical_dump.update(line.encode("utf-8"))
+            logical_dump.update(b"\n")
+        return {
+            "database_bytes": resolved.stat().st_size,
+            "foreign_key_violations": len(
+                connection.execute("PRAGMA foreign_key_check").fetchall()
+            ),
+            "integrity_check": str(
+                connection.execute("PRAGMA integrity_check").fetchone()[0]
+            ),
+            "logical_dump_sha256": logical_dump.hexdigest(),
+            "table_counts": counts,
+        }
+    finally:
+        connection.close()
+
+
+def sanitized_environment(environment: Mapping[str, str]) -> tuple[dict[str, str], int]:
+    """Drop likely provider credentials before the audited process starts."""
+    clean = dict(environment)
+    removed = 0
+    for key in tuple(clean):
+        upper = key.upper()
+        if (
+            upper == "API_KEY"
+            or upper.endswith("_API_KEY")
+            or upper.endswith("_ACCESS_TOKEN")
+            or upper.endswith("_AUTH_TOKEN")
+        ):
+            clean.pop(key, None)
+            removed += 1
+    return clean, removed
+
+
+def bundle_details(app: Path) -> tuple[Path, str, str]:
+    resolved = app.expanduser().resolve()
+    if resolved.suffix != ".app":
+        raise ValueError(f"expected a macOS .app bundle: {resolved}")
+    plist_path = resolved / "Contents" / "Info.plist"
+    if not plist_path.is_file():
+        raise ValueError(f"Info.plist does not exist: {plist_path}")
+    with plist_path.open("rb") as stream:
+        metadata = plistlib.load(stream)
+    executable = resolved / "Contents" / "MacOS" / str(metadata["CFBundleExecutable"])
+    if not executable.is_file():
+        raise ValueError(f"app executable does not exist: {executable}")
+    return (
+        executable,
+        str(metadata.get("CFBundleVersion", "")),
+        str(metadata.get("CFBundleShortVersionString", "")),
+    )
+
+
+def ensure_disjoint(source: Path, output: Path) -> None:
+    source_resolved = source.expanduser().resolve()
+    output_resolved = output.expanduser().resolve()
+    if output_resolved == source_resolved or output_resolved.is_relative_to(source_resolved):
+        raise ValueError("output directory must be outside the source user-state directory")
+
+
+def external_symlinks(root: Path) -> list[str]:
+    """Return copied symlinks that could route audited writes back outside the copy."""
+    resolved_root = root.resolve()
+    unsafe: list[str] = []
+    for path in root.rglob("*"):
+        if not path.is_symlink():
+            continue
+        resolved_target = path.resolve(strict=False)
+        if not resolved_target.is_relative_to(resolved_root):
+            unsafe.append(str(path.relative_to(root)))
+    return unsafe
+
+
+def _running_processes() -> list[int]:
+    result = subprocess.run(
+        ["pgrep", "-x", "debrief"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return [int(value) for value in result.stdout.split() if value.isdigit()]
+
+
+def _kill_process_group(process: subprocess.Popen[str]) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-data-dir", type=Path, required=True)
+    parser.add_argument("--app", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--expected-build", required=True)
+    parser.add_argument("--run-seconds", type=float, default=8.0)
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = _parse_args()
+    if sys.platform != "darwin":
+        raise SystemExit("macOS is required")
+    if not 1.0 <= args.run_seconds <= 60.0:
+        raise SystemExit("--run-seconds must be between 1 and 60")
+
+    source = args.source_data_dir.expanduser().resolve()
+    output = args.output_dir.expanduser().resolve()
+    ensure_disjoint(source, output)
+    source_database = source / "temp" / "debrief.db"
+    if not source.is_dir():
+        raise SystemExit(f"source user-state directory does not exist: {source}")
+    if _running_processes():
+        raise SystemExit("close the running debrief App before auditing user state")
+
+    executable, build, version = bundle_details(args.app)
+    if build != args.expected_build:
+        raise SystemExit(f"unexpected app build: {build or 'unknown'}")
+    sandbox = Path("/usr/bin/sandbox-exec")
+    if not sandbox.is_file():
+        raise SystemExit("sandbox-exec is required to deny network access")
+
+    output.mkdir(parents=True, exist_ok=True)
+    source_before = database_snapshot(source_database)
+    _write_json(output / "source-pre-run-state.json", source_before)
+    marker = output / "crash-gate.marker"
+    failures: list[str] = []
+    runtime_log = ""
+    copy_before: dict[str, Any] = {}
+    copy_after: dict[str, Any] = {}
+    source_after: dict[str, Any] = {}
+    exit_code: int | None = None
+    provider_count: int | None = None
+    project_count: int | None = None
+    discovery_seconds: float | None = None
+    removed_environment_keys = 0
+
+    with tempfile.TemporaryDirectory(prefix="debrief-real-state-audit.") as temporary:
+        copied_state = Path(temporary) / "state"
+        copy_result = subprocess.run(
+            ["/usr/bin/ditto", str(source), str(copied_state)],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        if copy_result.returncode != 0:
+            raise SystemExit(f"could not copy user state: {copy_result.stderr.strip()}")
+        unsafe_links = external_symlinks(copied_state)
+        if unsafe_links:
+            raise SystemExit(
+                "isolated copy contains symlinks that leave the copy: "
+                + ", ".join(unsafe_links[:5])
+            )
+
+        copied_database = copied_state / "temp" / "debrief.db"
+        copy_before = database_snapshot(copied_database)
+        _write_json(output / "copy-pre-run-state.json", copy_before)
+        marker.touch()
+
+        environment, removed_environment_keys = sanitized_environment(os.environ)
+        environment.update({
+            "DEBRIEF_DATA_DIR": str(copied_state),
+            "DEBRIEF_REDUCE_MOTION": "0",
+            "DEBRIEF_SMOKE_EXIT_MS": str(int(args.run_seconds * 1000)),
+            "DEBRIEF_USE_KEYCHAIN": "0",
+            "QT_QPA_PLATFORM": "offscreen",
+        })
+        command = [
+            str(sandbox),
+            "-p",
+            "(version 1)(allow default)(deny network*)",
+            str(executable),
+        ]
+        process = subprocess.Popen(
+            command,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=args.run_seconds + 20.0)
+            exit_code = process.returncode
+        except subprocess.TimeoutExpired:
+            _kill_process_group(process)
+            stdout, stderr = process.communicate()
+            failures.append("installed App did not exit before the audit deadline")
+        runtime_log = "\n".join(part for part in (stdout, stderr) if part).strip() + "\n"
+        (output / "startup-diagnostics.txt").write_text(
+            runtime_log,
+            encoding="utf-8",
+        )
+        if exit_code != 0:
+            failures.append(f"installed App exited with {exit_code}")
+        if _FATAL_LOG_PATTERN.search(runtime_log):
+            failures.append("startup diagnostics contain a fatal-severity entry")
+        discovery = _DISCOVERY_PATTERN.search(runtime_log)
+        if discovery:
+            provider_count = int(discovery.group(1))
+            project_count = int(discovery.group(2))
+        discovery_time = _DISCOVERY_TIME_PATTERN.search(runtime_log)
+        if discovery_time:
+            discovery_seconds = float(discovery_time.group(1))
+
+        copy_after = database_snapshot(copied_database)
+        _write_json(output / "copy-post-run-state.json", copy_after)
+
+    source_after = database_snapshot(source_database)
+    _write_json(output / "source-post-run-state.json", source_after)
+    if copy_before != copy_after:
+        failures.append("copied database changed during bounded startup")
+    if source_before != source_after:
+        failures.append("source database changed during isolated audit")
+    residual_processes = _running_processes()
+    if residual_processes:
+        failures.append("debrief process remained after bounded startup")
+
+    crash_output = output / "native-crash-gate.json"
+    crash_gate = subprocess.run(
+        [
+            str(Path(__file__).with_name("check-new-macos-crashes.py")),
+            "--marker", str(marker),
+            "--process", "debrief",
+            "--process", "debrief-exercise-worker",
+            "--expected-build", build,
+            "--output", str(crash_output),
+            "--settle-seconds", "2",
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if crash_gate.returncode != 0:
+        failures.append("native crash gate failed")
+
+    report = {
+        "schema_version": 1,
+        "app_build": build,
+        "app_version": version,
+        "copy_database_unchanged": copy_before == copy_after,
+        "discovery": {
+            "project_count": project_count,
+            "provider_count": provider_count,
+            "seconds": discovery_seconds,
+        },
+        "environment_credential_keys_removed": removed_environment_keys,
+        "exit_code": exit_code,
+        "failures": failures,
+        "native_crash_gate_passed": crash_gate.returncode == 0,
+        "network_denied_by_seatbelt": True,
+        "passed": not failures,
+        "residual_processes": residual_processes,
+        "run_seconds": args.run_seconds,
+        "source_database_unchanged": source_before == source_after,
+    }
+    _write_json(output / "report.json", report)
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
