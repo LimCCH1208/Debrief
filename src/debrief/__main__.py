@@ -36,6 +36,65 @@ def _project_dir() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def _bundled_font_dirs() -> tuple[Path, ...]:
+    """Return immutable font resources for source and frozen launches."""
+    frozen_base = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and frozen_base:
+        return (Path(frozen_base) / "assets" / "fonts",)
+    return (Path(__file__).resolve().parents[2] / "assets" / "fonts",)
+
+
+def _register_bundled_fonts(font_database) -> tuple[str, ...]:
+    """Register bundled desktop fonts and return their Qt family names."""
+    families: list[str] = []
+    for font_dir in _bundled_font_dirs():
+        if not font_dir.is_dir():
+            continue
+        for path in sorted(font_dir.iterdir()):
+            if path.suffix.lower() not in {".otf", ".ttf", ".ttc"}:
+                continue
+            try:
+                font_id = font_database.addApplicationFont(str(path))
+            except Exception:
+                logger.exception("应用字体注册失败: {}", path.name)
+                continue
+            if font_id < 0:
+                logger.warning("应用字体注册失败: {}", path.name)
+                continue
+            for family in font_database.applicationFontFamilies(font_id):
+                if family and family not in families:
+                    families.append(family)
+    return tuple(families)
+
+
+def _preferred_ui_font_family(
+    platform_name: str,
+    available_families: set[str],
+    fallback_family: str,
+) -> str:
+    system = (platform_name or "").lower()
+    if system == "darwin":
+        candidates = ("PingFang SC", ".AppleSystemUIFont", "Noto Sans CJK SC")
+    elif system == "windows":
+        candidates = (
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Noto Sans CJK SC",
+            "Segoe UI",
+        )
+    else:
+        candidates = (
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "DejaVu Sans",
+            "Liberation Sans",
+        )
+    return next(
+        (family for family in candidates if family in available_families),
+        fallback_family,
+    )
+
+
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="debrief")
     p.add_argument(
@@ -155,27 +214,32 @@ def main() -> int:
 
     db = DB(project_dir / "temp" / "debrief.db")
 
-    # Workflow B: 启动时把 assets/fonts/*.ttf 注册进 Qt 字体库
-    # assets/fonts/ 不存在或为空时静默跳过, Qt 自动 fallback 到 theme.FONT_UI 里
-    # 列的系统字体 (PingFang SC / Segoe UI / Microsoft YaHei UI 等).
-    _fonts_dir = project_dir / "assets" / "fonts"
-    if _fonts_dir.exists():
-        for ttf in _fonts_dir.glob("*.ttf"):
-            try:
-                QFontDatabase.addApplicationFont(str(ttf))
-            except Exception:
-                pass
-
-    # Hotfix 2: 直接 QFont(family, pointSize) 构造, 兼容性最强
-    # 避免 setFamilies 在某些 PySide6 版本不工作 / Windows native menu 不接受 families 列表
+    bundled_font_families = _register_bundled_fonts(QFontDatabase)
     system = platform.system().lower()
-    if system == "darwin":
-        family = "PingFang SC"
-    elif system == "windows":
-        family = "Microsoft YaHei UI"
-    else:
-        family = "Noto Sans CJK SC"
+    fallback_family = QFontDatabase.systemFont(
+        QFontDatabase.SystemFont.GeneralFont
+    ).family()
+    family = _preferred_ui_font_family(
+        system,
+        set(QFontDatabase.families()),
+        fallback_family,
+    )
     app.setFont(QFont(family, 10))
+    font_report_path = os.environ.get("DEBRIEF_FONT_REPORT", "").strip()
+    if font_report_path:
+        Path(font_report_path).write_text(
+            json.dumps(
+                {
+                    "platform": system,
+                    "selected_family": family,
+                    "bundled_families": list(bundled_font_families),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
     from .ui.main_window import MainWindow
 

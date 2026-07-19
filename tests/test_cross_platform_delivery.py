@@ -228,7 +228,10 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert '"QT_QPA_PLATFORM": "offscreen"' in source
     assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
     assert '"DEBRIEF_SMOKE_EXIT_MS": "350"' in source
+    assert '"DEBRIEF_FONT_REPORT"' in source
+    assert 'parser.add_argument("--dist-dir"' in source
     assert "native credential-store startup failed" in source
+    assert "frozen app did not load the bundled CJK UI font" in source
     assert '"run_live_model_flow_smoke.py"' in source
     assert "cross-platform live model flow failed" in source
 
@@ -266,4 +269,52 @@ def test_linux_has_explicit_cjk_and_monospace_font_fallbacks() -> None:
     assert '_PLATFORM == "windows"' in theme
     assert '"Noto Sans CJK SC"' in theme
     assert '"DejaVu Sans Mono"' in theme
-    assert 'family = "Noto Sans CJK SC"' in main
+    assert '"Noto Sans CJK SC"' in main
+
+
+def test_frozen_app_registers_bundled_cjk_font_from_immutable_resources(monkeypatch) -> None:
+    from debrief import __main__ as app_main
+
+    monkeypatch.setattr(app_main.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(app_main.sys, "_MEIPASS", "/tmp/debrief-frozen", raising=False)
+
+    assert app_main._bundled_font_dirs()[0] == Path(
+        "/tmp/debrief-frozen/assets/fonts"
+    )
+    assert (ROOT / "assets/fonts/NotoSansCJKsc-Regular.otf").is_file()
+    assert (ROOT / "assets/fonts/OFL-NotoSansSC.txt").is_file()
+
+
+def test_platform_ui_font_selection_prefers_native_then_bundled_cjk() -> None:
+    from debrief.__main__ import _preferred_ui_font_family
+
+    assert _preferred_ui_font_family(
+        "darwin", {"PingFang SC", "Noto Sans CJK SC"}, "Fallback"
+    ) == "PingFang SC"
+    assert _preferred_ui_font_family(
+        "windows", {"Microsoft YaHei UI", "Noto Sans CJK SC"}, "Fallback"
+    ) == "Microsoft YaHei UI"
+    assert _preferred_ui_font_family(
+        "windows", {"Noto Sans CJK SC"}, "Fallback"
+    ) == "Noto Sans CJK SC"
+    assert _preferred_ui_font_family(
+        "linux", {"Noto Sans CJK SC"}, "Fallback"
+    ) == "Noto Sans CJK SC"
+    assert _preferred_ui_font_family("linux", set(), "Fallback") == "Fallback"
+
+
+def test_bundled_cjk_font_is_loadable_and_contains_chinese(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QFont, QFontDatabase, QRawFont
+    from PySide6.QtWidgets import QApplication
+
+    from debrief import __main__ as app_main
+
+    app = QApplication.instance() or QApplication([])
+    families = app_main._register_bundled_fonts(QFontDatabase)
+    raw_font = QRawFont.fromFont(QFont("Noto Sans CJK SC", 10))
+
+    assert "Noto Sans CJK SC" in families
+    assert raw_font.isValid()
+    assert raw_font.supportsCharacter(ord("复"))
+    app.processEvents()

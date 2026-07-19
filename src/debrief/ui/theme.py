@@ -88,10 +88,10 @@ STATUS_MASTERED = ACCENT_MINT
 # Inter / JetBrains Mono 优先, assets/fonts/ 没 bundle 时退到系统字体
 _PLATFORM = platform.system().lower()
 if _PLATFORM == "darwin":
-    FONT_UI = '".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Inter", "Segoe UI", "Microsoft YaHei UI"'
+    FONT_UI = '".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI"'
     FONT_MONO = '"Menlo", "Monaco"'
 elif _PLATFORM == "windows":
-    FONT_UI = '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI"'
+    FONT_UI = '"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI"'
     FONT_MONO = '"JetBrains Mono", "Cascadia Code", "Consolas", "Courier New"'
 else:
     FONT_UI = '"Noto Sans CJK SC", "Noto Sans SC", "DejaVu Sans", "Liberation Sans", sans-serif'
