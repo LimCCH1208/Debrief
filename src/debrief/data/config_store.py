@@ -100,6 +100,9 @@ class _MacSecurityFramework:
         self._k_sec_use_authentication_ui_fail = self._symbol(
             self._security, "kSecUseAuthenticationUIFail"
         )
+        self._k_sec_use_authentication_ui_skip = self._symbol(
+            self._security, "kSecUseAuthenticationUISkip"
+        )
         self._k_cf_true = self._symbol(self._core, "kCFBooleanTrue")
 
     @staticmethod
@@ -193,6 +196,14 @@ class _MacSecurityFramework:
             [service, account],
         )
 
+    def _authentication_entry(self, *, skip_protected: bool) -> tuple[int, int]:
+        mode = (
+            self._k_sec_use_authentication_ui_skip
+            if skip_protected
+            else self._k_sec_use_authentication_ui_fail
+        )
+        return self._k_sec_use_authentication_ui, mode
+
     def read(self) -> tuple[str, int]:
         entries, owned = self._identity_entries()
         query = self._dictionary(
@@ -200,10 +211,7 @@ class _MacSecurityFramework:
             + [
                 (self._k_sec_return_data, self._k_cf_true),
                 (self._k_sec_match_limit, self._k_sec_match_limit_one),
-                (
-                    self._k_sec_use_authentication_ui,
-                    self._k_sec_use_authentication_ui_fail,
-                ),
+                self._authentication_entry(skip_protected=True),
             ]
         )
         result = ctypes.c_void_p()
@@ -228,13 +236,16 @@ class _MacSecurityFramework:
         encoded = value.encode("utf-8")
         secret = self._data(encoded)
         entries, owned = self._identity_entries()
-        query = self._dictionary(entries)
+        noninteractive = [self._authentication_entry(skip_protected=False)]
+        query = self._dictionary(entries + noninteractive)
         attrs = self._dictionary([(self._k_sec_value_data, secret)])
         try:
             status = int(self._security.SecItemUpdate(query, attrs))
             if status != self._ERR_ITEM_NOT_FOUND:
                 return status
-            add_query = self._dictionary(entries + [(self._k_sec_value_data, secret)])
+            add_query = self._dictionary(
+                entries + [(self._k_sec_value_data, secret)] + noninteractive
+            )
             try:
                 status = int(self._security.SecItemAdd(add_query, None))
                 if status == self._ERR_DUPLICATE_ITEM:
@@ -251,7 +262,12 @@ class _MacSecurityFramework:
 
     def delete(self) -> int:
         entries, owned = self._identity_entries()
-        query = self._dictionary(entries)
+        query = self._dictionary(
+            entries
+            + [
+                self._authentication_entry(skip_protected=False)
+            ]
+        )
         try:
             return int(self._security.SecItemDelete(query))
         finally:
@@ -506,6 +522,8 @@ class ConfigManager:
         )
         self._api_key_from_env = False
         self._secret_session_only = False
+        self._secret_dirty = False
+        self._secret_tombstone = False
         self._lock = threading.RLock()
         self._values: dict[str, Any] = {}
         self._subscribers: list[Callable[[dict[str, Any]], None]] = []
@@ -548,10 +566,15 @@ class ConfigManager:
             elif not self._api_key_from_env:
                 self._secret_session_only = bool(plaintext_api_key)
             self._values = merged
+            self._secret_dirty = False
+            self._secret_tombstone = bool(
+                api_key_present_in_json and not plaintext_api_key
+            )
             if plaintext_api_key and not self._api_key_from_env:
                 # Migrate legacy plaintext into secure storage. If no secure
                 # store is active or the write fails, remove the disk copy and
                 # keep the key only in this process.
+                self._secret_dirty = True
                 self.save()
             elif retired_keys_present:
                 self.save()
@@ -563,16 +586,21 @@ class ConfigManager:
                 data.pop("api_key", None)
             if self._secret_store is not None:
                 secret = str(data.pop("api_key", "") or "").strip()
-                if not self._api_key_from_env:
+                if not self._api_key_from_env and self._secret_dirty:
                     if self._secret_store.write(secret):
                         self._secret_session_only = False
+                        self._secret_tombstone = False
                     else:
                         self._secret_session_only = bool(secret)
                         if not secret:
                             # A non-secret tombstone prevents a failed
                             # Keychain delete from restoring an older key on
                             # the next launch.
+                            self._secret_tombstone = True
                             data["api_key"] = ""
+                    self._secret_dirty = False
+                elif self._secret_tombstone:
+                    data["api_key"] = ""
             elif not self._api_key_from_env:
                 secret = str(data.pop("api_key", "") or "").strip()
                 self._secret_session_only = bool(secret)
@@ -619,6 +647,8 @@ class ConfigManager:
                 _, default = CONFIG_SCHEMA[key]
                 value = _coerce(value, default)
             self._values[key] = value
+            if key == "api_key" and not self._api_key_from_env:
+                self._secret_dirty = True
             if save:
                 self.save()
         self._notify({key: value})
@@ -630,6 +660,8 @@ class ConfigManager:
                     _, default = CONFIG_SCHEMA[key]
                     value = _coerce(value, default)
                 self._values[key] = value
+            if "api_key" in kv and not self._api_key_from_env:
+                self._secret_dirty = True
             if save:
                 self.save()
         self._notify(kv)

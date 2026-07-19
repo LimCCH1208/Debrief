@@ -7,6 +7,7 @@ from debrief.data.config_store import (
     ConfigManager,
     MacKeychainSecretStore,
     SystemKeyringSecretStore,
+    _MacSecurityFramework,
     _default_secret_store,
 )
 
@@ -74,7 +75,7 @@ def test_config_removes_retired_teacher_fields_on_load(tmp_path) -> None:
     assert "teacher_presence" not in saved
 
 
-def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
+def test_config_does_not_rewrite_api_key_for_unrelated_saves(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_text('{"model": "openai/gpt-5-mini"}', encoding="utf-8")
     store = _SecretStore("sk-keychain")
@@ -85,8 +86,23 @@ def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
     config.set("temperature", 0.4)
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert "api_key" not in saved
-    assert store.writes[-1] == "sk-keychain"
+    assert store.writes == []
     assert config.api_key_storage_label() == "系统安全存储"
+
+    config.set("api_key", "sk-replaced")
+    assert store.writes == ["sk-replaced"]
+
+
+def test_failed_keychain_delete_tombstone_survives_unrelated_saves(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    store = _SecretStore("sk-old-keychain", succeeds=False)
+    config = ConfigManager(path, secret_store=store)
+
+    config.set("api_key", "")
+    config.set("temperature", 0.4)
+
+    assert store.writes == [""]
+    assert json.loads(path.read_text(encoding="utf-8"))["api_key"] == ""
 
 
 def test_config_migrates_plaintext_only_after_secret_write_succeeds(tmp_path) -> None:
@@ -326,6 +342,16 @@ def test_keychain_store_uses_native_backend_without_spawning_a_process() -> None
     assert backend.writes == ["sk-private"]
     assert store.read() == ""
     assert store.delete()
+
+
+def test_keychain_queries_use_noninteractive_authentication_modes() -> None:
+    backend = object.__new__(_MacSecurityFramework)
+    backend._k_sec_use_authentication_ui = 101
+    backend._k_sec_use_authentication_ui_fail = 202
+    backend._k_sec_use_authentication_ui_skip = 303
+
+    assert backend._authentication_entry(skip_protected=True) == (101, 303)
+    assert backend._authentication_entry(skip_protected=False) == (101, 202)
 
 
 def test_keychain_read_timeout_does_not_block_app_startup() -> None:
