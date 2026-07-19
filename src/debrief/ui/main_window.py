@@ -288,8 +288,8 @@ class _EvidenceToolsRail(QFrame):
     tool_requested = Signal(str)
 
     _TOOLS = (
-        ("practice", "练习验证", "code-xml", "展开练习验证台"),
-        ("concepts", "相关概念", "network", "展开当前项目的概念索引"),
+        ("practice", "练习验证", "code-xml", "跳到练习验证台"),
+        ("concepts", "相关概念", "network", "跳到当前项目的概念索引"),
     )
 
     def __init__(self, parent: QWidget | None = None):
@@ -317,6 +317,7 @@ class _EvidenceToolsRail(QFrame):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setToolTip(tooltip)
             button.setAccessibleName(label)
+            button.setAccessibleDescription(tooltip)
             button.setMinimumHeight(34)
             button.setStyleSheet(
                 "QToolButton { background: transparent; border: none; "
@@ -338,6 +339,51 @@ class _EvidenceToolsRail(QFrame):
 
     def uses_on_demand_secondary_tools(self) -> bool:
         return True
+
+
+class _EvidenceScrollContent(QWidget):
+    """Keep secondary editors mounted while pruning inactive AX chapters."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._primary_workspace: QWidget | None = None
+        self._practice_panel: QWidget | None = None
+        self._concept_panel: QWidget | None = None
+        self._accessible_active_tool: str | None = None
+
+    def bind_accessible_sections(
+        self,
+        primary_workspace: QWidget,
+        practice_panel: QWidget,
+        concept_panel: QWidget,
+    ) -> None:
+        self._primary_workspace = primary_workspace
+        self._practice_panel = practice_panel
+        self._concept_panel = concept_panel
+
+    def set_accessible_active_tool(self, key: str | None) -> None:
+        next_key = key if key in {"practice", "concepts"} else None
+        if next_key == self._accessible_active_tool:
+            return
+        self._accessible_active_tool = next_key
+        labels = {
+            None: "当前仅朗读代码证据与行级复盘",
+            "practice": "当前朗读代码证据与练习验证",
+            "concepts": "当前朗读代码证据与相关概念",
+        }
+        self.setAccessibleDescription(labels[next_key])
+        if QAccessible.isActive():
+            QAccessible.updateAccessibility(
+                QAccessibleEvent(self, QAccessible.Event.VisibleDataChanged)
+            )
+
+    def accessible_sections(self) -> tuple[QWidget, ...]:
+        sections = [self._primary_workspace]
+        if self._accessible_active_tool == "practice":
+            sections.append(self._practice_panel)
+        elif self._accessible_active_tool == "concepts":
+            sections.append(self._concept_panel)
+        return tuple(section for section in sections if section is not None)
 
 
 class MainWindow(QMainWindow):
@@ -623,12 +669,10 @@ class MainWindow(QMainWindow):
         # collapsing them inside a splitter can invalidate an active AX tree
         # request. The first viewport stays focused on code + replay, while the
         # secondary tools live as full-width chapters below it.
-        evidence_content = QWidget()
+        evidence_content = _EvidenceScrollContent()
         evidence_content.setObjectName("EvidenceScrollContent")
         evidence_content.setAccessibleName("代码证据工作区章节")
-        evidence_content.setAccessibleDescription(
-            "依次包含代码与行级复盘、练习验证和概念索引"
-        )
+        evidence_content.setAccessibleDescription("当前仅朗读代码证据与行级复盘")
         evidence_layout = QVBoxLayout(evidence_content)
         evidence_layout.setContentsMargins(0, 0, 0, 0)
         evidence_layout.setSpacing(12)
@@ -638,6 +682,12 @@ class MainWindow(QMainWindow):
         evidence_layout.addWidget(top)
         evidence_layout.addWidget(self._exercise)
         evidence_layout.addWidget(self._concept_panel)
+        evidence_content.bind_accessible_sections(
+            top,
+            self._exercise,
+            self._concept_panel,
+        )
+        self._evidence_content = evidence_content
 
         self._evidence_scroll = QScrollArea()
         self._evidence_scroll.setObjectName("EvidenceScrollArea")
@@ -677,9 +727,11 @@ class MainWindow(QMainWindow):
             bar.setValue(0)
             self._active_evidence_tool = None
             self._evidence_tools.set_active_tool(None)
+            self._evidence_content.set_accessible_active_tool(None)
             return
         self._active_evidence_tool = key
         self._evidence_tools.set_active_tool(key)
+        self._evidence_content.set_accessible_active_tool(key)
         bar.setValue(max(0, panel.y() - 12))
 
     # ------------------ Drag & Drop ------------------

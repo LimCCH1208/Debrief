@@ -411,6 +411,9 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
         assert window._evidence_tools.uses_on_demand_secondary_tools()
+        assert window._evidence_tools._buttons["practice"].toolTip() == "跳到练习验证台"
+        assert window._evidence_tools._buttons["concepts"].toolTip() == "跳到当前项目的概念索引"
+        assert len(window._evidence_content.accessible_sections()) == 1
         assert window._evidence_scroll.verticalScrollBar().value() == 0
         assert window._evidence_primary_workspace.accessibleName() == "代码证据与行级复盘工作区"
         assert window._evidence_primary_workspace.accessibleDescription()
@@ -424,18 +427,21 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
         assert window._active_evidence_tool == "practice"
+        assert window._evidence_content.accessible_sections()[-1] is window._exercise
         assert window._evidence_scroll.verticalScrollBar().value() > 0
 
         practice_position = window._evidence_scroll.verticalScrollBar().value()
         window._evidence_tools._buttons["concepts"].click()
         app.processEvents()
         assert window._active_evidence_tool == "concepts"
+        assert window._evidence_content.accessible_sections()[-1] is window._concept_panel
         assert window._evidence_scroll.verticalScrollBar().value() > practice_position
 
         window._evidence_tools._buttons["concepts"].click()
         app.processEvents()
         assert window._evidence_scroll.verticalScrollBar().value() == 0
         assert window._active_evidence_tool is None
+        assert len(window._evidence_content.accessible_sections()) == 1
 
         # macOS Accessibility invokes a checkable tool button through its
         # checked state, so the toggled path must route the real page too.
