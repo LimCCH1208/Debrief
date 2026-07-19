@@ -31,10 +31,13 @@ def test_public_source_configuration_excludes_internal_visual_evidence() -> None
 
     assert check_public_source.is_excluded(Path("docs/audits/build/screen.png"), config)
     assert check_public_source.is_excluded(Path("docs/design/old-review.md"), config)
-    assert check_public_source.is_excluded(Path("tools/extract_teacher_portraits.py"), config)
     assert check_public_source.is_excluded(Path("tools/test_reports/ui/frame.png"), config)
     assert not check_public_source.is_excluded(Path("src/debrief/__main__.py"), config)
     assert not check_public_source.is_excluded(Path("docs/product/open_source_release_boundary.md"), config)
+
+
+def test_retired_character_teacher_tool_does_not_return() -> None:
+    assert not (ROOT / "tools" / "extract_teacher_portraits.py").exists()
 
 
 def test_current_public_source_has_no_technical_violations() -> None:

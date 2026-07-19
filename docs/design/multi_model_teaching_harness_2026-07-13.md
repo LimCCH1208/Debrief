@@ -5,7 +5,7 @@
 Every text-generation model connected to debrief must be able to produce the
 same complete beginner course. Provider differences may affect tone and prompt
 strategy, but never evidence accuracy, lesson completeness, exercise quality,
-or the selected teacher's personality.
+or the learner-facing teaching contract.
 
 ## Runtime contract
 
@@ -27,8 +27,10 @@ or the selected teacher's personality.
 | Gemini | concrete visual analogy | preserve arrays and fixed fields |
 | Generic / relay | neutral progressive teaching | conservative single-object JSON |
 
-The teacher voice remains Mira or Rowan. A model must never mention its own
-provider, the prompt, or the harness in learner-facing output.
+Teaching remains part of the course, evidence, practice, repair, and settlement
+flow. No provider may introduce a virtual teacher persona, avatar dialogue, or
+character portrait. A model must never mention its own provider, the prompt, or
+the harness in learner-facing output.
 
 ## Verification boundary
 

@@ -11,7 +11,7 @@ def test_profiles_cover_official_and_relay_model_names() -> None:
         "gemini/gemini-2.5-pro": "gemini",
         "openai/gpt-5.2": "openai",
         "openai/qoder-coder": "openai",
-        "relay/custom-teacher": "generic",
+        "relay/custom-model": "generic",
     }
 
     assert {
@@ -28,7 +28,7 @@ def test_every_profile_keeps_one_shared_teaching_contract() -> None:
         "anthropic/claude-sonnet-4-5",
         "openai/gpt-5.2",
         "gemini/gemini-2.5-pro",
-        "relay/custom-teacher",
+        "relay/custom-model",
     ):
         messages = build_generation_messages("TASK", model=model, stage="lesson_detail")
         assert messages[-1] == {"role": "user", "content": "TASK"}
@@ -46,7 +46,7 @@ def test_retry_stage_uses_the_same_provider_neutral_teaching_harness() -> None:
 
     messages = build_generation_messages(
         "REPAIR TASK",
-        model="relay/custom-teacher",
+        model="relay/custom-model",
         stage="retry",
     )
 

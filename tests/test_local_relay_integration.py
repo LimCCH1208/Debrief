@@ -38,7 +38,7 @@ def _sse_response(content: str) -> bytes:
             "id": "chatcmpl-local",
             "object": "chat.completion.chunk",
             "created": 1783876500,
-            "model": "local-teacher",
+            "model": "local-model",
             "choices": [
                 {
                     "index": 0,
@@ -73,7 +73,7 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
                 "object": "list",
                 "data": [
                     {
-                        "id": "local-teacher",
+                        "id": "local-model",
                         "object": "model",
                         "owned_by": "debrief-test-relay",
                     }
@@ -179,8 +179,8 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
     assert curriculum is not None
     assert curriculum.skeleton[0].title == "变量入口"
     assert discovered.provider_id == "relay"
-    assert option.model_id == "local-teacher"
-    assert option.routing_model == "openai/local-teacher"
+    assert option.model_id == "local-model"
+    assert option.routing_model == "openai/local-model"
     assert [request["path"] for request in captured] == [
         "/v1/models",
         "/v1/chat/completions",
@@ -190,7 +190,7 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
         for request in captured
     )
     completion = captured[1]["payload"]
-    assert completion["model"] == "local-teacher"
+    assert completion["model"] == "local-model"
     assert completion["stream"] is True
     assert completion["response_format"] == {"type": "json_object"}
     assert [event["active_index"] for event in progress_events[:3]] == [0, 1, 2]

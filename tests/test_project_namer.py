@@ -8,7 +8,7 @@ from debrief.engine import project_namer
 
 
 def test_build_local_project_index_reads_metadata_and_cues(tmp_path):
-    project = tmp_path / "knowledge-debt-teacher"
+    project = tmp_path / "knowledge-debt-course"
     project.mkdir()
     (project / "src").mkdir()
     (project / "tests").mkdir()
