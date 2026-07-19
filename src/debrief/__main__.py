@@ -72,7 +72,20 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
         elapsed = max(0.001, time.monotonic() - float(state["wall"]))
         cpu_percent = (time.process_time() - float(state["cpu"])) / elapsed * 100.0
         rss_end_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
-        active_timers = sum(timer.isActive() for timer in win.findChildren(QTimer))
+        active_timer_objects = [
+            timer for timer in win.findChildren(QTimer) if timer.isActive()
+        ]
+        active_timer_details = []
+        for timer in active_timer_objects:
+            owner = timer.parent()
+            active_timer_details.append(
+                {
+                    "name": timer.objectName() or "unnamed",
+                    "owner": owner.__class__.__name__ if owner is not None else "unknown",
+                    "interval_ms": timer.interval(),
+                    "single_shot": timer.isSingleShot(),
+                }
+            )
         report = {
             "schema": 1,
             "mode": "native-foreground-motion-idle",
@@ -81,7 +94,8 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
             "application_state_start": state["application_state_start"],
             "application_state_end": app.applicationState().name,
             "foreground_motion_forced": os.environ.get("DEBRIEF_RUNTIME_BUDGET_ACTIVE") == "1",
-            "active_visual_timers": active_timers,
+            "active_visual_timers": len(active_timer_objects),
+            "active_visual_timer_details": active_timer_details,
             "cpu_percent_one_core": round(cpu_percent, 3),
             "rss_start_mb": round(float(state["rss_start_mb"]), 3),
             "rss_peak_mb": round(rss_end_mb, 3),

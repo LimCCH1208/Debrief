@@ -5440,6 +5440,7 @@ class AgentDiscoveryView(QWidget):
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
+        self._timer.setObjectName("AgentDiscoveryAmbientTimer")
         self._timer.setInterval(800)
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet("AgentDiscoveryView { background: transparent; }")
@@ -5467,6 +5468,10 @@ class AgentDiscoveryView(QWidget):
         for cell in self._source_cells.values():
             if not cell.visibleRegion().isEmpty():
                 cell.set_animation_phase(self._phase)
+        if self._overview_drop_signal.isVisible():
+            self._overview_drop_signal.set_animation_phase(
+                (self._phase * 7.2) % 1.0
+            )
 
     def ambient_refresh_interval_ms(self) -> int:
         return self._timer.interval()
@@ -5812,7 +5817,11 @@ class AgentDiscoveryView(QWidget):
         self._source_scroller.setWidget(self._source_cells_surface)
         overview.addWidget(self._source_scroller)
 
-        self._overview_drop_signal = ProjectIntakeSignal(compact=True, active=True)
+        self._overview_drop_signal = ProjectIntakeSignal(
+            compact=True,
+            active=True,
+            auto_animate=False,
+        )
         overview.addWidget(self._overview_drop_signal)
         overview.addStretch(1)
         self._scene_stack.addWidget(self._overview_scene)

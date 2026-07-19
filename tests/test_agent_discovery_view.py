@@ -199,6 +199,11 @@ def test_agent_discovery_runtime_budget_can_exercise_foreground_motion(monkeypat
 
     try:
         assert view._timer.isActive()
+        assert view._timer.objectName() == "AgentDiscoveryAmbientTimer"
+        assert not view._overview_drop_signal._timer.isActive()
+        previous_phase = view._overview_drop_signal._phase
+        view._advance_background()
+        assert view._overview_drop_signal._phase != previous_phase
     finally:
         view.close()
 

@@ -38,6 +38,27 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         signal.hide()
 
 
+def test_project_intake_signal_can_share_a_parent_animation_clock(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.project_intake_signal import ProjectIntakeSignal
+
+    app = QApplication.instance() or QApplication([])
+    signal = ProjectIntakeSignal(compact=True, active=True, auto_animate=False)
+    signal.show()
+    app.processEvents()
+
+    try:
+        assert not signal._timer.isActive()
+        signal.set_animation_phase(0.42)
+        assert signal._phase == 0.42
+        assert signal._timer.objectName() == "ProjectIntakeSignalTimer"
+    finally:
+        signal.close()
+
+
 def test_project_intake_signal_hover_exposes_ai_trace_port(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

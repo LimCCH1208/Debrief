@@ -50,9 +50,30 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget._progress.uses_twinkling_star_specks()
         assert widget._progress.uses_quiet_shell_memory_pulse()
         assert widget._timer.isActive()
+        assert widget._timer.interval() >= 800
+        assert widget._timer.objectName() == "HomeLearningSignalTimer"
         assert "3 掌握" in widget._detail_label.text()
         assert "1 待复习" in widget._detail_label.text()
         assert widget.accessibleDescription() == "6 kyu · 525 XP · 3 掌握 · 1 待复习"
+    finally:
+        widget.close()
+
+
+def test_home_widget_stops_signal_motion_in_background(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_RUNTIME_BUDGET_ACTIVE", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.home_widget import HomeWidget
+
+    monkeypatch.setattr(HomeWidget, "_application_is_active", lambda _self: False)
+    app = QApplication.instance() or QApplication([])
+    widget = HomeWidget()
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert not widget._timer.isActive()
     finally:
         widget.close()
 

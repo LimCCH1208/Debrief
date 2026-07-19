@@ -108,15 +108,25 @@ class ProjectIntakeSignal(QFrame):
         ("课程", "下一节课与练习"),
     ]
 
-    def __init__(self, *, compact: bool = True, active: bool = True, show_copy: bool = True, parent=None):
+    def __init__(
+        self,
+        *,
+        compact: bool = True,
+        active: bool = True,
+        show_copy: bool = True,
+        auto_animate: bool = True,
+        parent=None,
+    ):
         super().__init__(parent)
         self._compact = compact
         self._active = active
         self._show_copy = show_copy
+        self._auto_animate = auto_animate
         self._phase = 0.0
         self._hover_index: int | None = None
         self._node_hitboxes: dict[int, QRectF] = {}
         self._timer = QTimer(self)
+        self._timer.setObjectName("ProjectIntakeSignalTimer")
         self._timer.setInterval(96)
         self._timer.timeout.connect(self._advance)
         self.setAccessibleName("项目拖入接入源场")
@@ -227,7 +237,12 @@ class ProjectIntakeSignal(QFrame):
         self.setToolTip(f"{label}接入点 · {detail}")
 
     def _sync_timer(self) -> None:
-        should_animate = self._active and self.isVisible() and not theme.reduce_motion_enabled()
+        should_animate = (
+            self._auto_animate
+            and self._active
+            and self.isVisible()
+            and not theme.reduce_motion_enabled()
+        )
         if should_animate and not self._timer.isActive():
             self._timer.start()
         elif not should_animate and self._timer.isActive():

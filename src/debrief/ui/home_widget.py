@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import math
+import os
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 from .visual_helpers import (
@@ -203,7 +204,8 @@ class HomeWidget(QFrame):
         self._remaining_xp = 200
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(260)
+        self._timer.setObjectName("HomeLearningSignalTimer")
+        self._timer.setInterval(800)
         self._timer.timeout.connect(self._advance_signal)
         self.setObjectName("HomeWidget")
         self.setAccessibleName("学习进度脉冲")
@@ -249,6 +251,9 @@ class HomeWidget(QFrame):
         row.addLayout(copy, 1)
 
         self.update_state(0, 0, 0, 0)
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(self._sync_signal_timer)
 
     def sizeHint(self) -> QSize:
         return QSize(350, 28)
@@ -295,10 +300,20 @@ class HomeWidget(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_signal_timer()
             return
-        self.set_animation_phase(self._phase + 0.004)
+        self.set_animation_phase(self._phase + 0.012)
 
-    def _sync_signal_timer(self) -> None:
-        should_run = self.isVisible() and not theme.reduce_motion_enabled()
+    def _application_is_active(self) -> bool:
+        if os.environ.get("DEBRIEF_RUNTIME_BUDGET_ACTIVE") == "1":
+            return True
+        app = QApplication.instance()
+        return app is None or app.applicationState() == Qt.ApplicationState.ApplicationActive
+
+    def _sync_signal_timer(self, *_args) -> None:
+        should_run = (
+            self.isVisible()
+            and not theme.reduce_motion_enabled()
+            and self._application_is_active()
+        )
         if should_run and not self._timer.isActive():
             self._timer.start()
         elif not should_run and self._timer.isActive():
