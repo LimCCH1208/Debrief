@@ -1,5 +1,8 @@
 from pathlib import Path
 
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QApplication
+
 
 def test_full_scene_renderer_uses_the_production_application_font() -> None:
     source = Path("tools/render_ui_scenes.py").read_text(encoding="utf-8")
@@ -20,3 +23,21 @@ def test_full_scene_renderer_dismisses_beats_through_the_product_lifecycle() -> 
 
     assert source.count("curriculum._beat_overlay.dismiss()") == 2
     assert "curriculum._beat_overlay.hide()" not in source
+
+
+def test_full_scene_renderer_rejects_nearly_blank_dark_captures() -> None:
+    from tools.render_ui_scenes import _capture_luminance_span
+
+    app = QApplication.instance() or QApplication([])
+    blank = QPixmap(96, 64)
+    blank.fill(QColor(9, 10, 9))
+    assert _capture_luminance_span(blank) == 0
+
+    visible = QPixmap(96, 64)
+    visible.fill(QColor(9, 10, 9))
+    painter = QPainter(visible)
+    painter.fillRect(20, 18, 56, 20, QColor(240, 240, 235))
+    painter.end()
+    app.processEvents()
+
+    assert _capture_luminance_span(visible) >= 200

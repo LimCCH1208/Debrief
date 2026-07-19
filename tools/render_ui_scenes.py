@@ -64,6 +64,26 @@ OUTPUT = Path(os.environ.get(
 _RETAINED_WIDGETS: list[QWidget] = []
 
 
+def _capture_luminance_span(pixmap: QPixmap, *, samples: int = 48) -> int:
+    """Return sampled visual contrast so blank dark captures fail QA."""
+    image = pixmap.toImage()
+    if image.isNull() or image.width() <= 0 or image.height() <= 0:
+        return 0
+    luminance: list[int] = []
+    columns = max(2, min(samples, image.width()))
+    rows = max(2, min(samples, image.height()))
+    for row in range(rows):
+        y = round(row * (image.height() - 1) / (rows - 1))
+        for column in range(columns):
+            x = round(column * (image.width() - 1) / (columns - 1))
+            color = image.pixelColor(x, y)
+            luminance.append(
+                (2126 * color.red() + 7152 * color.green() + 722 * color.blue())
+                // 10000
+            )
+    return max(luminance) - min(luminance)
+
+
 def render(
     app: QApplication,
     widget: QWidget,
@@ -94,7 +114,13 @@ def render(
         pixmap = QPixmap(widget.size())
         pixmap.fill(QColor(theme.BG))
         widget.render(pixmap)
-    pixmap.save(str(OUTPUT / name))
+    contrast_span = _capture_luminance_span(pixmap)
+    if contrast_span < 24:
+        raise RuntimeError(
+            f"UI audit capture appears blank: {name} (contrast={contrast_span})"
+        )
+    if not pixmap.save(str(OUTPUT / name)):
+        raise RuntimeError(f"UI audit capture could not be saved: {name}")
     if close:
         if retain:
             widget.hide()
