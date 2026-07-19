@@ -1447,6 +1447,51 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     host.close()
 
 
+def test_blocking_quest_beat_publishes_native_accessibility_lifecycle(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtGui import QAccessible
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    events: list[tuple[object, QAccessible.Event]] = []
+    monkeypatch.setattr(
+        QAccessible,
+        "updateAccessibility",
+        lambda event: events.append((event.object(), event.type())),
+    )
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+
+    overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 01 / 03", "找到程序入口",
+            "先读证据，再完成最小实验。", "focus", 1800,
+        ),
+    )
+    overlay._animation.setCurrentTime(overlay._animation.duration())
+    app.processEvents()
+
+    assert overlay.objectName() == "QuestBeatOverlay"
+    assert overlay._continue_button.objectName() == "QuestBeatContinueButton"
+    assert (overlay, QAccessible.Event.ObjectShow) in events
+    assert (overlay, QAccessible.Event.ObjectReorder) in events
+    assert (overlay._continue_button, QAccessible.Event.ObjectShow) in events
+    assert (overlay._continue_button, QAccessible.Event.Focus) in events
+
+    overlay.dismiss()
+    app.processEvents()
+    assert (overlay._continue_button, QAccessible.Event.ObjectHide) in events
+    assert (overlay, QAccessible.Event.ObjectHide) in events
+    host.close()
+
+
 def test_blocking_quest_beat_isolates_background_course_content(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

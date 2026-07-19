@@ -8,8 +8,8 @@ from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
-    QAccessible, QAccessibleAnnouncementEvent, QBrush, QColor, QFont, QFontMetrics,
-    QLinearGradient, QPainter, QPainterPath, QPen,
+    QAccessible, QAccessibleAnnouncementEvent, QAccessibleEvent, QBrush, QColor,
+    QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
@@ -2386,6 +2386,7 @@ class _QuestBeatOverlay(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName("QuestBeatOverlay")
         self._beat = None
         self._progress = 0.0
         self._blocking = True
@@ -2397,6 +2398,7 @@ class _QuestBeatOverlay(QWidget):
         self._auto_dismiss_timer.setSingleShot(True)
         self._auto_dismiss_timer.timeout.connect(self.dismiss)
         self._continue_button = QPushButton("继续", self)
+        self._continue_button.setObjectName("QuestBeatContinueButton")
         self._continue_button.setAccessibleName("继续")
         self._continue_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._continue_button.setStyleSheet(
@@ -2463,6 +2465,9 @@ class _QuestBeatOverlay(QWidget):
         )
         self.raise_()
         self.show()
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self, QAccessible.Event.ObjectShow)
+        )
         self.blocking_changed.emit(self._blocking)
         if self._blocking:
             self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -2493,6 +2498,15 @@ class _QuestBeatOverlay(QWidget):
         self._continue_button.show()
         self._continue_button.raise_()
         self._continue_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self, QAccessible.Event.ObjectReorder)
+        )
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self._continue_button, QAccessible.Event.ObjectShow)
+        )
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self._continue_button, QAccessible.Event.Focus)
+        )
         self.update()
 
     def dismiss(self) -> None:
@@ -2502,6 +2516,12 @@ class _QuestBeatOverlay(QWidget):
         self._auto_dismiss_timer.stop()
         self._continue_button.hide()
         self.hide()
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self._continue_button, QAccessible.Event.ObjectHide)
+        )
+        QAccessible.updateAccessibility(
+            QAccessibleEvent(self, QAccessible.Event.ObjectHide)
+        )
         self.blocking_changed.emit(False)
         self.dismissed.emit()
 
