@@ -102,15 +102,51 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     assert captured["timeout"] == 17.0
 
 
-def test_llm_router_timeout_bounds_the_whole_stream(monkeypatch) -> None:
+def test_llm_router_active_stream_can_outlive_legacy_timeout(monkeypatch) -> None:
     async def fake_completion(**_kwargs):
         async def chunks():
-            await asyncio.sleep(1)
-            yield None
+            for text in ("a", "b", "c", "d"):
+                await asyncio.sleep(0.02)
+                yield SimpleNamespace(
+                    choices=[SimpleNamespace(delta=SimpleNamespace(content=text))]
+                )
 
         return chunks()
 
-    monkeypatch.setenv("DEBRIEF_LLM_TIMEOUT", "0.01")
+    monkeypatch.setenv("DEBRIEF_LLM_TIMEOUT", "0.03")
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.3")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.05")
+    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.05")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
+
+    async def consume() -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+            )
+        ])
+
+    assert asyncio.run(consume()) == "abcd"
+
+
+def test_llm_router_times_out_while_waiting_for_first_token(monkeypatch) -> None:
+    async def fake_completion(**_kwargs):
+        async def chunks():
+            await asyncio.sleep(0.05)
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="late"))]
+            )
+
+        return chunks()
+
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.2")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.01")
+    monkeypatch.setenv("DEBRIEF_LLM_MAX_ATTEMPTS", "1")
     monkeypatch.setattr(
         "debrief.core.llm_router._get_litellm",
         lambda: SimpleNamespace(acompletion=fake_completion),
@@ -121,8 +157,43 @@ def test_llm_router_timeout_bounds_the_whole_stream(monkeypatch) -> None:
         async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
             pass
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(TimeoutError, match="first_token") as captured:
         asyncio.run(consume())
+    assert not captured.value.emitted_content
+
+
+def test_llm_router_reports_idle_timeout_after_partial_stream(monkeypatch) -> None:
+    async def fake_completion(**_kwargs):
+        async def chunks():
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="partial"))]
+            )
+            await asyncio.sleep(0.05)
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="late"))]
+            )
+
+        return chunks()
+
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.2")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.05")
+    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.01")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
+
+    received: list[str] = []
+
+    async def consume() -> None:
+        async for chunk in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            received.append(chunk)
+
+    with pytest.raises(TimeoutError, match="idle") as captured:
+        asyncio.run(consume())
+    assert captured.value.emitted_content
+    assert received == ["partial"]
 
 
 def test_llm_router_never_sends_credentials_to_public_http(monkeypatch) -> None:

@@ -37,6 +37,15 @@ _TRANSIENT_EXCEPTION_NAMES = {
 }
 
 
+class LLMStreamTimeout(TimeoutError):
+    """A bounded stream timeout with enough context for honest recovery copy."""
+
+    def __init__(self, phase: str, *, emitted_content: bool) -> None:
+        super().__init__(f"LLM stream timed out during {phase}")
+        self.phase = phase
+        self.emitted_content = emitted_content
+
+
 def _get_litellm() -> ModuleType:
     """Load the large provider catalog only when the first model call starts."""
     global _LITELLM
@@ -195,6 +204,24 @@ class LLMRouter:
                 redaction.total,
                 ",".join(redaction.kinds),
             )
+        legacy_timeout_s = _bounded_env_float(
+            "DEBRIEF_LLM_TIMEOUT", 360.0, 0.01, 3600.0,
+        )
+        total_timeout_s = _bounded_env_float(
+            "DEBRIEF_LLM_TOTAL_TIMEOUT", legacy_timeout_s, 0.01, 3600.0,
+        )
+        first_token_timeout_s = min(
+            total_timeout_s,
+            _bounded_env_float(
+                "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", 90.0, 0.01, 600.0,
+            ),
+        )
+        idle_timeout_s = min(
+            total_timeout_s,
+            _bounded_env_float(
+                "DEBRIEF_LLM_IDLE_TIMEOUT", 60.0, 0.01, 600.0,
+            ),
+        )
         kwargs: dict = {
             "model": model or self.config.model,
             "messages": safe_messages,
@@ -204,7 +231,9 @@ class LLMRouter:
             "num_retries": 0,
             "max_tokens": max_tokens if max_tokens is not None else self.config.max_tokens,
             "temperature": temperature if temperature is not None else self.config.temperature,
-            "timeout": float(os.environ.get("DEBRIEF_LLM_TIMEOUT", "60")),
+            # Let the provider transport live for the full request. First-token
+            # and stream-idle limits are enforced separately below.
+            "timeout": total_timeout_s,
         }
         if self.config.api_key:
             kwargs["api_key"] = self.config.api_key
@@ -216,7 +245,6 @@ class LLMRouter:
         if extra:
             kwargs["extra_body"] = extra
 
-        timeout_s = float(kwargs["timeout"])
         max_attempts = _bounded_env_int("DEBRIEF_LLM_MAX_ATTEMPTS", 3, 1, 5)
         retry_base_s = _bounded_env_float("DEBRIEF_LLM_RETRY_BASE_SECONDS", 0.6, 0.0, 5.0)
         attempt = 1
@@ -227,16 +255,54 @@ class LLMRouter:
             failure: Exception | None = None
             try:
                 litellm = _get_litellm()
-                async with asyncio.timeout(timeout_s):
-                    response = await litellm.acompletion(**kwargs)
-                    async for chunk in response:
-                        try:
-                            delta = chunk.choices[0].delta.content
-                        except (AttributeError, IndexError):
-                            delta = None
-                        if delta:
-                            emitted_content = True
-                            yield delta
+                loop = asyncio.get_running_loop()
+                total_deadline = loop.time() + total_timeout_s
+                try:
+                    response = await asyncio.wait_for(
+                        litellm.acompletion(**kwargs),
+                        timeout=min(first_token_timeout_s, total_timeout_s),
+                    )
+                except TimeoutError as exc:
+                    raise LLMStreamTimeout(
+                        "connection", emitted_content=False,
+                    ) from exc
+
+                iterator = response.__aiter__()
+                first_content_deadline = loop.time() + first_token_timeout_s
+                idle_deadline: float | None = None
+                while True:
+                    now = loop.time()
+                    phase = "idle" if emitted_content else "first_token"
+                    phase_deadline = idle_deadline or first_content_deadline
+                    wait_s = min(total_deadline, phase_deadline) - now
+                    if wait_s <= 0:
+                        if total_deadline <= phase_deadline:
+                            phase = "total"
+                        raise LLMStreamTimeout(
+                            phase, emitted_content=emitted_content,
+                        )
+                    try:
+                        chunk = await asyncio.wait_for(
+                            anext(iterator), timeout=wait_s,
+                        )
+                    except StopAsyncIteration:
+                        break
+                    except TimeoutError as exc:
+                        now = loop.time()
+                        if total_deadline <= now:
+                            phase = "total"
+                        raise LLMStreamTimeout(
+                            phase, emitted_content=emitted_content,
+                        ) from exc
+                    try:
+                        delta = chunk.choices[0].delta.content
+                    except (AttributeError, IndexError):
+                        delta = None
+                    if delta:
+                        emitted_content = True
+                        yield delta
+                    if emitted_content:
+                        idle_deadline = loop.time() + idle_timeout_s
             except asyncio.CancelledError:
                 raise
             except Exception as exc:

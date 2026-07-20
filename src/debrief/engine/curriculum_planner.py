@@ -545,7 +545,10 @@ def _model_call_error(stage: str, exc: BaseException) -> CurriculumModelError:
         message = "模型服务请求较多，自动重试后仍未恢复。"
         kind = "rate_limit"
     elif status == 408 or isinstance(exc, TimeoutError):
-        message = "模型响应超时，自动重试后仍未完成。"
+        if bool(getattr(exc, "emitted_content", False)):
+            message = "模型生成途中停顿过久，当前节点尚未写入。"
+        else:
+            message = "模型响应超时，自动重试后仍未完成。"
         kind = "timeout"
     elif status in {500, 502, 503, 504} or isinstance(exc, (ConnectionError, OSError)):
         message = "模型连接暂时不可用，自动重试后仍未恢复。"

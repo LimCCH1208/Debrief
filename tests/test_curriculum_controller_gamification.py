@@ -809,6 +809,68 @@ def test_lesson_generation_error_can_resume_after_changing_model() -> None:
     assert mw._curriculum_view.lesson_errors == [("lesson-1", "401 invalid API key")]
 
 
+def test_prefetch_is_serial_while_current_lesson_is_generating() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    class RunningWorker:
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+    )
+    current = RunningWorker()
+    current._user_facing = True
+    mw._lesson_workers = {"lesson-1": current}
+    controller = CurriculumController(mw)
+    started: list[tuple[str, bool]] = []
+    controller.kick_lesson_detail = lambda lesson_id, *, prefetch: started.append(
+        (lesson_id, prefetch)
+    )
+
+    controller.prefetch_ahead("lesson-1", count=1)
+
+    assert started == []
+
+
+def test_current_lesson_failure_cancels_background_prefetch() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    class RunningWorker:
+        def __init__(self, *, user_facing: bool) -> None:
+            self._user_facing = user_facing
+            self.stop_requested = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    mw = _DummyMainWindow(home_widget=None)
+    current = RunningWorker(user_facing=True)
+    prefetch = RunningWorker(user_facing=False)
+    mw._lesson_workers = {
+        "lesson-1": current,
+        "lesson-2": prefetch,
+    }
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_detail_err("lesson-1", "timeout")
+
+    assert not current.stop_requested
+    assert prefetch.stop_requested
+    assert mw._curriculum_view.lesson_errors == [("lesson-1", "timeout")]
+
+
 def test_interrupted_grade_restores_answer_as_retryable(tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB

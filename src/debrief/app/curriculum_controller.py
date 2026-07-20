@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class CurriculumController:
     """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
 
-    _MAX_CONCURRENT_PREFETCH = 2  # 当前课 + 下一课，避免后台生成挤占用户请求
+    _MAX_CONCURRENT_PREFETCH = 1  # 模型长请求串行执行，当前课始终优先
     _MAX_SUPPORT_LEVEL = 5        # 教学支持强度封顶，但练习可以继续重出
     _WAITING_MODEL_GRADE_BEAT = "waiting_model_grade"
 
@@ -293,6 +293,8 @@ class CurriculumController:
                 setattr(existing, "_user_facing", True)
                 mw._curriculum_view.show_lesson_loading(lesson_id)
             return
+        if not prefetch:
+            self._cancel_background_prefetch(except_lesson_id=lesson_id)
         profile = mw._chat_ctrl.build_user_profile()
         from .workers import LessonDetailWorker
         w = LessonDetailWorker(
@@ -306,6 +308,18 @@ class CurriculumController:
         w.start()
         if prefetch:
             logger.info("prefetch: 后台开始生成 {}", lesson_id)
+
+    def _cancel_background_prefetch(self, *, except_lesson_id: str | None = None) -> None:
+        """Stop speculative model work before a user-facing lesson takes priority."""
+        for worker_lesson_id, worker in self._mw._lesson_workers.items():
+            if worker_lesson_id == except_lesson_id or not worker.isRunning():
+                continue
+            if bool(getattr(worker, "_user_facing", True)):
+                continue
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+                logger.info("取消后台预取 {}, 优先生成当前关卡", worker_lesson_id)
 
     def _has_model_credentials(self) -> bool:
         return has_model_credentials(self._mw._cfg, self._mw._router)
@@ -463,6 +477,7 @@ class CurriculumController:
                 lesson_id, mw._current_lesson_id, err,
             )
             return
+        self._cancel_background_prefetch(except_lesson_id=lesson_id)
         self._pending_model_lesson_id = lesson_id
         mw._curriculum_view.show_lesson_error(lesson_id, err)
 
