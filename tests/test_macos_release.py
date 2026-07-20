@@ -757,7 +757,6 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "DEBRIEF_USE_KEYCHAIN=0",
         "DEBRIEF_SMOKE_EXIT_MS=1200",
         "packaged app data directory is not private",
-        "packaged app database directory is not private",
         "packaged app database file is not private",
         "qa-install-smoke",
         "installed app build number does not match the QA package",

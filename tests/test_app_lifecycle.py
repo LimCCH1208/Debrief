@@ -87,7 +87,7 @@ def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    assert (data_dir / "temp" / "debrief.db").is_file()
+    assert (data_dir / "debrief.db").is_file()
 
 
 def test_importing_router_does_not_eagerly_load_litellm() -> None:

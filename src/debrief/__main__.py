@@ -14,7 +14,7 @@ from loguru import logger
 
 from . import __version__
 from .data.config_store import ConfigManager
-from .data.db import DB
+from .data.db import DB, database_path
 from .util.logger import setup_logger
 from .util.platform_paths import ensure_private_directory, user_data_dir
 
@@ -212,7 +212,7 @@ def main() -> int:
         logger.warning("debrief 已经在运行，本次重复启动已退出")
         return 0
 
-    db = DB(project_dir / "temp" / "debrief.db")
+    db = DB(database_path(project_dir))
 
     bundled_font_families = _register_bundled_fonts(QFontDatabase)
     system = platform.system().lower()

@@ -34,6 +34,88 @@ def _create_legacy_database(path: Path) -> None:
         connection.close()
 
 
+def test_new_install_uses_database_at_the_user_state_root(tmp_path) -> None:
+    from debrief.data.db import database_path
+
+    assert database_path(tmp_path) == tmp_path / "debrief.db"
+    assert not (tmp_path / "temp").exists()
+
+
+def test_historical_temp_database_is_copied_without_mutating_the_rollback_copy(
+    tmp_path,
+) -> None:
+    from debrief.data.db import database_path
+
+    legacy = tmp_path / "temp" / "debrief.db"
+    legacy.parent.mkdir()
+    writer = sqlite3.connect(legacy)
+    try:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        writer.execute("CREATE TABLE project (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+        writer.execute("INSERT INTO project(name) VALUES ('kept from wal')")
+        writer.commit()
+        legacy_before = legacy.read_bytes()
+
+        canonical = database_path(tmp_path)
+
+        migrated = sqlite3.connect(canonical)
+        try:
+            assert migrated.execute("SELECT name FROM project").fetchone() == (
+                "kept from wal",
+            )
+            assert migrated.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        finally:
+            migrated.close()
+        assert legacy.read_bytes() == legacy_before
+        assert database_path(tmp_path) == canonical
+    finally:
+        writer.close()
+
+    if os.name != "nt":
+        assert stat.S_IMODE(canonical.stat().st_mode) == 0o600
+        assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
+
+
+def test_existing_canonical_database_wins_over_historical_temp_copy(
+    tmp_path,
+) -> None:
+    from debrief.data.db import database_path
+
+    canonical = tmp_path / "debrief.db"
+    legacy = tmp_path / "temp" / "debrief.db"
+    legacy.parent.mkdir()
+    for path, value in ((canonical, "current"), (legacy, "historical")):
+        connection = sqlite3.connect(path)
+        connection.execute("CREATE TABLE marker (value TEXT NOT NULL)")
+        connection.execute("INSERT INTO marker(value) VALUES (?)", (value,))
+        connection.commit()
+        connection.close()
+
+    assert database_path(tmp_path) == canonical
+    connection = sqlite3.connect(canonical)
+    try:
+        assert connection.execute("SELECT value FROM marker").fetchone() == ("current",)
+    finally:
+        connection.close()
+
+
+def test_failed_temp_database_copy_preserves_both_original_paths(tmp_path) -> None:
+    from debrief.data.db import database_path
+
+    canonical = tmp_path / "debrief.db"
+    canonical.write_bytes(b"")
+    legacy = tmp_path / "temp" / "debrief.db"
+    legacy.parent.mkdir()
+    legacy.write_bytes(b"not a sqlite database")
+
+    with pytest.raises(sqlite3.DatabaseError):
+        database_path(tmp_path)
+
+    assert canonical.read_bytes() == b""
+    assert legacy.read_bytes() == b"not a sqlite database"
+    assert not (tmp_path / ".debrief.db.migrating").exists()
+
+
 def test_legacy_database_is_backed_up_and_migrated_without_data_loss(tmp_path) -> None:
     from debrief.data.db import DB
 
