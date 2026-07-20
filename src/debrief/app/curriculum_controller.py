@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
+from ..util.async_worker import worker_is_active
 from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
@@ -82,6 +83,10 @@ class CurriculumController:
             logger.info("丢弃已切换项目的 {} 结果", type(worker).__name__)
             return
         callback(*args)
+
+    def _dispatch_lesson_worker(self, worker, callback, *args) -> None:
+        setattr(worker, "_debrief_request_pending", False)
+        self._dispatch_project_worker(worker, callback, *args)
 
     # ===================== 入口: 展示复盘路线 =====================
 
@@ -298,6 +303,10 @@ class CurriculumController:
             self._show_learning_event("review_due", support_level=support_level)
         else:
             self._show_learning_event("lesson_opened", support_level=support_level)
+        detail_was_ready = bool(
+            self._mw._curriculum is not None
+            and lesson_id in self._mw._curriculum.details
+        )
         self.kick_lesson_detail(lesson_id, prefetch=False)
         if interrupted_grade_key is not None:
             mw_view = self._mw._curriculum_view
@@ -308,7 +317,12 @@ class CurriculumController:
                 )
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
-        self.prefetch_ahead(lesson_id, count=1)
+        # QThread.start() can return just before isRunning() becomes true. If
+        # prefetch starts in that window, the current node and N+1 compete for
+        # the same model route. Wait for the current detail callback instead;
+        # on_lesson_detail_ok() starts N+1 after the foreground request settles.
+        if detail_was_ready:
+            self.prefetch_ahead(lesson_id, count=1)
 
     def _mark_interrupted_quest_run(self, lesson_id: str, *, checkpoint_index: int) -> None:
         mw = self._mw
@@ -366,7 +380,7 @@ class CurriculumController:
         if not prefetch:
             self._set_prefetch_suppressed(lesson_id, False)
         existing = mw._lesson_workers.get(lesson_id)
-        if existing is not None and existing.isRunning():
+        if worker_is_active(existing):
             # prefetch 中转 user-facing: 加 marker, finished_ok 时判断
             if not prefetch:
                 setattr(existing, "_user_facing", True)
@@ -381,18 +395,19 @@ class CurriculumController:
         )
         self._stamp_project_worker(w)
         setattr(w, "_user_facing", not prefetch)
+        setattr(w, "_debrief_request_pending", True)
         w.progress.connect(
             lambda event, worker=w: self._dispatch_project_worker(
                 worker, self.on_generation_progress, event
             )
         )
         w.finished_ok.connect(
-            lambda finished_lesson_id, detail, worker=w: self._dispatch_project_worker(
+            lambda finished_lesson_id, detail, worker=w: self._dispatch_lesson_worker(
                 worker, self.on_lesson_detail_ok, finished_lesson_id, detail
             )
         )
         w.finished_err.connect(
-            lambda failed_lesson_id, error, worker=w: self._dispatch_project_worker(
+            lambda failed_lesson_id, error, worker=w: self._dispatch_lesson_worker(
                 worker, self.on_lesson_detail_err, failed_lesson_id, error
             )
         )
@@ -404,7 +419,7 @@ class CurriculumController:
     def _cancel_background_prefetch(self, *, except_lesson_id: str | None = None) -> None:
         """Stop speculative model work before a user-facing lesson takes priority."""
         for worker_lesson_id, worker in self._mw._lesson_workers.items():
-            if worker_lesson_id == except_lesson_id or not worker.isRunning():
+            if worker_lesson_id == except_lesson_id or not worker_is_active(worker):
                 continue
             if bool(getattr(worker, "_user_facing", True)):
                 continue
@@ -532,7 +547,7 @@ class CurriculumController:
         idx = next((i for i, s in enumerate(skel) if s.id == current_id), -1)
         if idx < 0:
             return
-        in_flight = sum(1 for w in mw._lesson_workers.values() if w.isRunning())
+        in_flight = sum(1 for w in mw._lesson_workers.values() if worker_is_active(w))
         room = self._MAX_CONCURRENT_PREFETCH - in_flight
         if room <= 0:
             return
@@ -545,7 +560,7 @@ class CurriculumController:
             if spec.id in mw._curriculum.prefetch_suppressed:
                 continue
             existing = mw._lesson_workers.get(spec.id)
-            if existing is not None and existing.isRunning():
+            if worker_is_active(existing):
                 continue
             self.kick_lesson_detail(spec.id, prefetch=True)
             queued += 1

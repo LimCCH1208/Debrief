@@ -18,6 +18,28 @@ from PySide6.QtCore import QThread
 from loguru import logger
 
 
+def worker_is_active(worker: object | None) -> bool:
+    """Include a QThread request that was scheduled but has not entered run()."""
+    if worker is None:
+        return False
+    if bool(getattr(worker, "_debrief_request_pending", False)):
+        is_finished = getattr(worker, "isFinished", None)
+        if callable(is_finished):
+            try:
+                if is_finished():
+                    return False
+            except RuntimeError:
+                return False
+        return True
+    is_running = getattr(worker, "isRunning", None)
+    if not callable(is_running):
+        return False
+    try:
+        return bool(is_running())
+    except RuntimeError:
+        return False
+
+
 class AsyncWorker(QThread):
     """QThread 子类: 在子线程里跑 async 函数 + 把结果/异常派回主线程.
 

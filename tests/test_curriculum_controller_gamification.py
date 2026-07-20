@@ -982,6 +982,86 @@ def test_prefetch_is_serial_while_current_lesson_is_generating() -> None:
     assert started == []
 
 
+def test_prefetch_counts_a_scheduled_qthread_before_is_running() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    class ScheduledWorker:
+        _debrief_request_pending = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return False
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+    )
+    mw._lesson_workers = {"lesson-1": ScheduledWorker()}
+    controller = CurriculumController(mw)
+    started: list[tuple[str, bool]] = []
+    controller.kick_lesson_detail = lambda lesson_id, *, prefetch: started.append(
+        (lesson_id, prefetch)
+    )
+
+    controller.prefetch_ahead("lesson-1", count=1)
+
+    assert started == []
+
+
+def test_uncached_lesson_does_not_prefetch_during_qthread_start_race(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    created: list[str] = []
+
+    class Signal:
+        def connect(self, _slot) -> None:
+            return None
+
+    class StartingWorker:
+        progress = Signal()
+        finished_ok = Signal()
+        finished_err = Signal()
+
+        def __init__(self, _router, _curriculum, lesson_id, _profile) -> None:
+            self.lesson_id = lesson_id
+            created.append(lesson_id)
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            # Mirrors the short interval after QThread.start() returns but
+            # before Qt reports the worker as running.
+            return False
+
+        def start(self) -> None:
+            return None
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 1
+    mw._project_root = Path("/tmp/project")
+    mw._chat_ctrl = SimpleNamespace(build_user_profile=lambda: {})
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+    )
+    monkeypatch.setattr("debrief.app.workers.LessonDetailWorker", StartingWorker)
+
+    CurriculumController(mw).on_lesson_open_requested("lesson-1")
+
+    assert created == ["lesson-1"]
+    assert set(mw._lesson_workers) == {"lesson-1"}
+
+
 def test_failed_prefetch_is_not_repeated_until_user_opens_lesson(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine import curriculum_planner

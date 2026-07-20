@@ -33,6 +33,7 @@ from ..core.model_catalog import model_display_name, runtime_api_base
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
+from ..util.async_worker import worker_is_active
 from ..util.line_context import LineContext
 from . import theme
 from .accessibility_bridge import install_accessible_document_factory
@@ -1147,7 +1148,7 @@ class MainWindow(QMainWindow):
         ]
         workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:
-            if not worker.isRunning():
+            if not worker_is_active(worker):
                 continue
             request_stop = getattr(worker, "request_stop", None)
             if callable(request_stop):
@@ -1159,7 +1160,9 @@ class MainWindow(QMainWindow):
         all_stopped = True
         for worker in workers:
             remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
-            if worker.isRunning() and (remaining_ms == 0 or not worker.wait(remaining_ms)):
+            if worker_is_active(worker) and (
+                remaining_ms == 0 or not worker.wait(remaining_ms)
+            ):
                 logger.warning("{} 未在退出时限内停止", type(worker).__name__)
                 all_stopped = False
         return all_stopped
@@ -1176,7 +1179,7 @@ class MainWindow(QMainWindow):
             *self._curriculum_ctrl._retry_workers.values(),
         ]
         for worker in dict.fromkeys(item for item in workers if item is not None):
-            if not worker.isRunning():
+            if not worker_is_active(worker):
                 continue
             request_stop = getattr(worker, "request_stop", None)
             if callable(request_stop):
@@ -1207,7 +1210,7 @@ class MainWindow(QMainWindow):
 
     def _prune_retired_project_workers(self) -> None:
         self._retired_project_workers[:] = [
-            worker for worker in self._retired_project_workers if worker.isRunning()
+            worker for worker in self._retired_project_workers if worker_is_active(worker)
         ]
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
