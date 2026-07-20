@@ -172,6 +172,11 @@ def _decode_path(encoded: str) -> str | None:
         return None
     if encoded.startswith("-"):
         return _decode_tokens_from_root(Path("/"), encoded.lstrip("-"))
+    first_token = encoded.split("-", 1)[0]
+    if first_token.casefold() in {
+        "home", "media", "mnt", "opt", "private", "tmp", "users", "var", "volumes",
+    }:
+        return _decode_tokens_from_root(Path("/"), encoded)
     m = re.match(r"^([A-Za-z])-+(.+)$", encoded)
     if not m:
         return None

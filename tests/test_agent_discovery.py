@@ -187,6 +187,28 @@ def test_decode_path_supports_posix_agent_project_names_without_listing_parents(
     assert agent_discovery.Path(decoded).resolve() == project.resolve()
 
 
+def test_cursor_discovers_posix_project_names_without_a_leading_separator(
+    monkeypatch, tmp_path
+) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "cursor-lab"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('cursor')\n", encoding="utf-8")
+    encoded = agent_discovery.encode_project_path(str(project.resolve())).lstrip("-")
+    cursor_project = home / ".cursor" / "projects" / encoded
+    cursor_project.mkdir(parents=True)
+    trace = cursor_project / "session.jsonl"
+    trace.write_text(json.dumps({"workspace": str(project)}) + "\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    info = agent_discovery.discover_cursor()
+
+    assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [
+        project.resolve()
+    ]
+    assert agent_discovery.find_cursor_trace_files(project) == [trace]
+
+
 def test_trace_backed_project_discovery_never_walks_project_tree(
     monkeypatch, tmp_path
 ) -> None:
