@@ -250,6 +250,71 @@ def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
     ] == ["understanding", "transfer"]
 
 
+def test_cache_drops_invalid_unstarted_detail_for_on_demand_regeneration(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=24,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-21T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口顺序", status="current")],
+        details={"lesson-1": LessonDetail(
+            content_md="缺少完整教学结构",
+            exercises=[Exercise(intro="还没有开始")],
+        )},
+    )
+    save_curriculum(curriculum)
+
+    loaded = load_curriculum(24)
+
+    assert loaded is not None
+    assert loaded.details == {}
+    repaired = json.loads(cache_path(24).read_text(encoding="utf-8"))
+    assert repaired["details"] == {}
+
+
+def test_cache_preserves_invalid_detail_with_learner_activity(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=25,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-21T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口顺序", status="current")],
+        details={"lesson-1": LessonDetail(
+            content_md="缺少完整教学结构",
+            exercises=[Exercise(user_answer="程序从入口开始")],
+        )},
+    )
+    save_curriculum(curriculum)
+
+    loaded = load_curriculum(25)
+
+    assert loaded is not None
+    assert loaded.details["lesson-1"].exercises[0].user_answer == "程序从入口开始"
+
+
 def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

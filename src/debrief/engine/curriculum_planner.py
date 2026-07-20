@@ -414,6 +414,26 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
     return issues
 
 
+def _detail_has_learning_activity(detail: LessonDetail) -> bool:
+    """Return whether invalid cached teaching still contains learner evidence."""
+    exercises = list(detail.exercises)
+    if detail.exercise is not None:
+        exercises.append(detail.exercise)
+    return any(
+        bool(
+            exercise.user_answer.strip()
+            or exercise.grade.strip()
+            or exercise.feedback.strip()
+            or exercise.runtime_status.strip()
+            or exercise.runtime_stdout.strip()
+            or exercise.runtime_error.strip()
+            or exercise.runtime_exit_code is not None
+            or exercise.runtime_elapsed_ms
+        )
+        for exercise in exercises
+    )
+
+
 _SUPPORTED_EXERCISE_TYPES = {"predict_output", "cloze", "mcq", "describe_state"}
 _REASONING_MARKERS = ("先", "再", "然后", "因为", "所以", "这意味着")
 
@@ -766,6 +786,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             details_data = {}
             data["prefetch_suppressed"] = []
         details = {}
+        cache_repaired = False
         for lid, d in details_data.items():
             ex_data = d.get("exercise")
             ex = _exercise_from_cache(ex_data, cached_language) if ex_data else None
@@ -784,6 +805,28 @@ def load_curriculum(project_id: int) -> Curriculum | None:
                 exercise=ex,
                 exercises=exercises,
             )
+        specs_by_id = {spec.id: spec for spec in skeleton}
+        for lesson_id, detail in list(details.items()):
+            spec = specs_by_id.get(lesson_id)
+            if spec is None:
+                continue
+            issues = lesson_detail_quality_issues(detail, spec)
+            if not issues:
+                continue
+            if _detail_has_learning_activity(detail):
+                logger.warning(
+                    "preserve stale lesson {} because it contains learner activity: {}",
+                    lesson_id,
+                    "; ".join(issues),
+                )
+                continue
+            logger.info(
+                "drop stale unstarted lesson {} and regenerate on demand: {}",
+                lesson_id,
+                "; ".join(issues),
+            )
+            details.pop(lesson_id, None)
+            cache_repaired = True
         valid_lesson_ids = {spec.id for spec in skeleton}
         prefetch_suppressed = [
             str(lesson_id)
@@ -802,7 +845,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             details=details,
             prefetch_suppressed=prefetch_suppressed,
         )
-        if migrating_detail_roles:
+        if migrating_detail_roles or cache_repaired:
             save_curriculum(curriculum)
         return curriculum
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
