@@ -178,6 +178,9 @@ def test_mac_engineering_scripts_do_not_require_elevation_or_real_user_state() -
     assert 'DEBRIEF_DATA_DIR="$PWD/build/smoke-data"' in build_source
     assert 'DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke"' in qa_source
     assert all("$HOME" not in source and "/Users/" not in source for source in sources)
+    assert "security add-trusted-cert" not in build_source
+    assert "security list-keychains" not in build_source
+    assert "ensure-mac-local-signing-identity.sh" not in build_source
 
 
 def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
@@ -782,8 +785,9 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     ):
         assert check in source
     assert '"signature": "%s"' in source
-    assert 'SIGNATURE_MODE="stable-local"' in source
-    assert 'local QA app must use a stable signing identity' in source
+    assert 'SIGNATURE_MODE="stable-local-adhoc"' in source
+    assert "local QA ad-hoc signature is missing the stable app requirement" in source
+    assert 'designated => identifier "ai.debrief.app"' in source
     assert 'designated requirement is tied to one build hash' in source
     assert '"keychain_identity_stable": true' in source
     assert '"notarized": false' in source

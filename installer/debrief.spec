@@ -87,9 +87,10 @@ if not re.fullmatch(r"[0-9a-f]{40,64}", SOURCE_COMMIT):
     raise ValueError("DEBRIEF_SOURCE_COMMIT must be a full Git object id")
 TARGET_ARCH = os.environ.get("DEBRIEF_TARGET_ARCH", "").strip() or None
 CODESIGN_IDENTITY = os.environ.get("DEBRIEF_CODESIGN_IDENTITY", "").strip() or None
+LOCAL_QA_SIGNING = os.environ.get("DEBRIEF_LOCAL_QA_SIGNING", "").strip() == "1"
 ENTITLEMENTS_FILE = PROJECT_ROOT / "installer" / (
     "debrief-local-qa.entitlements"
-    if CODESIGN_IDENTITY == "debrief Local QA"
+    if LOCAL_QA_SIGNING
     else "debrief.entitlements"
 )
 

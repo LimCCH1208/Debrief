@@ -10,28 +10,8 @@ CRASH_GATE_REPORT="$PWD/build/native-crash-gate.json"
 DEBRIEF_BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 export DEBRIEF_BUILD_NUMBER
 
-ORIGINAL_KEYCHAINS=()
-restore_keychain_search_list() {
-  if [[ "${#ORIGINAL_KEYCHAINS[@]}" -gt 0 ]]; then
-    security list-keychains -d user -s "${ORIGINAL_KEYCHAINS[@]}" >/dev/null
-  fi
-}
-
 if [[ "$(uname -s)" == "Darwin" && -z "${DEBRIEF_CODESIGN_IDENTITY:-}" ]]; then
-  LOCAL_SIGNING_KEYCHAIN="$(scripts/ensure-mac-local-signing-identity.sh)"
-  while IFS= read -r line; do
-    keychain="${line#*\"}"
-    keychain="${keychain%\"*}"
-    [[ -n "$keychain" ]] && ORIGINAL_KEYCHAINS+=("$keychain")
-  done < <(security list-keychains -d user)
-  security unlock-keychain \
-    -p "$(cat "$PWD/build/local-signing/keychain-password")" \
-    "$LOCAL_SIGNING_KEYCHAIN"
-  security list-keychains -d user -s \
-    "$LOCAL_SIGNING_KEYCHAIN" \
-    "${ORIGINAL_KEYCHAINS[@]}" >/dev/null
-  trap restore_keychain_search_list EXIT
-  export DEBRIEF_CODESIGN_IDENTITY="debrief Local QA"
+  export DEBRIEF_LOCAL_QA_SIGNING=1
 fi
 
 if command -v lsof >/dev/null 2>&1; then
@@ -57,6 +37,16 @@ fi
 uv sync --frozen --group dev
 .venv/bin/python -m pytest tests -q
 .venv/bin/python -m PyInstaller installer/debrief.spec --noconfirm --clean
+
+if [[ "${DEBRIEF_LOCAL_QA_SIGNING:-}" == "1" ]]; then
+  codesign \
+    --force \
+    --sign - \
+    --identifier ai.debrief.app \
+    --requirements '=designated => identifier "ai.debrief.app"' \
+    --entitlements installer/debrief-local-qa.entitlements \
+    "$PWD/dist/debrief.app"
+fi
 
 DEBRIEF_DATA_DIR="$PWD/build/smoke-data" \
 DEBRIEF_REDUCE_MOTION=1 \

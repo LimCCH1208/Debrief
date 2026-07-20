@@ -52,12 +52,12 @@ IDLE_POWER_REPORT="$DMG.idle-power.json"
 codesign --verify --deep --strict "$APP"
 SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 DESIGNATED_REQUIREMENT="$(codesign -dr - "$APP" 2>&1)"
-[[ "$SIGN_INFO" != *"Signature=adhoc"* ]] \
-  || fail "local QA app must use a stable signing identity"
 [[ "$DESIGNATED_REQUIREMENT" != *"cdhash"* ]] \
   || fail "local QA app designated requirement is tied to one build hash"
-if [[ "$SIGN_INFO" == *"Authority=debrief Local QA"* ]]; then
-  SIGNATURE_MODE="stable-local"
+if [[ "$SIGN_INFO" == *"Signature=adhoc"* ]]; then
+  [[ "$DESIGNATED_REQUIREMENT" == *'designated => identifier "ai.debrief.app"'* ]] \
+    || fail "local QA ad-hoc signature is missing the stable app requirement"
+  SIGNATURE_MODE="stable-local-adhoc"
 else
   SIGNATURE_MODE="developer-id"
 fi
