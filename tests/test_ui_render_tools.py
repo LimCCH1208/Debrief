@@ -25,6 +25,12 @@ def test_full_scene_renderer_dismisses_beats_through_the_product_lifecycle() -> 
     assert "curriculum._beat_overlay.hide()" not in source
 
 
+def test_full_scene_renderer_captures_the_compact_main_lesson_viewport() -> None:
+    source = Path("tools/render_ui_scenes.py").read_text(encoding="utf-8")
+
+    assert '"02p-lesson-main-viewport.png", (790, 333)' in source
+
+
 def test_full_scene_renderer_rejects_nearly_blank_dark_captures() -> None:
     from tools.render_ui_scenes import _capture_luminance_span
 

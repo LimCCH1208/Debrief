@@ -38,9 +38,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         stepper._nodes[1].click()
         assert requested == [1]
         assert not stepper._nodes[2].isEnabled()
-        stepper._jump_button.click()
-        assert requested == [1, 1]
-        assert stepper._jump_button.text() == "开始理解检查"
+        assert not hasattr(stepper, "_jump_button")
 
         stepper.set_step(1)
         assert stepper._current == 1
@@ -48,13 +46,11 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper.accessibleDescription() == "当前检查点: 先确认理解，再完成迁移"
         assert stepper._progress.accessibleDescription() == "复盘进度 2/3"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
-        assert stepper._jump_button.text() == "继续当前检查"
 
         stepper.set_step(2)
         assert stepper._current == 2
         assert stepper._caption.text() == "当前检查点: 归档当前复盘节点"
         assert stepper._nodes[2].isEnabled()
-        assert stepper._jump_button.text() == "查看归档条件"
     finally:
         stepper.close()
 
@@ -238,6 +234,8 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit._part_node.accessibleName() == "复盘源节点: Part 2 · 项目代码"
         assert cockpit._duration_node.accessibleName() == "复盘源节点: 14 分钟"
         assert cockpit._action_node.accessibleName() == "复盘源节点: 理解 + 迁移"
+        assert cockpit._primary_button.text() == "开始理解检查"
+        assert cockpit._primary_button.accessibleName() == "跳到当前关卡的理解检查"
         assert not cockpit._part_node.uses_source_ports()
         assert not cockpit._duration_node.uses_source_ports()
         assert not cockpit._action_node.uses_source_ports()
@@ -436,11 +434,72 @@ def test_lesson_stage_command_jumps_over_long_reading_to_current_checkpoint(monk
         bar = page._scroll.verticalScrollBar()
         assert bar.maximum() > 0
         assert bar.value() == 0
-        page._stepper._jump_button.click()
+        page._cockpit._primary_button.click()
         app.processEvents()
         assert bar.value() > 0
         assert page._exercise_widgets[0].isVisibleTo(page._content)
         assert page._exercise_widgets[0].hasFocus()
+    finally:
+        page.close()
+
+
+def test_lesson_primary_action_stays_in_compact_main_viewport(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(790, 333)
+    page.show_lesson(
+        LessonSpec(id="lesson-first-action", title="变量如何保存项目状态"),
+        LessonDetail(
+            content_md="## 先看证据\n\n变量会把值留给后续代码。" * 8,
+            exercises=[Exercise(type="describe_state", intro="变量保存了什么？")],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        button = page._cockpit._primary_button
+        button_top = button.mapTo(page._scroll.viewport(), QPoint(0, 0)).y()
+        assert page._scroll.verticalScrollBar().value() == 0
+        assert button.isVisibleTo(page._scroll.viewport())
+        assert 0 <= button_top < page._scroll.viewport().height()
+
+        button.click()
+        app.processEvents()
+        assert page._scroll.verticalScrollBar().value() > 0
+        assert page._exercise_widgets[0].hasFocus()
+    finally:
+        page.close()
+
+
+def test_lesson_primary_action_keeps_continue_label_after_wrong_answer(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-repair-action", title="修复变量判断"),
+        LessonDetail(
+            exercises=[Exercise(type="describe_state", grade="wrong")],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._cockpit._primary_button.text() == "继续当前检查"
+        assert page._cockpit._primary_button.accessibleName() == "回到当前尚未完成的检查点"
     finally:
         page.close()
 

@@ -632,6 +632,7 @@ def main() -> None:
     lesson.show_lesson(spec, detail)
     render(app, lesson, "02-lesson-segments.png", (1120, 820), close=False)
     render(app, lesson, "02b-lesson-narrow.png", (860, 720), close=False)
+    render(app, lesson, "02p-lesson-main-viewport.png", (790, 333), close=False)
     lesson.resize(920, 760)
     lesson.show()
     app.processEvents()

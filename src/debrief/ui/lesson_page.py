@@ -3005,10 +3005,6 @@ class _StepperBar(QFrame):
             row.addWidget(node, 0)
             self._nodes.append(node)
         row.addStretch(1)
-        self._jump_button = _LessonCommandButton("开始理解检查", mode="start")
-        self._jump_button.setAccessibleName("跳到当前关卡的理解检查")
-        self._jump_button.clicked.connect(self._request_primary_stage)
-        row.addWidget(self._jump_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self._progress = _StepperProgressAperture(len(self.STEPS))
         self._progress.hide()
         root.addLayout(row)
@@ -3051,16 +3047,6 @@ class _StepperBar(QFrame):
         self._progress.set_step(self._current)
         self._caption.setText(self.CAPTIONS[self._current])
         self.setAccessibleDescription(self.CAPTIONS[self._current])
-        button_text, accessible_name = {
-            0: ("开始理解检查", "跳到当前关卡的理解检查"),
-            1: ("继续当前检查", "回到当前尚未完成的检查点"),
-            2: ("查看归档条件", "查看当前关卡的归档条件"),
-        }[self._current]
-        self._jump_button.setText(button_text)
-        self._jump_button.setAccessibleName(accessible_name)
-
-    def _request_primary_stage(self) -> None:
-        self.stage_requested.emit(2 if self._current >= 2 else 1)
 
     def set_step(self, idx: int) -> None:
         self._apply_active(idx)
@@ -3310,6 +3296,8 @@ class _CockpitTile(QFrame):
 
 
 class _LessonCockpit(_SourceFieldFrame):
+    stage_requested = Signal(int)
+
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int,
                  language: str = "Python", parent=None,
                  checkpoint_roles: list[str] | None = None):
@@ -3354,13 +3342,22 @@ class _LessonCockpit(_SourceFieldFrame):
         self._title.setWordWrap(True)
         apply_pixel_title(self._title, 27, accent_light=True)
         root.addWidget(self._title)
-        subtitle = QLabel("把项目代码、AI 痕迹和练习验证接成一条可回看的复盘路线。")
-        subtitle.setWordWrap(True)
-        subtitle.setStyleSheet(
+        subtitle_row = QHBoxLayout()
+        subtitle_row.setContentsMargins(0, 0, 0, 0)
+        subtitle_row.setSpacing(20)
+        self._subtitle = QLabel("把项目代码、AI 痕迹和练习验证接成一条可回看的复盘路线。")
+        self._subtitle.setWordWrap(True)
+        self._subtitle.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 14px; line-height: 155%; "
             "background: transparent;"
         )
-        root.addWidget(subtitle)
+        subtitle_row.addWidget(self._subtitle, 1)
+        self._primary_button = _LessonCommandButton("开始理解检查", mode="start")
+        self._primary_button.setAccessibleName("跳到当前关卡的理解检查")
+        self._primary_button.setProperty("lessonStage", 0)
+        self._primary_button.clicked.connect(self._request_primary_stage)
+        subtitle_row.addWidget(self._primary_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        root.addLayout(subtitle_row)
 
         refs = detail.user_code_refs or spec.user_code_refs
         ref_text = refs[0].file if refs else "待补代码证据"
@@ -3372,6 +3369,21 @@ class _LessonCockpit(_SourceFieldFrame):
         console.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"), 1)
         console.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据，完成练习后归档。", tone="amber"), 1)
         root.addLayout(console)
+
+    def _request_primary_stage(self) -> None:
+        stage = int(self._primary_button.property("lessonStage") or 0)
+        self.stage_requested.emit(2 if stage >= 2 else 1)
+
+    def set_stage(self, stage: int) -> None:
+        current = max(0, min(int(stage), 2))
+        button_text, accessible_name = {
+            0: ("开始理解检查", "跳到当前关卡的理解检查"),
+            1: ("继续当前检查", "回到当前尚未完成的检查点"),
+            2: ("查看归档条件", "查看当前关卡的归档条件"),
+        }[current]
+        self._primary_button.setProperty("lessonStage", current)
+        self._primary_button.setText(button_text)
+        self._primary_button.setAccessibleName(accessible_name)
 
     def uses_source_ports(self) -> bool:
         return True
@@ -4417,6 +4429,7 @@ class LessonPage(QWidget):
             checkpoint_roles=root_roles,
         )
         self._cockpit = cockpit
+        cockpit.stage_requested.connect(self._focus_stage)
         self._v.addWidget(cockpit)
         self._fade_in(cockpit, duration_ms=260)
 
@@ -4567,6 +4580,8 @@ class LessonPage(QWidget):
     ) -> None:
         if self._stepper:
             self._stepper.set_step(2)
+        if self._cockpit:
+            self._cockpit.set_stage(2)
         if self._archive_receipt_field is not None:
             return
         receipt = _ArchiveReceiptField(self, next_label=next_label)
@@ -4603,6 +4618,8 @@ class LessonPage(QWidget):
         """用户提交答案 — stepper 推进到「做例题」(若还在 1) 然后转发给外层."""
         if self._stepper and self._stepper._current < 1:
             self._stepper.set_step(1)
+        if self._cockpit:
+            self._cockpit.set_stage(1)
         self.exercise_submitted.emit(f"{lesson_id}#{ex_idx}", ans)
 
     def _on_checkpoint_submit(
@@ -4670,11 +4687,17 @@ class LessonPage(QWidget):
         from ..engine.gameful_learning import checkpoint_progress
 
         progress = checkpoint_progress(exercises)
+        attempted = any(
+            str(getattr(exercise, "grade", "") or "").strip()
+            for exercise in exercises
+        )
         if self._action_dock is not None:
             self._action_dock.set_checkpoint_progress(progress.resolved, progress.total)
         if self._stepper is not None:
             if not progress.complete and self._stepper._current > 1:
                 self._stepper.set_step(1)
+        if self._cockpit is not None and not progress.complete:
+            self._cockpit.set_stage(1 if progress.resolved or attempted else 0)
 
     def _sync_checkpoint_surface(self) -> None:
         detail = self._current_detail
@@ -4695,6 +4718,8 @@ class LessonPage(QWidget):
             self._action_dock.setVisible(progress.total == 0 or progress.complete)
         if self._stepper is not None and progress.complete:
             self._stepper.set_step(2)
+        if self._cockpit is not None and progress.complete:
+            self._cockpit.set_stage(2)
 
     def _advance_from_checkpoint(self, index: int) -> None:
         if index != self._active_exercise_index:
