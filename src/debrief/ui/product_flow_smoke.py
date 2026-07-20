@@ -21,6 +21,7 @@ def run_packaged_product_flow_smoke() -> int:
     from PySide6.QtGui import QFont, QKeyEvent
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
+    from ..app import workers as workers_module
     from ..app.curriculum_controller import CurriculumController
     from ..core.outbound_privacy import (
         CURRENT_REMOTE_DATA_CONSENT_VERSION,
@@ -75,6 +76,37 @@ def run_packaged_product_flow_smoke() -> int:
         def request_stop(self) -> None:
             self.stop_requested = True
             self.running = False
+
+    class _DelayedImportWorker(QObject):
+        progress = Signal(str)
+        finished_ok = Signal(int, dict)
+        finished_err = Signal(str)
+        finished = Signal()
+        instances = []
+
+        def __init__(self, root: Path, _database) -> None:
+            super().__init__()
+            self.root = root
+            self.running = False
+            self.stop_requested = False
+            type(self).instances.append(self)
+
+        def start(self) -> None:
+            self.running = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.running
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+        def wait(self, _wait_ms: int) -> bool:
+            return not self.running
+
+        def complete(self, project_id: int) -> None:
+            self.finished_ok.emit(project_id, {"files": 1})
+            self.running = False
+            self.finished.emit()
 
     def wait_for_ui(milliseconds: int) -> None:
         loop = QEventLoop()
@@ -217,6 +249,45 @@ def run_packaged_product_flow_smoke() -> int:
             try:
                 window.resize(1280, 820)
                 window.show()
+                original_import_worker = workers_module.ImportWorker
+                original_import_done = window._import_ctrl.on_import_done
+                latest_imports = []
+
+                def record_latest_import(*args) -> None:
+                    latest_imports.append(args)
+                    window._import_ctrl._pending_import_root = None
+
+                try:
+                    _DelayedImportWorker.instances.clear()
+                    workers_module.ImportWorker = _DelayedImportWorker
+                    window._import_ctrl.on_import_done = record_latest_import
+                    window.import_project(project)
+                    first_import = _DelayedImportWorker.instances[-1]
+                    window.import_project(second_project)
+                    if not first_import.stop_requested:
+                        raise RuntimeError("new project selection did not cancel the old import")
+                    first_import.complete(101)
+                    app.processEvents()
+                    if latest_imports:
+                        raise RuntimeError("superseded import stole the visible project route")
+                    wait_until(
+                        lambda: len(_DelayedImportWorker.instances) == 2,
+                        "latest queued project import",
+                    )
+                    replacement_import = _DelayedImportWorker.instances[-1]
+                    if replacement_import.root.resolve() != second_project.resolve():
+                        raise RuntimeError("latest project selection was not imported next")
+                    replacement_import.complete(102)
+                    app.processEvents()
+                    if (
+                        not latest_imports
+                        or latest_imports[-1][0].resolve() != second_project.resolve()
+                    ):
+                        raise RuntimeError("latest project selection did not own completion")
+                finally:
+                    workers_module.ImportWorker = original_import_worker
+                    window._import_ctrl.on_import_done = original_import_done
+
                 window._agent_view.set_agents(
                     [
                         AgentInfo(

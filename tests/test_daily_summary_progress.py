@@ -81,4 +81,102 @@ def test_main_window_binds_daily_summary_progress_to_dialog() -> None:
     from pathlib import Path
 
     source = Path("src/debrief/ui/main_window.py").read_text(encoding="utf-8")
-    assert "worker.progress.connect(dlg.apply_generation_progress)" in source
+    assert "worker.progress.connect(" in source
+    assert "worker, dlg.apply_generation_progress, event" in source
+
+
+def test_daily_summary_from_previous_project_is_discarded(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+        def emit(self, *args) -> None:
+            for callback in list(self.callbacks):
+                callback(*args)
+
+    class _DailyWorker:
+        instances = []
+
+        def __init__(self, *_args) -> None:
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.finished = _Signal()
+            self.started = False
+            self.stop_requested = False
+            self.instances.append(self)
+
+        def start(self) -> None:
+            self.started = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self.started and not self.stop_requested
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+    class _Dialog:
+        def __init__(self) -> None:
+            self.summary = ""
+
+        def set_generating(self) -> None:
+            pass
+
+        def apply_generation_progress(self, _event) -> None:
+            pass
+
+        def set_error(self, _error: str) -> None:
+            pass
+
+        def set_summary(self, summary: str) -> None:
+            self.summary = summary
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "DailySummaryWorker", _DailyWorker)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    first_id = db.upsert_project(str(first), "first")
+    second_id = db.upsert_project(str(second), "second")
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    dialog = _Dialog()
+
+    try:
+        window._project_id = first_id
+        window._project_root = first
+        window._generate_summary_for(
+            "2026-07-20",
+            [{"file_path": "first.py", "line": 1}],
+            dialog,
+        )
+        worker = _DailyWorker.instances[-1]
+
+        window._project_epoch += 1
+        window._project_id = second_id
+        window._project_root = second
+        worker.finished_ok.emit("first project summary")
+        app.processEvents()
+
+        assert dialog.summary == ""
+        assert db.get_daily_summary(first_id, "2026-07-20") is None
+        assert db.get_daily_summary(second_id, "2026-07-20") is None
+    finally:
+        worker.request_stop()
+        window.close()

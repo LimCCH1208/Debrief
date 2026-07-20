@@ -27,6 +27,7 @@ class _ImportWorker:
         self.finished_err = _Signal()
         self.finished = _Signal()
         self.running = False
+        self.stop_requested = False
         self.instances.append(self)
 
     def start(self) -> None:
@@ -34,6 +35,9 @@ class _ImportWorker:
 
     def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
         return self.running
+
+    def request_stop(self) -> None:
+        self.stop_requested = True
 
 
 class _Status:
@@ -113,7 +117,7 @@ class _ImportedProjectMainWindow(_MainWindow):
         self._project_transition = _Transition()
 
 
-def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
+def test_import_controller_prioritizes_the_latest_project_selection(
     monkeypatch, tmp_path
 ) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -147,6 +151,7 @@ def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     controller.import_project(second)
     assert len(_ImportWorker.instances) == 1
     assert controller._queued_import_root == second
+    assert active.stop_requested is True
 
     active.finished_ok.emit(1, {"files": 1})
     assert completed == []
@@ -155,10 +160,17 @@ def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     active.running = False
     active.finished.emit()
     app.processEvents()
-    assert completed
+    assert completed == []
     assert len(_ImportWorker.instances) == 2
     assert _ImportWorker.instances[1].root == second
     assert mw._import_worker is _ImportWorker.instances[1]
+
+    replacement = _ImportWorker.instances[1]
+    replacement.finished_ok.emit(2, {"files": 1})
+    replacement.running = False
+    replacement.finished.emit()
+    app.processEvents()
+    assert completed == [(second, 2, {"files": 1})]
 
 
 def test_real_import_qthreads_survive_repeated_queued_project_switches(
@@ -186,7 +198,7 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
             return self.next_id, 1, 0
 
     def scan(root: Path):
-        time.sleep(0.003)
+        time.sleep(0.01)
         return [root / "main.py"]
 
     monkeypatch.setattr(workers.project_scanner, "list_code_files", scan)
@@ -215,7 +227,7 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
         controller.import_project(first)
         controller.import_project(second)
         deadline = time.monotonic() + 2.0
-        expected = (cycle + 1) * 2
+        expected = cycle + 1
         while len(completed) < expected and time.monotonic() < deadline:
             app.processEvents()
             time.sleep(0.001)
@@ -224,7 +236,7 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
         assert mw._import_worker is None
 
     app.processEvents()
-    assert completed == [first, second] * 12
+    assert completed == [second] * 12
     assert errors == []
 
 

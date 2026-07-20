@@ -151,12 +151,23 @@ class ImportController:
         active = self._active_import_worker
         if active is not None and active.isRunning():
             if root == self._active_import_root:
-                mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
+                if self._queued_import_root is None:
+                    mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
+                else:
+                    # The active worker was already cancelled for another
+                    # selection. Queue a clean restart for the latest choice.
+                    self._queued_import_root = root
+                    mw._status_label.setText(f"已切换回 {root.name} · 正在重新接入")
             else:
                 self._queued_import_root = root
+                request_stop = getattr(active, "request_stop", None)
+                if callable(request_stop):
+                    request_stop()
+                else:
+                    active.requestInterruption()
                 mw._status_label.setText(
-                    f"正在接入 {self._active_import_root.name if self._active_import_root else '当前项目'}"
-                    f" · 已排队 {root.name}"
+                    f"正在切换到 {root.name} · 正在结束 "
+                    f"{self._active_import_root.name if self._active_import_root else '当前项目'} 的扫描"
                 )
             return
         self._pending_import_root = root
@@ -175,7 +186,9 @@ class ImportController:
         self._pending_import_result = None
         self._pending_import_error = None
         mw._import_worker = worker
-        worker.progress.connect(mw._status_label.setText)
+        worker.progress.connect(
+            lambda message, worker=worker: self._on_import_worker_progress(worker, message)
+        )
         worker.finished_ok.connect(
             lambda pid, summary, worker=worker: self._on_import_worker_ok(
                 worker, root, pid, summary
@@ -188,6 +201,11 @@ class ImportController:
             lambda worker=worker: self._on_import_worker_finished(worker)
         )
         worker.start()
+
+    def _on_import_worker_progress(self, worker, message: str) -> None:
+        if worker is not self._active_import_worker or self._queued_import_root is not None:
+            return
+        self._mw._status_label.setText(message)
 
     def _on_import_worker_ok(
         self,
@@ -222,10 +240,14 @@ class ImportController:
         queued = self._queued_import_root
         self._queued_import_root = None
         try:
-            if result is not None:
-                self.on_import_done(*result)
-            elif error is not None:
-                self.on_import_err(error)
+            # A queued root means the learner changed their mind while this
+            # worker was running. Keep any atomic index it completed, but never
+            # publish the superseded project into the current UI.
+            if queued is None:
+                if result is not None:
+                    self.on_import_done(*result)
+                elif error is not None:
+                    self.on_import_err(error)
         finally:
             if queued is not None:
                 QTimer.singleShot(0, lambda root=queued: self.import_project(root))

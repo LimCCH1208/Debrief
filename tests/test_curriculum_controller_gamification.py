@@ -315,6 +315,49 @@ def test_wrong_grade_waits_for_its_runtime_receipt_before_retry(monkeypatch) -> 
     assert exercise.runtime_elapsed_ms == 9
 
 
+def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 1
+    mw._project_id = 1
+    mw._project_root = Path("/tmp/first-project")
+    old_exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path=str(mw._project_root),
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[old_exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    attempts = []
+    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    controller = CurriculumController(mw)
+    controller.on_exercise_runtime_started("lesson-1#0")
+
+    new_exercise = Exercise(code="print(4)", expected_output="4")
+    mw._project_epoch = 2
+    mw._project_id = 2
+    mw._project_root = Path("/tmp/second-project")
+    mw._curriculum = Curriculum(
+        project_id=2,
+        project_path=str(mw._project_root),
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[new_exercise])},
+    )
+
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9
+    )
+
+    assert new_exercise.runtime_status == ""
+    assert attempts == []
+
+
 def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB

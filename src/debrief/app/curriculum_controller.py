@@ -37,6 +37,7 @@ class CurriculumController:
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
         self._retry_workers: dict[str, object] = {}
         self._pending_runtime_retry_keys: set[str] = set()
+        self._runtime_project_tokens: dict[str, tuple[int, int | None, str]] = {}
         self._pending_review_lessons: set[str] = set()
 
     def reset_project_context(self) -> None:
@@ -47,7 +48,16 @@ class CurriculumController:
         self._pending_model_skeleton = False
         self._retry_count.clear()
         self._pending_runtime_retry_keys.clear()
+        self._runtime_project_tokens.clear()
         self._pending_review_lessons.clear()
+
+    def _current_project_token(self) -> tuple[int, int | None, str]:
+        mw = self._mw
+        return (
+            int(getattr(mw, "_project_epoch", 0)),
+            getattr(mw, "_project_id", None),
+            str(getattr(mw, "_project_root", "") or ""),
+        )
 
     def _stamp_project_worker(self, worker) -> None:
         mw = self._mw
@@ -587,6 +597,7 @@ class CurriculumController:
         exercise = self._exercise_for_key(lesson_key)
         if exercise is None:
             return
+        self._runtime_project_tokens[lesson_key] = self._current_project_token()
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
         exercise.runtime_error = ""
@@ -604,6 +615,10 @@ class CurriculumController:
         exit_code: int,
         elapsed_ms: int,
     ) -> None:
+        project_token = self._runtime_project_tokens.pop(lesson_key, None)
+        if project_token is None or project_token != self._current_project_token():
+            logger.info("丢弃已切换项目的关卡运行证据: {}", lesson_key)
+            return
         exercise = self._exercise_for_key(lesson_key)
         if exercise is None or str(exercise.code or "") != str(code or ""):
             logger.warning("忽略无法关联的关卡运行证据: {}", lesson_key)
@@ -617,6 +632,9 @@ class CurriculumController:
             elapsed_ms=elapsed_ms,
         )
         curriculum_planner.save_curriculum(self._mw._curriculum)
+        persist_attempt = getattr(self._mw, "_on_exercise_finished", None)
+        if callable(persist_attempt):
+            persist_attempt(code, stdout, stderr, exit_code, elapsed_ms)
         was_waiting = lesson_key in self._pending_runtime_retry_keys
         self._pending_runtime_retry_keys.discard(lesson_key)
         if was_waiting and exercise.grade in {"wrong", "partial"}:

@@ -492,7 +492,6 @@ class MainWindow(QMainWindow):
         self._curriculum_view = CurriculumView(config=self._cfg)
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
-        self._curriculum_view.exercise_executed.connect(self._on_exercise_finished)
         self._curriculum_view.exercise_runtime_started.connect(
             self._curriculum_ctrl.on_exercise_runtime_started
         )
@@ -517,6 +516,7 @@ class MainWindow(QMainWindow):
         self._debt_worker = None
         self._lesson_workers: dict[str, QThread] = {}
         self._grade_workers: dict[str, QThread] = {}
+        self._last_daily_worker = None
 
         self._agent_scan_worker: AgentScanWorker | None = None
         self._closing = False
@@ -1167,6 +1167,7 @@ class MainWindow(QMainWindow):
         workers = [
             self._curriculum_worker,
             self._debt_worker,
+            self._last_daily_worker,
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
@@ -1184,11 +1185,16 @@ class MainWindow(QMainWindow):
                 finished = getattr(worker, "finished", None)
                 if finished is not None:
                     finished.connect(self._prune_retired_project_workers)
-        for task in (getattr(self, "_chat_panel", None), getattr(self, "_exercise", None)):
+        for task in (
+            getattr(self, "_chat_panel", None),
+            getattr(self, "_exercise", None),
+            getattr(self, "_curriculum_view", None),
+        ):
             if task is not None and task.isRunning():
                 task.request_stop()
         self._curriculum_worker = None
         self._debt_worker = None
+        self._last_daily_worker = None
         self._lesson_workers.clear()
         self._grade_workers.clear()
         self._curriculum_ctrl._retry_workers.clear()
@@ -1357,21 +1363,48 @@ class MainWindow(QMainWindow):
     def _generate_summary_for(self, date_str: str, day_messages: list[dict], dlg) -> None:
         dlg.set_generating()
         worker = DailySummaryWorker(self._router, date_str, day_messages)
-        worker.progress.connect(dlg.apply_generation_progress)
-        worker.finished_ok.connect(lambda s: self._on_daily_ok(date_str, s, day_messages, dlg))
-        worker.finished_err.connect(lambda e: dlg.set_error(e))
+        self._import_ctrl._stamp_project_worker(worker)
+        project_id = self._project_id
+        worker.progress.connect(
+            lambda event, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker, dlg.apply_generation_progress, event
+            )
+        )
+        worker.finished_ok.connect(
+            lambda summary, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker,
+                self._on_daily_ok,
+                project_id,
+                date_str,
+                summary,
+                day_messages,
+                dlg,
+            )
+        )
+        worker.finished_err.connect(
+            lambda error, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker, dlg.set_error, error
+            )
+        )
         worker.start()
         # 持引用避免被 gc
         self._last_daily_worker = worker
 
-    def _on_daily_ok(self, date_str: str, summary: str, day_messages: list[dict], dlg) -> None:
+    def _on_daily_ok(
+        self,
+        project_id: int | None,
+        date_str: str,
+        summary: str,
+        day_messages: list[dict],
+        dlg,
+    ) -> None:
         dlg.set_summary(summary)
         sessions = len({m.get("file_path", "") + str(m.get("line", "")) for m in day_messages if m.get("file_path")})
         try:
             self._db.upsert_daily_summary(
-                self._project_id, date_str, summary,
+                project_id, date_str, summary,
                 sessions, len(day_messages),
-                self._db.count_concepts_learned_on(self._project_id, date_str),
+                self._db.count_concepts_learned_on(project_id, date_str),
             )
         except Exception:
             logger.exception("写 daily_summary 失败")

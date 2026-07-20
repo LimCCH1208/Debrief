@@ -51,6 +51,8 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
     from debrief.ui.main_window import MainWindow
 
     monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
@@ -58,13 +60,29 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
     db = DB(tmp_path / "debrief.sqlite3")
     saved: list[tuple] = []
     monkeypatch.setattr(db, "add_exercise_attempt", lambda *args: saved.append(args) or 1)
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
 
     try:
-        window._curriculum_view.exercise_executed.emit(
-            "print(4)", "4\n", "", 0, 12
+        project = tmp_path / "project"
+        project.mkdir()
+        window._project_id = db.upsert_project(str(project), "project")
+        window._project_root = project
+        window._curriculum = Curriculum(
+            project_id=window._project_id,
+            project_path=str(project),
+            generated_at="2026-07-20T00:00:00",
+            skeleton=[LessonSpec(id="lesson-1", title="输出")],
+            details={
+                "lesson-1": LessonDetail(
+                    exercises=[Exercise(code="print(4)", expected_output="4")]
+                )
+            },
         )
-        app.processEvents()
+        window._curriculum_ctrl.on_exercise_runtime_started("lesson-1#0")
+        window._curriculum_ctrl.on_exercise_runtime_recorded(
+            "lesson-1#0", "print(4)", "4\n", "", 0, 12
+        )
         assert saved == [(None, "print(4)", "4\n", "", 0, 12)]
     finally:
         window.close()
@@ -224,6 +242,7 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
 
     chat = _Task()
     exercise = _Task()
+    curriculum_view = _Task()
     window = type(
         "Window",
         (),
@@ -238,6 +257,7 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
             "_curriculum_ctrl": type("Controller", (), {"_retry_workers": {}})(),
             "_chat_panel": chat,
             "_exercise": exercise,
+            "_curriculum_view": curriculum_view,
         },
     )()
 
@@ -289,8 +309,10 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     lesson = _Task()
     grade = _Task()
     retry = _Task()
+    daily = _Task()
     chat = _Task()
     exercise = _Task()
+    curriculum_view = _Task()
     curriculum_controller = _Controller(retry)
     chat_controller = _ChatController()
     window = type(
@@ -301,12 +323,14 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
             "_retired_project_workers": [],
             "_curriculum_worker": skeleton,
             "_debt_worker": debt,
+            "_last_daily_worker": daily,
             "_lesson_workers": {"lesson-1": lesson},
             "_grade_workers": {"lesson-1#0": grade},
             "_curriculum_ctrl": curriculum_controller,
             "_chat_ctrl": chat_controller,
             "_chat_panel": chat,
             "_exercise": exercise,
+            "_curriculum_view": curriculum_view,
             "_current_lesson_id": "lesson-1",
             "_prune_retired_project_workers": lambda self: None,
         },
@@ -315,17 +339,18 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     MainWindow._retire_project_tasks(window)
 
     assert window._project_epoch == 4
-    assert all(task.stop_requested for task in (skeleton, debt, lesson, grade, retry))
-    assert chat.stop_requested and exercise.stop_requested
+    assert all(task.stop_requested for task in (skeleton, debt, daily, lesson, grade, retry))
+    assert chat.stop_requested and exercise.stop_requested and curriculum_view.stop_requested
     assert window._curriculum_worker is None
     assert window._debt_worker is None
+    assert window._last_daily_worker is None
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert curriculum_controller._retry_workers == {}
     assert curriculum_controller.reset
     assert chat_controller.reset
     assert window._current_lesson_id is None
-    assert set(window._retired_project_workers) == {skeleton, debt, lesson, grade, retry}
+    assert set(window._retired_project_workers) == {skeleton, debt, daily, lesson, grade, retry}
 
 
 def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_path) -> None:
