@@ -9,7 +9,15 @@ def run_packaged_product_flow_smoke() -> int:
     from tempfile import TemporaryDirectory
     from time import monotonic
 
-    from PySide6.QtCore import QEvent, QEventLoop, QTimer, Qt, qInstallMessageHandler
+    from PySide6.QtCore import (
+        QEvent,
+        QEventLoop,
+        QObject,
+        QTimer,
+        Qt,
+        Signal,
+        qInstallMessageHandler,
+    )
     from PySide6.QtGui import QFont, QKeyEvent
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
@@ -52,6 +60,22 @@ def run_packaged_product_flow_smoke() -> int:
         def deleteLater(self):
             pass
 
+    class _DelayedProjectWorker(QObject):
+        finished_ok = Signal(str)
+        finished = Signal()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.running = True
+            self.stop_requested = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.running
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+            self.running = False
+
     def wait_for_ui(milliseconds: int) -> None:
         loop = QEventLoop()
         QTimer.singleShot(milliseconds, loop.quit)
@@ -89,6 +113,12 @@ def run_packaged_product_flow_smoke() -> int:
             (project / "app.py").write_text(
                 "async def build_route(agent, project):\n"
                 "    return await agent.read_history(project)\n",
+                encoding="utf-8",
+            )
+            second_project = root / "state-lab"
+            second_project.mkdir()
+            (second_project / "state.py").write_text(
+                "state = {'ready': True}\n",
                 encoding="utf-8",
             )
             data_dir = root / "data"
@@ -261,6 +291,48 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("indexed Agent project did not report local recovery")
                 if window._stack.currentWidget() is not window._curriculum_view:
                     raise RuntimeError("indexed Agent project did not reopen the course map")
+
+                second_project_id, _, _ = database.import_project_snapshot(
+                    str(second_project),
+                    second_project.name,
+                    [{
+                        "name": "state",
+                        "file": "state.py",
+                        "line": 1,
+                        "kind": "assignment",
+                    }],
+                    {},
+                )
+                second_record = database.get_project_by_path(str(second_project))
+                if second_record is None:
+                    raise RuntimeError("project-switch fixture was not indexed")
+                stale_debt = _DelayedProjectWorker()
+                window._import_ctrl._stamp_project_worker(stale_debt)
+                stale_debt.finished_ok.connect(
+                    lambda summary, worker=stale_debt: window._import_ctrl._dispatch_project_worker(
+                        worker, window._import_ctrl.on_debt_ok, summary
+                    )
+                )
+                window._debt_worker = stale_debt
+                window._import_ctrl.load_project_from_db(second_record, show_course=True)
+                app.processEvents()
+                if not stale_debt.stop_requested:
+                    raise RuntimeError("project switch did not cancel old model work")
+                if window._project_id != second_project_id:
+                    raise RuntimeError("project switch did not publish the new project context")
+                stale_debt.finished_ok.emit("async-lab stale debt")
+                app.processEvents()
+                refreshed_second = database.get_project_by_path(str(second_project)) or {}
+                if refreshed_second.get("debt_summary") is not None:
+                    raise RuntimeError("old project debt was written into the new project")
+                if window._debt_full_text:
+                    raise RuntimeError("old project debt reached the new project UI")
+                stale_debt.finished.emit()
+                app.processEvents()
+                window._import_ctrl.load_project_from_db(indexed_project, show_course=True)
+                app.processEvents()
+                if window._project_id != project_id:
+                    raise RuntimeError("project switch did not restore the original course")
 
                 if window._curriculum is None or window._curriculum.outline_source != "local":
                     raise RuntimeError("unconfigured project did not expose its local course map")

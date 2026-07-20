@@ -417,6 +417,8 @@ class MainWindow(QMainWindow):
 
         self._project_id: int | None = None
         self._project_root: Path | None = None
+        self._project_epoch = 0
+        self._retired_project_workers: list[object] = []
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
         self._current_ctx: LineContext | None = None
@@ -512,6 +514,7 @@ class MainWindow(QMainWindow):
         self._quest_celebration.setGeometry(self._shell_root.rect())
         self._curriculum: object = None  # Curriculum
         self._curriculum_worker = None
+        self._debt_worker = None
         self._lesson_workers: dict[str, QThread] = {}
         self._grade_workers: dict[str, QThread] = {}
 
@@ -1137,6 +1140,7 @@ class MainWindow(QMainWindow):
             getattr(self, "_chat_panel", None),
             getattr(self, "_exercise", None),
             getattr(self, "_curriculum_view", None),
+            *getattr(self, "_retired_project_workers", []),
         ]
         workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:
@@ -1156,6 +1160,46 @@ class MainWindow(QMainWindow):
                 logger.warning("{} 未在退出时限内停止", type(worker).__name__)
                 all_stopped = False
         return all_stopped
+
+    def _retire_project_tasks(self) -> None:
+        """Invalidate and stop work owned by the project being left."""
+        self._project_epoch += 1
+        workers = [
+            self._curriculum_worker,
+            self._debt_worker,
+            *self._lesson_workers.values(),
+            *self._grade_workers.values(),
+            *self._curriculum_ctrl._retry_workers.values(),
+        ]
+        for worker in dict.fromkeys(item for item in workers if item is not None):
+            if not worker.isRunning():
+                continue
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+            else:
+                worker.requestInterruption()
+            if worker not in self._retired_project_workers:
+                self._retired_project_workers.append(worker)
+                finished = getattr(worker, "finished", None)
+                if finished is not None:
+                    finished.connect(self._prune_retired_project_workers)
+        for task in (getattr(self, "_chat_panel", None), getattr(self, "_exercise", None)):
+            if task is not None and task.isRunning():
+                task.request_stop()
+        self._curriculum_worker = None
+        self._debt_worker = None
+        self._lesson_workers.clear()
+        self._grade_workers.clear()
+        self._curriculum_ctrl._retry_workers.clear()
+        self._curriculum_ctrl.reset_project_context()
+        self._chat_ctrl.reset_project_context()
+        self._current_lesson_id = None
+
+    def _prune_retired_project_workers(self) -> None:
+        self._retired_project_workers[:] = [
+            worker for worker in self._retired_project_workers if worker.isRunning()
+        ]
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         self._closing = True

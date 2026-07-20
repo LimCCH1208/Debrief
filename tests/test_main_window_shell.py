@@ -248,6 +248,86 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
     assert exercise.wait_calls
 
 
+def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+    class _Task:
+        def __init__(self) -> None:
+            self.stop_requested = False
+            self.finished = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class _Controller:
+        def __init__(self, retry) -> None:
+            self._retry_workers = {"lesson-1#0": retry}
+            self.reset = False
+
+        def reset_project_context(self) -> None:
+            self.reset = True
+
+    class _ChatController:
+        def __init__(self) -> None:
+            self.reset = False
+
+        def reset_project_context(self) -> None:
+            self.reset = True
+
+    skeleton = _Task()
+    debt = _Task()
+    lesson = _Task()
+    grade = _Task()
+    retry = _Task()
+    chat = _Task()
+    exercise = _Task()
+    curriculum_controller = _Controller(retry)
+    chat_controller = _ChatController()
+    window = type(
+        "Window",
+        (),
+        {
+            "_project_epoch": 3,
+            "_retired_project_workers": [],
+            "_curriculum_worker": skeleton,
+            "_debt_worker": debt,
+            "_lesson_workers": {"lesson-1": lesson},
+            "_grade_workers": {"lesson-1#0": grade},
+            "_curriculum_ctrl": curriculum_controller,
+            "_chat_ctrl": chat_controller,
+            "_chat_panel": chat,
+            "_exercise": exercise,
+            "_current_lesson_id": "lesson-1",
+            "_prune_retired_project_workers": lambda self: None,
+        },
+    )()
+
+    MainWindow._retire_project_tasks(window)
+
+    assert window._project_epoch == 4
+    assert all(task.stop_requested for task in (skeleton, debt, lesson, grade, retry))
+    assert chat.stop_requested and exercise.stop_requested
+    assert window._curriculum_worker is None
+    assert window._debt_worker is None
+    assert window._lesson_workers == {}
+    assert window._grade_workers == {}
+    assert curriculum_controller._retry_workers == {}
+    assert curriculum_controller.reset
+    assert chat_controller.reset
+    assert window._current_lesson_id is None
+    assert set(window._retired_project_workers) == {skeleton, debt, lesson, grade, retry}
+
+
 def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_path) -> None:
     from debrief.app import workers
     from debrief.ui.main_window import MainWindow

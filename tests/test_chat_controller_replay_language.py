@@ -242,3 +242,44 @@ def test_api_key_without_model_reopens_the_model_picker() -> None:
 
     assert ChatController(window).ensure_api_key() is False
     assert window.model_picker_calls == 1
+
+
+def test_late_chat_result_cannot_update_concepts_after_project_switch() -> None:
+    from debrief.app.chat_controller import ChatController
+
+    class _DB:
+        def __init__(self) -> None:
+            self.messages = []
+            self.status_updates = []
+
+        def add_message(self, session_id: int, role: str, content: str) -> None:
+            self.messages.append((session_id, role, content))
+
+        def update_concepts_status_by_names(self, *args) -> None:
+            self.status_updates.append(args)
+
+    class _ConceptPanel:
+        def update_status_by_name(self, *_args) -> None:
+            raise AssertionError("stale chat must not update the new project UI")
+
+    db = _DB()
+    mw = type(
+        "Window",
+        (),
+        {
+            "_db": db,
+            "_project_epoch": 8,
+            "_project_id": 2,
+            "_concepts": [{"name": "CurrentProjectConcept"}],
+            "_concept_panel": _ConceptPanel(),
+        },
+    )()
+    controller = ChatController(mw)
+    controller._active_session_id = 11
+    controller._active_project_epoch = 7
+    controller._active_project_id = 1
+
+    controller.on_assistant_done("CurrentProjectConcept")
+
+    assert db.messages == [(11, "assistant", "CurrentProjectConcept")]
+    assert db.status_updates == []

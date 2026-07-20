@@ -33,6 +33,20 @@ class ChatController:
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
         self._active_session_id: int | None = None
+        self._active_project_epoch: int | None = None
+        self._active_project_id: int | None = None
+
+    def reset_project_context(self) -> None:
+        """Cancel project-bound chat work and prevent late concept updates."""
+        self._active_session_id = None
+        self._active_project_epoch = None
+        self._active_project_id = None
+        for thread, worker in list(getattr(self, "_inline_threads", [])):
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+            thread.requestInterruption()
+            thread.quit()
 
     # ===================== 行选中 =====================
 
@@ -195,6 +209,8 @@ class ChatController:
         if session_id is not None and persist_user_message:
             mw._db.add_message(session_id, "user", user_question)
         self._active_session_id = session_id
+        self._active_project_epoch = int(getattr(mw, "_project_epoch", 0))
+        self._active_project_id = mw._project_id
 
     # ===================== Step 2m: 段落 inline review 短复盘 =====================
 
@@ -270,10 +286,18 @@ class ChatController:
         from ..ui.main_window import _word_match
         mw = self._mw
         session_id = self._active_session_id
+        project_epoch = self._active_project_epoch
+        project_id = self._active_project_id
         self._active_session_id = None
+        self._active_project_epoch = None
+        self._active_project_id = None
         if session_id is not None:
             mw._db.add_message(session_id, "assistant", full_text)
-        if mw._project_id is None:
+        if (
+            mw._project_id is None
+            or project_id != mw._project_id
+            or project_epoch != int(getattr(mw, "_project_epoch", 0))
+        ):
             return
         mentioned = []
         for c in mw._concepts:

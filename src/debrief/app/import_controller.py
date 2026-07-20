@@ -33,6 +33,60 @@ class ImportController:
         self._pending_import_error: str | None = None
         self._last_agent_selection: tuple[str, float] | None = None
 
+    def _stamp_project_worker(self, worker) -> None:
+        mw = self._mw
+        setattr(worker, "_debrief_project_epoch", int(getattr(mw, "_project_epoch", 0)))
+        setattr(worker, "_debrief_project_id", getattr(mw, "_project_id", None))
+        setattr(worker, "_debrief_project_root", str(getattr(mw, "_project_root", "") or ""))
+
+    def _project_worker_is_current(self, worker) -> bool:
+        mw = self._mw
+        return (
+            int(getattr(worker, "_debrief_project_epoch", -1))
+            == int(getattr(mw, "_project_epoch", 0))
+            and getattr(worker, "_debrief_project_id", None) == getattr(mw, "_project_id", None)
+            and str(getattr(worker, "_debrief_project_root", ""))
+            == str(getattr(mw, "_project_root", "") or "")
+        )
+
+    def _dispatch_project_worker(self, worker, callback, *args) -> None:
+        if not self._project_worker_is_current(worker):
+            logger.info(
+                "丢弃已切换项目的 {} 结果",
+                type(worker).__name__,
+            )
+            return
+        callback(*args)
+
+    def _activate_project_context(self, root: Path, project_id: int) -> list[dict]:
+        """Retire old project work before publishing a new project context."""
+        mw = self._mw
+        retire = getattr(mw, "_retire_project_tasks", None)
+        if callable(retire):
+            retire()
+        else:
+            reset = getattr(getattr(mw, "_curriculum_ctrl", None), "reset_project_context", None)
+            if callable(reset):
+                reset()
+        mw._current_session_id = None
+        mw._current_ctx = None
+        mw._curriculum = None
+        mw._debt_full_text = ""
+        mw._debt_expanded = False
+        chat_panel = getattr(mw, "_chat_panel", None)
+        if chat_panel is not None:
+            chat_panel.clear()
+        code_panel = getattr(mw, "_code_panel", None)
+        if code_panel is not None:
+            code_panel.clear_project()
+        debt_banner = getattr(mw, "_debt_banner", None)
+        if debt_banner is not None:
+            debt_banner.hide()
+        mw._project_id = int(project_id)
+        mw._project_root = root
+        mw._concepts = mw._db.list_concepts(mw._project_id)
+        return mw._concepts
+
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
 
     def handle_drop_urls(self, urls) -> bool:
@@ -183,15 +237,8 @@ class ImportController:
             root, project_id, summary.get("files"),
         )
         try:
-            # 先清掉旧项目上下文；代码证据树等用户真正进入该页时再绑定。
-            mw._current_session_id = None
-            mw._current_ctx = None
-            mw._curriculum = None  # 切项目要清旧课程
-            mw._chat_panel.clear()
-            mw._code_panel.clear_project()
-            mw._project_id = project_id
-            mw._project_root = root
-            mw._concepts = mw._db.list_concepts(project_id)
+            # 先退休旧项目任务，再发布新项目上下文。
+            self._activate_project_context(root, project_id)
             mw._concept_panel.set_concepts(mw._concepts)
             if hasattr(mw, "_repair_ribbon"):
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
@@ -258,13 +305,7 @@ class ImportController:
         root = Path(proj["path"])
         if not root.exists():
             return
-        mw._current_session_id = None
-        mw._current_ctx = None
-        mw._curriculum = None
-        mw._chat_panel.clear()
-        mw._project_id = int(proj["id"])
-        mw._project_root = root
-        mw._concepts = mw._db.list_concepts(mw._project_id)
+        self._activate_project_context(root, int(proj["id"]))
         if not show_course:
             mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
@@ -306,10 +347,20 @@ class ImportController:
         mw._debt_banner.show()
         name = mw._project_root.name if mw._project_root else "项目"
         from .workers import DebtWorker
-        mw._debt_worker = DebtWorker(mw._router, mw._concepts, name)
-        mw._debt_worker.finished_ok.connect(self.on_debt_ok)
-        mw._debt_worker.finished_err.connect(self.on_debt_err)
-        mw._debt_worker.start()
+        worker = DebtWorker(mw._router, mw._concepts, name)
+        self._stamp_project_worker(worker)
+        worker.finished_ok.connect(
+            lambda summary, worker=worker: self._dispatch_project_worker(
+                worker, self.on_debt_ok, summary
+            )
+        )
+        worker.finished_err.connect(
+            lambda error, worker=worker: self._dispatch_project_worker(
+                worker, self.on_debt_err, error
+            )
+        )
+        mw._debt_worker = worker
+        worker.start()
 
     def on_debt_ok(self, summary: str) -> None:
         mw = self._mw

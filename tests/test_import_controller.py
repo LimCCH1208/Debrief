@@ -448,3 +448,88 @@ def test_debt_generation_starts_after_model_route_is_complete(monkeypatch, tmp_p
 
     assert mw._debt_worker.started
     assert mw._debt_worker.args == (router, concepts, "ready-project")
+
+
+def test_debt_result_from_previous_project_cannot_write_into_current_project(
+    monkeypatch, tmp_path
+) -> None:
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+
+    class _DebtWorker:
+        def __init__(self, *_args) -> None:
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.started = False
+
+        def start(self) -> None:
+            self.started = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.started
+
+    class _DB:
+        def __init__(self) -> None:
+            self.writes: list[tuple[int, str]] = []
+
+        def set_debt_summary(self, project_id: int, summary: str) -> None:
+            self.writes.append((project_id, summary))
+
+    class _Banner:
+        def set_generating(self) -> None:
+            pass
+
+        def show(self) -> None:
+            pass
+
+        def set_summary(self, *_args, **_kwargs) -> None:
+            raise AssertionError("stale project summary must not reach the current UI")
+
+        def hide(self) -> None:
+            pass
+
+    monkeypatch.setattr(workers, "DebtWorker", _DebtWorker)
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    endpoint = "https://relay.example.com/v1"
+    router = SimpleNamespace(
+        config=SimpleNamespace(api_key="saved-key", model="openai/selected")
+    )
+    db = _DB()
+    mw = SimpleNamespace(
+        _cfg={
+            "api_key": "saved-key",
+            "model": "openai/selected",
+            "provider": "relay",
+            "api_base": endpoint,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope("relay", endpoint),
+        },
+        _router=router,
+        _db=db,
+        _project_epoch=0,
+        _project_id=1,
+        _project_root=first,
+        _debt_banner=_Banner(),
+        _debt_worker=None,
+        _debt_full_text="",
+        _debt_expanded=False,
+        _concepts=[{"name": "async", "kind": "concept"}],
+    )
+    controller = ImportController(mw)
+    controller.kick_debt_generation()
+    stale_worker = mw._debt_worker
+
+    mw._project_epoch = 1
+    mw._project_id = 2
+    mw._project_root = second
+    stale_worker.finished_ok.emit("first project debt")
+
+    assert db.writes == []
+    assert mw._debt_full_text == ""

@@ -39,6 +39,38 @@ class CurriculumController:
         self._pending_runtime_retry_keys: set[str] = set()
         self._pending_review_lessons: set[str] = set()
 
+    def reset_project_context(self) -> None:
+        """Clear controller state that must never cross a project boundary."""
+        self._pending_model_lesson_id = None
+        self._pending_model_submission = None
+        self._pending_model_retry_key = None
+        self._pending_model_skeleton = False
+        self._retry_count.clear()
+        self._pending_runtime_retry_keys.clear()
+        self._pending_review_lessons.clear()
+
+    def _stamp_project_worker(self, worker) -> None:
+        mw = self._mw
+        setattr(worker, "_debrief_project_epoch", int(getattr(mw, "_project_epoch", 0)))
+        setattr(worker, "_debrief_project_id", getattr(mw, "_project_id", None))
+        setattr(worker, "_debrief_project_root", str(getattr(mw, "_project_root", "") or ""))
+
+    def _project_worker_is_current(self, worker) -> bool:
+        mw = self._mw
+        return (
+            int(getattr(worker, "_debrief_project_epoch", -1))
+            == int(getattr(mw, "_project_epoch", 0))
+            and getattr(worker, "_debrief_project_id", None) == getattr(mw, "_project_id", None)
+            and str(getattr(worker, "_debrief_project_root", ""))
+            == str(getattr(mw, "_project_root", "") or "")
+        )
+
+    def _dispatch_project_worker(self, worker, callback, *args) -> None:
+        if not self._project_worker_is_current(worker):
+            logger.info("丢弃已切换项目的 {} 结果", type(worker).__name__)
+            return
+        callback(*args)
+
     # ===================== 入口: 展示复盘路线 =====================
 
     def show_curriculum(self) -> None:
@@ -107,15 +139,29 @@ class CurriculumController:
             except Exception:
                 logger.exception("拉跨项目知识库失败, 用空列表")
         from .workers import CurriculumSkeletonWorker
-        mw._curriculum_worker = CurriculumSkeletonWorker(
+        worker = CurriculumSkeletonWorker(
             mw._router, mw._project_id, str(mw._project_root),
             mw._concepts or [], profile,
             cross_mastered=cross_mastered, cross_learning=cross_learning,
         )
-        mw._curriculum_worker.progress.connect(self.on_generation_progress)
-        mw._curriculum_worker.finished_ok.connect(self.on_skeleton_ok)
-        mw._curriculum_worker.finished_err.connect(self.on_skeleton_err)
-        mw._curriculum_worker.start()
+        self._stamp_project_worker(worker)
+        worker.progress.connect(
+            lambda event, worker=worker: self._dispatch_project_worker(
+                worker, self.on_generation_progress, event
+            )
+        )
+        worker.finished_ok.connect(
+            lambda curriculum, worker=worker: self._dispatch_project_worker(
+                worker, self.on_skeleton_ok, curriculum
+            )
+        )
+        worker.finished_err.connect(
+            lambda error, worker=worker: self._dispatch_project_worker(
+                worker, self.on_skeleton_err, error
+            )
+        )
+        mw._curriculum_worker = worker
+        worker.start()
 
     def on_skeleton_ok(self, curr) -> None:
         mw = self._mw
@@ -302,10 +348,23 @@ class CurriculumController:
         w = LessonDetailWorker(
             mw._router, mw._curriculum, lesson_id, profile,
         )
+        self._stamp_project_worker(w)
         setattr(w, "_user_facing", not prefetch)
-        w.progress.connect(self.on_generation_progress)
-        w.finished_ok.connect(self.on_lesson_detail_ok)
-        w.finished_err.connect(self.on_lesson_detail_err)
+        w.progress.connect(
+            lambda event, worker=w: self._dispatch_project_worker(
+                worker, self.on_generation_progress, event
+            )
+        )
+        w.finished_ok.connect(
+            lambda finished_lesson_id, detail, worker=w: self._dispatch_project_worker(
+                worker, self.on_lesson_detail_ok, finished_lesson_id, detail
+            )
+        )
+        w.finished_err.connect(
+            lambda failed_lesson_id, error, worker=w: self._dispatch_project_worker(
+                worker, self.on_lesson_detail_err, failed_lesson_id, error
+            )
+        )
         mw._lesson_workers[lesson_id] = w
         w.start()
         if prefetch:
@@ -636,9 +695,22 @@ class CurriculumController:
             return
         from .workers import GradeWorker
         w = GradeWorker(mw._router, worker_key, exercise, user_answer)
-        w.progress.connect(self.on_generation_progress)
-        w.finished_ok.connect(self.on_grade_ok)
-        w.finished_err.connect(self.on_grade_err)
+        self._stamp_project_worker(w)
+        w.progress.connect(
+            lambda event, worker=w: self._dispatch_project_worker(
+                worker, self.on_generation_progress, event
+            )
+        )
+        w.finished_ok.connect(
+            lambda finished_lesson_id, grade, feedback, worker=w: self._dispatch_project_worker(
+                worker, self.on_grade_ok, finished_lesson_id, grade, feedback
+            )
+        )
+        w.finished_err.connect(
+            lambda failed_lesson_id, error, worker=w: self._dispatch_project_worker(
+                worker, self.on_grade_err, failed_lesson_id, error
+            )
+        )
         mw._grade_workers[worker_key] = w
         w.start()
 
@@ -876,9 +948,22 @@ class CurriculumController:
             old_exercise, user_answer, feedback_text,
             retry_level=support_level,
         )
-        w.progress.connect(self.on_generation_progress)
-        w.finished_ok.connect(self.on_retry_ok)
-        w.finished_err.connect(self.on_retry_err)
+        self._stamp_project_worker(w)
+        w.progress.connect(
+            lambda event, worker=w: self._dispatch_project_worker(
+                worker, self.on_generation_progress, event
+            )
+        )
+        w.finished_ok.connect(
+            lambda finished_lesson_key, exercise, worker=w: self._dispatch_project_worker(
+                worker, self.on_retry_ok, finished_lesson_key, exercise
+            )
+        )
+        w.finished_err.connect(
+            lambda failed_lesson_key, error, worker=w: self._dispatch_project_worker(
+                worker, self.on_retry_err, failed_lesson_key, error
+            )
+        )
         self._retry_workers[lesson_key] = w
         w.start()
         logger.info("kick ExerciseRetryWorker for {} (第 {} 次重试)",
