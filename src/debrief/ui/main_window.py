@@ -863,6 +863,7 @@ class MainWindow(QMainWindow):
                 "remote_data_consent_scope": self._cfg.get(
                     "remote_data_consent_scope", ""
                 ),
+                "api_key_recovery_message": self._cfg.api_key_recovery_message(),
             },
             self,
         )

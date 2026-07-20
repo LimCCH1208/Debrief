@@ -117,6 +117,34 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
         dialog.close()
 
 
+def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    recovery = "macOS 阻止当前版本读取原有 API Key。模型和 API Base 已保留。"
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-v4-pro",
+            "api_base": "https://api.deepseek.com/v1",
+            "api_key": "",
+            "api_key_recovery_message": recovery,
+        })
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._status.text() == recovery
+        assert dialog._api_key.placeholderText() == "重新输入一次 API Key 即可恢复"
+        assert dialog._use.accessibleDescription() == "重新输入 API Key 以恢复安全存储"
+        dialog._accept_selection()
+        assert dialog._status.text() == recovery
+    finally:
+        dialog.close()
+
+
 def test_model_picker_requires_consent_and_clears_it_when_endpoint_changes(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

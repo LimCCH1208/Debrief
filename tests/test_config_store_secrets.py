@@ -205,6 +205,41 @@ def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
     )
 
     assert config.api_key_storage_label() == "macOS 钥匙串"
+    assert config.api_key_recovery_message() == ""
+
+
+def test_mac_keychain_auth_failure_is_reported_as_recovery_not_new_setup(tmp_path) -> None:
+    class _DeniedBackend:
+        def read(self):
+            return "", -25293
+
+    config = ConfigManager(
+        tmp_path / "config.json",
+        secret_store=MacKeychainSecretStore(backend=_DeniedBackend()),
+    )
+
+    assert config.get("api_key") == ""
+    assert config.api_key_storage_label() == "macOS 钥匙串（需重新验证）"
+    assert "模型和 API Base 已保留" in config.api_key_recovery_message()
+    assert "重新输入一次密钥" in config.api_key_recovery_message()
+
+
+def test_successful_keychain_write_clears_recovery_state(tmp_path) -> None:
+    class _RecoveringBackend:
+        def read(self):
+            return "", -25293
+
+        def write(self, _value: str):
+            return 0
+
+    store = MacKeychainSecretStore(backend=_RecoveringBackend())
+    config = ConfigManager(tmp_path / "config.json", secret_store=store)
+    assert config.api_key_recovery_message()
+
+    config.set("api_key", "sk-restored")
+
+    assert config.api_key_storage_label() == "macOS 钥匙串"
+    assert config.api_key_recovery_message() == ""
 
 
 def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
@@ -219,6 +254,13 @@ def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     assert isinstance(store, MacKeychainSecretStore)
     assert store.service == "com.debrief.app.qa-model-key"
     assert store.account == "build-qa"
+
+
+def test_default_mac_keychain_service_uses_upgrade_safe_slot() -> None:
+    store = MacKeychainSecretStore(backend=object())
+
+    assert store.service == "com.debrief.app.llm-api-key.v2"
+    assert store.legacy_service == "com.debrief.app.llm-api-key"
 
 
 def test_frozen_smoke_can_explicitly_disable_keychain(monkeypatch) -> None:

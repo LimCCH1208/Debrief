@@ -280,6 +280,15 @@ def test_release_entitlements_are_valid_and_do_not_enable_debugging() -> None:
     keys = [node.text for node in tree.findall(".//key")]
 
     assert "com.apple.security.get-task-allow" not in keys
+    assert "com.apple.security.cs.disable-library-validation" not in keys
+
+
+def test_local_qa_entitlements_only_relax_library_validation() -> None:
+    path = ROOT / "installer" / "debrief-local-qa.entitlements"
+    tree = ET.parse(path)
+    keys = [node.text for node in tree.findall(".//key")]
+
+    assert keys == ["com.apple.security.cs.disable-library-validation"]
 
 
 def test_release_script_contains_every_distribution_gate() -> None:
@@ -772,7 +781,11 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "shasum -a 256",
     ):
         assert check in source
-    assert '"signature": "ad-hoc"' in source
+    assert '"signature": "%s"' in source
+    assert 'SIGNATURE_MODE="stable-local"' in source
+    assert 'local QA app must use a stable signing identity' in source
+    assert 'designated requirement is tied to one build hash' in source
+    assert '"keychain_identity_stable": true' in source
     assert '"notarized": false' in source
     assert '"installed_launches": 3' in source
     assert '"idle_power_gate": true' in source

@@ -1049,8 +1049,11 @@ class SettingsDialog(QDialog):
         self._api_key = _SettingsField(str(config.get("api_key", "")), secret=True)
         self._api_key.setAccessibleName("API Key")
         storage_label = config.api_key_storage_label()
+        recovery_message = config.api_key_recovery_message()
+        if recovery_message and not self._api_key.text().strip():
+            self._api_key.setPlaceholderText("重新输入一次 API Key 即可恢复")
         self._api_key.setAccessibleDescription(f"保存在{storage_label}")
-        self._api_key.setToolTip(f"保存在{storage_label}")
+        self._api_key.setToolTip(recovery_message or f"保存在{storage_label}")
         self._api_base = _SettingsField(str(config.get("api_base", "")))
         self._api_base.setAccessibleName("API Base")
         self._max_tokens = _SettingsField(str(config.get("max_tokens", 2048)))
@@ -1084,7 +1087,9 @@ class SettingsDialog(QDialog):
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
-        self._save_hint = QLabel("保存后立即更新当前会话的模型路由。")
+        self._save_hint = QLabel(
+            recovery_message or "保存后立即更新当前会话的模型路由。"
+        )
         self._save_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;")
         actions.addWidget(self._save_hint, 1)
         self._cancel_btn = _SettingsCancelButton("取消")
@@ -1200,6 +1205,7 @@ class SettingsDialog(QDialog):
                 "api_base": self._api_base.text().strip(),
                 "remote_data_consent_version": self._remote_data_consent_version,
                 "remote_data_consent_scope": self._remote_data_consent_scope,
+                "api_key_recovery_message": self._cfg.api_key_recovery_message(),
             },
             self,
         )

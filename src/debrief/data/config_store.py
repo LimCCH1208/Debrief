@@ -321,8 +321,10 @@ class _MacSecurityFramework:
 class MacKeychainSecretStore:
     """Store the model credential in the user's macOS login keychain."""
 
-    default_service = "com.debrief.app.llm-api-key"
+    default_service = "com.debrief.app.llm-api-key.v2"
+    legacy_service = "com.debrief.app.llm-api-key"
     default_account = "default"
+    _ERR_AUTH_FAILED = -25293
 
     def __init__(
         self,
@@ -339,15 +341,42 @@ class MacKeychainSecretStore:
             (account or self.default_account).strip() or self.default_account
         )
         self._backend = backend
+        self._legacy_backend = None
         self._read_timeout_seconds = max(0.05, float(read_timeout_seconds))
+        self._state_lock = threading.Lock()
+        self._read_state = "not_read"
+        self._last_status: int | None = None
         if self._backend is None and sys.platform == "darwin":
             try:
                 self._backend = _MacSecurityFramework(self.service, self.account)
+                if service is None and self.service != self.legacy_service:
+                    self._legacy_backend = _MacSecurityFramework(
+                        self.legacy_service,
+                        self.account,
+                    )
             except (OSError, AttributeError):
                 logger.exception("macOS Security Framework 初始化失败")
+        if self._backend is None:
+            self._set_read_state("unavailable")
+
+    def _set_read_state(self, state: str, status: int | None = None) -> None:
+        with self._state_lock:
+            self._read_state = state
+            self._last_status = status
+
+    @property
+    def read_state(self) -> str:
+        with self._state_lock:
+            return self._read_state
+
+    @property
+    def last_status(self) -> int | None:
+        with self._state_lock:
+            return self._last_status
 
     def read(self) -> str:
         if self._backend is None:
+            self._set_read_state("unavailable")
             return ""
         completed = threading.Event()
         result: dict[str, Any] = {}
@@ -355,6 +384,16 @@ class MacKeychainSecretStore:
         def read_keychain() -> None:
             try:
                 result["value"], result["status"] = self._backend.read()
+                if (
+                    result["status"] == _MacSecurityFramework._ERR_ITEM_NOT_FOUND
+                    and self._legacy_backend is not None
+                ):
+                    legacy_value, legacy_status = self._legacy_backend.read()
+                    result["value"] = legacy_value
+                    result["status"] = legacy_status
+                    result["legacy"] = True
+                    if legacy_status == 0 and legacy_value:
+                        result["migration_status"] = self._backend.write(legacy_value)
             except (OSError, UnicodeError) as exc:
                 result["error"] = exc
             finally:
@@ -366,16 +405,32 @@ class MacKeychainSecretStore:
             daemon=True,
         ).start()
         if not completed.wait(self._read_timeout_seconds):
+            self._set_read_state("timeout")
             logger.warning("macOS Keychain 读取超时，跳过本次自动恢复")
             return ""
         if "error" in result:
+            self._set_read_state("error")
             logger.warning("macOS Keychain 读取失败，继续使用本地配置")
             return ""
         value = str(result.get("value") or "")
         status = int(result.get("status", _MacSecurityFramework._ERR_ITEM_NOT_FOUND))
-        if status not in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}:
+        if status == self._ERR_AUTH_FAILED:
+            self._set_read_state("access_denied", status)
+            logger.warning("macOS Keychain 拒绝当前应用身份读取，状态码 {}", status)
+            return ""
+        if status == _MacSecurityFramework._ERR_ITEM_NOT_FOUND:
+            self._set_read_state("missing", status)
+            return ""
+        if status != 0:
+            self._set_read_state("error", status)
             logger.warning("macOS Keychain 读取失败，状态码 {}", status)
             return ""
+        if result.get("legacy") and result.get("migration_status") not in {None, 0}:
+            logger.warning(
+                "旧版 macOS Keychain 密钥已读取，但迁移新安全槽位失败，状态码 {}",
+                result["migration_status"],
+            )
+        self._set_read_state("ready", status)
         return value.rstrip("\r\n")
 
     def write(self, value: str) -> bool:
@@ -383,18 +438,25 @@ class MacKeychainSecretStore:
         if not secret:
             return self.delete()
         if self._backend is None:
+            self._set_read_state("unavailable")
             return False
         try:
             status = self._backend.write(secret)
         except (OSError, UnicodeError):
+            self._set_read_state("error")
             logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
             return False
         if status != 0:
+            self._set_read_state(
+                "access_denied" if status == self._ERR_AUTH_FAILED else "error",
+                status,
+            )
             logger.warning(
                 "macOS Keychain 写入失败，状态码 {}，API Key 仅保留在当前会话",
                 status,
             )
             return False
+        self._set_read_state("ready", status)
         return True
 
     def delete(self) -> bool:
@@ -674,6 +736,12 @@ class ConfigManager:
             if self._secret_session_only:
                 return "仅当前会话"
             if isinstance(self._secret_store, MacKeychainSecretStore):
+                if self._secret_store.read_state == "access_denied":
+                    return "macOS 钥匙串（需重新验证）"
+                if self._secret_store.read_state == "timeout":
+                    return "macOS 钥匙串（本次读取超时）"
+                if self._secret_store.read_state in {"error", "unavailable"}:
+                    return "macOS 钥匙串不可用"
                 return "macOS 钥匙串"
             if isinstance(self._secret_store, SystemKeyringSecretStore):
                 if not self._secret_store.available:
@@ -682,6 +750,31 @@ class ConfigManager:
             if self._secret_store is not None:
                 return "系统安全存储"
             return "仅当前会话"
+
+    def api_key_recovery_message(self) -> str:
+        """Explain a secure-store failure without treating it as a new setup."""
+        with self._lock:
+            if self._api_key_from_env or not isinstance(
+                self._secret_store, MacKeychainSecretStore
+            ):
+                return ""
+            state = self._secret_store.read_state
+            if state == "access_denied":
+                return (
+                    "macOS 阻止当前版本读取原有 API Key。模型和 API Base 已保留；"
+                    "请重新输入一次密钥完成安全存储验证。"
+                )
+            if state == "timeout":
+                return (
+                    "macOS 钥匙串本次读取超时。模型和 API Base 已保留；"
+                    "可以重试打开此页面，或重新输入 API Key。"
+                )
+            if state in {"error", "unavailable"}:
+                return (
+                    "macOS 钥匙串当前不可用。模型和 API Base 已保留；"
+                    "重新输入的 API Key 将只在安全保存成功后跨会话保留。"
+                )
+            return ""
 
     def set(self, key: str, value: Any, save: bool = True) -> None:
         with self._lock:

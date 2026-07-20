@@ -273,6 +273,9 @@ class ModelPickerDialog(QDialog):
         self._saved_consent_scope = str(
             values.get("remote_data_consent_scope", "") or ""
         )
+        self._credential_recovery_message = str(
+            values.get("api_key_recovery_message", "") or ""
+        ).strip()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 26, 32, 24)
@@ -452,6 +455,9 @@ class ModelPickerDialog(QDialog):
         self._provider.setCurrentIndex(provider_index if provider_index >= 0 else 0)
         self._provider.currentIndexChanged.connect(self._provider_changed)
         self._provider_changed()
+        if self._credential_recovery_message and not self._api_key.text().strip():
+            self._api_key.setPlaceholderText("重新输入一次 API Key 即可恢复")
+            self._status.setText(self._credential_recovery_message)
         self._sync_use_state()
         self._provider.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -570,7 +576,9 @@ class ModelPickerDialog(QDialog):
             self._route.set_route("error", self._provider.currentText())
             return
         if not api_key:
-            self._status.setText("请先填写 API Key")
+            self._status.setText(
+                self._credential_recovery_message or "请先填写 API Key"
+            )
             self._route.set_route("error", self._provider.currentText())
             return
         self._set_connection_inputs_enabled(False)
@@ -669,7 +677,11 @@ class ModelPickerDialog(QDialog):
         if not self._api_base.text().strip():
             reason = "填写 API Base 后可用"
         elif not self._api_key.text().strip():
-            reason = "填写 API Key 后可用"
+            reason = (
+                "重新输入 API Key 以恢复安全存储"
+                if self._credential_recovery_message
+                else "填写 API Key 后可用"
+            )
         elif not self._manual_model.text().strip():
             reason = "选择或填写模型后可用"
         elif not self._privacy_consent.isChecked():
@@ -687,7 +699,9 @@ class ModelPickerDialog(QDialog):
             self._status.setText("请选择模型，或手动填写模型名称")
             return
         if not self._api_key.text().strip():
-            self._status.setText("请先填写 API Key")
+            self._status.setText(
+                self._credential_recovery_message or "请先填写 API Key"
+            )
             self._route.set_route("error", self._provider.currentText())
             return
         try:
