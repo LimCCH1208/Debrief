@@ -2425,9 +2425,11 @@ class ChatPanel(QWidget):
         # 短的原因贴到"思考失败"红框, 长的细节贴到复盘记录区
         short = msg.split("\n")[0].strip()[:80] or "未知原因"
         self._show_thinking_failed(short)
+        attempt_start = self._active_attempt_start
+        if attempt_start is not None:
+            self._remove_document_tail(attempt_start)
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
-        attempt_start = self._active_attempt_start
         if attempt_start is None:
             attempt_start = cur.position()
         if self._view.document().characterCount() > 1:
@@ -2451,6 +2453,10 @@ class ChatPanel(QWidget):
         start = self._recoverable_attempt_start
         if start is None:
             return
+        self._remove_document_tail(start)
+        self._recoverable_attempt_start = None
+
+    def _remove_document_tail(self, start: int) -> None:
         document = self._view.document()
         end = max(0, document.characterCount() - 1)
         if start < end:
@@ -2461,7 +2467,6 @@ class ChatPanel(QWidget):
         cur = QTextCursor(document)
         cur.movePosition(QTextCursor.MoveOperation.End)
         self._view.setTextCursor(cur)
-        self._recoverable_attempt_start = None
 
     def add_user_replay_entry(self, text: str) -> None:
         """Insert the user's review cue as a replay source entry."""

@@ -251,6 +251,10 @@ def test_chat_panel_exposes_anchor_retry_and_restores_controls(monkeypatch) -> N
         panel._on_stream_failed("连接暂时不可用")
         app.processEvents()
 
+        failed_ledger = panel._view.toPlainText()
+        assert "AI 复盘中断" in failed_ledger
+        assert "未完成的半截回复" not in failed_ledger
+        assert "从这行代码展开复盘" not in failed_ledger
         assert panel._quick_btn.text() == "重新复盘第 1 行"
         assert panel._quick_btn.accessibleName() == "重新复盘第 1 行"
         assert panel._quick_btn.isEnabled()
