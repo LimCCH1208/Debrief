@@ -37,8 +37,9 @@ retrying in parallel.
 
 The local QA build uses an ad-hoc signature. A Keychain item owned by Build
 1017 therefore remains inaccessible to Build 1025 (`-25293`) without prompting
-or plaintext fallback. The learner must enter the provider key once in the new
-build. A stable public release requires Developer ID signing and notarization.
+or plaintext fallback. The learner must re-enter the provider key for the
+current QA session; a later ad-hoc build may require it again. A stable public
+release requires Developer ID signing and notarization.
 
 ## Visual evidence
 
