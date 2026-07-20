@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from debrief.engine import agent_discovery
+from debrief.engine import agent_discovery, project_scanner
 from debrief.engine.agent_profiles import profile_for_agent
 
 
@@ -215,16 +215,32 @@ def test_empty_git_directory_is_not_a_discoverable_project(monkeypatch, tmp_path
     assert not agent_discovery._is_discoverable_user_project(project)
 
 
-def test_git_only_project_requires_replayable_file_evidence(monkeypatch, tmp_path) -> None:
+def test_git_only_project_uses_local_index_without_spawning_git(
+    monkeypatch, tmp_path
+) -> None:
     home = tmp_path / "home"
     project = home / "Documents" / "small-script"
-    (project / ".git").mkdir(parents=True)
+    git_dir = project / ".git"
+    git_dir.mkdir(parents=True)
+    (git_dir / "index").write_bytes(b"DIRC" + b"\0" * 8)
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setattr(
-        agent_discovery,
-        "has_git_project_evidence",
-        lambda candidate: candidate == project,
-    )
+
+    def fail_git(*_args, **_kwargs):
+        raise AssertionError("startup project discovery must not spawn Git")
+
+    monkeypatch.setattr(project_scanner.subprocess, "run", fail_git)
+
+    assert agent_discovery._is_discoverable_user_project(project)
+
+
+def test_project_memory_is_sufficient_shallow_project_evidence(
+    monkeypatch, tmp_path
+) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "research-workspace"
+    project.mkdir(parents=True)
+    (project / "PROJECT_MEMORY.md").write_text("# research memory\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
 
     assert agent_discovery._is_discoverable_user_project(project)
 

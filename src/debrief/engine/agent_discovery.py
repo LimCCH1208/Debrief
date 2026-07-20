@@ -31,7 +31,7 @@ from typing import Callable, Iterable
 from loguru import logger
 
 from .agent_profiles import AgentProfile, all_known_profiles, normalize_agent_id, profile_for_agent
-from .project_scanner import has_git_project_evidence, is_ignored_project_directory_name
+from .project_scanner import is_ignored_project_directory_name
 
 
 # ============================================================
@@ -400,6 +400,7 @@ _PROJECT_EVIDENCE_NAMES = (
     "build.gradle",
     "Makefile",
     "README.md",
+    "PROJECT_MEMORY.md",
     "main.py",
     "app.py",
     "index.js",
@@ -418,15 +419,46 @@ def _is_generic_ignored_directory(name: str) -> bool:
     )
 
 
+def _has_local_git_index(path: Path) -> bool:
+    """Recognize an initialized repository without spawning Git at startup.
+
+    A GUI-launched Git subprocess can wait on macOS protected-folder access for
+    several seconds. The trace already provides the project path, so discovery
+    only needs to distinguish an empty ``git init`` placeholder from a repository
+    with an index. Full file validation still runs when the user enters the project.
+    """
+    marker = path / ".git"
+    try:
+        if marker.is_symlink():
+            return False
+        if marker.is_dir():
+            index = marker / "index"
+        elif marker.is_file():
+            prefix, separator, value = marker.read_text(
+                encoding="utf-8", errors="replace"
+            )[:4096].partition(":")
+            if separator != ":" or prefix.strip().casefold() != "gitdir":
+                return False
+            git_dir = Path(value.strip())
+            if not git_dir.is_absolute():
+                git_dir = path / git_dir
+            index = git_dir / "index"
+        else:
+            return False
+        return index.is_file() and index.stat().st_size >= 12
+    except (OSError, ValueError):
+        return False
+
+
 def _has_shallow_project_evidence(path: Path) -> bool:
-    """Check fixed markers or bounded Git evidence without walking the tree."""
+    """Check fixed markers or a local Git index without walking the tree."""
     for name in _PROJECT_EVIDENCE_NAMES:
         try:
             if (path / name).exists():
                 return True
         except OSError:
             continue
-    return has_git_project_evidence(path)
+    return _has_local_git_index(path)
 
 
 def _normalize_win_path(drive: str, rest: str) -> str:
