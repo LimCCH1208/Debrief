@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "app": "/private/tmp/debrief-clean-1049.57icpo/repository/build/qa-install-smoke/Applications/debrief.app",
+  "build": "1049",
+  "mode": "native-foreground-motion-idle",
+  "warmup_seconds": 4.0,
+  "sample_seconds": 8.0,
+  "limits": {
+    "cpu_percent_one_core": 8.0,
+    "rss_mb": 380.0,
+    "rss_growth_mb": 24.0
+  },
+  "measurements": {
+    "schema": 1,
+    "mode": "native-foreground-motion-idle",
+    "warmup_seconds": 4.0,
+    "sample_seconds": 8.0,
+    "application_state_start": "ApplicationInactive",
+    "application_state_end": "ApplicationInactive",
+    "foreground_motion_forced": true,
+    "active_visual_timers": 2,
+    "active_visual_timer_details": [
+      {
+        "name": "AgentDiscoveryAmbientTimer",
+        "owner": "AgentDiscoveryView",
+        "interval_ms": 800,
+        "single_shot": false
+      },
+      {
+        "name": "HomeLearningSignalTimer",
+        "owner": "HomeWidget",
+        "interval_ms": 800,
+        "single_shot": false
+      }
+    ],
+    "cpu_percent_one_core": 2.507,
+    "rss_start_mb": 290.516,
+    "rss_peak_mb": 290.516,
+    "rss_growth_mb": 0.0
+  },
+  "exit_code": 0,
+  "stderr_tail": [
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 domain",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 subdomain",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 mastery_level",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 xp",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 last_practiced_at",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 next_review_due_at",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 prerequisites",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 tree_x",
+    "17:22:51 | INFO    | debrief.data.db:128 - migrate v3: 加列 tree_y",
+    "17:22:51 | WARNING | debrief.core.llm_router:156 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。",
+    "17:22:52 | INFO    | debrief.app.workers:70 - agent 后台准备完成: discovery=0.748s index=0.000s total=0.748s",
+    "17:22:52 | INFO    | debrief.ui.main_window:1088 - agent 扫描: 9 家 / 10 个项目"
+  ],
+  "stdout_tail": [],
+  "failures": [],
+  "passed": true
+}

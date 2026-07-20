@@ -1,0 +1,9 @@
+{
+  "active_lesson_id": "lesson_01",
+  "answer_preserved": true,
+  "body_index": 1,
+  "needs_model_setup": true,
+  "pending_beat": "waiting_model_grade",
+  "visible_model_button": true,
+  "visible_wait_title": true
+}
