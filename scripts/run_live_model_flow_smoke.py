@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _API_KEY = "sk-debrief-local-qa"
 _EXPECTED_SCREENSHOTS = {
     "01-course-map.png",
+    "01b-lesson-generation-recovery.png",
     "03-repair-route.png",
     "04-settlement.png",
     "08-process-restarted-course-map.png",
@@ -61,8 +62,8 @@ def validate_evidence(
         for row in posts
     ):
         raise RuntimeError("live model flow did not exercise SSE messages")
-    if sum(row.get("status") == 503 for row in posts) != 6:
-        raise RuntimeError("live model flow did not exhaust both visible retry paths")
+    if sum(row.get("status") == 503 for row in posts) != 9:
+        raise RuntimeError("live model flow did not exhaust all three visible retry paths")
     successful_repairs = [
         row
         for row in posts
