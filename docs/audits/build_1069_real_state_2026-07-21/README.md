@@ -39,5 +39,19 @@ it contains a learner answer.
 
 Visual evidence: `installed-course-recovery.png`.
 
+## Code Evidence Responsiveness
+
+The installed app was then driven through the real Codex project-memory route
+into the debrief course and Code Evidence page. The page and its large concept
+index stayed interactive without a native crash or accessibility timeout.
+
+- Code Evidence click: 0.214 seconds
+- Code Evidence accessibility state: 1.493 seconds
+- Related concepts: 850 concepts, 2,596 evidence locations
+- Related concepts accessibility state: 1.521 seconds
+- App remained responsive: yes
+
+Visual evidence: `installed-code-evidence-responsive.jpeg`.
+
 The local QA DMG is
 `dist/qa/debrief-0.1.0-1069-arm64-local-qa.dmg`.
