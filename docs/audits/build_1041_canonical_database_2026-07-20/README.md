@@ -1,5 +1,14 @@
 # Build 1041 canonical database audit
 
+> **WITHDRAWN / DO NOT INSTALL**
+>
+> Build 1041 passed its isolated migration checks, but a later rollback audit found
+> that Build 1039 and Build 1041 would write different database files. A user who
+> rolled back after a crash could therefore create two diverging progress histories.
+> The migration was withdrawn before continued use. Build 1043 restores the shared
+> historical database path and supersedes this build. This document is retained as
+> evidence of the rejected approach, not as a current release claim.
+
 Build 1041 moves durable learning state out of the historical `temp` directory and into the user-state root at `debrief.db`.
 
 Existing users are migrated once through SQLite's backup API. The migration reads committed WAL data, verifies source and target integrity, compares their logical SHA-256 dumps, flushes the new file, and only then atomically publishes it. The historical `temp/debrief.db` is retained unchanged as a rollback snapshot. A failed copy leaves both original paths untouched.
@@ -7,12 +16,23 @@ Existing users are migrated once through SQLite's backup API. The migration read
 ## Provenance
 
 - Source commit: `dc2865a17a35018ecea041851aad960002f5eff6`
-- Installed bundle: `/Applications/debrief.app`
+- Withdrawn bundle: `/Applications/debrief.app.build1041-withdrawn-20260720-160816`
 - Version/build: `0.1.0 (1041)`
 - Architecture: `arm64`
 - QA DMG: `dist/qa/debrief-0.1.0-1041-arm64-local-qa.dmg`
 - SHA-256: `b04bde4be160bf37c09dc0cd212d8882869491ddaa4ccd07d1388d489975afac`
 - Rollback bundle: `/Applications/debrief.app.build1039-backup-20260720-160031`
+
+## Withdrawal finding
+
+- Build 1039 writes `Application Support/debrief/temp/debrief.db`.
+- Build 1041 writes `Application Support/debrief/debrief.db`.
+- Rolling back after either build records new progress makes the two files diverge.
+- Exit-time mirroring cannot make this safe because a rollback is most likely after
+  an abnormal exit, when no final synchronization runs.
+- Build 1043 therefore keeps the pre-1041 path for all rollback-compatible versions.
+- The Build 1041 copy was retained as
+  `debrief.db.build1041-withdrawn-20260720.bak`; it is no longer an active database.
 
 ## Verification
 
