@@ -58,29 +58,6 @@ def test_database_snapshot_reads_an_immutable_database_without_sidecars(
     assert not database.with_name("debrief.db-wal").exists()
 
 
-def test_existing_database_path_prefers_canonical_and_supports_legacy(tmp_path) -> None:
-    legacy = tmp_path / "temp" / "debrief.db"
-    legacy.parent.mkdir()
-    legacy.write_bytes(b"legacy")
-
-    assert MODULE.existing_database_path(tmp_path) == legacy
-
-    canonical = tmp_path / "debrief.db"
-    canonical.write_bytes(b"canonical")
-    assert MODULE.existing_database_path(tmp_path) == canonical
-
-
-def test_logical_database_state_ignores_only_storage_size() -> None:
-    first = {
-        "database_bytes": 4096,
-        "logical_dump_sha256": "same",
-        "table_counts": {"project": 1},
-    }
-    second = {**first, "database_bytes": 8192}
-
-    assert MODULE.logical_database_state(first) == MODULE.logical_database_state(second)
-
-
 def test_sanitized_environment_removes_provider_credentials() -> None:
     environment, removed = MODULE.sanitized_environment({
         "PATH": "/usr/bin",

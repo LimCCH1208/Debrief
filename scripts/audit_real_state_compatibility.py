@@ -83,24 +83,6 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
         connection.close()
 
 
-def existing_database_path(state_root: Path) -> Path:
-    canonical = state_root / "debrief.db"
-    if canonical.is_file() and canonical.stat().st_size > 0:
-        return canonical
-    legacy = state_root / "temp" / "debrief.db"
-    if legacy.is_file() and legacy.stat().st_size > 0:
-        return legacy
-    raise ValueError(f"database does not exist below: {state_root}")
-
-
-def logical_database_state(snapshot: Mapping[str, Any]) -> dict[str, Any]:
-    return {
-        key: value
-        for key, value in snapshot.items()
-        if key != "database_bytes"
-    }
-
-
 def sanitized_environment(environment: Mapping[str, str]) -> tuple[dict[str, str], int]:
     """Drop likely provider credentials before the audited process starts."""
     clean = dict(environment)
@@ -197,9 +179,9 @@ def main() -> int:
     source = args.source_data_dir.expanduser().resolve()
     output = args.output_dir.expanduser().resolve()
     ensure_disjoint(source, output)
+    source_database = source / "temp" / "debrief.db"
     if not source.is_dir():
         raise SystemExit(f"source user-state directory does not exist: {source}")
-    source_database = existing_database_path(source)
     if _running_processes():
         raise SystemExit("close the running debrief App before auditing user state")
 
@@ -243,8 +225,8 @@ def main() -> int:
                 + ", ".join(unsafe_links[:5])
             )
 
-        copied_database_before = existing_database_path(copied_state)
-        copy_before = database_snapshot(copied_database_before, immutable=False)
+        copied_database = copied_state / "temp" / "debrief.db"
+        copy_before = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-pre-run-state.json", copy_before)
         marker.touch()
 
@@ -294,29 +276,13 @@ def main() -> int:
         if discovery_time:
             discovery_seconds = float(discovery_time.group(1))
 
-        copied_database_after = existing_database_path(copied_state)
-        copy_after = database_snapshot(copied_database_after, immutable=False)
+        copy_after = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-post-run-state.json", copy_after)
-        copy_original_after = database_snapshot(
-            copied_database_before,
-            immutable=False,
-        )
-        if copied_database_before != copied_database_after:
-            _write_json(
-                output / "copy-legacy-post-run-state.json",
-                copy_original_after,
-            )
 
     source_after = database_snapshot(source_database)
     _write_json(output / "source-post-run-state.json", source_after)
-    copy_logically_unchanged = (
-        logical_database_state(copy_before) == logical_database_state(copy_after)
-    )
-    copy_original_unchanged = copy_before == copy_original_after
-    if not copy_logically_unchanged:
-        failures.append("copied database logical state changed during bounded startup")
-    if not copy_original_unchanged:
-        failures.append("original copied database changed during canonical migration")
+    if copy_before != copy_after:
+        failures.append("copied database changed during bounded startup")
     if source_before != source_after:
         failures.append("source database changed during isolated audit")
     residual_processes = _running_processes()
@@ -346,11 +312,7 @@ def main() -> int:
         "schema_version": 1,
         "app_build": build,
         "app_version": version,
-        "copy_database_unchanged": copy_logically_unchanged,
-        "copy_database_migrated_to_canonical": (
-            copied_database_before != copied_database_after
-        ),
-        "copy_original_database_unchanged": copy_original_unchanged,
+        "copy_database_unchanged": copy_before == copy_after,
         "discovery": {
             "project_count": project_count,
             "provider_count": provider_count,

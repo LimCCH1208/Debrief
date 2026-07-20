@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import hashlib
 import os
 import sqlite3
 import threading
@@ -51,75 +50,6 @@ _USER_KNOWLEDGE_V3_COLUMNS = {
     "tree_y": "REAL",
 }
 _CURRENT_USER_KNOWLEDGE_COLUMNS = set(_USER_KNOWLEDGE_V3_COLUMNS)
-
-
-def _logical_database_hash(connection: sqlite3.Connection) -> str:
-    digest = hashlib.sha256()
-    for line in connection.iterdump():
-        digest.update(line.encode("utf-8"))
-        digest.update(b"\n")
-    return digest.hexdigest()
-
-
-def database_path(data_root: Path) -> Path:
-    """Return the canonical database path, migrating the historical temp copy once."""
-    root = Path(data_root)
-    root.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        root.chmod(0o700)
-
-    canonical = root / "debrief.db"
-    legacy = root / "temp" / "debrief.db"
-    if canonical.is_file() and canonical.stat().st_size > 0:
-        return canonical
-    if not legacy.is_file() or legacy.stat().st_size == 0:
-        return canonical
-
-    migrating = root / ".debrief.db.migrating"
-    try:
-        migrating.unlink(missing_ok=True)
-        source = sqlite3.connect(f"{legacy.resolve().as_uri()}?mode=ro", uri=True)
-        target = sqlite3.connect(migrating)
-        try:
-            source_result = str(source.execute("PRAGMA quick_check").fetchone()[0])
-            if source_result != "ok":
-                raise sqlite3.DatabaseError(
-                    f"legacy database failed integrity check: {source_result}"
-                )
-            source_hash = _logical_database_hash(source)
-            source.backup(target)
-            result = str(target.execute("PRAGMA quick_check").fetchone()[0])
-            if result != "ok":
-                raise sqlite3.DatabaseError(
-                    f"legacy database migration failed integrity check: {result}"
-                )
-            if _logical_database_hash(target) != source_hash:
-                raise sqlite3.DatabaseError(
-                    "legacy database migration changed logical contents"
-                )
-        finally:
-            target.close()
-            source.close()
-        if os.name != "nt":
-            migrating.chmod(0o600)
-        with migrating.open("rb") as stream:
-            os.fsync(stream.fileno())
-        os.replace(migrating, canonical)
-        if os.name != "nt":
-            canonical.chmod(0o600)
-            directory_fd = os.open(root, os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-        logger.info(
-            "legacy database copied to canonical path; rollback snapshot retained: {}",
-            legacy,
-        )
-    except BaseException:
-        migrating.unlink(missing_ok=True)
-        raise
-    return canonical
 
 
 class DB:

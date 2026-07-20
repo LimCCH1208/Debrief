@@ -87,7 +87,48 @@ def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    assert (data_dir / "debrief.db").is_file()
+    assert (data_dir / "temp" / "debrief.db").is_file()
+
+
+def test_startup_keeps_the_pre_1041_database_location_when_root_copy_exists(
+    tmp_path,
+) -> None:
+    data_dir = tmp_path / "rollback-compatible-data"
+    data_dir.mkdir()
+    root_copy = data_dir / "debrief.db"
+    connection = sqlite3.connect(root_copy)
+    connection.execute("CREATE TABLE withdrawn_copy (value TEXT NOT NULL)")
+    connection.execute("INSERT INTO withdrawn_copy(value) VALUES ('leave untouched')")
+    connection.commit()
+    connection.close()
+    before = root_copy.read_bytes()
+
+    env = os.environ.copy()
+    env.update({
+        "DEBRIEF_DATA_DIR": str(data_dir),
+        "DEBRIEF_USE_KEYCHAIN": "0",
+        "DEBRIEF_SMOKE_EXIT_MS": "100",
+        "QT_QPA_PLATFORM": "offscreen",
+    })
+    result = subprocess.run(
+        [sys.executable, "-m", "debrief"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        timeout=20,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert root_copy.read_bytes() == before
+    database = sqlite3.connect(data_dir / "temp" / "debrief.db")
+    try:
+        assert database.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project'"
+        ).fetchone() == (1,)
+    finally:
+        database.close()
 
 
 def test_importing_router_does_not_eagerly_load_litellm() -> None:

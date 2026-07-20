@@ -112,7 +112,9 @@ QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"
 [[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke")" == "700" ]] \
   || fail "packaged app data directory is not private"
-[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/debrief.db")" == "600" ]] \
+[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/temp")" == "700" ]] \
+  || fail "packaged app database directory is not private"
+[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/temp/debrief.db")" == "600" ]] \
   || fail "packaged app database file is not private"
 
 rm -rf "$INSTALL_ROOT"
@@ -127,9 +129,9 @@ DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$INSTALL_APP/Contents/MacOS/debrief"
-[[ -f "$INSTALL_DATA/debrief.db" ]] \
+[[ -f "$INSTALL_DATA/temp/debrief.db" ]] \
   || fail "installed app did not initialize its database"
-FIRST_DB_SHA256="$(shasum -a 256 "$INSTALL_DATA/debrief.db" | awk '{print $1}')"
+FIRST_DB_SHA256="$(shasum -a 256 "$INSTALL_DATA/temp/debrief.db" | awk '{print $1}')"
 printf 'build=%s\n' "$BUILD_NUMBER" > "$INSTALL_MARKER"
 chmod 600 "$INSTALL_MARKER"
 
@@ -144,11 +146,11 @@ QT_QPA_PLATFORM=offscreen \
 "$INSTALL_APP/Contents/MacOS/debrief"
 [[ "$(cat "$INSTALL_MARKER")" == "build=$BUILD_NUMBER" ]] \
   || fail "reinstall did not preserve isolated user data"
-[[ "$(shasum -a 256 "$INSTALL_DATA/debrief.db" | awk '{print $1}')" == "$FIRST_DB_SHA256" ]] \
+[[ "$(shasum -a 256 "$INSTALL_DATA/temp/debrief.db" | awk '{print $1}')" == "$FIRST_DB_SHA256" ]] \
   || fail "reinstall changed the existing user database"
 [[ "$(stat -f '%Lp' "$INSTALL_DATA")" == "700" ]] \
   || fail "installed app data directory is not private"
-[[ "$(stat -f '%Lp' "$INSTALL_DATA/debrief.db")" == "600" ]] \
+[[ "$(stat -f '%Lp' "$INSTALL_DATA/temp/debrief.db")" == "600" ]] \
   || fail "reinstalled app database file is not private"
 [[ ! -e "$INSTALL_DATA/crash.log" ]] \
   || fail "installed app wrote a crash log during launch validation"
