@@ -159,6 +159,29 @@ def _git_project_files(root: Path) -> list[Path] | None:
     return files
 
 
+def has_git_project_evidence(path: str | Path) -> bool:
+    """Return whether a Git root exposes at least one safe replayable file.
+
+    Unlike ``has_code_files``, this never falls back to walking the directory.
+    Agent discovery can therefore reject empty ``.git`` placeholders without
+    blocking startup on a large or unavailable project tree.
+    """
+    try:
+        root = Path(path)
+        if not root.exists() or not root.is_dir():
+            return False
+        files = _git_project_files(root)
+        if files is None:
+            return False
+        return any(
+            is_supported_project_file(candidate)
+            and is_safe_project_file(root, candidate)
+            for candidate in files
+        )
+    except OSError:
+        return False
+
+
 def _iter_project_files(root: Path, *, max_directories: int | None = None):
     """Walk project files while pruning generated and linked directories early."""
     git_files = _git_project_files(root)

@@ -31,7 +31,7 @@ from typing import Callable, Iterable
 from loguru import logger
 
 from .agent_profiles import AgentProfile, all_known_profiles, normalize_agent_id, profile_for_agent
-from .project_scanner import is_ignored_project_directory_name
+from .project_scanner import has_git_project_evidence, is_ignored_project_directory_name
 
 
 # ============================================================
@@ -389,7 +389,6 @@ _GENERIC_PATH_KEYS = {
 _GENERIC_TRACE_SKIP_DIRS = {"cache", "caches", ".system_generated"}
 _GENERIC_TRACE_MAX_DIRECTORIES = 512
 _PROJECT_EVIDENCE_NAMES = (
-    ".git",
     "pyproject.toml",
     "package.json",
     "Cargo.toml",
@@ -420,14 +419,14 @@ def _is_generic_ignored_directory(name: str) -> bool:
 
 
 def _has_shallow_project_evidence(path: Path) -> bool:
-    """Check fixed project markers without listing or walking the directory."""
+    """Check fixed markers or bounded Git evidence without walking the tree."""
     for name in _PROJECT_EVIDENCE_NAMES:
         try:
             if (path / name).exists():
                 return True
         except OSError:
             continue
-    return False
+    return has_git_project_evidence(path)
 
 
 def _normalize_win_path(drive: str, rest: str) -> str:

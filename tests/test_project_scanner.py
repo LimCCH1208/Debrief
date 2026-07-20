@@ -79,6 +79,31 @@ def test_agent_discovery_code_probe_has_a_directory_budget(monkeypatch, tmp_path
     assert visited == [0, 1, 2]
 
 
+def test_git_project_evidence_requires_a_safe_supported_file(monkeypatch, tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "feature.ts"
+    source.write_text("export const value = 1;\n", encoding="utf-8")
+    ignored = project / "image.png"
+    ignored.write_bytes(b"png")
+
+    monkeypatch.setattr(
+        project_scanner,
+        "_git_project_files",
+        lambda _root: [ignored, source],
+    )
+
+    assert project_scanner.has_git_project_evidence(project)
+
+
+def test_empty_git_project_has_no_replayable_evidence(monkeypatch, tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setattr(project_scanner, "_git_project_files", lambda _root: [])
+
+    assert not project_scanner.has_git_project_evidence(project)
+
+
 def test_multilanguage_code_files_exclude_vendor_copies(tmp_path) -> None:
     project = tmp_path / "project"
     source = project / "src"

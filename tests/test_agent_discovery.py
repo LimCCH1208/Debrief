@@ -206,6 +206,29 @@ def test_trace_backed_project_discovery_never_walks_project_tree(
     assert agent_discovery._is_discoverable_user_project(project)
 
 
+def test_empty_git_directory_is_not_a_discoverable_project(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "empty-course"
+    (project / ".git").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+
+    assert not agent_discovery._is_discoverable_user_project(project)
+
+
+def test_git_only_project_requires_replayable_file_evidence(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "small-script"
+    (project / ".git").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(
+        agent_discovery,
+        "has_git_project_evidence",
+        lambda candidate: candidate == project,
+    )
+
+    assert agent_discovery._is_discoverable_user_project(project)
+
+
 def test_find_codex_session_files_matches_recorded_cwd(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     project = home / "code" / "debrief"
