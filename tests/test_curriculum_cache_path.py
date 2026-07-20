@@ -31,6 +31,28 @@ def test_curriculum_cache_preserves_local_outline_source(monkeypatch, tmp_path) 
     assert loaded.outline_source == "local"
 
 
+def test_curriculum_cache_preserves_failed_prefetch_suppression(monkeypatch, tmp_path) -> None:
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec, load_curriculum, save_curriculum
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=10,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+        prefetch_suppressed=["lesson-2", "missing-lesson"],
+    )
+
+    save_curriculum(curriculum)
+    loaded = load_curriculum(10)
+
+    assert loaded is not None
+    assert loaded.prefetch_suppressed == ["lesson-2"]
+
+
 def test_curriculum_cache_restores_bounded_runtime_evidence(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         Curriculum,

@@ -286,6 +286,8 @@ class CurriculumController:
                     "选择复盘模型后，debrief 会继续生成当前关卡。",
                 )
             return
+        if not prefetch:
+            self._set_prefetch_suppressed(lesson_id, False)
         existing = mw._lesson_workers.get(lesson_id)
         if existing is not None and existing.isRunning():
             # prefetch 中转 user-facing: 加 marker, finished_ok 时判断
@@ -320,6 +322,23 @@ class CurriculumController:
             if callable(request_stop):
                 request_stop()
                 logger.info("取消后台预取 {}, 优先生成当前关卡", worker_lesson_id)
+
+    def _set_prefetch_suppressed(self, lesson_id: str, suppressed: bool) -> None:
+        curriculum = self._mw._curriculum
+        if curriculum is None:
+            return
+        current = set(curriculum.prefetch_suppressed)
+        before = set(current)
+        if suppressed:
+            current.add(lesson_id)
+        else:
+            current.discard(lesson_id)
+        if current == before:
+            return
+        curriculum.prefetch_suppressed = sorted(current)
+        from ..engine import curriculum_planner
+
+        curriculum_planner.save_curriculum(curriculum)
 
     def _has_model_credentials(self) -> bool:
         return has_model_credentials(self._mw._cfg, self._mw._router)
@@ -433,6 +452,8 @@ class CurriculumController:
                 break
             if spec.id in mw._curriculum.details:
                 continue
+            if spec.id in mw._curriculum.prefetch_suppressed:
+                continue
             existing = mw._lesson_workers.get(spec.id)
             if existing is not None and existing.isRunning():
                 continue
@@ -441,6 +462,7 @@ class CurriculumController:
 
     def on_lesson_detail_ok(self, lesson_id: str, detail) -> None:
         mw = self._mw
+        self._set_prefetch_suppressed(lesson_id, False)
         mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:
             self._ensure_review_exercise(lesson_id)
@@ -468,6 +490,7 @@ class CurriculumController:
         w = mw._lesson_workers.get(lesson_id)
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
         if not user_facing:
+            self._set_prefetch_suppressed(lesson_id, True)
             logger.warning("prefetch {} 失败, 静默忽略: {}", lesson_id, err)
             return
         # Task A: 用户已切到别的 lesson, 不打断当前体验

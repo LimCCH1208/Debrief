@@ -683,6 +683,7 @@ class Curriculum:
     outline_source: str = "model"
     skeleton: list[LessonSpec] = field(default_factory=list)
     details: dict[str, LessonDetail] = field(default_factory=dict)
+    prefetch_suppressed: list[str] = field(default_factory=list)
 
 
 # =============== 缓存路径 ===============
@@ -763,6 +764,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
                 CURRICULUM_DETAIL_PROMPT_VERSION,
             )
             details_data = {}
+            data["prefetch_suppressed"] = []
         details = {}
         for lid, d in details_data.items():
             ex_data = d.get("exercise")
@@ -782,6 +784,12 @@ def load_curriculum(project_id: int) -> Curriculum | None:
                 exercise=ex,
                 exercises=exercises,
             )
+        valid_lesson_ids = {spec.id for spec in skeleton}
+        prefetch_suppressed = [
+            str(lesson_id)
+            for lesson_id in data.get("prefetch_suppressed", [])
+            if str(lesson_id) in valid_lesson_ids and str(lesson_id) not in details
+        ]
         curriculum = Curriculum(
             project_id=data["project_id"],
             project_path=data["project_path"],
@@ -792,6 +800,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             outline_source=str(data.get("outline_source") or "model"),
             skeleton=skeleton,
             details=details,
+            prefetch_suppressed=prefetch_suppressed,
         )
         if migrating_detail_roles:
             save_curriculum(curriculum)
@@ -813,6 +822,7 @@ def save_curriculum(c: Curriculum) -> None:
             "outline_source": c.outline_source,
             "skeleton": [asdict(s) for s in c.skeleton],
             "details": {lid: asdict(d) for lid, d in c.details.items()},
+            "prefetch_suppressed": sorted(set(c.prefetch_suppressed)),
         }
         cache_path(c.project_id).write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"

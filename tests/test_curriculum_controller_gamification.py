@@ -841,6 +841,72 @@ def test_prefetch_is_serial_while_current_lesson_is_generating() -> None:
     assert started == []
 
 
+def test_failed_prefetch_is_not_repeated_until_user_opens_lesson(monkeypatch, tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+        prefetch_suppressed=["lesson-2"],
+    )
+    controller = CurriculumController(mw)
+    started: list[tuple[str, bool]] = []
+    controller.kick_lesson_detail = lambda lesson_id, *, prefetch: started.append(
+        (lesson_id, prefetch)
+    )
+
+    controller.prefetch_ahead("lesson-1", count=1)
+    assert started == []
+
+    controller._set_prefetch_suppressed("lesson-2", False)
+    controller.prefetch_ahead("lesson-1", count=1)
+
+    assert started == [("lesson-2", True)]
+    restored = curriculum_planner.load_curriculum(1)
+    assert restored is not None
+    assert restored.prefetch_suppressed == []
+
+
+def test_background_prefetch_failure_is_persistently_suppressed(monkeypatch, tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    class RunningPrefetch:
+        _user_facing = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=2,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-2", title="下一关")],
+    )
+    mw._lesson_workers = {"lesson-2": RunningPrefetch()}
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_detail_err("lesson-2", "quality failure")
+
+    assert mw._curriculum.prefetch_suppressed == ["lesson-2"]
+    restored = curriculum_planner.load_curriculum(2)
+    assert restored is not None
+    assert restored.prefetch_suppressed == ["lesson-2"]
+    assert mw._curriculum_view.lesson_errors == []
+
+
 def test_current_lesson_failure_cancels_background_prefetch() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

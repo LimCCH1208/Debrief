@@ -92,6 +92,8 @@ def validate_evidence(
         raise RuntimeError("live model flow did not enter the unlocked next quest")
     if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
         raise RuntimeError("unlocked next quest did not preserve its checkpoint contract")
+    if not report.get("prefetch_suppressed") or not report.get("failed_prefetch_not_repeated"):
+        raise RuntimeError("failed lesson prefetch was not suppressed across restart")
 
     missing = sorted(
         name for name in _EXPECTED_SCREENSHOTS if not (screenshot_dir / name).is_file()

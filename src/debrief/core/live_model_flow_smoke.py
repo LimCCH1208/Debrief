@@ -855,6 +855,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "transfer_scenario": transfer_cue,
                             "settlement_stage_labels": list(settlement.stage_labels),
                             "xp": int(restart_window._total_xp or 0),
+                            "prefetch_suppressed": list(
+                                restart_window._curriculum.prefetch_suppressed
+                            ),
                             "same_process_restart_verified": True,
                             "separate_process_restart_verified": False,
                         },
@@ -978,6 +981,11 @@ def run_packaged_live_model_resume_smoke() -> int:
             }
             if restored is None or restored.skeleton[0].status != "completed":
                 raise RuntimeError("separate process lost the completed first quest")
+            expected_suppressed = {
+                str(lesson_id) for lesson_id in report.get("prefetch_suppressed", [])
+            }
+            if set(restored.prefetch_suppressed) != expected_suppressed:
+                raise RuntimeError("separate process lost failed prefetch suppression")
             if states.get(first_id, {}).get("state") != "archived":
                 raise RuntimeError("separate process lost the archived first quest")
             second_state = str(states.get(second_id, {}).get("state") or "")
@@ -1034,6 +1042,11 @@ def run_packaged_live_model_resume_smoke() -> int:
                 ),
                 "separate-process lesson prefetch did not settle",
             )
+            if any(
+                lesson_id in expected_suppressed
+                for lesson_id in window._lesson_workers
+            ):
+                raise RuntimeError("separate process repeated a suppressed lesson prefetch")
             if not window.shutdown_startup_workers(wait_ms=30000):
                 raise RuntimeError("separate-process workers did not stop cleanly")
 
@@ -1042,6 +1055,7 @@ def run_packaged_live_model_resume_smoke() -> int:
             report["next_quest_checkpoint_roles"] = [
                 exercise.checkpoint_role for exercise in next_detail.exercises[:2]
             ]
+            report["failed_prefetch_not_repeated"] = True
             report_path.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
