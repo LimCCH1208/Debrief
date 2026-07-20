@@ -991,6 +991,13 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
     view.lesson_open_requested.connect(retry.append)
     view.model_setup_requested.connect(lambda: model.append(True))
 
+    view.apply_generation_progress({
+        "task": "lesson_detail",
+        "lesson_id": "l2",
+        "title": "正在重新连接 DeepSeek",
+        "message": "等待模型响应",
+        "model": "deepseek/deepseek-v4-pro",
+    })
     view.show_lesson_error("l2", "401 invalid API key")
     view.show()
     app.processEvents()
@@ -1006,8 +1013,16 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
         assert "重新连接或更换模型" in route._guidance_label.text()
         assert route._retry_btn.text() == "重新生成当前节点"
         assert route._model_btn.text() == "更换复盘模型"
-        route._retry_btn.click()
+        row = view._lesson_rows["l2"]
+        assert row._status_label.text() == "待重试"
+        assert row._status_code.text() == "RE"
+        assert row._progress_label.text() == "节点生成中断 · 当前位置已保留"
+        assert "正在重新连接" not in row._progress_label.text()
+        assert view._progress.format() == "当前关卡待重试"
         route._model_btn.click()
+        route._retry_btn.click()
+        assert row._status_label.text() == "生成中"
+        assert row._progress_label.text() == "正在连接复盘模型 · 准备重新生成当前节点"
         assert retry == ["l2"]
         assert model == [True]
     finally:

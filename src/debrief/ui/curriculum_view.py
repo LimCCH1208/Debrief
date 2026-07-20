@@ -1439,6 +1439,19 @@ class _LessonRouteRow(QFrame):
         )
         self._refresh_style()
 
+    def set_generation_failed(self, message: str) -> None:
+        self.clear_progress()
+        self._progress_label.setText("节点生成中断 · 当前位置已保留")
+        self._progress_label.setToolTip((message or "当前节点生成中断").strip())
+        self._progress_label.setVisible(True)
+        self._status_label.setText("待重试")
+        self._status_code.set_text("RE")
+        self._status_code.set_color(theme.ACCENT_AMBER)
+        self.setAccessibleDescription(
+            f"节点生成中断; 当前位置已保留; 下一步重新生成; {_lesson_meta(self.spec)}"
+        )
+        self.update()
+
     def set_game_state(self, state: str, micro_goal: str = "", support_level: int = 0) -> None:
         goal = micro_goal_for(state, support_level=support_level)
         self._game_state = goal.state
@@ -4049,6 +4062,9 @@ class CurriculumView(QWidget):
         spec = self._find_spec(lesson_id)
         if spec:
             self._set_active_lesson(lesson_id)
+            row = self._lesson_rows.get(lesson_id)
+            if row is not None:
+                row.set_progress("正在连接复盘模型", "准备重新生成当前节点")
             self._body_stack.setCurrentIndex(1)
             # 若已有 lesson worker 在跑 (prefetch 提前起的, 或用户切回), 拿它的 start_ts
             start_ts = self._lesson_worker_start_ts(lesson_id)
@@ -4208,17 +4224,26 @@ class CurriculumView(QWidget):
         self._model_setup_required = True
         self._sync_ambient_timer()
         self._set_active_lesson(lesson_id)
+        self._progress.set_state_code("NODE / RETRY")
+        self._progress.setFormat("当前关卡待重试")
+        row = self._lesson_rows.get(lesson_id)
+        if row is not None:
+            row.set_generation_failed(msg)
         self._body_stack.setCurrentIndex(1)
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
         title = spec.title if spec else f"复盘节点 {lesson_id}"
         route = _LessonRepairRoute(title, msg)
-        route.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
+        route.retry_requested.connect(lambda: self._retry_failed_lesson(lesson_id))
         route.model_setup_requested.connect(self.model_setup_requested.emit)
         self._lesson_error_route = route
         v.addWidget(route, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)
+
+    def _retry_failed_lesson(self, lesson_id: str) -> None:
+        self.show_lesson_loading(lesson_id)
+        self.lesson_open_requested.emit(lesson_id)
 
     def set_curriculum(self, curr: Curriculum) -> None:
         self._model_setup_required = False

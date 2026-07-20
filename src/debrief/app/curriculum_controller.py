@@ -562,6 +562,13 @@ class CurriculumController:
                 lesson_id, len(detail.content_md or ""),
             )
             return
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        ) if mw._curriculum else None
+        mw._status_label.setText(
+            f"课程节点已生成: {spec.title if spec else lesson_id}"
+        )
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
             mw._curriculum_view.show_lesson(lesson_id)
@@ -593,6 +600,7 @@ class CurriculumController:
         self._set_prefetch_suppressed(lesson_id, True)
         self._cancel_background_prefetch(except_lesson_id=lesson_id)
         self._pending_model_lesson_id = lesson_id
+        mw._status_label.setText("课程节点生成中断 · 当前位置已保留，请重试")
         mw._curriculum_view.show_lesson_error(lesson_id, err)
 
     # ===================== 例题判分 =====================

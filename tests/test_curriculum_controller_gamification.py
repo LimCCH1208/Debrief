@@ -910,6 +910,7 @@ def test_lesson_generation_error_can_resume_after_changing_model() -> None:
 
     assert controller._pending_model_lesson_id == "lesson-1"
     assert mw._curriculum_view.lesson_errors == [("lesson-1", "401 invalid API key")]
+    assert mw._status_label.text == "课程节点生成中断 · 当前位置已保留，请重试"
 
 
 def test_prefetch_is_serial_while_current_lesson_is_generating() -> None:
