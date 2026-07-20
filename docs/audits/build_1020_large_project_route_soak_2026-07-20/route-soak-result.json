@@ -1,0 +1,25 @@
+{
+  "audit": "large-project-five-route-soak",
+  "date": "2026-07-20",
+  "installed_bundle_build": 1017,
+  "project": "quant-New-project-2",
+  "project_path": "/Users/a1-6/Documents/AI-Migration-Projects/quant-New-project-2",
+  "cycles": 5,
+  "route_switches": 25,
+  "routes": [
+    "项目记忆",
+    "课程闯关",
+    "代码证据",
+    "概念账本",
+    "复盘轨迹"
+  ],
+  "all_routes_activated": true,
+  "final_route": "复盘轨迹",
+  "baseline_rss_kb": 342944,
+  "final_idle_rss_kb": 347008,
+  "rss_delta_kb": 4064,
+  "rss_delta_percent": 1.185,
+  "final_idle_cpu_percent": 0,
+  "native_crash_reports": 0,
+  "max_accessibility_text_characters": 92559
+}
