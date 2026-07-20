@@ -999,6 +999,11 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
         route = view._lesson_error_route
         assert isinstance(route, _LessonRepairRoute)
         assert view.needs_model_setup()
+        assert view._body_stack.currentIndex() == 1
+        assert view._active_lesson_id == "l2"
+        assert route._status_node.text() == "生成未完成"
+        assert route._title_label.text() == "当前节点暂未生成"
+        assert "重新连接或更换模型" in route._guidance_label.text()
         assert route._retry_btn.text() == "重新生成当前节点"
         assert route._model_btn.text() == "更换复盘模型"
         route._retry_btn.click()
@@ -1296,7 +1301,9 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         route = view._lesson_error_route
         assert isinstance(route, _LessonRepairRoute)
         assert route.accessibleName() == "复盘节点恢复源线"
-        assert route._status_node.text() == "复盘节点中断"
+        assert view._body_stack.currentIndex() == 1
+        assert view._active_lesson_id == "l2"
+        assert route._status_node.text() == "生成未完成"
         assert route._status_node.accessibleName() == "复盘节点恢复状态源节点"
         assert route._status_node.property("debriefInterfaceTitle") is True
         assert route._title_label.property("debriefInterfaceTitle") is True
@@ -1313,6 +1320,8 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         assert "white" not in route._retry_btn.styleSheet().lower()
         assert route._lesson_label.text() == "从项目入口理解调用路径"
         assert "模型返回格式错误" in route._reason_label.text()
+        assert "没有通过质量检查" in route._guidance_label.text()
+        assert "模型返回格式错误" in route.accessibleDescription()
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
 
         route._retry_btn.click()
@@ -1321,6 +1330,16 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         assert opened == ["l2"]
     finally:
         view.close()
+
+
+def test_lesson_failure_guidance_matches_the_actual_model_failure() -> None:
+    from debrief.ui.curriculum_view import _lesson_failure_guidance
+
+    assert "规定时间" in _lesson_failure_guidance("模型响应超时，自动重试后仍未完成。")
+    assert "当前繁忙" in _lesson_failure_guidance("429 模型服务请求较多")
+    assert "没有恢复连接" in _lesson_failure_guidance("503 模型连接暂时不可用")
+    assert "质量检查" in _lesson_failure_guidance("模型返回 JSON 结构不完整")
+    assert "学习位置" in _lesson_failure_guidance("未知错误")
 
 
 def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None:

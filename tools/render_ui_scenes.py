@@ -551,9 +551,10 @@ def main() -> None:
 
     curriculum_recovery = CurriculumView()
     curriculum_recovery.set_curriculum(curriculum_fixture(spec, detail))
+    curriculum_recovery.show_lesson_loading(spec.id)
     curriculum_recovery.show_lesson_error(
         spec.id,
-        "DeepSeek 返回内容不完整，当前复盘节点尚未写入项目记忆。",
+        "模型响应超时，自动重试后仍未完成。",
     )
     render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
 

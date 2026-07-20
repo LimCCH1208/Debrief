@@ -3507,6 +3507,21 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         painter.restore()
 
 
+def _lesson_failure_guidance(reason: str) -> str:
+    normalized = (reason or "").strip().lower()
+    if any(token in normalized for token in ("401", "403", "api key", "凭据", "权限")):
+        return "当前模型没有通过连接验证。课程地图和项目证据已保留；重新连接或更换模型后，会回到当前节点。"
+    if any(token in normalized for token in ("超时", "timeout", "停顿过久")):
+        return "模型在规定时间内没有完成回答。当前位置已保留；先重试当前节点，如果仍然超时再更换模型。"
+    if any(token in normalized for token in ("429", "请求较多", "rate limit", "限流")):
+        return "模型服务当前繁忙。当前位置已保留；稍后重试当前节点即可，不会重复前面的课程。"
+    if any(token in normalized for token in ("连接", "503", "502", "504", "service unavailable")):
+        return "模型服务暂时没有恢复连接。当前位置已保留；可以直接重试，或换一条可用的模型链路。"
+    if any(token in normalized for token in ("格式", "结构", "json", "解析")):
+        return "模型返回的课程结构没有通过质量检查。当前路线未受影响；只需重新生成这个节点。"
+    return "模型没有完成当前节点。课程地图、项目证据和学习位置都已保留，可以直接重试或更换模型。"
+
+
 class _LessonRepairRoute(QFrame):
     """Source-line recovery route for lesson generation failures."""
 
@@ -3532,7 +3547,7 @@ class _LessonRepairRoute(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=theme.FG_FAINT), 0)
-        self._status_node = QLabel("复盘节点中断")
+        self._status_node = QLabel("生成未完成")
         self._status_node.setAccessibleName("复盘节点恢复状态源节点")
         apply_pixel_title(self._status_node, 9)
         top.addWidget(self._status_node, 0)
@@ -3554,7 +3569,7 @@ class _LessonRepairRoute(QFrame):
         copy.setContentsMargins(0, 2, 0, 0)
         copy.setSpacing(10)
 
-        self._title_label = QLabel("当前节点生成中断")
+        self._title_label = QLabel("当前节点暂未生成")
         self._title_label.setWordWrap(True)
         apply_pixel_title(self._title_label, 17)
         copy.addWidget(self._title_label)
@@ -3577,13 +3592,17 @@ class _LessonRepairRoute(QFrame):
         )
         copy.addWidget(self._reason_label)
 
-        guidance = QLabel("这不是学习失败。通常是模型格式漂移或上下文过长，重新生成当前节点即可继续。")
+        guidance = QLabel(_lesson_failure_guidance(reason))
         guidance.setWordWrap(True)
         guidance.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; "
             "font-size: 12px;"
         )
         copy.addWidget(guidance)
+        self._guidance_label = guidance
+        self.setAccessibleDescription(
+            f"{self._title_label.text()}: {reason}. {guidance.text()}"
+        )
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 2, 0, 0)
@@ -4029,6 +4048,8 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
         spec = self._find_spec(lesson_id)
         if spec:
+            self._set_active_lesson(lesson_id)
+            self._body_stack.setCurrentIndex(1)
             # 若已有 lesson worker 在跑 (prefetch 提前起的, 或用户切回), 拿它的 start_ts
             start_ts = self._lesson_worker_start_ts(lesson_id)
             self._lesson_page.show_loading(
@@ -4171,6 +4192,7 @@ class CurriculumView(QWidget):
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat("当前关卡等待模型")
         self._set_active_lesson(lesson_id)
+        self._body_stack.setCurrentIndex(1)
         self._lesson_page.show_error(
             msg,
             title="当前关卡等待模型",
@@ -4185,6 +4207,8 @@ class CurriculumView(QWidget):
         """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
         self._model_setup_required = True
         self._sync_ambient_timer()
+        self._set_active_lesson(lesson_id)
+        self._body_stack.setCurrentIndex(1)
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
