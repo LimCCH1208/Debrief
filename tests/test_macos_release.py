@@ -785,11 +785,14 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     ):
         assert check in source
     assert '"signature": "%s"' in source
-    assert 'SIGNATURE_MODE="stable-local-adhoc"' in source
+    assert 'SIGNATURE_MODE="local-adhoc"' in source
+    assert "KEYCHAIN_IDENTITY_STABLE=false" in source
+    assert "KEYCHAIN_IDENTITY_STABLE=true" in source
     assert "local QA ad-hoc signature is missing the stable app requirement" in source
     assert 'designated => identifier "ai.debrief.app"' in source
     assert 'designated requirement is tied to one build hash' in source
-    assert '"keychain_identity_stable": true' in source
+    assert '"keychain_identity_stable": %s' in source
+    assert "Model credentials may need to be entered again" in source
     assert '"notarized": false' in source
     assert '"installed_launches": 3' in source
     assert '"idle_power_gate": true' in source

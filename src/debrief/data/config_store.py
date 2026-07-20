@@ -762,7 +762,7 @@ class ConfigManager:
             if state == "access_denied":
                 return (
                     "macOS 阻止当前版本读取原有 API Key。模型和 API Base 已保留；"
-                    "请重新输入一次密钥完成安全存储验证。"
+                    "请重新输入密钥继续。保存后 debrief 会说明密钥能否跨会话保留。"
                 )
             if state == "timeout":
                 return (

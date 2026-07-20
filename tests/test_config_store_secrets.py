@@ -221,7 +221,8 @@ def test_mac_keychain_auth_failure_is_reported_as_recovery_not_new_setup(tmp_pat
     assert config.get("api_key") == ""
     assert config.api_key_storage_label() == "macOS 钥匙串（需重新验证）"
     assert "模型和 API Base 已保留" in config.api_key_recovery_message()
-    assert "重新输入一次密钥" in config.api_key_recovery_message()
+    assert "重新输入密钥继续" in config.api_key_recovery_message()
+    assert "能否跨会话保留" in config.api_key_recovery_message()
 
 
 def test_successful_keychain_write_clears_recovery_state(tmp_path) -> None:

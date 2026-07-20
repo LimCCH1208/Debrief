@@ -884,9 +884,9 @@ class MainWindow(QMainWindow):
                 return
             self._discard_settings_dialog()
             selected = picker.selected_values()
-            if not str(selected.get("api_key") or "").strip() and str(
-                self._cfg.get("api_key") or ""
-            ).strip():
+            selected_key = str(selected.get("api_key") or "").strip()
+            current_key = str(self._cfg.get("api_key") or "").strip()
+            if selected_key == current_key or (not selected_key and current_key):
                 selected.pop("api_key", None)
             self._cfg.update(selected)
             current_route = (
@@ -896,11 +896,25 @@ class MainWindow(QMainWindow):
             )
             display_model = model_display_name(current_route[1])
             route_changed = current_route != previous_route
+            session_only_key = (
+                bool(str(self._cfg.get("api_key") or "").strip())
+                and self._cfg.api_key_storage_label() == "仅当前会话"
+            )
             if route_changed and self._curriculum is not None and not resume_course:
                 self._curriculum_view.show_model_route_changed(display_model)
-                self._status_label.setText(f"{display_model} 已接入 · 课程待应用")
+                status = f"{display_model} 已接入"
+                if session_only_key:
+                    status += " · API Key 仅本次使用"
+                self._status_label.setText(f"{status} · 课程待应用")
+            elif resume_course and session_only_key:
+                self._status_label.setText(
+                    "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
+                )
             else:
-                self._status_label.setText("复盘大模型已更新")
+                status = "复盘大模型已更新"
+                if session_only_key:
+                    status += " · API Key 仅本次使用"
+                self._status_label.setText(status)
             if resume_course:
                 self._curriculum_ctrl.resume_after_model_setup()
             self._import_ctrl.kick_debt_generation()

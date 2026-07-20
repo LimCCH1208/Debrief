@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from debrief.data.config_store import ConfigManager
@@ -314,6 +315,41 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     assert cfg.get("provider") == "deepseek"
     assert cfg.get("max_tokens") == 8192
     assert cfg.get("temperature") == 0.35
+
+
+def test_settings_save_does_not_delete_an_unreadable_keychain_item(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import MacKeychainSecretStore
+
+    class _DeniedBackend:
+        writes: list[str] = []
+
+        def read(self):
+            return "", -25293
+
+        def write(self, value: str):
+            self.writes.append(value)
+            return -25293
+
+    backend = _DeniedBackend()
+    cfg = ConfigManager(
+        tmp_path / "config.json",
+        secret_store=MacKeychainSecretStore(backend=backend),
+    )
+    app = QApplication.instance() or QApplication([])
+    dialog = SettingsDialog(cfg)
+
+    dialog._temperature.setText("0.25")
+    dialog._save_btn.click()
+    app.processEvents()
+
+    assert backend.writes == []
+    assert "api_key" not in json.loads(cfg.path.read_text(encoding="utf-8"))
+    assert cfg.api_key_recovery_message()
 
 
 def test_settings_blocks_public_http_model_base_inline(monkeypatch, tmp_path) -> None:

@@ -137,8 +137,8 @@ def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatc
 
     try:
         assert dialog._status.text() == recovery
-        assert dialog._api_key.placeholderText() == "重新输入一次 API Key 即可恢复"
-        assert dialog._use.accessibleDescription() == "重新输入 API Key 以恢复安全存储"
+        assert dialog._api_key.placeholderText() == "重新输入 API Key 继续当前课程"
+        assert dialog._use.accessibleDescription() == "重新输入 API Key 以继续当前课程"
         dialog._accept_selection()
         assert dialog._status.text() == recovery
     finally:

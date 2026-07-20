@@ -456,7 +456,7 @@ class ModelPickerDialog(QDialog):
         self._provider.currentIndexChanged.connect(self._provider_changed)
         self._provider_changed()
         if self._credential_recovery_message and not self._api_key.text().strip():
-            self._api_key.setPlaceholderText("重新输入一次 API Key 即可恢复")
+            self._api_key.setPlaceholderText("重新输入 API Key 继续当前课程")
             self._status.setText(self._credential_recovery_message)
         self._sync_use_state()
         self._provider.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -678,7 +678,7 @@ class ModelPickerDialog(QDialog):
             reason = "填写 API Base 后可用"
         elif not self._api_key.text().strip():
             reason = (
-                "重新输入 API Key 以恢复安全存储"
+                "重新输入 API Key 以继续当前课程"
                 if self._credential_recovery_message
                 else "填写 API Key 后可用"
             )

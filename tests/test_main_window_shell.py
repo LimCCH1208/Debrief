@@ -1031,7 +1031,9 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         assert cfg.get("api_key") == "sk-existing"
         assert len(refreshed) == 1
         assert resumed == [True]
-        assert window._status_label.text() == "复盘大模型已更新"
+        assert window._status_label.text() == (
+            "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
+        )
         assert _Picker.deleted is True
     finally:
         window.close()
@@ -1089,7 +1091,9 @@ def test_main_window_marks_an_existing_course_for_the_new_model(monkeypatch, tmp
     try:
         window._open_model_picker()
         assert notices == ["GPT-5 Mini"]
-        assert window._status_label.text() == "GPT-5 Mini 已接入 · 课程待应用"
+        assert window._status_label.text() == (
+            "GPT-5 Mini 已接入 · API Key 仅本次使用 · 课程待应用"
+        )
     finally:
         window.close()
 
@@ -1144,7 +1148,9 @@ def test_main_window_model_picker_resumes_persisted_grade_from_course_map(
         window._open_model_picker()
 
         assert resumed == [True]
-        assert window._status_label.text() == "复盘大模型已更新"
+        assert window._status_label.text() == (
+            "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
+        )
     finally:
         window.close()
 

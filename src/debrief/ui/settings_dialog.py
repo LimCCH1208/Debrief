@@ -1046,14 +1046,17 @@ class SettingsDialog(QDialog):
 
         self._model = _SettingsField(str(config.get("model", "")))
         self._model.setAccessibleName("模型名称")
-        self._api_key = _SettingsField(str(config.get("api_key", "")), secret=True)
+        self._initial_api_key = str(config.get("api_key", "") or "")
+        self._api_key = _SettingsField(self._initial_api_key, secret=True)
         self._api_key.setAccessibleName("API Key")
         storage_label = config.api_key_storage_label()
-        recovery_message = config.api_key_recovery_message()
-        if recovery_message and not self._api_key.text().strip():
-            self._api_key.setPlaceholderText("重新输入一次 API Key 即可恢复")
+        self._credential_recovery_message = config.api_key_recovery_message()
+        if self._credential_recovery_message and not self._api_key.text().strip():
+            self._api_key.setPlaceholderText("重新输入 API Key 继续当前课程")
         self._api_key.setAccessibleDescription(f"保存在{storage_label}")
-        self._api_key.setToolTip(recovery_message or f"保存在{storage_label}")
+        self._api_key.setToolTip(
+            self._credential_recovery_message or f"保存在{storage_label}"
+        )
         self._api_base = _SettingsField(str(config.get("api_base", "")))
         self._api_base.setAccessibleName("API Base")
         self._max_tokens = _SettingsField(str(config.get("max_tokens", 2048)))
@@ -1088,7 +1091,8 @@ class SettingsDialog(QDialog):
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         self._save_hint = QLabel(
-            recovery_message or "保存后立即更新当前会话的模型路由。"
+            self._credential_recovery_message
+            or "保存后立即更新当前会话的模型路由。"
         )
         self._save_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;")
         actions.addWidget(self._save_hint, 1)
@@ -1184,16 +1188,21 @@ class SettingsDialog(QDialog):
             self._save_hint.setText("模型链路尚未完成，请补充 API Base，或清空模型连接信息")
             self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
             return
-        self._cfg.update({
+        values = {
             "provider": self._provider_id,
             "model": model,
-            "api_key": api_key,
             "api_base": api_base,
             "remote_data_consent_version": self._remote_data_consent_version,
             "remote_data_consent_scope": self._remote_data_consent_scope,
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
-        })
+        }
+        # An empty field can mean the current build could not read an older
+        # Keychain item. Do not turn an unrelated settings save into an
+        # irreversible credential deletion. Only persist deliberate edits.
+        if api_key != self._initial_api_key:
+            values["api_key"] = api_key
+        self._cfg.update(values)
         self.accept()
 
     def _open_model_picker(self) -> None:
