@@ -485,6 +485,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             first_node = window._curriculum_view._quest_map._nodes.get(first_id)
             if first_node is None or not first_node.isEnabled():
                 raise RuntimeError("UI quest map did not expose its first available node")
+            _arm_qa_relay_failures(api_base, count=3)
             first_node.click()
             wait_until(
                 lambda: (
@@ -493,15 +494,35 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "UI quest did not wait for explicit mission confirmation",
             )
+            wait_until(
+                lambda: (
+                    window._curriculum_view._lesson_error_route is not None
+                    and not window._lesson_workers[first_id].isRunning()
+                ),
+                "UI quest did not expose a recoverable lesson generation failure",
+            )
+            if first_id not in window._curriculum.prefetch_suppressed:
+                raise RuntimeError("failed current lesson was not suppressed from prefetch")
+            suppressed = curriculum_planner.load_curriculum(project_id)
+            if suppressed is None or first_id not in suppressed.prefetch_suppressed:
+                raise RuntimeError("failed current lesson suppression did not persist")
             window._curriculum_view._beat_overlay._continue_button.click()
+            wait_until(
+                lambda: window._curriculum_view._lesson_error_route.isVisible(),
+                "UI quest did not reveal lesson recovery after its story beat",
+            )
+            capture(window, "01b-lesson-generation-recovery.png")
+            window._curriculum_view._lesson_error_route._retry_btn.click()
             wait_until(
                 lambda: (
                     first_id in window._curriculum.details
                     and window._curriculum_view._active_lesson_id == first_id
                     and len(window._curriculum_view._lesson_page._exercise_widgets) >= 2
                 ),
-                "UI quest did not render the generated lesson checkpoints",
+                "UI quest did not recover the lesson after explicit retry",
             )
+            if first_id in window._curriculum.prefetch_suppressed:
+                raise RuntimeError("explicit lesson retry did not clear prefetch suppression")
 
             detail = window._curriculum.details[first_id]
             if [exercise.checkpoint_role for exercise in detail.exercises[:2]] != [
@@ -511,6 +532,14 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError(
                     "UI quest did not preserve understanding and transfer checkpoint roles"
                 )
+            wait_until(
+                lambda: all(
+                    not worker.isRunning()
+                    for lesson_id, worker in window._lesson_workers.items()
+                    if lesson_id != first_id
+                ),
+                "UI quest prefetch did not settle before grading recovery check",
+            )
             first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
             network_answer = f"{detail.exercises[0].expected_output}。"
             _arm_qa_relay_failures(api_base, count=3)
@@ -830,6 +859,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "restarted UI could not continue into the next quest",
             )
+            third_id = restart_window._curriculum.skeleton[2].id
+            wait_until(
+                lambda: (
+                    third_id in restart_window._lesson_workers
+                    and not restart_window._lesson_workers[third_id].isRunning()
+                ),
+                "next-quest prefetch did not settle",
+            )
+            if third_id not in restart_window._curriculum.prefetch_suppressed:
+                raise RuntimeError("failed N+1 prefetch was not persisted")
             resumed_second_state = str(
                 (reopened.get_learning_node_state(project_id, second_id) or {}).get("state")
                 or ""

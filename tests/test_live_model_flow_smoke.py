@@ -82,7 +82,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
-    assert sum(row.get("status") == 503 for row in posts) == 6
+    assert sum(row.get("status") == 503 for row in posts) == 9
     assert any(row.get("status") == 200 for row in posts)
     repair_posts = [
         row for row in posts
@@ -101,5 +101,5 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["separate_process_restart_verified"] is True
     assert journey["next_quest_entered"] is True
     assert journey["next_quest_checkpoint_roles"] == ["understanding", "transfer"]
-    assert journey["prefetch_suppressed"] == ["lesson_03", "lesson_05"]
+    assert journey["prefetch_suppressed"] == ["lesson_03"]
     assert journey["failed_prefetch_not_repeated"] is True

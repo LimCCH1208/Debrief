@@ -907,8 +907,43 @@ def test_background_prefetch_failure_is_persistently_suppressed(monkeypatch, tmp
     assert mw._curriculum_view.lesson_errors == []
 
 
-def test_current_lesson_failure_cancels_background_prefetch() -> None:
+def test_completed_prefetch_does_not_chain_through_later_lessons() -> None:
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
+
+    class SettledPrefetch:
+        _user_facing = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return False
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=6,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="预取一关"),
+            LessonSpec(id="lesson-3", title="不应连锁预取"),
+        ],
+    )
+    mw._lesson_workers = {"lesson-2": SettledPrefetch()}
+    controller = CurriculumController(mw)
+    chained: list[tuple[str, int]] = []
+    controller.prefetch_ahead = lambda lesson_id, count=1: chained.append(
+        (lesson_id, count)
+    )
+
+    controller.on_lesson_detail_ok("lesson-2", LessonDetail(content_md="ready"))
+
+    assert chained == []
+
+
+def test_current_lesson_failure_cancels_background_prefetch(monkeypatch, tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
 
     class RunningWorker:
         def __init__(self, *, user_facing: bool) -> None:
@@ -921,7 +956,17 @@ def test_current_lesson_failure_cancels_background_prefetch() -> None:
         def request_stop(self) -> None:
             self.stop_requested = True
 
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=3,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+    )
     current = RunningWorker(user_facing=True)
     prefetch = RunningWorker(user_facing=False)
     mw._lesson_workers = {
@@ -934,7 +979,125 @@ def test_current_lesson_failure_cancels_background_prefetch() -> None:
 
     assert not current.stop_requested
     assert prefetch.stop_requested
+    assert mw._curriculum.prefetch_suppressed == ["lesson-1"]
+    restored = curriculum_planner.load_curriculum(3)
+    assert restored is not None
+    assert restored.prefetch_suppressed == ["lesson-1"]
     assert mw._curriculum_view.lesson_errors == [("lesson-1", "timeout")]
+
+
+def test_explicit_lesson_retry_clears_user_facing_failure_suppression(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=4,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="当前关卡")],
+        prefetch_suppressed=["lesson-1"],
+    )
+    mw._chat_ctrl = type(
+        "ChatControllerStub",
+        (),
+        {"build_user_profile": lambda self: {}},
+    )()
+    controller = CurriculumController(mw)
+    started: list[tuple[str, bool]] = []
+
+    class Worker:
+        def __init__(self, *_args, **_kwargs) -> None:
+            self._running = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self._running
+
+        def start(self) -> None:
+            self._running = True
+
+        class Signal:
+            def connect(self, _slot) -> None:
+                return None
+
+        progress = Signal()
+        finished_ok = Signal()
+        finished_err = Signal()
+
+    monkeypatch.setattr("debrief.app.workers.LessonDetailWorker", Worker)
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+
+    controller.on_lesson_open_requested("lesson-1")
+    started.append(("lesson-1", mw._lesson_workers["lesson-1"]._user_facing))
+
+    assert started == [("lesson-1", True)]
+    assert mw._curriculum.prefetch_suppressed == []
+    restored = curriculum_planner.load_curriculum(4)
+    assert restored is not None
+    assert restored.prefetch_suppressed == []
+
+
+def test_answer_submission_cancels_speculative_lesson_prefetch(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    class RunningPrefetch:
+        _user_facing = False
+
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class GradeWorker:
+        class Signal:
+            def connect(self, _slot) -> None:
+                return None
+
+        progress = Signal()
+        finished_ok = Signal()
+        finished_err = Signal()
+
+        def __init__(self, *_args, **_kwargs) -> None:
+            self.started = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self.started
+
+        def start(self) -> None:
+            self.started = True
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(42)")
+    mw._curriculum = Curriculum(
+        project_id=5,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    prefetch = RunningPrefetch()
+    mw._lesson_workers = {"lesson-2": prefetch}
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    monkeypatch.setattr("debrief.app.workers.GradeWorker", GradeWorker)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_submitted("lesson-1#0", "42")
+
+    assert prefetch.stop_requested
+    assert mw._grade_workers["lesson-1#0"].started
 
 
 def test_interrupted_grade_restores_answer_as_retryable(tmp_path) -> None:

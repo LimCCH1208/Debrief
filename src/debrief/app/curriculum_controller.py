@@ -473,7 +473,6 @@ class CurriculumController:
                 "prefetch 完成: {}, content_len={}",
                 lesson_id, len(detail.content_md or ""),
             )
-            self.prefetch_ahead(lesson_id, count=1)
             return
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
@@ -500,6 +499,10 @@ class CurriculumController:
                 lesson_id, mw._current_lesson_id, err,
             )
             return
+        # Keep a failed user-facing node dormant until the learner explicitly
+        # retries it. Otherwise returning to an earlier lesson can trigger the
+        # same failed node again through speculative prefetch.
+        self._set_prefetch_suppressed(lesson_id, True)
         self._cancel_background_prefetch(except_lesson_id=lesson_id)
         self._pending_model_lesson_id = lesson_id
         mw._curriculum_view.show_lesson_error(lesson_id, err)
@@ -596,6 +599,10 @@ class CurriculumController:
                 "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
             )
             return
+        # A learner's visible grading request outranks speculative generation
+        # for later lessons. This keeps provider retries and rate limits tied to
+        # the action the learner is currently waiting on.
+        self._cancel_background_prefetch(except_lesson_id=lid)
         self._persist_game_state(
             lesson_key,
             "validating",
