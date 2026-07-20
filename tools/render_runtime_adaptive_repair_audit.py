@@ -6,6 +6,11 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
+os.environ.setdefault(
+    "DEBRIEF_DATA_DIR",
+    str(Path("/private/tmp/debrief-render-audit") / Path(__file__).stem),
+)
+os.environ.setdefault("DEBRIEF_USE_KEYCHAIN", "0")
 
 from PySide6.QtCore import QEvent
 from PySide6.QtTest import QTest

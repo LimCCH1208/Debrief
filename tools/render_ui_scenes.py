@@ -17,6 +17,7 @@ os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 _AUDIT_RUNTIME = Path("/private/tmp/debrief-ui-audit")
 os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
+os.environ.setdefault("DEBRIEF_USE_KEYCHAIN", "0")
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QFont, QPixmap
