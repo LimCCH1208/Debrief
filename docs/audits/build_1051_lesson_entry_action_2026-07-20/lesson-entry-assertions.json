@@ -1,0 +1,10 @@
+{
+  "build": "1051",
+  "compact_viewport": [790, 333],
+  "duplicate_stepper_command_removed": true,
+  "primary_action_accessible_name": "跳到当前关卡的理解检查",
+  "primary_action_text": "开始理解检查",
+  "primary_action_visible_before_scroll": true,
+  "primary_action_focuses_active_checkpoint": true,
+  "wrong_answer_action_text": "继续当前检查"
+}
