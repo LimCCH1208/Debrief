@@ -95,6 +95,10 @@ def validate_evidence(
         raise RuntimeError("unlocked next quest did not preserve its checkpoint contract")
     if not report.get("prefetch_suppressed") or not report.get("failed_prefetch_not_repeated"):
         raise RuntimeError("failed lesson prefetch was not suppressed across restart")
+    if not report.get("background_prefetch_status_scoped"):
+        raise RuntimeError("background lesson prefetch was not visibly scoped")
+    if not report.get("background_prefetch_status_settled"):
+        raise RuntimeError("background lesson prefetch status did not settle")
 
     missing = sorted(
         name for name in _EXPECTED_SCREENSHOTS if not (screenshot_dir / name).is_file()

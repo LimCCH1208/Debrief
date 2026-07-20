@@ -731,6 +731,43 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     assert mw._curriculum_view.progress_events == [event]
 
 
+def test_background_lesson_progress_is_scoped_and_settles() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
+
+    class PrefetchWorker:
+        _user_facing = False
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="变量如何保存项目状态"),
+        ],
+    )
+    mw._lesson_workers = {"lesson-2": PrefetchWorker()}
+    controller = CurriculumController(mw)
+    event = {
+        "task": "lesson_detail",
+        "lesson_id": "lesson-2",
+        "title": "正在连接复盘模型",
+        "message": "准备节点内容",
+        "model": "openai/debrief-qa-learning",
+    }
+
+    controller.on_generation_progress(event)
+
+    assert mw._status_label.text.startswith(
+        "后台准备「变量如何保存项目状态」: 正在连接复盘模型"
+    )
+    controller.on_lesson_detail_ok("lesson-2", LessonDetail(content_md="ready"))
+    assert mw._status_label.text == "后台已准备「变量如何保存项目状态」"
+    assert mw._curriculum_view.cleared_lesson_progress == ["lesson-2"]
+
+
 def test_retry_generation_progress_reaches_current_checkpoint() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
@@ -1009,6 +1046,8 @@ def test_background_prefetch_failure_is_persistently_suppressed(monkeypatch, tmp
     assert restored is not None
     assert restored.prefetch_suppressed == ["lesson-2"]
     assert mw._curriculum_view.lesson_errors == []
+    assert mw._curriculum_view.cleared_lesson_progress == ["lesson-2"]
+    assert mw._status_label.text == "后台暂未准备「下一关」· 不影响当前关卡"
 
 
 def test_completed_prefetch_does_not_chain_through_later_lessons() -> None:

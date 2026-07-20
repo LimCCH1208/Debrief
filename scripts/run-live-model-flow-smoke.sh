@@ -121,6 +121,10 @@ if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
     raise SystemExit("unlocked next quest did not preserve its checkpoint contract")
 if not report.get("prefetch_suppressed") or not report.get("failed_prefetch_not_repeated"):
     raise SystemExit("failed lesson prefetch was not suppressed across restart")
+if not report.get("background_prefetch_status_scoped"):
+    raise SystemExit("background lesson prefetch was not visibly scoped")
+if not report.get("background_prefetch_status_settled"):
+    raise SystemExit("background lesson prefetch status did not settle")
 screenshots = Path(sys.argv[3])
 expected = {
     "01-course-map.png",

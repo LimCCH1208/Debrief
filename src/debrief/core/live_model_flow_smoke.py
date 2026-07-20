@@ -1071,6 +1071,14 @@ def run_packaged_live_model_resume_smoke() -> int:
                 ),
                 "separate process could not enter the next quest lesson",
             )
+            visible_status = window._status_label.text()
+            if not visible_status.startswith(
+                ("后台准备「", "后台已准备「", "后台暂未准备「")
+            ):
+                raise RuntimeError(
+                    "background lesson prefetch was presented as current-page work: "
+                    f"{visible_status}"
+                )
             next_detail = window._curriculum.details[second_id]
             if [exercise.checkpoint_role for exercise in next_detail.exercises[:2]] != [
                 "understanding",
@@ -1084,6 +1092,12 @@ def run_packaged_live_model_resume_smoke() -> int:
                 ),
                 "separate-process lesson prefetch did not settle",
             )
+            settled_status = window._status_label.text()
+            if not settled_status.startswith(("后台已准备「", "后台暂未准备「")):
+                raise RuntimeError(
+                    "background lesson prefetch left a stale progress status: "
+                    f"{settled_status}"
+                )
             if any(
                 lesson_id in expected_suppressed
                 for lesson_id in window._lesson_workers
@@ -1098,6 +1112,8 @@ def run_packaged_live_model_resume_smoke() -> int:
                 exercise.checkpoint_role for exercise in next_detail.exercises[:2]
             ]
             report["failed_prefetch_not_repeated"] = True
+            report["background_prefetch_status_scoped"] = True
+            report["background_prefetch_status_settled"] = True
             report_path.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",

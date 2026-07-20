@@ -29,6 +29,7 @@ class CurriculumController:
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
         self._pending_model_lesson_id: str | None = None
+        self._visible_generation_status_key: tuple[str, str] | None = None
         self._pending_model_submission: tuple[str, str] | None = None
         self._pending_model_retry_key: str | None = None
         self._pending_model_skeleton = False
@@ -43,6 +44,7 @@ class CurriculumController:
     def reset_project_context(self) -> None:
         """Clear controller state that must never cross a project boundary."""
         self._pending_model_lesson_id = None
+        self._visible_generation_status_key = None
         self._pending_model_submission = None
         self._pending_model_retry_key = None
         self._pending_model_skeleton = False
@@ -557,17 +559,18 @@ class CurriculumController:
         w = mw._lesson_workers.get(lesson_id)
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
         if not user_facing:
+            self._settle_lesson_generation_status(
+                lesson_id,
+                f"后台已准备「{self._lesson_title(lesson_id)}」",
+            )
             logger.info(
                 "prefetch 完成: {}, content_len={}",
                 lesson_id, len(detail.content_md or ""),
             )
             return
-        spec = next(
-            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
-            None,
-        ) if mw._curriculum else None
-        mw._status_label.setText(
-            f"课程节点已生成: {spec.title if spec else lesson_id}"
+        self._settle_lesson_generation_status(
+            lesson_id,
+            f"课程节点已生成: {self._lesson_title(lesson_id)}",
         )
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
@@ -585,10 +588,20 @@ class CurriculumController:
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
         if not user_facing:
             self._set_prefetch_suppressed(lesson_id, True)
+            mw._curriculum_view.clear_lesson_progress(lesson_id)
+            self._settle_lesson_generation_status(
+                lesson_id,
+                f"后台暂未准备「{self._lesson_title(lesson_id)}」· 不影响当前关卡",
+            )
             logger.warning("prefetch {} 失败, 静默忽略: {}", lesson_id, err)
             return
         # Task A: 用户已切到别的 lesson, 不打断当前体验
         if lesson_id != mw._current_lesson_id:
+            mw._curriculum_view.clear_lesson_progress(lesson_id)
+            self._settle_lesson_generation_status(
+                lesson_id,
+                f"「{self._lesson_title(lesson_id)}」生成中断 · 返回该关卡后可重试",
+            )
             logger.warning(
                 "lesson {} 失败但用户已切到 {}, 静默忽略: {}",
                 lesson_id, mw._current_lesson_id, err,
@@ -600,7 +613,10 @@ class CurriculumController:
         self._set_prefetch_suppressed(lesson_id, True)
         self._cancel_background_prefetch(except_lesson_id=lesson_id)
         self._pending_model_lesson_id = lesson_id
-        mw._status_label.setText("课程节点生成中断 · 当前位置已保留，请重试")
+        self._settle_lesson_generation_status(
+            lesson_id,
+            "课程节点生成中断 · 当前位置已保留，请重试",
+        )
         mw._curriculum_view.show_lesson_error(lesson_id, err)
 
     # ===================== 例题判分 =====================
@@ -772,7 +788,20 @@ class CurriculumController:
             if task == "skeleton":
                 prefix = "复盘路线"
             elif task == "lesson_detail":
-                prefix = "节点内容"
+                lesson_id = str(event.get("lesson_id") or "")
+                if lesson_id:
+                    worker = mw._lesson_workers.get(lesson_id)
+                    background = (
+                        lesson_id != mw._current_lesson_id
+                        or (
+                            worker is not None
+                            and not bool(getattr(worker, "_user_facing", True))
+                        )
+                    )
+                    scope = "后台准备" if background else "当前关卡"
+                    prefix = f"{scope}「{self._lesson_title(lesson_id)}」"
+                else:
+                    prefix = "节点内容"
             elif task == "grade":
                 prefix = "答案判分"
             elif task == "retry":
@@ -784,6 +813,10 @@ class CurriculumController:
                 status = f"{status} · {model}"
             try:
                 mw._status_label.setText(status)
+                self._visible_generation_status_key = (
+                    task,
+                    str(event.get("lesson_id") or ""),
+                )
             except Exception:
                 logger.exception("更新生成状态失败")
 
@@ -792,6 +825,25 @@ class CurriculumController:
                 mw._curriculum_view.apply_generation_progress(event)
             except Exception:
                 logger.exception("更新复盘路线 queue 失败")
+
+    def _lesson_title(self, lesson_id: str) -> str:
+        curriculum = self._mw._curriculum
+        if curriculum is not None:
+            spec = next(
+                (item for item in curriculum.skeleton if item.id == lesson_id),
+                None,
+            )
+            if spec is not None and spec.title:
+                return spec.title
+        return lesson_id
+
+    def _settle_lesson_generation_status(self, lesson_id: str, text: str) -> None:
+        key = ("lesson_detail", lesson_id)
+        if self._visible_generation_status_key not in {None, key}:
+            return
+        self._mw._status_label.setText(text)
+        if self._visible_generation_status_key == key:
+            self._visible_generation_status_key = None
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
