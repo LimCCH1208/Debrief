@@ -236,9 +236,12 @@ def test_chat_panel_exposes_anchor_retry_and_restores_controls(monkeypatch) -> N
 
     try:
         panel.set_current_context("app.py", 1, "async def build_route(agent, project):")
+        panel.add_user_replay_entry("复盘第 1 行")
         panel.set_stream_mode("anchor")
         panel._active_stream_line = 1
         panel._set_stream_controls_running()
+        panel.append_assistant_start()
+        panel.append_assistant_chunk("未完成的半截回复")
 
         assert panel._quick_btn.text() == "正在复盘第 1 行"
         assert not panel._quick_btn.isEnabled()
@@ -258,12 +261,51 @@ def test_chat_panel_exposes_anchor_retry_and_restores_controls(monkeypatch) -> N
         replayed: list[int] = []
         panel.retry_line_requested.connect(retried.append)
         panel.explain_line_requested.connect(replayed.append)
-        ledger_before_retry = panel._view.toPlainText()
         panel._quick_btn.click()
 
         assert retried == [1]
         assert replayed == []
-        assert panel._view.toPlainText() == ledger_before_retry
+        retry_ledger = panel._view.toPlainText()
+        assert retry_ledger.count("复盘第 1 行") == 1
+        assert "未完成的半截回复" not in retry_ledger
+        assert "AI 复盘中断" not in retry_ledger
+        assert "LLM 调用失败" not in retry_ledger
+    finally:
+        panel.close()
+
+
+def test_chat_panel_recovered_retry_only_shows_successful_attempt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.set_current_context("app.py", 1, "async def build_route(agent, project):")
+        panel.add_user_replay_entry("复盘第 1 行")
+        panel.set_stream_mode("anchor")
+        panel._active_stream_line = 1
+        panel.append_assistant_start()
+        panel.append_assistant_chunk("旧的半截回复")
+        panel._on_stream_failed("连接暂时不可用")
+
+        panel._quick_btn.click()
+        panel.append_assistant_start()
+        panel.append_assistant_chunk("这是恢复后的完整解释。")
+        panel.append_assistant_done()
+        app.processEvents()
+
+        plain = panel._view.toPlainText()
+        assert plain.count("复盘第 1 行") == 1
+        assert "这是恢复后的完整解释。" in plain
+        assert "旧的半截回复" not in plain
+        assert "AI 复盘中断" not in plain
+        assert "LLM 调用失败" not in plain
     finally:
         panel.close()
 

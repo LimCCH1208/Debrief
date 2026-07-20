@@ -830,6 +830,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ]
             if len(assistant_rows) != 1:
                 raise RuntimeError("recovered code replay did not persist one complete answer")
+            recovered_replay_text = replay_panel._view.toPlainText()
+            if "AI 复盘中断" in recovered_replay_text or "LLM 调用失败" in recovered_replay_text:
+                raise RuntimeError("recovered code replay kept the stale failed attempt visible")
             answer = str(assistant_rows[0].get("content") or "")
             if "💡" not in answer or "🎯 你在第 1 行用了 async def" not in answer or "💭" not in answer:
                 raise RuntimeError("recovered code replay did not return the three-part teaching anchor")

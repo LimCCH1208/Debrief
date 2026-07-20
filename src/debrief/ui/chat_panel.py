@@ -1894,6 +1894,8 @@ class ChatPanel(QWidget):
         self._buffer: list[str] = []
         self._streaming = False
         self._assistant_response_cursor: QTextCursor | None = None
+        self._active_attempt_start: int | None = None
+        self._recoverable_attempt_start: int | None = None
         self._has_messages = False
         self._explanation_field: ExplanationField | None = None
         # 当前流式属于哪种模式 — main_window 在 start_stream 前用 set_stream_mode 标好
@@ -2214,6 +2216,7 @@ class ChatPanel(QWidget):
             return  # disabled 状态下不该走到这里, 兜底
         if self._anchor_retry_available:
             self.clear_explanation_field()
+            self._discard_recoverable_attempt()
             self.retry_line_requested.emit(self._current_line)
             return
         self._append_replay_entry("user", f"复盘第 {self._current_line} 行")
@@ -2351,6 +2354,7 @@ class ChatPanel(QWidget):
         self._show_chat_body()
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
+        self._active_attempt_start = cur.position()
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
         cur = self._insert_assistant_replay_header(cur)
@@ -2384,6 +2388,8 @@ class ChatPanel(QWidget):
 
     def append_assistant_done(self) -> None:
         self._streaming = False
+        self._active_attempt_start = None
+        self._recoverable_attempt_start = None
         # 兜底: 万一一个 chunk 都没收到 (LLM 立即结束 stream) 也要关指示器
         self._stop_thinking_indicator()
         full = "".join(self._buffer)
@@ -2421,6 +2427,9 @@ class ChatPanel(QWidget):
         self._show_thinking_failed(short)
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
+        attempt_start = self._active_attempt_start
+        if attempt_start is None:
+            attempt_start = cur.position()
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
         cur = self._insert_replay_source_article(
@@ -2434,6 +2443,25 @@ class ChatPanel(QWidget):
         cur.insertBlock()
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
+        self._active_attempt_start = None
+        self._recoverable_attempt_start = attempt_start
+
+    def _discard_recoverable_attempt(self) -> None:
+        """Remove the failed attempt before retrying while keeping its user cue."""
+        start = self._recoverable_attempt_start
+        if start is None:
+            return
+        document = self._view.document()
+        end = max(0, document.characterCount() - 1)
+        if start < end:
+            cur = QTextCursor(document)
+            cur.setPosition(min(start, end))
+            cur.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            cur.removeSelectedText()
+        cur = QTextCursor(document)
+        cur.movePosition(QTextCursor.MoveOperation.End)
+        self._view.setTextCursor(cur)
+        self._recoverable_attempt_start = None
 
     def add_user_replay_entry(self, text: str) -> None:
         """Insert the user's review cue as a replay source entry."""
@@ -2587,6 +2615,8 @@ class ChatPanel(QWidget):
         self._view.clear()
         self._buffer = []
         self._assistant_response_cursor = None
+        self._active_attempt_start = None
+        self._recoverable_attempt_start = None
         self._has_messages = False
         self._anchor_retry_available = False
         self._active_stream_line = None
