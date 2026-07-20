@@ -1,5 +1,17 @@
 # Debrief Course Quest Core Goal
 
+## Current Execution Boundary
+
+Product completion comes before public distribution. The active workstream is
+the installed learning experience: real project selection, model setup, course
+generation, quests, code verification, recovery, and persisted progress.
+GitHub publication, SPDX license selection, hosted release work, and public
+launch preparation are deferred. Development remains versioned in the local Git
+repository so every product iteration stays testable and reversible.
+
+The virtual teacher system remains removed. Teaching quality must come from the
+course structure, examples, evidence, practice, repair, and feedback itself.
+
 ## Product Definition
 
 Debrief is a project-driven programming course, not a line-by-line code explainer.
