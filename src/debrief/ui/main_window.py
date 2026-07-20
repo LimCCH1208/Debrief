@@ -579,6 +579,9 @@ class MainWindow(QMainWindow):
         self._knowledge_entrance_timer.setSingleShot(True)
         self._knowledge_entrance_timer.setInterval(80)
         self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
+        self._shell_motion_sync_timer = QTimer(self)
+        self._shell_motion_sync_timer.setSingleShot(True)
+        self._shell_motion_sync_timer.timeout.connect(self._sync_visible_shell_motion)
 
         # Start only after every shell widget and shutdown guard exists.  This
         # does not depend on the first window paint or event-loop timer, which
@@ -770,6 +773,10 @@ class MainWindow(QMainWindow):
         super().showEvent(event)
         if hasattr(self, "_project_transition"):
             self._project_transition.setGeometry(self._stack.rect())
+        # Child show events may run before the complete shell is visible. Sync
+        # once more on the next event-loop turn so restrained ambient motion
+        # does not remain dormant after a cold launch.
+        self._shell_motion_sync_timer.start(0)
         if not getattr(self, "_dropfiles_ready", False):
             try:
                 import ctypes
@@ -777,6 +784,11 @@ class MainWindow(QMainWindow):
                 self._dropfiles_ready = True
             except Exception:
                 pass
+
+    def _sync_visible_shell_motion(self) -> None:
+        self._agent_view._sync_motion()
+        if self._home_widget is not None:
+            self._home_widget._sync_signal_timer()
 
     def nativeEvent(self, eventType, message):
         try:
@@ -1221,6 +1233,7 @@ class MainWindow(QMainWindow):
             self._status_label.setText("后台任务正在取消，完成后才能安全退出。请稍候再关闭。")
             event.ignore()
             return
+        self._shell_motion_sync_timer.stop()
         self._discard_settings_dialog()
         super().closeEvent(event)
 

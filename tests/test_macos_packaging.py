@@ -122,6 +122,10 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert '"--runtime-budget-report"' in idle_gate
     assert '"--qa-data-dir"' in idle_gate
     assert '"native-foreground-motion-idle"' in idle_gate
+    assert '"DEBRIEF_REDUCE_MOTION": "0"' in idle_gate
+    assert '"QT_ACCESSIBILITY_REDUCE_MOTION": "0"' in idle_gate
+    assert '"DEBRIEF_RUNTIME_BUDGET_ACTIVE": "1"' in idle_gate
+    assert "env=environment" in idle_gate
     assert 'str(executable)' in idle_gate
     assert '"open", "-n", "-W"' not in idle_gate
 

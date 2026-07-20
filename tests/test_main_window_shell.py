@@ -43,6 +43,32 @@ def test_main_window_starts_agent_scan_after_shell_construction(
         window.close()
 
 
+def test_main_window_resyncs_shell_motion_after_becoming_visible(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QShowEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+
+    try:
+        window.showEvent(QShowEvent())
+        assert window._shell_motion_sync_timer.isActive()
+    finally:
+        window.close()
+        assert not window._shell_motion_sync_timer.isActive()
+
+
 def test_course_checkpoint_runtime_is_persisted_through_main_window(
     monkeypatch, tmp_path
 ) -> None:

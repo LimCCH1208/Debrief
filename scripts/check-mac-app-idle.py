@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import plistlib
 import subprocess
 import sys
@@ -56,8 +57,15 @@ def main() -> int:
         "--runtime-budget-warmup-ms", str(int(args.warmup_seconds * 1000)),
         "--runtime-budget-sample-ms", str(int(args.sample_seconds * 1000)),
     ]
+    environment = dict(os.environ)
+    environment.update({
+        "DEBRIEF_REDUCE_MOTION": "0",
+        "QT_ACCESSIBILITY_REDUCE_MOTION": "0",
+        "DEBRIEF_RUNTIME_BUDGET_ACTIVE": "1",
+    })
     process = subprocess.Popen(
         command,
+        env=environment,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
