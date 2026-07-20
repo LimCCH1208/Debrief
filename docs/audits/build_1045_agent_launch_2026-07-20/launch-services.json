@@ -1,0 +1,21 @@
+{
+  "app_build": "1045",
+  "launch_command": "open -na /Applications/debrief.app",
+  "pre_fix": {
+    "discovery_seconds_max": 16.217,
+    "discovery_seconds_min": 16.184,
+    "git_waits_seconds": [
+      8,
+      8
+    ],
+    "project_count": 9,
+    "provider_count": 9
+  },
+  "post_fix": {
+    "discovery_seconds": 0.152,
+    "git_child_processes_observed": 0,
+    "project_count": 10,
+    "provider_count": 9
+  },
+  "source_commit": "2ccd8b213d52b88479f0f9fec5e19b8c756833ca"
+}
