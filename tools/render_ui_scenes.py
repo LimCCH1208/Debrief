@@ -558,6 +558,19 @@ def main() -> None:
     )
     render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
 
+    pending_grade_curriculum = CurriculumView()
+    pending_grade_curriculum.set_curriculum(curriculum_fixture(spec, detail))
+    pending_grade_curriculum.show_lesson_model_required(
+        spec.id,
+        "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
+    )
+    render(
+        app,
+        pending_grade_curriculum,
+        "01g-curriculum-pending-grade.png",
+        (1180, 760),
+    )
+
     ts_spec = LessonSpec(
         id="ts-route",
         title="沿异步入口看懂请求为什么会等待",

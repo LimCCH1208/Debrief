@@ -106,6 +106,11 @@ class CurriculumController:
                     curriculum_planner.save_curriculum(mw._curriculum)
                 mw._curriculum_view.set_curriculum(mw._curriculum)
                 self._sync_game_states()
+                pending_submission = self._find_persisted_model_submission()
+                if pending_submission is not None:
+                    self.on_lesson_open_requested(
+                        pending_submission[0].split("#", 1)[0]
+                    )
                 return
             self.kick_off_skeleton_worker()
         except Exception as e:
@@ -241,12 +246,26 @@ class CurriculumController:
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
+                run = self._mw._db.get_learning_quest_run(
+                    self._mw._project_id,
+                    lesson_id,
+                ) or {}
                 restored_state = str(row.get("state") or "") if row else ""
                 if restored_state == "repairing":
                     support_level = max(0, int(row.get("support_level") or 0))
-                elif restored_state == "validating":
+                elif (
+                    restored_state == "validating"
+                    or str(run.get("beat") or "") in {"validating", "grading_interrupted"}
+                ):
                     support_level = max(0, int(row.get("support_level") or 0))
-                    checkpoint_index = max(1, int(row.get("checkpoint_index") or 1))
+                    checkpoint_index = max(
+                        1,
+                        int(
+                            run.get("checkpoint_index")
+                            or (row.get("checkpoint_index") if row else 1)
+                            or 1
+                        ),
+                    )
                     interrupted_grade_key = f"{lesson_id}#{checkpoint_index - 1}"
             except Exception:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
@@ -1067,6 +1086,10 @@ class CurriculumController:
             lesson_id,
             "predicting",
             support_level=self._retry_count.get(base_lesson, 0),
+            checkpoint_index=checkpoint_index,
+        )
+        self._mark_interrupted_quest_run(
+            base_lesson,
             checkpoint_index=checkpoint_index,
         )
         reason = (err or "模型暂时不可用").strip().rstrip("。")

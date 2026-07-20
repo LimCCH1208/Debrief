@@ -392,11 +392,12 @@ def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) ->
     restarted = _DummyMainWindow(home_widget=None)
     restarted._db = db
     restarted._project_id = project_id
+    restarted._project_root = tmp_path / "project"
     restarted._curriculum = curriculum_with_answer("42")
     restarted._cfg["api_key"] = ""
     restarted._router.config.api_key = ""
     controller = CurriculumController(restarted)
-    controller.on_lesson_open_requested("lesson-1")
+    controller.show_curriculum()
 
     assert controller._pending_model_submission == ("lesson-1#0", "42")
     assert restarted._curriculum_view.model_required == [
@@ -838,6 +839,65 @@ def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
             "判分暂未完成：timeout。当前答案已经保留，可以重新判分。",
         )
     ]
+
+
+def test_grade_transport_error_remains_retryable_after_restart(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(user_answer="B")],
+            )
+        },
+    )
+    first = _DummyMainWindow(home_widget=None)
+    first._db = db
+    first._project_id = project_id
+    first._curriculum = curriculum
+    controller = CurriculumController(first)
+
+    controller.on_grade_err("lesson-1#0", "模型响应超时")
+
+    run = db.get_learning_quest_run(project_id, "lesson-1")
+    assert run is not None and run["beat"] == "grading_interrupted"
+    assert run["checkpoint_index"] == 1
+
+    restarted = _DummyMainWindow(home_widget=None)
+    restarted._db = db
+    restarted._project_id = project_id
+    restarted._curriculum = curriculum
+    restarted_controller = CurriculumController(restarted)
+    restarted_controller.kick_lesson_detail = lambda *args, **kwargs: None
+    restarted_controller.prefetch_ahead = lambda *args, **kwargs: None
+
+    restarted_controller.on_lesson_open_requested("lesson-1")
+
+    state = db.get_learning_node_state(project_id, "lesson-1")
+    resumed_run = db.get_learning_quest_run(project_id, "lesson-1")
+    assert state is not None and state["state"] == "predicting"
+    assert resumed_run is not None and resumed_run["beat"] == "grading_interrupted"
+    assert restarted._curriculum_view.grade_failures == [
+        (
+            "lesson-1#0",
+            "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+        )
+    ]
+    assert curriculum.details["lesson-1"].exercises[0].user_answer == "B"
+    db.close()
 
 
 def test_lesson_generation_error_can_resume_after_changing_model() -> None:

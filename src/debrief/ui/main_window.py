@@ -841,7 +841,10 @@ class MainWindow(QMainWindow):
             dlg.deleteLater()
 
     def _open_model_picker(self) -> None:
-        resume_course = self._curriculum_view.needs_model_setup()
+        resume_course = (
+            self._curriculum_view.needs_model_setup()
+            or self._curriculum_ctrl._find_persisted_model_submission() is not None
+        )
         previous_route = (
             str(self._cfg.get("provider", "auto") or "auto"),
             str(self._cfg.get("model", "") or ""),

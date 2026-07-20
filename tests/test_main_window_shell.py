@@ -1068,6 +1068,61 @@ def test_main_window_marks_an_existing_course_for_the_new_model(monkeypatch, tmp
         window.close()
 
 
+def test_main_window_model_picker_resumes_persisted_grade_from_course_map(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Picker:
+        DialogCode = QDialog.DialogCode
+
+        def __init__(self, values, parent=None):
+            self.values = values
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def selected_values(self):
+            return {
+                "provider": "relay",
+                "model": "openai/test-model",
+                "api_key": "sk-restored",
+                "api_base": "https://relay.example/v1",
+            }
+
+        def deleteLater(self):
+            pass
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _Picker)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    resumed: list[bool] = []
+    window._curriculum_ctrl._find_persisted_model_submission = (
+        lambda: ("lesson-1#0", "42")
+    )
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+
+    try:
+        assert not window._curriculum_view.needs_model_setup()
+        window._open_model_picker()
+
+        assert resumed == [True]
+        assert window._status_label.text() == "复盘大模型已更新"
+    finally:
+        window.close()
+
+
 def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
