@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "project_id": 1,
+  "project_path": "/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-model-goq5fbp1/data/ui-flow/fixture-project/async-lab",
+  "first_lesson_id": "lesson_01",
+  "second_lesson_id": "lesson_02",
+  "first_lesson_state": "archived",
+  "second_lesson_state": "observing",
+  "transfer_required": true,
+  "transfer_verified": true,
+  "transfer_scenario": "换到机场登机的新场景，下面两步按什么顺序出现在标准输出里？",
+  "settlement_stage_labels": [
+    "EVIDENCE",
+    "TRANSFER",
+    "NEXT ROUTE"
+  ],
+  "xp": 55,
+  "prefetch_suppressed": [
+    "lesson_03"
+  ],
+  "same_process_restart_verified": true,
+  "separate_process_restart_verified": true,
+  "next_quest_entered": true,
+  "next_quest_checkpoint_roles": [
+    "understanding",
+    "transfer"
+  ],
+  "failed_prefetch_not_repeated": true
+}

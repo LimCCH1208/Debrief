@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "app_build": "1041",
+  "canonical_database_bytes": 30257152,
+  "canonical_database_mode": "0600",
+  "concept_count": 14971,
+  "foreign_key_violations": 0,
+  "integrity_check": "ok",
+  "legacy_database_bytes_after": 30257152,
+  "legacy_database_bytes_before": 30257152,
+  "legacy_database_mode": "0600",
+  "lesson_state_count": 82,
+  "logical_sha256_after": "4d65f344367bc7f507722af2506ab20a97c7d3fb80076614a29d0e99d63928e9",
+  "logical_sha256_before": "4d65f344367bc7f507722af2506ab20a97c7d3fb80076614a29d0e99d63928e9",
+  "original_legacy_database_unchanged": true,
+  "project_count": 13
+}
