@@ -1,0 +1,8 @@
+{
+  "build": "1087",
+  "dmg_sha256": "6af0f6517114d36e52f6ccd9140e20483b558ae8f8b060c0325feb626e7866e3",
+  "installed_app": "/Applications/debrief.app",
+  "product": "debrief",
+  "source_commit": "d86153c6d7d827c9730b41e5a54faabdf25a4d4a",
+  "version": "0.1.0"
+}
