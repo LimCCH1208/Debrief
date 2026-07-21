@@ -1549,6 +1549,7 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         exercises = mw._curriculum.details["lesson-1"].exercises
         assert len(exercises) == 2
         assert exercises[1].review
+        assert exercises[1].checkpoint_role == "review"
         assert exercises[1].grade == ""
         assert db.get_learning_node_state(mw._project_id, "lesson-1")["state"] == "review_due"
         assert [event for event, _message in mw._curriculum_view.learning_events] == ["review_due"]
@@ -1556,6 +1557,7 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         restored = curriculum_planner.load_curriculum(mw._project_id)
         assert restored is not None
         assert restored.details["lesson-1"].exercises[1].review
+        assert restored.details["lesson-1"].exercises[1].checkpoint_role == "review"
         assert restored.details["lesson-1"].exercises[1].user_answer == ""
 
         controller.on_grade_ok("lesson-1#1", "correct", "记忆仍然有效")
@@ -1685,6 +1687,7 @@ def test_max_support_repair_surfaces_evidence_decomposition_after_new_question(
     )
 
     assert len(mw._curriculum.details["lesson-1"].exercises) == 2
+    assert mw._curriculum.details["lesson-1"].exercises[1].checkpoint_role == "repair"
     assert mw._curriculum_view.retry_capped == [
         (
             "lesson-1",

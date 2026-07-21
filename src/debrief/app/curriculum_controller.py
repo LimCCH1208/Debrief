@@ -1105,6 +1105,7 @@ class CurriculumController:
             parent = exercises[source_index]
             inherited = getattr(parent, "repair_for", None)
             new_exercise.repair_for = source_index if inherited is None else inherited
+        new_exercise.checkpoint_role = "repair"
         # append 到 exercises 列表
         try:
             detail.exercises.append(new_exercise)
@@ -1210,6 +1211,7 @@ class CurriculumController:
             user_answer="",
             grade="",
             feedback="",
+            checkpoint_role="review",
             repair_for=None,
             review=True,
         )

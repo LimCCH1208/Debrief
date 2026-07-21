@@ -184,6 +184,7 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
             db.close()
             raise RuntimeError("live model flow did not generate a distinct same-type repair")
         repair.repair_for = 1
+        repair.checkpoint_role = "repair"
         detail.exercises.append(repair)
 
         repair_grade, repair_feedback = await grade_exercise(
@@ -198,6 +199,13 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         repair.user_answer = repair.expected_output.casefold()
         repair.grade = repair_grade
         repair.feedback = repair_feedback
+        post_repair_issues = lesson_detail_quality_issues(detail, first)
+        if post_repair_issues:
+            db.close()
+            raise RuntimeError(
+                "runtime repair corrupted lesson topology: "
+                + "; ".join(post_repair_issues)
+            )
         if not checkpoint_progress(detail.exercises).complete:
             db.close()
             raise RuntimeError("live model flow did not resolve every required checkpoint")

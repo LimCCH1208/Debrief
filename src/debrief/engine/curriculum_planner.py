@@ -255,24 +255,31 @@ def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
     root_order = {index: order for order, index in enumerate(roots)}
     for index, exercise in enumerate(exercises):
         role = str(exercise.checkpoint_role or "").strip().lower()
-        if role not in _CHECKPOINT_ROLES:
-            if exercise.review:
-                role = "review"
-            elif exercise.repair_for is not None:
-                role = "repair"
+        if exercise.review:
+            role = "review"
+        elif exercise.repair_for is not None:
+            role = "repair"
+        elif role not in _CHECKPOINT_ROLES:
+            order = root_order.get(index, 0)
+            if order == 0:
+                role = "understanding"
+            elif order == len(roots) - 1:
+                role = "transfer"
             else:
-                order = root_order.get(index, 0)
-                if order == 0:
-                    role = "understanding"
-                elif order == len(roots) - 1:
-                    role = "transfer"
-                else:
-                    role = "practice"
-            changed = True
+                role = "practice"
         if exercise.checkpoint_role != role:
             exercise.checkpoint_role = role
             changed = True
     return changed
+
+
+def _core_lesson_exercises(detail: LessonDetail) -> list[Exercise]:
+    """Return authored checkpoints, excluding runtime repair and review rows."""
+    exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+    return [
+        exercise for exercise in exercises
+        if exercise.repair_for is None and not exercise.review
+    ]
 
 
 def _normalized_scenario_text(value: str) -> str:
@@ -319,6 +326,7 @@ def _transfer_reuses_worked_example(exercise: Exercise, walkthrough: str) -> boo
 def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
     """Return beginner-facing teaching defects that require regeneration."""
     content = detail.content_md.strip()
+    core_exercises = _core_lesson_exercises(detail)
     issues: list[str] = []
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
@@ -386,23 +394,23 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         )
         if not cited_allowed_ref:
             issues.append("项目讲解没有在正文中标出真实文件和行号")
-    if not detail.exercises:
+    if not core_exercises:
         issues.append("没有可验证练习")
-    elif len(detail.exercises) < 2:
+    elif len(core_exercises) < 2:
         issues.append("少于两道递进验证，无法确认用户真正理解")
-    elif detail.exercises[0].checkpoint_role != "understanding":
+    elif core_exercises[0].checkpoint_role != "understanding":
         issues.append("第一道检查点没有标记为理解验证")
-    elif detail.exercises[-1].checkpoint_role != "transfer":
+    elif core_exercises[-1].checkpoint_role != "transfer":
         issues.append("最后一道检查点没有标记为新场景迁移验证")
     else:
         middle_roles = {
-            exercise.checkpoint_role for exercise in detail.exercises[1:-1]
+            exercise.checkpoint_role for exercise in core_exercises[1:-1]
         }
         if middle_roles - {"practice"}:
             issues.append("理解与迁移之间的检查点没有标记为递进练习")
-        if _transfer_reuses_worked_example(detail.exercises[-1], walkthrough_section):
+        if _transfer_reuses_worked_example(core_exercises[-1], walkthrough_section):
             issues.append("迁移检查复用了正文示例，没有换到新的代码或生活场景")
-    for index, exercise in enumerate(detail.exercises, start=1):
+    for index, exercise in enumerate(core_exercises, start=1):
         missing_fields = [
             name for name, value in (
                 ("题面", exercise.intro),
@@ -845,9 +853,14 @@ def _repair_unanswered_reused_transfer(
     project_path: str,
 ) -> bool:
     """Replace only an untouched transfer check that repeats the walkthrough."""
-    if len(detail.exercises) < 2:
+    core_indices = [
+        index for index, exercise in enumerate(detail.exercises)
+        if exercise.repair_for is None and not exercise.review
+    ]
+    if len(core_indices) < 2:
         return False
-    transfer = detail.exercises[-1]
+    transfer_index = core_indices[-1]
+    transfer = detail.exercises[transfer_index]
     if (
         transfer.checkpoint_role != "transfer"
         or str(transfer.user_answer or "").strip()
@@ -906,7 +919,7 @@ def _repair_unanswered_reused_transfer(
     )
     if _transfer_reuses_worked_example(replacement, walkthrough):
         return False
-    detail.exercises[-1] = replacement
+    detail.exercises[transfer_index] = replacement
     return True
 
 

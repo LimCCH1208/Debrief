@@ -256,6 +256,60 @@ def test_quality_gate_requires_explicit_understanding_and_transfer_roles() -> No
     assert "最后一道检查点没有标记为新场景迁移验证" in issues
 
 
+def test_quality_gate_ignores_runtime_repair_and_review_checkpoints() -> None:
+    from debrief.engine.curriculum_planner import (
+        Exercise,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    detail = _lesson_detail_from_data(_valid_data())
+    detail.exercises.extend([
+        Exercise(
+            checkpoint_role="repair",
+            repair_for=1,
+            user_answer="B",
+            grade="correct",
+        ),
+        Exercise(
+            checkpoint_role="review",
+            review=True,
+            user_answer="B",
+            grade="correct",
+        ),
+    ])
+
+    assert lesson_detail_quality_issues(
+        detail,
+        LessonSpec(id="l1", title="等待", part=1),
+    ) == []
+
+
+def test_role_migration_corrects_legacy_runtime_checkpoint_roles() -> None:
+    from debrief.engine.curriculum_planner import Exercise, _normalize_checkpoint_roles
+
+    exercises = [
+        Exercise(checkpoint_role="understanding", user_answer="入口", grade="correct"),
+        Exercise(checkpoint_role="transfer"),
+        Exercise(
+            checkpoint_role="transfer",
+            repair_for=1,
+            user_answer="B",
+            grade="correct",
+        ),
+        Exercise(checkpoint_role="transfer", review=True, user_answer="复习答案"),
+    ]
+
+    assert _normalize_checkpoint_roles(exercises)
+    assert [exercise.checkpoint_role for exercise in exercises] == [
+        "understanding", "transfer", "repair", "review",
+    ]
+    assert exercises[0].user_answer == "入口"
+    assert exercises[2].grade == "correct"
+    assert exercises[3].user_answer == "复习答案"
+
+
 def test_quality_gate_rejects_transfer_that_reuses_worked_example() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
