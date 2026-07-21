@@ -1,0 +1,9 @@
+{
+  "build": "1085",
+  "credential_account": "isolated-startup",
+  "credential_service": "com.debrief.qa.bundle-smoke",
+  "elapsed_seconds": 16.392,
+  "passed": true,
+  "source_commit": "3f9c87e93fb0e95680fbedff15dadc95c4325196",
+  "timeout_seconds": 60
+}
