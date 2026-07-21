@@ -89,6 +89,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert 'sys.argv[1] == "--product-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--live-model-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--live-model-flow-resume-smoke"' in launcher
+    assert 'sys.argv[1] == "--credential-store-smoke"' in launcher
     assert 'scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"' in build_script
     assert "check-new-macos-crashes.py" in build_script
     assert "--process debrief-exercise-worker" in build_script
@@ -113,6 +114,10 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'fail "mounted DMG quest flow smoke failed"' in source
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke' in source
     assert 'fail "mounted DMG product flow smoke failed"' in source
+    assert 'fail "mounted DMG credential-store write smoke failed"' in source
+    assert 'fail "mounted DMG credential-store read smoke failed"' in source
+    assert 'fail "mounted DMG credential-store delete smoke failed"' in source
+    assert '"keychain_roundtrip_gate": true' in source
     assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
     assert 'fail "mounted DMG live model flow smoke failed"' in source
     assert source.count("DEBRIEF_USE_KEYCHAIN=0") >= 3

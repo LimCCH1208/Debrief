@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+WRITER_APP="${1:-}"
+READER_APP="${2:-}"
+
+fail() {
+  printf 'keychain upgrade gate error: %s\n' "$1" >&2
+  exit 1
+}
+
+[[ "$(uname -s)" == "Darwin" ]] || fail "macOS is required"
+[[ -d "$WRITER_APP" ]] || fail "writer app is missing: $WRITER_APP"
+[[ -d "$READER_APP" ]] || fail "reader app is missing: $READER_APP"
+
+WRITER="$WRITER_APP/Contents/MacOS/debrief"
+READER="$READER_APP/Contents/MacOS/debrief"
+[[ -x "$WRITER" ]] || fail "writer executable is missing"
+[[ -x "$READER" ]] || fail "reader executable is missing"
+
+RUN_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
+SERVICE="com.debrief.qa.keychain-upgrade.$RUN_ID"
+ACCOUNT="local-qa"
+SECRET="qa-$(uuidgen)-$(uuidgen)"
+
+cleanup() {
+  DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
+  DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+  "$READER" --credential-store-smoke delete >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$WRITER" --credential-store-smoke write \
+  || fail "writer build could not store the isolated credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke read \
+  || fail "reader build could not recover the writer build credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+"$READER" --credential-store-smoke delete \
+  || fail "reader build could not remove the isolated credential"
+trap - EXIT
+
+printf 'macOS Keychain cross-build identity gate passed\n'

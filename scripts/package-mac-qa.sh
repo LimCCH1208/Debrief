@@ -57,6 +57,9 @@ CHECKSUM="$DMG.sha256"
 MANIFEST="$DMG.manifest.json"
 CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
 IDLE_POWER_REPORT="$DMG.idle-power.json"
+KEYCHAIN_QA_SERVICE="com.debrief.qa.package-$BUILD_NUMBER"
+KEYCHAIN_QA_ACCOUNT="local-qa"
+KEYCHAIN_QA_SECRET="qa-$(uuidgen)-$(uuidgen)"
 codesign --verify --deep --strict "$APP"
 SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 DESIGNATED_REQUIREMENT="$(codesign -dr - "$APP" 2>&1)"
@@ -115,6 +118,20 @@ trap cleanup_mount EXIT
 diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$MOUNT_DIR" "$DMG" >/dev/null
 [[ -x "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" ]] || fail "mounted DMG is missing debrief.app"
 [[ -f "$MOUNT_DIR/LOCAL-QA-ONLY.txt" ]] || fail "mounted DMG is missing its QA-only marker"
+DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$KEYCHAIN_QA_SECRET" \
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke write \
+  || fail "mounted DMG credential-store write smoke failed"
+DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$KEYCHAIN_QA_SECRET" \
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke read \
+  || fail "mounted DMG credential-store read smoke failed"
+DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke delete \
+  || fail "mounted DMG credential-store delete smoke failed"
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "mounted DMG exercise sandbox smoke failed"
 QT_QPA_PLATFORM=offscreen \
@@ -194,7 +211,7 @@ trap - EXIT
   || fail "macOS wrote a native debrief crash report during QA packaging"
 (cd "$QA_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$CHECKSUM")")
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
   "$VERSION" "$BUILD_NUMBER" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \

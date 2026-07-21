@@ -82,6 +82,9 @@ def _safe_main() -> int:
         if len(sys.argv) == 2 and sys.argv[1] == "--live-model-flow-resume-smoke":
             from debrief.core.live_model_flow_smoke import run_packaged_live_model_resume_smoke
             return run_packaged_live_model_resume_smoke()
+        if len(sys.argv) == 3 and sys.argv[1] == "--credential-store-smoke":
+            from debrief.data.credential_store_smoke import run_packaged_credential_store_smoke
+            return run_packaged_credential_store_smoke(sys.argv[2])
         from debrief.__main__ import main
         return main()
     except SystemExit:
