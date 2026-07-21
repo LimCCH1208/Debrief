@@ -119,8 +119,8 @@ if not report.get("next_quest_entered"):
     raise SystemExit("live model flow did not enter the unlocked next quest")
 if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
     raise SystemExit("unlocked next quest did not preserve its checkpoint contract")
-if not report.get("prefetch_suppressed") or not report.get("failed_prefetch_not_repeated"):
-    raise SystemExit("failed lesson prefetch was not suppressed across restart")
+if report.get("prefetch_suppressed") != [] or not report.get("failed_prefetch_not_repeated"):
+    raise SystemExit("repaired lesson prefetch did not persist across restart")
 if not report.get("background_prefetch_status_scoped"):
     raise SystemExit("background lesson prefetch was not visibly scoped")
 if not report.get("background_prefetch_status_settled"):
