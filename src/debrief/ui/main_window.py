@@ -1455,6 +1455,9 @@ class MainWindow(QMainWindow):
             from .visual_helpers import bump_explicit_font_sizes
             bump_explicit_font_sizes(self._calendar_panel, 2)
             self._calendar_panel.day_clicked.connect(lambda d: self._show_day_summary(d, self))
+            self._calendar_panel.start_replay_requested.connect(
+                self._start_first_replay_from_calendar
+            )
             self._stack.addWidget(self._calendar_panel)
         rows = self._db.list_active_days(self._project_id)
         concepts = self._db.list_concepts(self._project_id) if self._project_id is not None else []
@@ -1472,8 +1475,25 @@ class MainWindow(QMainWindow):
             evidence_by_day=evidence_by_day,
             project_name=project_name,
         )
-        self._status_label.setText("复盘轨迹已更新。点一个日期查看当天总结。")
+        if rows:
+            self._status_label.setText("复盘轨迹已更新。点一个日期查看当天总结。")
+        else:
+            self._status_label.setText(
+                "还没有复盘轨迹。可以从这里开始第一次代码复盘。"
+            )
         self._show_page(self._calendar_panel)
+
+    def _start_first_replay_from_calendar(self) -> None:
+        if self._project_id is None or self._project_root is None:
+            self._show_agent_view()
+            self._status_label.setText(
+                "先在项目记忆中选择一个项目，再开始第一次代码复盘。"
+            )
+            return
+        self._show_split_view()
+        self._status_label.setText(
+            "已打开当前项目代码证据。选择一行，再点击右侧的复盘命令。"
+        )
 
     def _show_day_summary(self, date_str: str, parent_dialog) -> None:
         dlg = DaySummaryDialog(date_str, parent_dialog)

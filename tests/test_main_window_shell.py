@@ -707,6 +707,11 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
     cfg = ConfigManager(tmp_path / "config.json")
     db = DB(tmp_path / "debrief.sqlite3")
     window = MainWindow(cfg, db)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("print('ready')\n", encoding="utf-8")
+    window._project_id = db.upsert_project(str(project), project.name)
+    window._project_root = project
     window.show()
     app.processEvents()
 
@@ -720,7 +725,18 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
         assert window._shell_root._scene_key == "calendar"
         assert window._app_nav._buttons["calendar"].isChecked()
         assert not window._app_nav._buttons["agent"].isChecked()
-        assert "复盘轨迹" in window._status_label.text()
+        assert window._status_label.text() == (
+            "还没有复盘轨迹。可以从这里开始第一次代码复盘。"
+        )
+
+        window._calendar_panel._empty_trail._start_replay.click()
+        app.processEvents()
+
+        assert window._stack.currentWidget() is window._split_view
+        assert window._app_nav._buttons["split"].isChecked()
+        assert window._status_label.text() == (
+            "已打开当前项目代码证据。选择一行，再点击右侧的复盘命令。"
+        )
     finally:
         window.close()
 

@@ -1854,6 +1854,8 @@ class _CalendarEmptyTrailSignal(QFrame):
 class _CalendarEmptyTrailState(QFrame):
     """Text-backed empty state for the first replay trail."""
 
+    start_replay_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("CalendarEmptyTrailState")
@@ -1905,7 +1907,7 @@ class _CalendarEmptyTrailState(QFrame):
         for label, value in (
             ("来源", "等待代码复盘"),
             ("记录", "日期 · 片段 · 概念"),
-            ("下一步", "打开项目并完成一次代码复盘"),
+            ("下一步", "从当前项目选择一行代码"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)
@@ -1923,6 +1925,20 @@ class _CalendarEmptyTrailState(QFrame):
             item.addWidget(value_widget)
             path.addLayout(item, 1)
         root.addLayout(path)
+
+        command_row = QHBoxLayout()
+        command_row.setContentsMargins(0, 2, 0, 0)
+        self._start_replay = QPushButton("开始一次代码复盘")
+        self._start_replay.setAccessibleName("开始一次代码复盘")
+        self._start_replay.setAccessibleDescription(
+            "打开当前项目的代码证据，选择一行并开始第一次复盘"
+        )
+        self._start_replay.setMinimumHeight(38)
+        self._start_replay.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._start_replay.clicked.connect(self.start_replay_requested.emit)
+        command_row.addWidget(self._start_replay, 0)
+        command_row.addStretch(1)
+        root.addLayout(command_row)
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
@@ -2272,6 +2288,7 @@ class _ReplayDayFocusRail(QFrame):
 class CalendarPanel(QWidget):
     """日历视图 = 标题 + 热力图 + 提示行"""
     day_clicked = Signal(str)
+    start_replay_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2332,6 +2349,9 @@ class CalendarPanel(QWidget):
         layout.addWidget(self._metric_rail)
 
         self._empty_trail = _CalendarEmptyTrailState()
+        self._empty_trail.start_replay_requested.connect(
+            self.start_replay_requested.emit
+        )
         self._empty_trail.setMaximumHeight(320)
         self._empty_trail.hide()
         layout.addWidget(self._empty_trail)
