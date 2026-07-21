@@ -1367,6 +1367,72 @@ def test_answer_submission_cancels_speculative_lesson_prefetch(monkeypatch) -> N
     assert mw._grade_workers["lesson-1#0"].started
 
 
+def test_scheduled_grade_worker_blocks_duplicate_submission(monkeypatch) -> None:
+    from debrief.app import workers
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    class _Signal:
+        def __init__(self) -> None:
+            self._slot = None
+
+        def connect(self, slot) -> None:
+            self._slot = slot
+
+        def emit(self, *args) -> None:
+            assert self._slot is not None
+            self._slot(*args)
+
+    class ScheduledGradeWorker:
+        instances = []
+
+        def __init__(self, _router, lesson_key, _exercise, answer) -> None:
+            self.lesson_key = lesson_key
+            self.answer = answer
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.instances.append(self)
+
+        def isRunning(self) -> bool:  # noqa: N802 - models Qt's start race
+            return False
+
+        def isFinished(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return False
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr(workers, "GradeWorker", ScheduledGradeWorker)
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(42)")
+    mw._curriculum = Curriculum(
+        project_id=5,
+        project_path="/tmp/project",
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="当前关卡")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_submitted("lesson-1#0", "first answer")
+    controller.on_exercise_submitted("lesson-1#0", "second answer")
+
+    assert len(ScheduledGradeWorker.instances) == 1
+    assert ScheduledGradeWorker.instances[0].answer == "first answer"
+    assert exercise.user_answer == "first answer"
+    assert mw._grade_workers["lesson-1#0"] is ScheduledGradeWorker.instances[0]
+
+    ScheduledGradeWorker.instances[0].finished_err.emit("lesson-1#0", "timeout")
+    controller.on_exercise_submitted("lesson-1#0", "third answer")
+
+    assert len(ScheduledGradeWorker.instances) == 2
+    assert ScheduledGradeWorker.instances[1].answer == "third answer"
+    assert exercise.user_answer == "third answer"
+
+
 def test_interrupted_grade_restores_answer_as_retryable(tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB

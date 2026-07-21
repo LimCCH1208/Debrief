@@ -88,6 +88,10 @@ class CurriculumController:
         setattr(worker, "_debrief_request_pending", False)
         self._dispatch_project_worker(worker, callback, *args)
 
+    def _dispatch_grade_worker(self, worker, callback, *args) -> None:
+        setattr(worker, "_debrief_request_pending", False)
+        self._dispatch_project_worker(worker, callback, *args)
+
     # ===================== 入口: 展示复盘路线 =====================
 
     def show_curriculum(self) -> None:
@@ -754,6 +758,10 @@ class CurriculumController:
                 status="当前答案已保存 · 等待选择复盘模型",
             )
             return
+        existing = mw._grade_workers.get(lesson_key)
+        if worker_is_active(existing):
+            logger.info("lesson_key {} 已有判分任务排队或运行, 跳过重复提交", lesson_key)
+            return
         # A learner's visible grading request outranks speculative generation
         # for later lessons. This keeps provider retries and rate limits tied to
         # the action the learner is currently waiting on.
@@ -787,23 +795,22 @@ class CurriculumController:
         from ..engine import curriculum_planner
         curriculum_planner.save_curriculum(mw._curriculum)
         worker_key = lesson_key
-        if worker_key in mw._grade_workers and mw._grade_workers[worker_key].isRunning():
-            return
         from .workers import GradeWorker
         w = GradeWorker(mw._router, worker_key, exercise, user_answer)
         self._stamp_project_worker(w)
+        setattr(w, "_debrief_request_pending", True)
         w.progress.connect(
             lambda event, worker=w: self._dispatch_project_worker(
                 worker, self.on_generation_progress, event
             )
         )
         w.finished_ok.connect(
-            lambda finished_lesson_id, grade, feedback, worker=w: self._dispatch_project_worker(
+            lambda finished_lesson_id, grade, feedback, worker=w: self._dispatch_grade_worker(
                 worker, self.on_grade_ok, finished_lesson_id, grade, feedback
             )
         )
         w.finished_err.connect(
-            lambda failed_lesson_id, error, worker=w: self._dispatch_project_worker(
+            lambda failed_lesson_id, error, worker=w: self._dispatch_grade_worker(
                 worker, self.on_grade_err, failed_lesson_id, error
             )
         )
