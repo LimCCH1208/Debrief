@@ -388,6 +388,7 @@ def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) ->
     run = db.get_learning_quest_run(project_id, "lesson-1")
     assert run is not None and run["beat"] == "waiting_model_grade"
     assert run["checkpoint_index"] == 1
+    assert first._status_label.text == "当前答案已保存 · 等待选择复盘模型"
 
     restarted = _DummyMainWindow(home_widget=None)
     restarted._db = db
@@ -403,6 +404,7 @@ def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) ->
     assert restarted._curriculum_view.model_required == [
         ("lesson-1", "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。")
     ]
+    assert restarted._status_label.text == "当前答案已保存 · 等待选择复盘模型"
 
     resumed: list[tuple[str, str]] = []
     restarted._cfg["api_key"] = "sk-restored"

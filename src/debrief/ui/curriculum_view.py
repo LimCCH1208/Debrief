@@ -119,6 +119,7 @@ class _LearningGuideCue(QFrame):
         "model_applying": "challenge",
         "model_applied": "confirm",
         "model_apply_error": "reframe",
+        "model_waiting": "observe",
     }
 
     _EVENT_EXPRESSION = {
@@ -134,6 +135,7 @@ class _LearningGuideCue(QFrame):
         "model_applying": "thinking",
         "model_applied": "proud",
         "model_apply_error": "steady",
+        "model_waiting": "calm",
     }
 
     def __init__(self, parent=None):
@@ -193,6 +195,7 @@ class _LearningGuideCue(QFrame):
             "model_applying": "正在用新模型重新编排课程，项目证据和学习记录不会丢失。",
             "model_applied": "新模型已经完成课程编排，接下来从当前可用关卡继续。",
             "model_apply_error": "新模型暂时没有完成编排。课程仍然保留，可以直接重试。",
+            "model_waiting": "当前进度已经保存。选择复盘模型后，会从这里继续。",
         }.get(event, "沿当前证据继续，下一步只做一件事。")
 
     def _set_progress(self, value) -> None:
@@ -3698,7 +3701,8 @@ class CurriculumView(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._learning_cue.play_event("lesson_opened")
+        if not self._model_setup_required:
+            self._learning_cue.play_event("lesson_opened")
         self._sync_ambient_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
@@ -4197,6 +4201,7 @@ class CurriculumView(QWidget):
             tone="risk",
         )
         self._lesson_page.show_error(msg, action_text="选择复盘模型")
+        self._learning_cue.play_event("model_waiting", msg)
         if self._applying_model_route_name:
             self._pending_model_route_name = self._applying_model_route_name
             self._applying_model_route_name = ""
@@ -4220,6 +4225,7 @@ class CurriculumView(QWidget):
             title="当前关卡等待模型",
             action_text="选择复盘模型",
         )
+        self._learning_cue.play_event("model_waiting", msg)
         self._regen_btn.setEnabled(False)
 
     def needs_model_setup(self) -> bool:

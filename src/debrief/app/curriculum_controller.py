@@ -230,9 +230,10 @@ class CurriculumController:
                 self._mw._curriculum_view.show_lesson(lesson_id)
                 self.on_exercise_submitted(*persisted_submission)
             else:
-                self._mw._curriculum_view.show_lesson_model_required(
+                self._show_lesson_model_required(
                     lesson_id,
                     "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
+                    status="当前答案已保存 · 等待选择复盘模型",
                 )
             return
         if (
@@ -241,10 +242,11 @@ class CurriculumController:
             and not self._has_model_credentials()
         ):
             self._pending_model_lesson_id = lesson_id
-            self._mw._curriculum_view.show_lesson_model_required(
+            self._show_lesson_model_required(
                 lesson_id,
                 "当前关卡还没有生成。选择官方 API 或中转站模型后，"
                 "debrief 会自动回到这里继续，不会丢失课程地图。",
+                status="当前关卡未生成 · 等待选择复盘模型",
             )
             return
         support_level = 0
@@ -372,9 +374,10 @@ class CurriculumController:
         if not self._has_model_credentials():
             if not prefetch:
                 self._pending_model_lesson_id = lesson_id
-                mw._curriculum_view.show_lesson_model_required(
+                self._show_lesson_model_required(
                     lesson_id,
                     "选择复盘模型后，debrief 会继续生成当前关卡。",
+                    status="当前关卡未生成 · 等待选择复盘模型",
                 )
             return
         if not prefetch:
@@ -447,6 +450,20 @@ class CurriculumController:
 
     def _has_model_credentials(self) -> bool:
         return has_model_credentials(self._mw._cfg, self._mw._router)
+
+    def _show_lesson_model_required(
+        self,
+        lesson_id: str,
+        message: str,
+        *,
+        status: str,
+    ) -> None:
+        """Present one coherent waiting state across the lesson and app shell."""
+        self._mw._curriculum_view.show_lesson_model_required(lesson_id, message)
+        self._visible_generation_status_key = None
+        status_label = getattr(self._mw, "_status_label", None)
+        if status_label is not None:
+            status_label.setText(status)
 
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""
@@ -731,9 +748,10 @@ class CurriculumController:
             self._pending_model_submission = (lesson_key, user_answer)
             self._pending_model_retry_key = None
             self._pending_model_lesson_id = lid
-            mw._curriculum_view.show_lesson_model_required(
+            self._show_lesson_model_required(
                 lid,
                 "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
+                status="当前答案已保存 · 等待选择复盘模型",
             )
             return
         # A learner's visible grading request outranks speculative generation
@@ -1037,9 +1055,10 @@ class CurriculumController:
             self._pending_model_retry_key = lesson_key
             self._pending_model_submission = None
             self._pending_model_lesson_id = lesson_id
-            mw._curriculum_view.show_lesson_model_required(
+            self._show_lesson_model_required(
                 lesson_id,
                 "错题证据已经保存。选择复盘模型后，debrief 会自动生成下一道修复题。",
+                status="错题证据已保存 · 等待选择复盘模型",
             )
             return
 

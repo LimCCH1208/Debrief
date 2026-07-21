@@ -970,6 +970,8 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
         assert view._lesson_page._state_action_button is not None
         assert view._lesson_page._state_action_button.text() == "选择复盘模型"
         assert view._lesson_page._state_action_button.parent().accessibleName() == "当前关卡等待模型"
+        assert view._learning_cue._expression == "calm"
+        assert view._learning_cue._message == "连接模型后继续当前关卡。"
         view._lesson_page._state_action_button.click()
         assert emitted == [True]
     finally:
