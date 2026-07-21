@@ -14,6 +14,10 @@ INSTALL_APP="$INSTALL_ROOT/Applications/debrief.app"
 INSTALL_DATA="$INSTALL_ROOT/user-data"
 INSTALL_MARKER="$INSTALL_DATA/install-persistence.marker"
 CRASH_GATE_MARKER="$PWD/build/qa-native-crash-gate.marker"
+PREVIOUS_APP="${DEBRIEF_QA_PREVIOUS_APP:-}"
+if [[ -z "$PREVIOUS_APP" && -d "/Applications/debrief.app" ]]; then
+  PREVIOUS_APP="/Applications/debrief.app"
+fi
 
 fail() {
   printf 'qa package error: %s\n' "$1" >&2
@@ -133,9 +137,9 @@ DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke delete \
   || fail "mounted DMG credential-store delete smoke failed"
-if [[ -n "${DEBRIEF_QA_PREVIOUS_APP:-}" ]]; then
+if [[ -n "$PREVIOUS_APP" ]]; then
   scripts/check-mac-keychain-upgrade.sh \
-    "$DEBRIEF_QA_PREVIOUS_APP" \
+    "$PREVIOUS_APP" \
     "$MOUNT_DIR/debrief.app" \
     || fail "mounted DMG cross-build credential-store smoke failed"
   KEYCHAIN_CROSS_BUILD_GATE=true

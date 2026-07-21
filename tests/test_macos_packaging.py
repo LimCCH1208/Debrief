@@ -119,6 +119,9 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'fail "mounted DMG credential-store delete smoke failed"' in source
     assert '"keychain_roundtrip_gate": true' in source
     assert "DEBRIEF_QA_PREVIOUS_APP" in source
+    assert 'PREVIOUS_APP="${DEBRIEF_QA_PREVIOUS_APP:-}"' in source
+    assert '[[ -z "$PREVIOUS_APP" && -d "/Applications/debrief.app" ]]' in source
+    assert '"$PREVIOUS_APP"' in source
     assert 'fail "mounted DMG cross-build credential-store smoke failed"' in source
     assert '"keychain_cross_build_gate": %s' in source
     assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
