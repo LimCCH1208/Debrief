@@ -31,6 +31,8 @@ if [[ -n "${1:-}" && "${1:-}" != "--skip-build" ]]; then
 elif [[ "${1:-}" != "--skip-build" ]]; then
   [[ "$APP" == "$DEFAULT_APP" ]] \
     || fail "DEBRIEF_QA_APP requires --skip-build"
+  .venv/bin/python scripts/check_build_source_clean.py \
+    || fail "packaged inputs must match Git HEAD before a QA build"
   BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
   DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER" DEBRIEF_TARGET_ARCH=arm64 scripts/build-mac.sh
 elif [[ -n "${3:-}" ]]; then
