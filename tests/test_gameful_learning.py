@@ -132,7 +132,7 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     )
 
     assert opening.eyebrow == "MISSION 02 / 05"
-    assert "1 处项目证据" in opening.body and "await" in opening.body
+    assert "沿 1 处项目证据" in opening.body and "await" in opening.body
     assert "实际做了什么" in opening.body
     assert "app.py" in opening.body and "最小实验" in opening.body
     assert repair.kind == "repair_open"

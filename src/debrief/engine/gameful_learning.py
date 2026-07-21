@@ -458,7 +458,7 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
         eyebrow=f"MISSION {max(1, position):02d} / {max(1, total):02d}",
         title=title,
         body=(
-            f"{trail} 这次不背定义：先沿{evidence}追踪「{concept}」"
+            f"{trail} 这次不背定义：先沿 {evidence}追踪「{concept}」"
             "在这条路径里实际做了什么，"
             "再用一次最小实验证明判断，让结果点亮下一段路线。"
         ),
