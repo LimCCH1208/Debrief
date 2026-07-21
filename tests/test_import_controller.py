@@ -4,6 +4,8 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
+from PySide6.QtCore import QObject
+
 
 class _Signal:
     def __init__(self) -> None:
@@ -48,8 +50,9 @@ class _Status:
         self.text = text
 
 
-class _MainWindow:
+class _MainWindow(QObject):
     def __init__(self) -> None:
+        super().__init__()
         self._db = object()
         self._status_label = _Status()
         self._project_root = None

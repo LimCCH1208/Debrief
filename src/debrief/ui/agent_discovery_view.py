@@ -23,6 +23,7 @@ from ..engine.agent_discovery import AgentInfo, AgentProject
 from ..engine.agent_profiles import profile_for_agent
 from ..engine import project_namer
 from . import theme
+from .qt_lifecycle import schedule_owned_callback
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
 from .visual_helpers import (
@@ -3292,10 +3293,10 @@ class ProjectMemoryRoute(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame#ProjectMemoryRoute { background: transparent; border: none; }")
-        self.setMinimumHeight(128 if compact_row else 184)
+        self.setMinimumHeight(140 if compact_row else 184)
         root = QVBoxLayout(self)
-        root.setContentsMargins(16 if compact_row else 18, 10 if compact_row else 13, 16 if compact_row else 18, 10)
-        root.setSpacing(5 if compact_row else 8)
+        root.setContentsMargins(16 if compact_row else 18, 12 if compact_row else 13, 16 if compact_row else 18, 12 if compact_row else 10)
+        root.setSpacing(7 if compact_row else 8)
 
         title = str(index.get("title") or project.name)
         tagline = str(index.get("tagline") or "")
@@ -3331,7 +3332,7 @@ class ProjectMemoryRoute(QFrame):
 
         name = QLabel(title)
         name.setWordWrap(True)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: {14 if compact_row else 15}px; font-weight: 650; background: transparent;")
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 650; background: transparent;")
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
@@ -3347,7 +3348,7 @@ class ProjectMemoryRoute(QFrame):
         if tagline:
             summary = QLabel(_clip_line(tagline, 92) if compact_row else tagline)
             summary.setWordWrap(not compact_row)
-            summary.setStyleSheet(f"color: {theme.FG_DIM}; font-size: {12 if compact_row else 13}px; background: transparent;")
+            summary.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;")
             root.addWidget(summary)
         if detail and not compact_row:
             detail_label = QLabel(_clip_line(detail, 112))
@@ -3363,7 +3364,7 @@ class ProjectMemoryRoute(QFrame):
             if meta_parts:
                 meta = QLabel(_clip_line(" · ".join(meta_parts), 112))
                 meta.setWordWrap(False)
-                meta.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+                meta.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;")
                 root.addWidget(meta)
 
         if not compact_row:
@@ -3792,8 +3793,8 @@ class _SelectedProjectMemoryIndexBand(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ProjectMemoryIndexStrip")
-        self.setMinimumHeight(146)
-        self.setMaximumHeight(168)
+        self.setMinimumHeight(164)
+        self.setMaximumHeight(188)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setStyleSheet("QFrame#ProjectMemoryIndexStrip { background: transparent; border: none; }")
         self.setAccessibleName("项目记忆索引")
@@ -3811,12 +3812,12 @@ class _SelectedProjectMemoryIndexBand(QFrame):
         self._detail = QLabel()
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
-            f"color: {theme.FG}; font-size: 13px; font-weight: 560; background: transparent;"
+            f"color: {theme.FG}; font-size: 14px; font-weight: 560; background: transparent;"
         )
         summary.addWidget(self._detail)
         self._path = QLabel()
         self._path.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO}; "
+            f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO}; "
             "background: transparent;"
         )
         summary.addWidget(self._path)
@@ -3836,7 +3837,7 @@ class _SelectedProjectMemoryIndexBand(QFrame):
         layout.setSpacing(7)
         label = QLabel(title)
         label.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 9px; font-weight: 700; "
+            f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 700; "
             f"font-family: {theme.FONT_MONO}; background: transparent;"
         )
         value = QLabel()
@@ -3844,7 +3845,7 @@ class _SelectedProjectMemoryIndexBand(QFrame):
         value.setWordWrap(True)
         value.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         value.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 11px; line-height: 1.5; background: transparent;"
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 1.5; background: transparent;"
         )
         layout.addWidget(label)
         layout.addWidget(value, 1)
@@ -6002,7 +6003,7 @@ class AgentDiscoveryView(QWidget):
             self._detail_subtitle.setText("等待可复盘的本地开发记忆")
             self._scene_stack.setCurrentWidget(self._detail_scene)
         self._sync_motion()
-        QTimer.singleShot(0, self.reset_overview_scroll)
+        schedule_owned_callback(self, 0, self.reset_overview_scroll)
 
     def is_showing_overview(self) -> bool:
         return self._scene_stack.currentWidget() is self._overview_scene
@@ -6094,7 +6095,7 @@ class AgentDiscoveryView(QWidget):
                 learning_state=self._learning_state_for(p),
             )
             self._project_list.add_route(route, p.path)
-        self._project_list.setFixedHeight(len(other_projects) * 150 + 4)
+        self._project_list.setFixedHeight(len(other_projects) * 162 + 4)
         self._apply_detail_readability()
         return True
 

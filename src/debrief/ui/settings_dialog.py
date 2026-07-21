@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from ..core.model_catalog import ModelDiscoveryError, validate_api_base
 from ..data.config_store import ConfigManager
 from . import theme
+from .qt_lifecycle import schedule_owned_callback
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
 
@@ -1118,7 +1119,7 @@ class SettingsDialog(QDialog):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        QTimer.singleShot(0, self._reset_initial_field_view)
+        schedule_owned_callback(self, 0, self._reset_initial_field_view)
 
     def _reset_initial_field_view(self) -> None:
         for field in (

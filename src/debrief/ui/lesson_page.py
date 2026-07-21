@@ -37,6 +37,7 @@ from ..engine.gameful_learning import (
 )
 from ..engine.project_language import profile_for_language
 from . import theme
+from .qt_lifecycle import schedule_owned_callback
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_panel import CodeView
 from .debt_map import score_from_lesson
@@ -4568,8 +4569,8 @@ class LessonPage(QWidget):
             bar.setValue(max(0, min(bar.maximum(), target_y - 28)))
 
         _focus()
-        QTimer.singleShot(0, _focus)
-        QTimer.singleShot(80, _focus)
+        schedule_owned_callback(self, 0, _focus)
+        schedule_owned_callback(self, 80, _focus)
 
     def show_archive_transition(
         self,
@@ -4802,7 +4803,7 @@ class LessonPage(QWidget):
                     target._frame_alpha, target._signal_alpha = original
                     target.update()
 
-            QTimer.singleShot(800, _restore)
+            schedule_owned_callback(target, 800, _restore)
 
     # ===================== Step 2m: 段落 inline review =====================
 

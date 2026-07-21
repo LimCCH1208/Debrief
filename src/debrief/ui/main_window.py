@@ -36,6 +36,7 @@ from ..engine import agent_icons, project_namer
 from ..util.async_worker import worker_is_active
 from ..util.line_context import LineContext
 from . import theme
+from .qt_lifecycle import schedule_owned_callback
 from .accessibility_bridge import install_accessible_document_factory
 from .agent_discovery_view import AgentDiscoveryView
 from .app_navigation_rail import AppNavigationRail
@@ -594,7 +595,7 @@ class MainWindow(QMainWindow):
         # can be delayed while macOS is restoring or locking the desktop.
         self._refresh_agents()
         if restore_workspace:
-            QTimer.singleShot(0, self._restore_workspace_context)
+            schedule_owned_callback(self, 0, self._restore_workspace_context)
 
     def sync_home_learning_state(self, *, reward: dict | None = None) -> None:
         """Refresh the shell summary from the course's persisted learning state."""
@@ -1172,7 +1173,7 @@ class MainWindow(QMainWindow):
                 project_indexes=project_indexes,
                 project_learning_states=project_learning_states,
             )
-        QTimer.singleShot(0, self._reset_agent_overview_scroll)
+        schedule_owned_callback(self, 0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
         # Agent discovery is local-only. Do not upload README or manifest
@@ -1356,7 +1357,11 @@ class MainWindow(QMainWindow):
         self._show_page(self._agent_page)
 
     def _on_agent_opened(self, _agent_id: str, agent_name: str) -> None:
-        QTimer.singleShot(0, lambda: self._agent_page.verticalScrollBar().setValue(0))
+        schedule_owned_callback(
+            self,
+            0,
+            lambda: self._agent_page.verticalScrollBar().setValue(0),
+        )
         agent = self._agent_view._agents.get(_agent_id)
         count = agent.project_count if agent is not None else 0
         if count:

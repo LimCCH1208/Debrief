@@ -9,11 +9,11 @@ from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QTimer
 from loguru import logger
 
 from ..engine import project_scanner
 from ..ui.import_issue_dialog import ProjectImportIssueDialog
+from ..ui.qt_lifecycle import schedule_owned_callback
 from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
@@ -252,7 +252,11 @@ class ImportController:
                     self.on_import_err(error)
         finally:
             if queued is not None:
-                QTimer.singleShot(0, lambda root=queued: self.import_project(root))
+                schedule_owned_callback(
+                    self._mw,
+                    0,
+                    lambda root=queued: self.import_project(root),
+                )
 
     def on_import_done(self, root: Path, project_id: int, summary: dict) -> None:
         mw = self._mw
@@ -458,10 +462,13 @@ class ImportController:
     def on_session_unavailable(self, _agent_name: str, message: str) -> None:
         mw = self._mw
         mw._status_label.setText(message)
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(3000, lambda: mw._status_label.setText(
-            "准备就绪。选你的 agent，或直接拖项目文件夹。"
-        ))
+        schedule_owned_callback(
+            mw,
+            3000,
+            lambda: mw._status_label.setText(
+                "准备就绪。选你的 agent，或直接拖项目文件夹。"
+            ),
+        )
 
     def _show_project_issue(
         self,

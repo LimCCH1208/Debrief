@@ -533,7 +533,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert glyph is not None
         assert gate is not None
         assert route.objectName() == "ProjectMemoryRoute"
-        assert 128 <= route.minimumHeight() <= 142
+        assert 140 <= route.minimumHeight() <= 148
         assert route.accessibleName() == "项目记忆路线: screen-copilot"
         assert route.uses_source_ports()
         assert route.uses_quiet_project_route_runway()
@@ -992,7 +992,7 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.accessibleName() == "项目记忆归档标题"
         assert "1 个项目" in header.accessibleDescription()
         assert header.uses_minimal_archive_symbols()
-        assert view._project_list.height() >= 150
+        assert view._project_list.height() >= 162
         assert view._project_list.accessibleName() == "其他项目记忆"
         assert "Codex 的其他 1 个可复盘项目" in view._project_list.accessibleDescription()
         assert view._project_list.count() == 1

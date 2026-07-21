@@ -162,6 +162,8 @@ def test_agent_scan_worker_stops_inside_discovery(monkeypatch) -> None:
 
 
 def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> None:
+    from PySide6.QtCore import QObject
+
     from debrief.ui.main_window import MainWindow
 
     class _AgentView:
@@ -174,15 +176,16 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
     class _Agent:
         project_count = 2
 
-    window = type(
+    window_type = type(
         "Window",
-        (),
+        (QObject,),
         {
             "_agent_view": _AgentView(),
             "_collect_project_learning_states": lambda self, agents: {},
             "_reset_agent_overview_scroll": lambda self: None,
         },
-    )()
+    )
+    window = window_type()
     window._kick_off_tagline_worker = lambda: (_ for _ in ()).throw(
         AssertionError("startup discovery must stay local-only")
     )

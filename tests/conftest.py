@@ -33,3 +33,25 @@ def isolate_user_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "GOOGLE_API_KEY",
     ):
         monkeypatch.delenv(key, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def flush_qt_widgets_after_test():
+    """Drain deferred Qt deletes before pytest's final garbage collection."""
+    yield
+
+    qt_widgets = sys.modules.get("PySide6.QtWidgets")
+    qt_core = sys.modules.get("PySide6.QtCore")
+    if qt_widgets is None or qt_core is None:
+        return
+    app = qt_widgets.QApplication.instance()
+    if app is None:
+        return
+    for widget in app.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    qt_core.QCoreApplication.sendPostedEvents(
+        None,
+        qt_core.QEvent.Type.DeferredDelete,
+    )
+    app.processEvents()
