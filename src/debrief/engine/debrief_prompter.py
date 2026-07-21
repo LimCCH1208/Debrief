@@ -390,7 +390,7 @@ CURRICULUM_SKELETON_PROMPT = """你是【debrief 复盘路线规划器】, 给�
 1. **课程顺序按依赖**: Part 1 严格按下方建议顺序; Part 2 按 Part 1 的概念出现顺序; Part 3 不依赖顺序, 跟着 Part 2 之后即可; Part 4 必须在最后.
 2. **prereqs 必须引用同表 id**, 不能空指 ("lesson_99").
 3. **title 是复盘线索式**, 不是干巴知识点. 好: "程序怎么'记住'你输入的名字? 认识变量". 坏: "Variable Concepts".
-4. **Part 1 的 user_code_refs 可以为空**(因为复盘基础概念, 用户项目里可能找不到对应行), Part 2-4 **必须有** user_code_refs.
+4. **Part 1 只有在项目里确实找不到对应证据时才可留空**；入口、变量、函数等能映射到真实代码时，优先绑定 user_code_refs. Part 2-4 **必须有** user_code_refs.
 5. **Part 1 的 concept_refs** 用通用 Python 概念名 (例: ["variable", "assignment"]); Part 2+ 用你从下方"项目概念列表"里挑出来的具体项.
 6. **lesson 数量看上面"颗粒度铁律", 不在这里再定死**: 内容决定数量, 服从依赖闭包, 每一步够细到零基础能接住下一步, 不凑数也不合并. **心里不要有数量目标**.
 7. **part 字段必填**: 1 / 2 / 3 / 4 整数标这一课归属.
@@ -445,7 +445,7 @@ CURRICULUM_SKELETON_PROMPT = """你是【debrief 复盘路线规划器】, 给�
 【再次提醒】
 - 严格输出 JSON, 第一个字符是 `{{`, 最后是 `}}`
 - **节数按"颗粒度铁律"自适应**: 看每一步是否够细到零基础能学懂, 不凑数也不合并, 不心里预设数量
-- Part 1 通用 Python 基础, **不需要** user_code_refs
+- Part 1 通用 Python 基础也要优先落到真实代码；只有项目里确实没有对应证据时才留空 user_code_refs
 - Part 2/3/4 **必须** user_code_refs 指向真实文件:行号
 - title 一律复盘线索式 + 中文 + 引用用户项目里的具体角色或文件名
 """
@@ -468,7 +468,7 @@ MULTILANGUAGE_CURRICULUM_SKELETON_PROMPT = """你是【debrief 复盘路线规�
 6. 关卡数量由项目复杂度决定，不凑数，也不为了短而跳过前置。
 
 【四段路线】
-- Part 1 · {language_name} 入门: 只补项目真正需要的基础概念，顺序从程序执行、值与变量、控制流、数据结构、函数/模块到错误处理。
+- Part 1 · {language_name} 入门: 只补项目真正需要的基础概念，顺序从程序执行、值与变量、控制流、数据结构、函数/模块到错误处理；能映射到真实文件和行号时就绑定，只有确实找不到才留空。
 - Part 2 · 你项目里的 {language_name}: 每关必须绑定真实 `user_code_refs`，沿入口、主要文件和关键行为复盘。
 - Part 3 · 进阶概念: 只选择项目真实出现的进阶能力，一个都没有就不生成这一段。
 - Part 4 · 综合复盘: 沿主要流程把多个文件和概念接起来，最后让用户独立解释一个真实功能。
@@ -515,7 +515,7 @@ MULTILANGUAGE_CURRICULUM_SKELETON_PROMPT = """你是【debrief 复盘路线规�
 
 {user_profile_block}
 
-再次检查: Part 2-4 的每个节点都有真实文件与行号；标题是复盘线索；课程和例题语言与 {language_name} 一致。
+再次检查: Part 1 能映射的节点和 Part 2-4 的每个节点都有真实文件与行号；标题是复盘线索；课程和例题语言与 {language_name} 一致。
 """
 
 

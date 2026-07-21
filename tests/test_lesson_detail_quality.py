@@ -120,6 +120,33 @@ def test_quality_gate_requires_continuous_section_four_for_part_one() -> None:
     assert "缺少课程段落: ## 4." in issues
 
 
+def test_quality_gate_requires_part_one_to_cite_available_project_evidence() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["user_code_refs"] = []
+    data["content_md"] = data["content_md"].replace(
+        "在 app.py 第 2 行，",
+        "在项目代码里，",
+    )
+    spec = LessonSpec(
+        id="l1",
+        title="先找到程序入口",
+        part=1,
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+
+    issues = lesson_detail_quality_issues(_lesson_detail_from_data(data), spec)
+
+    assert "没有把课程落回用户项目代码证据" in issues
+    assert "项目讲解没有在正文中标出真实文件和行号" in issues
+
+
 def test_quality_gate_rejects_examples_without_a_result_and_reasoning_loop() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
@@ -366,6 +393,67 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
     assert responses == []
     assert detail.content_md == _complete_content()
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
+
+
+def test_generation_fills_omitted_verified_evidence_without_retry(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "async def replay(agent, project):\n"
+        "    trace = await agent.read_history(project)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    payload = _valid_data()
+    payload["user_code_refs"] = []
+    payload["content_md"] = payload["content_md"].replace(
+        "在 app.py 第 2 行，",
+        "在项目代码里，",
+    )
+    responses = [payload]
+
+    class _Router:
+        config = SimpleNamespace(model="test/provider-model")
+
+        async def ask_with_messages(self, messages, **kwargs):
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-21T00:00:00",
+        skeleton=[LessonSpec(
+            id="l1",
+            title="等待项目历史",
+            part=1,
+            concept_refs=["await"],
+            user_code_refs=[CodeRef(
+                file="app.py",
+                lines=[2],
+                why_relevant="真实等待项目历史",
+            )],
+        )],
+    )
+
+    detail = asyncio.run(generate_lesson_detail(_Router(), curriculum, "l1"))
+
+    assert detail is not None
+    assert responses == []
+    assert detail.user_code_refs == [CodeRef(
+        file="app.py",
+        lines=[2],
+        why_relevant="真实等待项目历史",
+    )]
+    assert "`app.py` 第 2 行" in detail.content_md
 
 
 def test_external_model_repairs_invalid_lesson_json_without_switching_provider(

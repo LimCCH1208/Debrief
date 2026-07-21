@@ -354,7 +354,7 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
     ):
         issues.append("代码示例没有展示运行结果或状态变化")
-    if spec.part > 1 and spec.user_code_refs:
+    if spec.user_code_refs:
         if not detail.user_code_refs:
             issues.append("没有把课程落回用户项目代码证据")
         allowed_refs = {
@@ -517,7 +517,7 @@ def retry_exercise_quality_issues(
 
 
 CURRICULUM_PROMPT_VERSION = 8  # v8: 项目主语言进入课程契约和缓存
-CURRICULUM_DETAIL_PROMPT_VERSION = 9  # v9: 理解检查与新场景迁移检查
+CURRICULUM_DETAIL_PROMPT_VERSION = 10  # v10: 每关接回真实项目证据
 
 ProgressCallback = Callable[[dict], None]
 
@@ -766,6 +766,70 @@ def _cached_language(data: dict) -> str:
     return detect_project_language(data.get("project_path") or "", evidence).name
 
 
+def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool:
+    """Repair an old started lesson with scanner-verified project evidence."""
+    refs = []
+    for ref in spec.user_code_refs or []:
+        file_rel = str(ref.file or "").strip()
+        if not file_rel:
+            continue
+        lines = []
+        for raw_line in ref.lines or []:
+            try:
+                line = int(raw_line)
+            except (TypeError, ValueError):
+                continue
+            if line > 0:
+                lines.append(line)
+        if lines:
+            refs.append(CodeRef(
+                file=file_rel,
+                lines=lines,
+                why_relevant=str(ref.why_relevant or "").strip(),
+            ))
+    if not refs:
+        return False
+
+    changed = detail.user_code_refs != refs
+    if changed:
+        detail.user_code_refs = refs
+
+    content = str(detail.content_md or "").strip()
+    cited = any(
+        ref.file in content and any(str(line) in content for line in ref.lines)
+        for ref in refs
+    )
+    if cited:
+        return changed
+
+    evidence_rows = []
+    for ref in refs[:3]:
+        locations = "、".join(str(line) for line in ref.lines[:4])
+        reason = ref.why_relevant or "本关扫描到的真实项目证据"
+        evidence_rows.append(f"- `{ref.file}` 第 {locations} 行：{reason}")
+    section = (
+        "## 4. 把这条判断带回你的项目\n"
+        "这关不只停留在通用例子。回到你的项目，先打开以下证据：\n\n"
+        + "\n".join(evidence_rows)
+        + "\n\n先用本课的判断方法预测这一行会让程序做什么，再查看它前后相邻的代码，"
+        "确认输入从哪里来、结果接着去了哪里。\n\n"
+    )
+    next_heading = re.search(r"(?m)^## 5\.", content)
+    if next_heading:
+        content = content[:next_heading.start()] + section + content[next_heading.start():]
+    else:
+        content = content + "\n\n" + section.rstrip()
+    detail.content_md = content.strip()
+    return True
+
+
+def _ground_generated_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool:
+    """Fill an omitted evidence field without masking model-invented references."""
+    if detail.user_code_refs:
+        return False
+    return _ground_cached_lesson_detail(detail, spec)
+
+
 def load_curriculum(project_id: int) -> Curriculum | None:
     p = cache_path(project_id)
     if not p.exists():
@@ -806,6 +870,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         ]
         cached_detail_ver = int(data.get("detail_prompt_version", 0))
         details_data = data.get("details", {})
+        cache_repaired = False
         migrating_detail_roles = cached_detail_ver == 8 or (
             migrating_python_v7 and cached_detail_ver == 7
         )
@@ -814,14 +879,13 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             data["detail_prompt_version"] = cached_detail_ver
         elif cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION:
             logger.info(
-                "curriculum detail cache v{} < current v{}, keep route and regenerate lessons",
+                "curriculum detail cache v{} < current v{}, preserve learning activity and repair lessons",
                 cached_detail_ver,
                 CURRICULUM_DETAIL_PROMPT_VERSION,
             )
-            details_data = {}
             data["prefetch_suppressed"] = []
+            cache_repaired = True
         details = {}
-        cache_repaired = False
         for lid, d in details_data.items():
             ex_data = d.get("exercise")
             ex = _exercise_from_cache(ex_data, cached_language) if ex_data else None
@@ -845,6 +909,8 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             spec = specs_by_id.get(lesson_id)
             if spec is None:
                 continue
+            if _ground_cached_lesson_detail(detail, spec):
+                cache_repaired = True
             issues = lesson_detail_quality_issues(detail, spec)
             if not issues:
                 continue
@@ -1994,6 +2060,7 @@ async def generate_lesson_detail(
         attempt=1,
     )
     detail = _lesson_detail_from_data(data or {}, language.name)
+    _ground_generated_lesson_detail(detail, spec)
     semantic_issues = lesson_detail_quality_issues(detail, spec) if data else []
     report = assess_payload(
         data,
@@ -2025,6 +2092,7 @@ async def generate_lesson_detail(
             attempt=2,
         )
         detail = _lesson_detail_from_data(repaired_data or {}, language.name)
+        _ground_generated_lesson_detail(detail, spec)
         repaired_report = assess_payload(
             repaired_data,
             model=str(router.config.model or ""),

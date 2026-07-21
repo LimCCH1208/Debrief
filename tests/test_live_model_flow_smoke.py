@@ -104,5 +104,5 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["replay_trail_verified"] is True
     assert journey["replay_trail_day"]
     assert journey["replay_trail_messages"] == 2
-    assert journey["prefetch_suppressed"] == ["lesson_03"]
+    assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True

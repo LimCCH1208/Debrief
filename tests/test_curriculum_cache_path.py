@@ -319,10 +319,12 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     monkeypatch, tmp_path,
 ) -> None:
     from debrief.engine.curriculum_planner import (
+        CodeRef,
         Curriculum,
         Exercise,
         LessonDetail,
         LessonSpec,
+        cache_path,
         load_curriculum,
         save_curriculum,
     )
@@ -332,18 +334,41 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
         project_id=25,
         project_path=str(tmp_path / "project"),
         generated_at="2026-07-21T00:00:00",
-        skeleton=[LessonSpec(id="lesson-1", title="入口顺序", status="current")],
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口顺序",
+            status="current",
+            user_code_refs=[CodeRef(
+                file="main.py",
+                lines=[14],
+                why_relevant="项目的实际启动入口",
+            )],
+        )],
         details={"lesson-1": LessonDetail(
             content_md="缺少完整教学结构",
             exercises=[Exercise(user_answer="程序从入口开始")],
         )},
     )
     save_curriculum(curriculum)
+    cached = json.loads(cache_path(25).read_text(encoding="utf-8"))
+    cached["detail_prompt_version"] = 9
+    cache_path(25).write_text(json.dumps(cached, ensure_ascii=False), encoding="utf-8")
 
     loaded = load_curriculum(25)
 
     assert loaded is not None
-    assert loaded.details["lesson-1"].exercises[0].user_answer == "程序从入口开始"
+    detail = loaded.details["lesson-1"]
+    assert detail.exercises[0].user_answer == "程序从入口开始"
+    assert detail.user_code_refs == [CodeRef(
+        file="main.py",
+        lines=[14],
+        why_relevant="项目的实际启动入口",
+    )]
+    assert "## 4. 把这条判断带回你的项目" in detail.content_md
+    assert "`main.py` 第 14 行" in detail.content_md
+    repaired = json.loads(cache_path(25).read_text(encoding="utf-8"))
+    assert repaired["detail_prompt_version"] == curriculum.detail_prompt_version
+    assert repaired["details"]["lesson-1"]["exercises"][0]["user_answer"] == "程序从入口开始"
 
 
 def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:

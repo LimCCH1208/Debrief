@@ -70,6 +70,17 @@ def test_non_python_lesson_prompt_enforces_understanding_then_transfer() -> None
     assert "正文三个例子和项目片段都没出现过的新场景" in prompt
 
 
+def test_course_prompts_ground_foundational_lessons_when_evidence_exists() -> None:
+    from debrief.engine import debrief_prompter
+
+    assert "能映射到真实代码时，优先绑定 user_code_refs" in (
+        debrief_prompter.CURRICULUM_SKELETON_PROMPT
+    )
+    assert "能映射到真实文件和行号时就绑定" in (
+        debrief_prompter.MULTILANGUAGE_CURRICULUM_SKELETON_PROMPT
+    )
+
+
 def test_retry_prompt_uses_replay_content_language() -> None:
     from debrief.engine import debrief_prompter
 

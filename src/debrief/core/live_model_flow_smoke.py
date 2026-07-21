@@ -900,8 +900,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "next-quest prefetch did not settle",
             )
-            if third_id not in restart_window._curriculum.prefetch_suppressed:
-                raise RuntimeError("failed N+1 prefetch was not persisted")
+            if third_id not in restart_window._curriculum.details:
+                raise RuntimeError("verified evidence repair did not preserve N+1 prefetch")
+            if third_id in restart_window._curriculum.prefetch_suppressed:
+                raise RuntimeError("repaired N+1 prefetch remained incorrectly suppressed")
+            persisted_prefetch = curriculum_planner.load_curriculum(project_id)
+            if (
+                persisted_prefetch is None
+                or third_id not in persisted_prefetch.details
+                or third_id in persisted_prefetch.prefetch_suppressed
+            ):
+                raise RuntimeError("repaired N+1 prefetch was not persisted")
             resumed_second_state = str(
                 (reopened.get_learning_node_state(project_id, second_id) or {}).get("state")
                 or ""
