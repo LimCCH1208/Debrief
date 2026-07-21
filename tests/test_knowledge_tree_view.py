@@ -19,7 +19,7 @@ from debrief.ui.knowledge_tree_view import (
     _subdomain_display_name,
 )
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QFrame, QStyleOptionViewItem
 
 
 def test_knowledge_tree_atlas_metrics_group_rows() -> None:
@@ -166,6 +166,14 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.itemDelegate().uses_source_coordinates()
         assert view._tree.itemDelegate().uses_cursor_scale_micro_symbols()
         assert view._tree.itemDelegate().uses_open_signal_nodes()
+        delegate = view._tree.itemDelegate()
+        option = QStyleOptionViewItem()
+        domain_index = view._tree.indexFromItem(view._tree.topLevelItem(0))
+        subdomain_index = view._tree.indexFromItem(view._tree.topLevelItem(0).child(0))
+        concept_index = view._tree.indexFromItem(view._tree.topLevelItem(0).child(0).child(0))
+        assert delegate.sizeHint(option, domain_index).height() >= 64
+        assert delegate.sizeHint(option, subdomain_index).height() >= 44
+        assert delegate.sizeHint(option, concept_index).height() >= 76
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
