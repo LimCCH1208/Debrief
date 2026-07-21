@@ -263,6 +263,8 @@ def main() -> int:
             if win.shutdown_startup_workers():
                 return exit_code
             logger.warning("后台任务尚未退出；保持数据库和主窗口存活，等待其收敛后再退出")
+            if smoke_exit_ms > 0:
+                QTimer.singleShot(smoke_exit_ms, app.quit)
             win.show()
     finally:
         # shutdown_startup_workers has already confirmed that no worker can

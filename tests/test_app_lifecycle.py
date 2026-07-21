@@ -90,6 +90,14 @@ def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
     assert (data_dir / "temp" / "debrief.db").is_file()
 
 
+def test_smoke_exit_is_rearmed_while_startup_workers_are_draining() -> None:
+    source = (Path(__file__).parents[1] / "src" / "debrief" / "__main__.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert source.count("QTimer.singleShot(smoke_exit_ms, app.quit)") == 2
+
+
 def test_startup_keeps_the_pre_1041_database_location_when_root_copy_exists(
     tmp_path,
 ) -> None:
