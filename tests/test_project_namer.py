@@ -28,7 +28,7 @@ dependencies = ["PySide6>=6.6", "litellm>=1.50"]
 
     idx = project_namer.build_local_project_index(project)
 
-    assert idx["schema"] == 2
+    assert idx["schema"] == 3
     assert idx["title"] == "debrief"
     assert "知识负债教学软件" in idx["tagline"]
     assert "src" in idx["cues"]
@@ -60,13 +60,31 @@ def test_cached_project_index_normalizes_legacy_cache(monkeypatch, tmp_path):
     idx = project_namer.get_cached_project_index(str(project))
 
     assert idx is not None
-    assert idx["schema"] == 2
+    assert idx["schema"] == 3
     assert idx["title"] == "screen-copilot"
     assert idx["tagline"] == "AI 桌面屏幕助手"
     assert idx["detail"]
     assert "React" in idx["tech"]
     assert not project_namer.cache_entry_is_complete({"schema": 1, "tagline": "旧标签"})
     assert not project_namer.cache_entry_is_complete({"schema": "bad", "tagline": "坏缓存"})
+    assert not project_namer.cache_entry_is_complete(
+        {
+            "schema": 3,
+            "title": "本地占位",
+            "tagline": "本地代码项目",
+            "detail": "等待模型补全",
+            "source": "local",
+        }
+    )
+    assert project_namer.cache_entry_is_complete(
+        {
+            "schema": 3,
+            "title": "项目记忆",
+            "tagline": "把开发轨迹整理成复盘课程",
+            "detail": "从真实入口文件和会话线索建立课程路线",
+            "source": "llm",
+        }
+    )
 
 
 def test_local_project_index_never_recursively_scans_for_databases(monkeypatch, tmp_path):
@@ -109,7 +127,43 @@ def test_prepare_local_project_indexes_caches_fallbacks(monkeypatch, tmp_path):
 
     assert first == second
     assert first[str(project)]["title"] == "cached-project"
-    assert project_namer.load_cache()[str(project)]["source"] == "local"
+    cached = project_namer.load_cache()[str(project)]
+    assert cached["source"] == "local"
+    assert not project_namer.cache_entry_is_complete(cached)
+
+
+def test_prepare_local_project_indexes_removes_only_invalid_empty_cache_keys(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    active = tmp_path / "active-project"
+    offline = tmp_path / "offline-project"
+    active.mkdir()
+    project_namer.save_cache(
+        {
+            "": {
+                "schema": 2,
+                "title": "无路径项目",
+                "tagline": "历史脏数据",
+                "detail": "不对应任何项目目录",
+                "source": "llm",
+            },
+            str(offline): {
+                "schema": 3,
+                "title": "离线项目",
+                "tagline": "暂时没有被 Agent 扫描到",
+                "detail": "缓存仍需保留，以便项目重新出现时恢复",
+                "source": "llm",
+            },
+        }
+    )
+
+    project_namer.prepare_local_project_indexes([str(active)])
+    cache = project_namer.load_cache()
+
+    assert "" not in cache
+    assert str(offline) in cache
+    assert str(active) in cache
 
 
 def test_project_index_keeps_specific_memory_cues_and_technology_names(tmp_path):
@@ -158,6 +212,8 @@ def test_prepare_local_project_indexes_repairs_truncated_legacy_fragments(
 
     assert index["cues"] == ["多平台消息网关"]
     assert index["tech"] == ["Python", "OpenAI / Anthropic", "agentskills.io"]
+    assert index["schema"] == 3
+    assert index["needs_refresh"] is True
     assert project_namer.load_cache()[str(project)] == index
 
 
@@ -227,7 +283,50 @@ def test_summarize_and_cache_writes_detailed_index(monkeypatch, tmp_path):
     assert tagline == "把 AI 写过的项目拆成能学会的课程"
     assert cached_tagline == tagline
     assert router.calls == 1
-    assert idx["schema"] == 2
+    assert idx["schema"] == 3
+    assert idx.get("needs_refresh") is None
     assert idx["title"] == "代码复盘教室"
     assert idx["detail"].startswith("从 Claude Code 会话")
     assert idx["cues"] == ["Claude 会话", "知识负债", "课程入口"]
+
+
+def test_summarize_and_cache_refreshes_legacy_llm_index_once(monkeypatch, tmp_path):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "agent-gateway"
+    project.mkdir()
+    (project / "README.md").write_text("# Agent Gateway\n", encoding="utf-8")
+    project_namer.save_cache(
+        {
+            str(project): {
+                "schema": 2,
+                "title": "代理网关",
+                "tagline": "连接终端会话和多平台消息",
+                "detail": "旧版项目记忆索引",
+                "cues": ["多平台消息网关（Telegram、D"],
+                "tech": ["Python (prompt_too"],
+                "source": "llm",
+            }
+        }
+    )
+    response = json.dumps(
+        {
+            "title": "代理消息网关",
+            "tagline": "把终端协作会话接入多个消息平台",
+            "detail": "从 gateway.py 分发 Telegram 与 Discord 消息并保留会话记忆",
+            "cues": ["gateway.py", "Telegram 与 Discord", "会话记忆"],
+            "tech": ["Python", "prompt_toolkit"],
+        },
+        ensure_ascii=False,
+    )
+    router = _FakeRouter(response)
+
+    first = asyncio.run(project_namer.summarize_and_cache(router, str(project)))
+    second = asyncio.run(project_namer.summarize_and_cache(router, str(project)))
+    refreshed = project_namer.load_cache()[str(project)]
+
+    assert first == second == "把终端协作会话接入多个消息平台"
+    assert router.calls == 1
+    assert project_namer.cache_entry_is_complete(refreshed)
+    assert refreshed["schema"] == 3
+    assert refreshed["cues"] == ["gateway.py", "Telegram 与 Discord", "会话记忆"]
+    assert refreshed.get("needs_refresh") is None

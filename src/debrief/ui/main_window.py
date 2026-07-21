@@ -60,6 +60,9 @@ from .visual_helpers import (
 )
 
 
+_TAGLINE_REFRESH_BATCH_SIZE = 3
+
+
 def _notify_accessibility_page_change(
     stack: QStackedWidget,
     widget: QWidget,
@@ -1242,7 +1245,9 @@ class MainWindow(QMainWindow):
         if not has_model_credentials(self._cfg, self._router):
             logger.info("模型链路未完整配置, 跳过 tagline 生成")
             return
-        logger.info("tagline 待生成: {} 个", len(need))
+        total = len(need)
+        need = need[:_TAGLINE_REFRESH_BATCH_SIZE]
+        logger.info("tagline 待生成: {} 个（本次处理 {} 个）", total, len(need))
         self._tagline_worker = TaglineWorker(self._router, need)
         self._tagline_worker.one_done.connect(self._on_tagline_done)
         self._tagline_worker.start()

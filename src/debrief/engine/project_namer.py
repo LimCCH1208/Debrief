@@ -4,7 +4,7 @@
 输出: 标题 + 一句话用途 + 细节提示 + 记忆点, 帮用户一眼想起项目.
 
 缓存: 平台数据目录/debrief/project_tagline_cache.json
-    {<path>: {"schema": 2, "title": "...", "tagline": "...", "detail": "..."}}
+    {<path>: {"schema": 3, "title": "...", "tagline": "...", "detail": "..."}}
 
 LLM 失败 / 超时 / 没有 key → 返回 None, UI 退化为文件夹名显示.
 """
@@ -25,7 +25,7 @@ from .project_scanner import (
 )
 
 
-_CACHE_SCHEMA = 2
+_CACHE_SCHEMA = 3
 _MAX_README_LINES = 60
 _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
@@ -67,7 +67,7 @@ def get_cached_tagline(path: str) -> str | None:
 
 
 def cache_entry_is_complete(entry: dict | None) -> bool:
-    """Return True when a cache entry has the v2 detailed memory index."""
+    """Return True only for a current, model-enriched memory index."""
     if not isinstance(entry, dict):
         return False
     try:
@@ -75,6 +75,9 @@ def cache_entry_is_complete(entry: dict | None) -> bool:
     except (TypeError, ValueError):
         return False
     if schema < _CACHE_SCHEMA:
+        return False
+    source = str(entry.get("source") or "").strip().casefold()
+    if source not in {"llm", "llm_text"} or entry.get("needs_refresh"):
         return False
     return bool(entry.get("title") and entry.get("tagline") and entry.get("detail"))
 
@@ -333,7 +336,10 @@ def prepare_local_project_indexes(paths: list[str]) -> dict[str, dict]:
     """Prepare startup indexes without opening files inside user projects."""
     cache = load_cache()
     indexes: dict[str, dict] = {}
-    changed = False
+    invalid_keys = [key for key in cache if not str(key).strip()]
+    for key in invalid_keys:
+        cache.pop(key, None)
+    changed = bool(invalid_keys)
     for raw_path in dict.fromkeys(str(path) for path in paths if path):
         path = Path(raw_path)
         fallback = _startup_project_index(path)
@@ -452,6 +458,10 @@ def _clean_list(value, *, limit: int, item_limit: int = _MAX_CUE_CHARS) -> list[
 
 def _normalize_index(raw: dict, path: Path, fallback: dict | None = None) -> dict:
     fallback_data = fallback
+    try:
+        raw_schema = int(raw.get("schema") or 1)
+    except (TypeError, ValueError):
+        raw_schema = 1
 
     def fb(key: str):
         nonlocal fallback_data
@@ -476,7 +486,8 @@ def _normalize_index(raw: dict, path: Path, fallback: dict | None = None) -> dic
         tagline = _clean_str(detail or title, 56)
     if not detail:
         detail = _clean_str(tagline, 90)
-    return {
+    source = str(raw.get("source") or "llm").strip() or "llm"
+    normalized = {
         "schema": _CACHE_SCHEMA,
         "title": title,
         "tagline": tagline,
@@ -484,8 +495,13 @@ def _normalize_index(raw: dict, path: Path, fallback: dict | None = None) -> dic
         "cues": cues,
         "tech": tech,
         "name_hint": path.name,
-        "source": raw.get("source") or "llm",
+        "source": source,
     }
+    if raw.get("needs_refresh") or (
+        raw_schema < _CACHE_SCHEMA and source.casefold() in {"llm", "llm_text"}
+    ):
+        normalized["needs_refresh"] = True
+    return normalized
 
 
 async def summarize_project_index(router: LLMRouter, path: str) -> dict | None:
@@ -531,7 +547,11 @@ async def summarize_project_index(router: LLMRouter, path: str) -> dict | None:
         last_raw = raw or last_raw
         parsed = _extract_json_object(raw)
         if parsed:
-            index = _normalize_index(parsed, p, fallback=local)
+            index = _normalize_index(
+                {**parsed, "schema": _CACHE_SCHEMA, "source": "llm"},
+                p,
+                fallback=local,
+            )
             if len(index["tagline"]) >= 8 and len(index["detail"]) >= 12:
                 return index
         logger.info("project index parse failed for {} (attempt {}): {!r}", path, attempt, raw[:120])

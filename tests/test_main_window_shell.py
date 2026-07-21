@@ -317,6 +317,48 @@ def test_main_window_shutdown_uses_one_total_wait_budget(monkeypatch) -> None:
     assert second.wait_calls == [40]
 
 
+def test_tagline_refresh_is_bounded_to_one_small_startup_batch(monkeypatch) -> None:
+    from debrief.ui import main_window
+
+    class _Signal:
+        def connect(self, _callback) -> None:
+            pass
+
+    class _Worker:
+        def __init__(self, _router, paths: list[str]) -> None:
+            self.paths = paths
+            self.one_done = _Signal()
+            self.started = False
+
+        def start(self) -> None:
+            self.started = True
+
+    paths = [f"/project/{index}" for index in range(7)]
+    window = type(
+        "Window",
+        (),
+        {
+            "_project_id": None,
+            "_import_ctrl": type("Controller", (), {"_pending_import_root": None})(),
+            "_tagline_worker": None,
+            "_agent_view": type(
+                "AgentView", (), {"all_project_paths": lambda self: paths}
+            )(),
+            "_cfg": object(),
+            "_router": object(),
+            "_on_tagline_done": lambda self, path, tagline: None,
+        },
+    )()
+    monkeypatch.setattr(main_window.project_namer, "load_cache", lambda: {})
+    monkeypatch.setattr(main_window, "has_model_credentials", lambda *_args: True)
+    monkeypatch.setattr(main_window, "TaglineWorker", _Worker)
+
+    main_window.MainWindow._kick_off_tagline_worker(window)
+
+    assert window._tagline_worker.paths == paths[:3]
+    assert window._tagline_worker.started
+
+
 def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
     from debrief.ui.main_window import MainWindow
 
