@@ -540,6 +540,151 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     assert curriculum.skeleton[3].user_code_refs[0].lines == [1]
 
 
+def test_cached_course_repairs_wrong_existing_entry_without_losing_learning_activity(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "agent"
+    entry = project / "agent_cli" / "main.py"
+    unrelated = project / "acp_adapter" / "server.py"
+    entry.parent.mkdir(parents=True)
+    unrelated.parent.mkdir()
+    entry.write_text(
+        "def main():\n    return 0\n\nif __name__ == '__main__':\n    main()\n",
+        encoding="utf-8",
+    )
+    unrelated.write_text("async def send_usage():\n    return None\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        "[project]\nname='agent'\nversion='0.1.0'\n"
+        "[project.scripts]\nagent='agent_cli.main:main'\n",
+        encoding="utf-8",
+    )
+    wrong_ref = CodeRef(
+        file="acp_adapter/server.py",
+        lines=[1],
+        why_relevant="旧缓存误认的入口",
+    )
+    answered = Exercise(
+        checkpoint_role="understanding",
+        user_answer="入口会先调用 main",
+        grade="correct",
+    )
+    curriculum = Curriculum(
+        project_id=31,
+        project_path=str(project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="entry",
+            title="从 Python 项目入口读懂执行顺序",
+            concept_refs=["entry_point"],
+            user_code_refs=[wrong_ref],
+        )],
+        details={"entry": LessonDetail(
+            content_md=(
+                "## 3. 逐步拆解\n先找到入口，再按调用顺序阅读。\n"
+                "## 4. 回到旧证据\n"
+                "旧课程把 `acp_adapter/server.py` 第 1 行当成入口。\n"
+                "## 5. 容易踩的坑\n不要从任意函数猜启动顺序。"
+            ),
+            user_code_refs=[wrong_ref],
+            exercises=[answered],
+        )},
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [])
+
+    assert changed
+    expected_ref = CodeRef(
+        file="agent_cli/main.py",
+        lines=[4],
+        why_relevant="项目的实际启动入口",
+    )
+    assert curriculum.skeleton[0].user_code_refs == [expected_ref]
+    detail = curriculum.details["entry"]
+    assert detail.user_code_refs == [expected_ref]
+    assert detail.exercises[0].user_answer == "入口会先调用 main"
+    assert detail.exercises[0].grade == "correct"
+    assert detail.content_md.count("## 4.") == 1
+    assert "`agent_cli/main.py` 第 4 行" in detail.content_md
+    assert "acp_adapter/server.py" not in detail.content_md
+
+
+def test_cached_entry_lesson_does_not_guess_an_arbitrary_source_file(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "worker-library"
+    source = project / "src" / "worker.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("async def consume():\n    return 1\n", encoding="utf-8")
+    curriculum = Curriculum(
+        project_id=32,
+        project_path=str(project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="entry",
+            title="程序从哪里开始运行",
+            concept_refs=["entry_point"],
+        )],
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [{
+        "file_path": "src/worker.py",
+        "line": 1,
+        "name": "async def consume",
+        "kind": "async_def",
+    }])
+
+    assert not changed
+    assert curriculum.skeleton[0].user_code_refs == []
+
+
+def test_cached_first_lesson_keeps_existing_non_entry_evidence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "app"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "if __name__ == '__main__':\n    run()\n",
+        encoding="utf-8",
+    )
+    variable = project / "state.py"
+    variable.write_text("status = 'ready'\n", encoding="utf-8")
+    state_ref = CodeRef(file="state.py", lines=[1], why_relevant="状态变量")
+    curriculum = Curriculum(
+        project_id=33,
+        project_path=str(project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="state",
+            title="变量如何保存项目状态",
+            concept_refs=["variable"],
+            user_code_refs=[state_ref],
+        )],
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [])
+
+    assert not changed
+    assert curriculum.skeleton[0].user_code_refs == [state_ref]
+
+
 def test_cached_course_with_complete_evidence_does_not_reopen_project_files(
     monkeypatch, tmp_path,
 ) -> None:

@@ -832,11 +832,22 @@ def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool
         + "\n\n先用本课的判断方法预测这一行会让程序做什么，再查看它前后相邻的代码，"
         "确认输入从哪里来、结果接着去了哪里。\n\n"
     )
-    next_heading = re.search(r"(?m)^## 5\.", content)
-    if next_heading:
-        content = content[:next_heading.start()] + section + content[next_heading.start():]
+    existing_section = re.search(
+        r"(?ms)^## 4\..*?(?=^## \d+\.|\Z)",
+        content,
+    )
+    if existing_section:
+        content = (
+            content[:existing_section.start()]
+            + section
+            + content[existing_section.end():]
+        )
     else:
-        content = content + "\n\n" + section.rstrip()
+        next_heading = re.search(r"(?m)^## 5\.", content)
+        if next_heading:
+            content = content[:next_heading.start()] + section + content[next_heading.start():]
+        else:
+            content = content + "\n\n" + section.rstrip()
     detail.content_md = content.strip()
     return True
 
@@ -1278,13 +1289,11 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
     Model-generated caches may keep valid progress while carrying no code refs.
     This binder only uses files that still exist inside the selected project.
     """
-    if all(spec.user_code_refs for spec in curriculum.skeleton):
-        return False
     project_root = Path(curriculum.project_path)
     if not project_root.is_dir():
         return False
     rows = _verified_concept_rows(project_root, concepts)
-    entry_path = first_code_file(project_root)
+    entry_path = first_entry_file(project_root)
     entry_ref = None
     if entry_path is not None and is_safe_project_file(project_root, entry_path):
         entry_ref = CodeRef(
@@ -1292,6 +1301,20 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
             lines=[_entry_line(entry_path)],
             why_relevant="项目的实际启动入口",
         )
+    primary_code_path: Path | None = None
+    primary_code_checked = False
+
+    def get_primary_code_path() -> Path | None:
+        nonlocal primary_code_path, primary_code_checked
+        if not primary_code_checked:
+            primary_code_path = first_code_file(project_root)
+            primary_code_checked = True
+        return primary_code_path
+
+    def sync_detail(spec: LessonSpec) -> None:
+        detail = curriculum.details.get(spec.id)
+        if detail is not None:
+            _ground_cached_lesson_detail(detail, spec)
 
     def row_rank(row: dict, kinds: tuple[str, ...]) -> tuple[int, int, int, str, int]:
         file = _local_outline_file(row).replace("\\", "/")
@@ -1309,18 +1332,32 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
 
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
-        if spec.user_code_refs:
-            continue
         signal = " ".join([spec.title, *spec.concept_refs]).casefold()
-        entry_lesson = index == 0 or any(
+        explicit_entry_lesson = any(
             marker in signal
             for marker in ("entry", "入口", "开始运行", "control_flow", "执行路线")
         )
+        entry_lesson = index == 0 or explicit_entry_lesson
+        if explicit_entry_lesson and entry_ref is not None:
+            has_current_entry = any(
+                str(ref.file or "").replace("\\", "/") == entry_ref.file
+                and str(entry_ref.lines[0]) in {str(line).strip() for line in ref.lines}
+                for ref in spec.user_code_refs
+            )
+            if not has_current_entry:
+                spec.user_code_refs = [entry_ref]
+                sync_detail(spec)
+                changed = True
+            continue
+        if spec.user_code_refs:
+            continue
         refs: list[CodeRef] = [entry_ref] if entry_lesson and entry_ref is not None else []
         if not refs:
+            candidate = get_primary_code_path()
             semantic_ref = (
-                _entry_semantic_ref(project_root, entry_path, spec)
-                if entry_path is not None and is_safe_project_file(project_root, entry_path)
+                _entry_semantic_ref(project_root, candidate, spec)
+                if candidate is not None
+                and is_safe_project_file(project_root, candidate)
                 else None
             )
             if semantic_ref is not None:
@@ -1335,6 +1372,7 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
                     refs.append(ref)
         if refs:
             spec.user_code_refs = refs
+            sync_detail(spec)
             changed = True
     return changed
 
