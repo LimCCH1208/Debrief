@@ -950,6 +950,20 @@ def test_lesson_generation_error_can_resume_after_changing_model() -> None:
     assert mw._status_label.text == "课程节点生成中断 · 当前位置已保留，请重试"
 
 
+def test_successful_lesson_retry_clears_stale_model_resume_target() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import LessonDetail
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._pending_model_lesson_id = "lesson-1"
+
+    controller.on_lesson_detail_ok("lesson-1", LessonDetail(content_md="ready"))
+
+    assert controller._pending_model_lesson_id is None
+    assert mw._curriculum_view.shown_lessons == ["lesson-1"]
+
+
 def test_prefetch_is_serial_while_current_lesson_is_generating() -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine.curriculum_planner import Curriculum, LessonSpec

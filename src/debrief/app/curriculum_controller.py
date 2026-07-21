@@ -567,6 +567,8 @@ class CurriculumController:
 
     def on_lesson_detail_ok(self, lesson_id: str, detail) -> None:
         mw = self._mw
+        if self._pending_model_lesson_id == lesson_id:
+            self._pending_model_lesson_id = None
         self._set_prefetch_suppressed(lesson_id, False)
         mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:
