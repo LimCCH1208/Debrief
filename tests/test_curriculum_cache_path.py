@@ -1,19 +1,106 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 
 
 def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None:
-    from debrief.engine.curriculum_planner import cache_path
+    from debrief.engine.curriculum_planner import cache_backup_path, cache_path
 
     data_dir = tmp_path / "isolated-debrief"
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
 
     assert cache_path(7) == data_dir / "curriculum" / "curriculum_7.json"
+    assert cache_backup_path(7) == data_dir / "curriculum" / "curriculum_7.json.bak"
+
+
+def test_curriculum_cache_recovers_latest_progress_when_primary_replace_fails(
+    monkeypatch, tmp_path
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=71,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="项目入口", status="current")],
+    )
+    save_curriculum(curriculum)
+    primary = cache_path(71)
+    real_replace = os.replace
+
+    curriculum.skeleton[0].status = "completed"
+
+    def fail_primary_replace(source, destination) -> None:
+        if Path(destination) == primary:
+            raise OSError("injected interrupted primary replace")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(curriculum_planner.os, "replace", fail_primary_replace)
+    save_curriculum(curriculum)
+    primary_data = json.loads(primary.read_text(encoding="utf-8"))
+    assert primary_data["skeleton"][0]["status"] == "current"
+
+    monkeypatch.setattr(curriculum_planner.os, "replace", real_replace)
+    loaded = load_curriculum(71)
+
+    assert loaded is not None
+    assert loaded.skeleton[0].status == "completed"
+    repaired_data = json.loads(primary.read_text(encoding="utf-8"))
+    assert repaired_data["skeleton"][0]["status"] == "completed"
+    assert list(primary.parent.glob(".*.tmp")) == []
+
+
+def test_curriculum_cache_peek_and_load_fall_back_from_corrupt_primary(
+    monkeypatch, tmp_path
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        peek_curriculum_skeleton,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=72,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="调用顺序", status="completed")],
+    )
+    save_curriculum(curriculum)
+    primary = cache_path(72)
+    primary.write_text("{truncated", encoding="utf-8")
+
+    route = peek_curriculum_skeleton(72)
+    loaded = load_curriculum(72)
+
+    assert [(item.title, item.status) for item in route] == [("调用顺序", "completed")]
+    assert loaded is not None
+    assert loaded.skeleton[0].status == "completed"
+    repaired_data = json.loads(primary.read_text(encoding="utf-8"))
+    assert repaired_data["skeleton"][0]["status"] == "completed"
 
 
 def test_curriculum_cache_preserves_local_outline_source(monkeypatch, tmp_path) -> None:
-    from debrief.engine.curriculum_planner import Curriculum, LessonSpec, load_curriculum, save_curriculum
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        load_curriculum,
+        save_curriculum,
+    )
 
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     curriculum = Curriculum(
@@ -25,10 +112,12 @@ def test_curriculum_cache_preserves_local_outline_source(monkeypatch, tmp_path) 
     )
 
     save_curriculum(curriculum)
+    cache_backup_path(8).unlink()
     loaded = load_curriculum(8)
 
     assert loaded is not None
     assert loaded.outline_source == "local"
+    assert cache_backup_path(8).is_file()
 
 
 def test_curriculum_route_can_be_peeked_without_repairing_cache(monkeypatch, tmp_path) -> None:

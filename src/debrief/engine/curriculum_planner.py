@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
+import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -735,13 +737,69 @@ def cache_path(project_id: int) -> Path:
     return _appdata() / f"curriculum_{project_id}.json"
 
 
+def cache_backup_path(project_id: int) -> Path:
+    return cache_path(project_id).with_suffix(".json.bak")
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, raw_temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+        text=True,
+    )
+    temporary = Path(raw_temporary)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _read_curriculum_payload(project_id: int) -> tuple[dict, Path] | None:
+    primary = cache_path(project_id)
+    candidates = [primary, cache_backup_path(project_id)]
+    existing: list[tuple[int, Path]] = []
+    for candidate in candidates:
+        try:
+            existing.append((candidate.stat().st_mtime_ns, candidate))
+        except OSError:
+            continue
+    for _, candidate in sorted(existing, key=lambda item: item[0], reverse=True):
+        try:
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise TypeError("curriculum cache root must be an object")
+            if candidate != primary:
+                logger.warning(
+                    "recover curriculum {} from backup {}",
+                    project_id,
+                    candidate.name,
+                )
+            return data, candidate
+        except (OSError, json.JSONDecodeError, TypeError) as exc:
+            logger.warning(
+                "ignore unreadable curriculum cache {}: {}",
+                candidate.name,
+                exc,
+            )
+    return None
+
+
 def peek_curriculum_skeleton(project_id: int) -> list[LessonSpec]:
     """Read the current route for project-list progress without repairing its cache."""
-    path = cache_path(project_id)
-    if not path.exists():
+    loaded = _read_curriculum_payload(project_id)
+    if loaded is None:
         return []
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data, _source = loaded
         cached_version = int(data.get("prompt_version", 0))
         if cached_version < CURRICULUM_PROMPT_VERSION and not (
             cached_version == 7 and _cached_language(data) == "Python"
@@ -937,10 +995,12 @@ def _repair_unanswered_reused_transfer(
 
 def load_curriculum(project_id: int) -> Curriculum | None:
     p = cache_path(project_id)
-    if not p.exists():
+    loaded = _read_curriculum_payload(project_id)
+    if loaded is None:
         return None
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data, source = loaded
+        recovered_from_backup = source != p
         # prompt 版本不匹配 → 自动作废, 强制 regenerate
         cached_ver = int(data.get("prompt_version", 0))
         cached_language = _cached_language(data)
@@ -956,6 +1016,10 @@ def load_curriculum(project_id: int) -> Curriculum | None:
                             cached_ver, CURRICULUM_PROMPT_VERSION)
                 try:
                     p.unlink()
+                except OSError:
+                    pass
+                try:
+                    cache_backup_path(project_id).unlink()
                 except OSError:
                     pass
                 return None
@@ -975,7 +1039,10 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         ]
         cached_detail_ver = int(data.get("detail_prompt_version", 0))
         details_data = data.get("details", {})
-        cache_repaired = False
+        cache_repaired = (
+            recovered_from_backup
+            or not cache_backup_path(project_id).exists()
+        )
         migrating_detail_roles = cached_detail_ver == 8 or (
             migrating_python_v7 and cached_detail_ver == 7
         )
@@ -1060,30 +1127,35 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         if migrating_detail_roles or cache_repaired:
             save_curriculum(curriculum)
         return curriculum
-    except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
         logger.warning("load_curriculum failed: {}", e)
         return None
 
 
 def save_curriculum(c: Curriculum) -> None:
+    data = {
+        "project_id": c.project_id,
+        "project_path": c.project_path,
+        "generated_at": c.generated_at,
+        "language": c.language,
+        "prompt_version": c.prompt_version,
+        "detail_prompt_version": c.detail_prompt_version,
+        "outline_source": c.outline_source,
+        "skeleton": [asdict(s) for s in c.skeleton],
+        "details": {lid: asdict(d) for lid, d in c.details.items()},
+        "prefetch_suppressed": sorted(set(c.prefetch_suppressed)),
+    }
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    backup = cache_backup_path(c.project_id)
+    primary = cache_path(c.project_id)
     try:
-        data = {
-            "project_id": c.project_id,
-            "project_path": c.project_path,
-            "generated_at": c.generated_at,
-            "language": c.language,
-            "prompt_version": c.prompt_version,
-            "detail_prompt_version": c.detail_prompt_version,
-            "outline_source": c.outline_source,
-            "skeleton": [asdict(s) for s in c.skeleton],
-            "details": {lid: asdict(d) for lid, d in c.details.items()},
-            "prefetch_suppressed": sorted(set(c.prefetch_suppressed)),
-        }
-        cache_path(c.project_id).write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        _atomic_write_text(backup, payload)
     except OSError as e:
-        logger.warning("save_curriculum failed: {}", e)
+        logger.warning("save curriculum backup failed: {}", e)
+    try:
+        _atomic_write_text(primary, payload)
+    except OSError as e:
+        logger.warning("save curriculum primary failed: {}", e)
 
 
 # =============== 项目元信息收集 ===============
