@@ -139,6 +139,10 @@ def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatc
         assert dialog._status.text() == recovery
         assert dialog._api_key.placeholderText() == "重新输入 API Key 继续当前课程"
         assert dialog._use.accessibleDescription() == "重新输入 API Key 以继续当前课程"
+        assert dialog._catalog_stack.currentWidget() is dialog._catalog_empty
+        assert dialog._catalog_empty_title.text() == "重新输入 API Key"
+        assert "模型 ID 不会丢失" in dialog._catalog_empty_detail.text()
+        assert not dialog._search.isVisible()
         dialog._accept_selection()
         assert dialog._status.text() == recovery
     finally:
@@ -228,6 +232,8 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
 
     try:
         assert dialog._model_list.count() == 2
+        assert dialog._catalog_stack.currentWidget() is dialog._model_list
+        assert not dialog._search.isHidden()
         assert dialog._resolved_provider == "relay"
         assert "2 个可用模型" in dialog._status.text()
         assert dialog._route.route_snapshot() == {

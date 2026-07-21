@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -369,6 +370,24 @@ class ModelPickerDialog(QDialog):
         self._search.textChanged.connect(self._filter_models)
         models.addWidget(self._search)
 
+        self._catalog_empty = QWidget()
+        self._catalog_empty.setAccessibleName("模型目录尚未读取")
+        empty_layout = QVBoxLayout(self._catalog_empty)
+        empty_layout.setContentsMargins(10, 12, 10, 12)
+        empty_layout.addStretch(1)
+        self._catalog_empty_title = QLabel("连接模型服务")
+        self._catalog_empty_title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 16px; font-weight: 680; background: transparent;"
+        )
+        empty_layout.addWidget(self._catalog_empty_title)
+        self._catalog_empty_detail = QLabel()
+        self._catalog_empty_detail.setWordWrap(True)
+        self._catalog_empty_detail.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 150%; background: transparent;"
+        )
+        empty_layout.addWidget(self._catalog_empty_detail)
+        empty_layout.addStretch(2)
+
         self._model_list = QListWidget()
         self._model_list.setAccessibleName("服务返回的可用模型")
         self._model_list.setAccessibleDescription("连接服务后，这里会显示可用模型")
@@ -389,7 +408,11 @@ class ModelPickerDialog(QDialog):
             f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self._model_list.currentItemChanged.connect(self._select_list_item)
-        models.addWidget(self._model_list, 1)
+        self._catalog_stack = QStackedWidget()
+        self._catalog_stack.setStyleSheet("background: transparent; border: none;")
+        self._catalog_stack.addWidget(self._catalog_empty)
+        self._catalog_stack.addWidget(self._model_list)
+        models.addWidget(self._catalog_stack, 1)
 
         models.addWidget(self._field_label("模型 ID（也可手动填写）"))
         self._manual_model = _PickerField(
@@ -458,6 +481,9 @@ class ModelPickerDialog(QDialog):
         if self._credential_recovery_message and not self._api_key.text().strip():
             self._api_key.setPlaceholderText("重新输入 API Key 继续当前课程")
             self._status.setText(self._credential_recovery_message)
+            self._set_catalog_state("needs_key")
+        else:
+            self._set_catalog_state("idle")
         self._sync_use_state()
         self._provider.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -538,6 +564,7 @@ class ModelPickerDialog(QDialog):
         self._resolved_provider = "" if provider_id == "auto" else provider_id
         self._status.setText("等待连接")
         self._route.set_route("idle", spec.label if provider_id == "auto" else self._provider.currentText())
+        self._set_catalog_state("idle")
         self._sync_privacy_scope()
         self._sync_use_state()
 
@@ -574,18 +601,21 @@ class ModelPickerDialog(QDialog):
         if not api_base:
             self._status.setText("请先填写 API Base")
             self._route.set_route("error", self._provider.currentText())
+            self._set_catalog_state("error", "先填写模型服务地址，再读取它提供的模型。")
             return
         if not api_key:
             self._status.setText(
                 self._credential_recovery_message or "请先填写 API Key"
             )
             self._route.set_route("error", self._provider.currentText())
+            self._set_catalog_state("needs_key")
             return
         self._set_connection_inputs_enabled(False)
         self._status.setText("正在识别服务并读取模型…")
         self._route.set_route("scanning", self._provider.currentText())
         self._model_list.clear()
         self._sync_model_list_focus()
+        self._set_catalog_state("loading")
         task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
         task.signals.succeeded.connect(self._apply_discovery_result)
         task.signals.failed.connect(self._apply_discovery_error)
@@ -604,6 +634,7 @@ class ModelPickerDialog(QDialog):
         )
         self._route.set_route("ready", result.provider_name)
         self._set_connection_inputs_enabled(True)
+        self._set_catalog_state("ready" if result.models else "empty")
         if self._model_list.count():
             current = self._manual_model.text().strip()
             match = next(
@@ -620,6 +651,7 @@ class ModelPickerDialog(QDialog):
     def _apply_discovery_error(self, message: str) -> None:
         self._status.setText(message)
         self._route.set_route("error", self._provider.currentText())
+        self._set_catalog_state("error")
         self._set_connection_inputs_enabled(True)
 
     def _set_connection_inputs_enabled(self, enabled: bool) -> None:
@@ -650,10 +682,12 @@ class ModelPickerDialog(QDialog):
             item.setSizeHint(QSize(0, 58 if metadata else 42))
             self._model_list.addItem(item)
         self._sync_model_list_focus()
+        self._set_catalog_state("ready" if model_options else "empty")
         self._filter_models(self._search.text())
 
     def _sync_model_list_focus(self) -> None:
         has_models = self._model_list.count() > 0
+        self._search.setVisible(has_models)
         self._model_list.setFocusPolicy(
             Qt.FocusPolicy.StrongFocus if has_models else Qt.FocusPolicy.NoFocus
         )
@@ -662,6 +696,43 @@ class ModelPickerDialog(QDialog):
             if has_models
             else "连接服务后，这里会显示可用模型"
         )
+
+    def _set_catalog_state(self, state: str, detail: str = "") -> None:
+        if state == "ready" and self._model_list.count():
+            self._catalog_stack.setCurrentWidget(self._model_list)
+            self._search.setVisible(True)
+            return
+
+        messages = {
+            "idle": (
+                "连接模型服务",
+                "填写 API Key 后读取服务真正可用的模型；也可以在下方直接填写模型 ID。",
+            ),
+            "needs_key": (
+                "重新输入 API Key",
+                "连接后会显示当前服务真正可用的模型。已经保留的模型 ID 不会丢失。",
+            ),
+            "loading": (
+                "正在读取模型目录",
+                "debrief 正在识别服务协议并核对当前密钥可用的模型。",
+            ),
+            "empty": (
+                "服务没有返回模型目录",
+                "你仍可在下方填写服务支持的模型 ID，然后保存并返回课程。",
+            ),
+            "error": (
+                "模型目录暂未读取",
+                "检查连接信息后重试，或在下方直接填写服务支持的模型 ID。",
+            ),
+        }
+        title, default_detail = messages.get(state, messages["idle"])
+        self._catalog_empty_title.setText(title)
+        self._catalog_empty_detail.setText(detail or default_detail)
+        description = f"{title}。{detail or default_detail}"
+        self._catalog_empty.setAccessibleName(title)
+        self._catalog_empty.setAccessibleDescription(description)
+        self._catalog_stack.setCurrentWidget(self._catalog_empty)
+        self._search.setVisible(False)
 
     def _filter_models(self, query: str) -> None:
         needle = (query or "").strip().lower()
