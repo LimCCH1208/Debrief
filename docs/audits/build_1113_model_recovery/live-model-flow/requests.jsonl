@@ -1,0 +1,25 @@
+{"method": "GET", "path": "/v1/models"}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": true, "runtime_evidence": true, "status": 200, "stream": true}
+{"method": "GET", "path": "/v1/models"}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 1, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": true, "runtime_evidence": true, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 503, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}
