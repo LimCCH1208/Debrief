@@ -113,6 +113,8 @@ if not report.get("transfer_verified") or not report.get("transfer_scenario"):
     raise SystemExit("live model flow did not persist verified transfer evidence")
 if not report.get("same_process_restart_verified"):
     raise SystemExit("live model flow did not verify same-process window recovery")
+if not report.get("model_key_recovery_verified"):
+    raise SystemExit("live model flow did not restore a waiting grade through the real model picker")
 if not report.get("separate_process_restart_verified"):
     raise SystemExit("live model flow did not verify a separate-process restart")
 if not report.get("next_quest_entered"):
@@ -129,6 +131,7 @@ screenshots = Path(sys.argv[3])
 expected = {
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
+    "02b-model-key-recovery.png",
     "03-repair-route.png",
     "04-settlement.png",
     "08-process-restarted-course-map.png",

@@ -321,7 +321,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
 
@@ -334,6 +334,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         transfer_checkpoint_evidence,
     )
     from debrief.ui.main_window import MainWindow
+    from debrief.ui.model_picker_dialog import ModelPickerDialog
     from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
 
     discovered = ModelCatalog().discover("relay", api_base, api_key, timeout=5.0)
@@ -573,11 +574,56 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if "当前答案已经保留" not in first_widget._feedback_view.toPlainText():
                 raise RuntimeError("UI quest did not explain that the failed answer was preserved")
             capture(window, "02-network-retry.png")
+
+            # Exercise the exact installed-app recovery route: the answer is
+            # persisted while credentials are unavailable, then the real model
+            # picker restores the same grade without replacing the course map.
+            config.set("api_key", "")
+            if window._router.config.api_key:
+                raise RuntimeError("UI quest did not remove the active model credential")
             submit(first_widget, network_answer)
             wait_until(
-                lambda: detail.exercises[0].grade == "correct",
-                "UI quest did not recover the first grade after the relay returned",
+                lambda: (
+                    window._curriculum_view.needs_model_setup()
+                    and window._curriculum_ctrl._pending_model_submission
+                    == (f"{first_id}#0", network_answer)
+                ),
+                "UI quest did not preserve the answer while waiting for a model",
             )
+            waiting_run = db.get_learning_quest_run(project_id, first_id) or {}
+            if waiting_run.get("beat") != "waiting_model_grade":
+                raise RuntimeError("UI quest did not persist its waiting-model grade state")
+            capture(window, "02b-model-key-recovery.png")
+
+            def restore_model_key() -> None:
+                picker = next(
+                    (
+                        widget
+                        for widget in app.topLevelWidgets()
+                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                    ),
+                    None,
+                )
+                if picker is None:
+                    QTimer.singleShot(10, restore_model_key)
+                    return
+                picker._api_key.setText(api_key)
+                picker._use.click()
+
+            action = window._curriculum_view._lesson_page._state_action_button
+            if action is None or action.text() != "选择复盘模型":
+                raise RuntimeError("UI quest did not expose the real model recovery action")
+            QTimer.singleShot(0, restore_model_key)
+            action.click()
+            wait_until(
+                lambda: detail.exercises[0].grade == "correct",
+                "UI quest did not resume the saved grade after model setup",
+            )
+            if window._curriculum_view.needs_model_setup():
+                raise RuntimeError("UI quest remained stuck on model recovery after saving")
+            if config.get("api_key") != api_key or window._router.config.api_key != api_key:
+                raise RuntimeError("UI quest did not apply the restored credential to the router")
+            first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
             first_trace = first_widget._execution_theatre._trace
             if (
                 first_trace is None
@@ -951,6 +997,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                                 restart_window._curriculum.prefetch_suppressed
                             ),
                             "same_process_restart_verified": True,
+                            "model_key_recovery_verified": True,
                             "separate_process_restart_verified": False,
                         },
                         ensure_ascii=False,
