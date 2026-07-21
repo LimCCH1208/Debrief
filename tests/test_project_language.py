@@ -79,6 +79,84 @@ def test_local_outline_exposes_complete_route_without_model(tmp_path) -> None:
     assert curriculum.details == {}
 
 
+def test_local_outline_binds_first_lesson_to_declared_console_entry(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "agent"
+    entry = project / "agent_cli" / "main.py"
+    unrelated = project / "acp_adapter" / "server.py"
+    entry.parent.mkdir(parents=True)
+    unrelated.parent.mkdir()
+    entry.write_text("def main():\n    return 0\n", encoding="utf-8")
+    unrelated.write_text("async def send_usage():\n    return None\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        "[project]\nname='agent'\nversion='0.1.0'\n"
+        "[project.scripts]\nagent='agent_cli.main:main'\n",
+        encoding="utf-8",
+    )
+
+    curriculum = build_local_curriculum_outline(20, str(project), [
+        {
+            "file_path": "acp_adapter/server.py",
+            "line": 1,
+            "name": "async def send_usage",
+            "kind": "async_def",
+        },
+        {
+            "file_path": "agent_cli/main.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        },
+    ])
+
+    first = curriculum.skeleton[0]
+    assert first.title == "从 Python 项目入口读懂执行顺序"
+    assert first.concept_refs == ["main"]
+    assert first.user_code_refs[0].file == "agent_cli/main.py"
+
+
+def test_local_outline_locates_main_in_a_large_declared_entry(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "large-agent"
+    entry = project / "agent_cli" / "main.py"
+    entry.parent.mkdir(parents=True)
+    padding = "\n".join(f"VALUE_{index} = {index}" for index in range(18_000))
+    entry.write_text(f"{padding}\n\ndef main():\n    return 0\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        "[project]\nname='large-agent'\nversion='0.1.0'\n"
+        "[project.scripts]\nagent='agent_cli.main:main'\n",
+        encoding="utf-8",
+    )
+
+    curriculum = build_local_curriculum_outline(22, str(project), [])
+
+    first_ref = curriculum.skeleton[0].user_code_refs[0]
+    assert first_ref.file == "agent_cli/main.py"
+    assert first_ref.lines == [18_002]
+
+
+def test_local_outline_does_not_call_arbitrary_source_a_project_entry(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "worker-library"
+    source = project / "src" / "worker.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("async def consume():\n    return 1\n", encoding="utf-8")
+
+    curriculum = build_local_curriculum_outline(21, str(project), [{
+        "file_path": "src/worker.py",
+        "line": 1,
+        "name": "async def consume",
+        "kind": "async_def",
+    }])
+
+    first = curriculum.skeleton[0]
+    assert first.title == "从 async def consume 看懂一段真实执行路径"
+    assert first.user_code_refs[0].file == "src/worker.py"
+
+
 def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_path) -> None:
     from debrief.engine.curriculum_planner import build_local_curriculum_outline
 

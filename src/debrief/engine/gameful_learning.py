@@ -440,6 +440,9 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     evidence = f"{len(refs)} 处项目证据" if refs else "当前概念"
     concept = concepts[0] if concepts else "代码行为"
+    concept = {
+        "entry_point": "项目启动入口",
+    }.get(concept.casefold(), concept)
     location = " / ".join(
         str(getattr(ref, "file", "") or "").strip()
         for ref in refs[:1]
@@ -455,7 +458,8 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
         eyebrow=f"MISSION {max(1, position):02d} / {max(1, total):02d}",
         title=title,
         body=(
-            f"{trail} 这次不背定义：先从{evidence}里找到「{concept}」怎样发生，"
+            f"{trail} 这次不背定义：先沿{evidence}追踪「{concept}」"
+            "在这条路径里实际做了什么，"
             "再用一次最小实验证明判断，让结果点亮下一段路线。"
         ),
         tone="focus",

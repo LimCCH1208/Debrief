@@ -26,6 +26,7 @@ from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
 from .project_scanner import (
     first_code_file,
+    first_entry_file,
     is_ignored_project_directory_name,
     is_safe_project_file,
 )
@@ -1177,7 +1178,7 @@ def _entry_line(path: Path) -> int:
         return 1
     try:
         source = path.read_text(encoding="utf-8", errors="replace")
-        if len(source) > 262_144:
+        if len(source) > 1_048_576:
             return 1
         tree = ast.parse(source, filename=str(path))
     except (OSError, SyntaxError, ValueError):
@@ -1394,23 +1395,35 @@ def build_local_curriculum_outline(
         if str(row.get("kind") or "") != "import"
     ] or rows
 
-    entry_names = {
-        "main.py", "app.py", "index.js", "index.ts", "main.go", "main.rs", "main.swift",
-    }
-    entry_candidates = [
-        row for row in rows
-        if Path(_local_outline_file(row)).name.casefold() in entry_names
-    ]
-    entry = min(
-        entry_candidates,
-        key=lambda row: (
-            len(Path(_local_outline_file(row)).parts),
-            str(row.get("kind") or "") == "import",
-            -int(row.get("line") or 1),
-            source_rank(row),
-        ),
-        default=meaningful[0] if meaningful else None,
-    )
+    project_root = Path(project_path)
+    entry_path = first_entry_file(project_root) if project_root.is_dir() else None
+    entry: dict | None = None
+    if entry_path is not None:
+        entry_file = entry_path.relative_to(project_root).as_posix()
+        entry_line = _entry_line(entry_path)
+        entry_candidates = [
+            row for row in rows
+            if _local_outline_file(row).replace("\\", "/") == entry_file
+        ]
+        if entry_candidates:
+            entry = min(
+                entry_candidates,
+                key=lambda row: (
+                    _local_outline_name(row).casefold() != "main",
+                    abs(int(row.get("line") or 1) - entry_line),
+                    str(row.get("kind") or "") == "import",
+                    source_rank(row),
+                ),
+            )
+        else:
+            entry = {
+                "name": "entry_point",
+                "kind": "structure",
+                "file": entry_file,
+                "line": entry_line,
+            }
+    elif meaningful:
+        entry = meaningful[0]
     lessons: list[LessonSpec] = []
 
     def append_lesson(
@@ -1451,8 +1464,15 @@ def build_local_curriculum_outline(
             status="current" if not lessons else "pending",
         ))
 
+    entry_title = (
+        f"从 {language.name} 项目入口读懂执行顺序"
+        if entry_path is not None
+        else f"从 {_local_outline_name(entry)} 看懂一段真实执行路径"
+        if entry is not None
+        else f"从 {language.name} 代码看懂执行顺序"
+    )
     append_lesson(
-        f"从 {language.name} 项目入口读懂执行顺序",
+        entry_title,
         1,
         [entry] if entry else [],
         6,

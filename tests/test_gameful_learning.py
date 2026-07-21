@@ -133,6 +133,7 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
 
     assert opening.eyebrow == "MISSION 02 / 05"
     assert "1 处项目证据" in opening.body and "await" in opening.body
+    assert "实际做了什么" in opening.body
     assert "app.py" in opening.body and "最小实验" in opening.body
     assert repair.kind == "repair_open"
     assert "不会" in repair.body and "清" not in repair.title
@@ -146,6 +147,22 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
         "验证任务恢复顺序",
     )
     assert settlement.stage_labels == ("EVIDENCE", "TRANSFER", "NEXT ROUTE")
+
+
+def test_quest_story_humanizes_internal_entry_point_key() -> None:
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    lesson = LessonSpec(
+        id="entry",
+        title="从 Python 项目入口读懂执行顺序",
+        concept_refs=["entry_point"],
+        user_code_refs=[CodeRef(file="agent_cli/main.py", lines=[42])],
+    )
+
+    opening = lesson_story_beat(lesson, position=1, total=5)
+
+    assert "项目启动入口" in opening.body
+    assert "entry_point" not in opening.body
 
 
 def test_story_without_code_refs_does_not_claim_real_project_evidence() -> None:

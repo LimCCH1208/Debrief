@@ -357,11 +357,19 @@ def _project_entry_files(root: Path):
         yield root / relative
 
 
-def first_code_file(root: Path) -> Path | None:
-    """Prefer a declared project entry before the first traversed source file."""
+def first_entry_file(root: Path) -> Path | None:
+    """Return a declared or conventional entry without guessing from traversal."""
     for child in _project_entry_files(root):
         if is_programming_project_file(child) and is_safe_project_file(root, child):
             return child
+    return None
+
+
+def first_code_file(root: Path) -> Path | None:
+    """Prefer a declared project entry before the first traversed source file."""
+    entry = first_entry_file(root)
+    if entry is not None:
+        return entry
     for child in _iter_project_files(root):
         if not is_programming_project_file(child):
             continue

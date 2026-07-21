@@ -142,7 +142,18 @@ opencocoon = "opencocoon.cli:main"
         encoding="utf-8",
     )
 
+    assert project_scanner.first_entry_file(project) == entry
     assert project_scanner.first_code_file(project) == entry
+
+
+def test_first_entry_file_does_not_mislabel_arbitrary_source_as_entry(tmp_path) -> None:
+    project = tmp_path / "project"
+    source = project / "src" / "worker.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("async def consume():\n    return 1\n", encoding="utf-8")
+
+    assert project_scanner.first_entry_file(project) is None
+    assert project_scanner.first_code_file(project) == source
 
 
 def test_first_code_file_ignores_invalid_declared_module(tmp_path) -> None:
