@@ -47,13 +47,15 @@ def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     panel = exercise_panel.ExercisePanel()
     panel._editor.setPlainText("print('ok')")
+    started: list[str] = []
+    panel.attempt_started.connect(started.append)
     panel._on_run()
 
-    panel.request_stop()
+    panel.close()
 
+    assert started == ["print('ok')"]
     assert panel.wait(1000)
     app.processEvents()
-    panel.close()
 
 
 def test_exercise_panel_updates_verification_states(monkeypatch) -> None:

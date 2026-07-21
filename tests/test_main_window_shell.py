@@ -183,6 +183,54 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
         window.close()
 
 
+def test_freeform_exercise_result_is_discarded_after_project_switch() -> None:
+    from types import SimpleNamespace
+
+    from debrief.ui.main_window import MainWindow
+
+    persisted: list[tuple] = []
+    window = SimpleNamespace(
+        _project_epoch=7,
+        _project_id=11,
+        _current_session_id=23,
+        _freeform_exercise_owner=None,
+        _persist_exercise_attempt=lambda *args: persisted.append(args),
+    )
+
+    MainWindow._on_freeform_exercise_started(window, "print(4)")
+    window._project_epoch = 8
+    window._project_id = 12
+    MainWindow._on_freeform_exercise_finished(
+        window, "print(4)", "4\n", "", 0, 12
+    )
+
+    assert persisted == []
+    assert window._freeform_exercise_owner is None
+
+
+def test_freeform_exercise_result_uses_its_starting_session() -> None:
+    from types import SimpleNamespace
+
+    from debrief.ui.main_window import MainWindow
+
+    persisted: list[tuple] = []
+    window = SimpleNamespace(
+        _project_epoch=7,
+        _project_id=11,
+        _current_session_id=23,
+        _freeform_exercise_owner=None,
+        _persist_exercise_attempt=lambda *args: persisted.append(args),
+    )
+
+    MainWindow._on_freeform_exercise_started(window, "print(4)")
+    window._current_session_id = 24
+    MainWindow._on_freeform_exercise_finished(
+        window, "print(4)", "4\n", "", 0, 12
+    )
+
+    assert persisted == [(23, "print(4)", "4\n", "", 0, 12)]
+
+
 def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(
     monkeypatch, tmp_path
 ) -> None:

@@ -1176,6 +1176,7 @@ class _PracticeOutputLedger(QTextEdit):
 
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
+    attempt_started = Signal(str)  # code
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
 
     def __init__(self, parent=None):
@@ -1333,6 +1334,10 @@ class ExercisePanel(QWidget):
     def closeEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():
             self._ambient_timer.stop()
+        self.request_stop()
+        if not self.wait(1500):
+            event.ignore()
+            return
         super().closeEvent(event)
 
     def set_animation_phase(self, phase: float) -> None:
@@ -1513,6 +1518,7 @@ class ExercisePanel(QWidget):
         self._thread.started.connect(self._worker.run)
         self._worker.finished.connect(self._on_done)
         self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
+        self.attempt_started.emit(code)
         self._thread.start()
 
     def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):

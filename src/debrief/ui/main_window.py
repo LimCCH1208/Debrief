@@ -432,6 +432,7 @@ class MainWindow(QMainWindow):
         self._retired_project_workers: list[object] = []
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
+        self._freeform_exercise_owner: tuple[int, int | None, int | None] | None = None
         self._current_ctx: LineContext | None = None
         self._current_lesson_id: str | None = None  # Task A: 跟踪用户当前看的 lesson, lesson worker 完成时判断是否抢焦点
 
@@ -675,7 +676,8 @@ class MainWindow(QMainWindow):
         self._code_panel = CodePanel()
         self._chat_panel = ChatPanel()
         self._exercise = ExercisePanel()
-        self._exercise.attempt_finished.connect(self._on_exercise_finished)
+        self._exercise.attempt_started.connect(self._on_freeform_exercise_started)
+        self._exercise.attempt_finished.connect(self._on_freeform_exercise_finished)
         self._concept_panel = ConceptPanel()
 
         # Step 2e+: 防止 splitter 因内容尺寸变化而抖动 (长代码行挤窄 chat 区)
@@ -1447,9 +1449,67 @@ class MainWindow(QMainWindow):
         )
 
     # ------------------ v0.2: 练习区落库 ------------------
+    def _on_freeform_exercise_started(self, _code: str) -> None:
+        self._freeform_exercise_owner = (
+            self._project_epoch,
+            self._project_id,
+            self._current_session_id,
+        )
+
+    def _on_freeform_exercise_finished(
+        self,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+    ) -> None:
+        owner = self._freeform_exercise_owner
+        self._freeform_exercise_owner = None
+        if owner is None:
+            logger.warning("忽略缺少项目所有权的自由练习结果")
+            return
+        project_epoch, project_id, session_id = owner
+        if project_epoch != self._project_epoch or project_id != self._project_id:
+            logger.info("丢弃已切换项目的自由练习结果")
+            return
+        self._persist_exercise_attempt(
+            session_id,
+            code,
+            stdout,
+            stderr,
+            exit_code,
+            elapsed_ms,
+        )
+
     def _on_exercise_finished(self, code: str, stdout: str, stderr: str, exit_code: int, elapsed_ms: int) -> None:
+        self._persist_exercise_attempt(
+            self._current_session_id,
+            code,
+            stdout,
+            stderr,
+            exit_code,
+            elapsed_ms,
+        )
+
+    def _persist_exercise_attempt(
+        self,
+        session_id: int | None,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+    ) -> None:
         try:
-            self._db.add_exercise_attempt(self._current_session_id, code, stdout, stderr, exit_code, elapsed_ms)
+            self._db.add_exercise_attempt(
+                session_id,
+                code,
+                stdout,
+                stderr,
+                exit_code,
+                elapsed_ms,
+            )
         except Exception:
             logger.exception("练习记录写库失败")
 
