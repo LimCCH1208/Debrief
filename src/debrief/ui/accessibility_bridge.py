@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QAccessibleWidget, QWidget
 
 
 _DOCUMENT_CLASSES = frozenset({"KnowledgeTreeView", "CalendarPanel"})
-_EVIDENCE_SECTION_CLASSES = frozenset({"_EvidenceScrollContent"})
+_SECTION_CLASSES = frozenset({"_EvidenceScrollContent", "CurriculumView"})
 _factory_installed = False
 
 
@@ -23,8 +23,8 @@ class _AccessibleDocument(QAccessibleWidget):
         return super().text(text_type)
 
 
-class _AccessibleEvidenceSections(QAccessibleWidget):
-    """Expose only the code workspace and the explicitly selected tool."""
+class _AccessibleSections(QAccessibleWidget):
+    """Expose a page's explicit, state-dependent accessibility chapters."""
 
     def __init__(self, widget: QWidget):
         super().__init__(widget, QAccessible.Role.Section)
@@ -54,8 +54,8 @@ class _AccessibleEvidenceSections(QAccessibleWidget):
 def _document_factory(class_name: str, obj):
     if class_name in _DOCUMENT_CLASSES and isinstance(obj, QWidget):
         return _AccessibleDocument(obj)
-    if class_name in _EVIDENCE_SECTION_CLASSES and isinstance(obj, QWidget):
-        return _AccessibleEvidenceSections(obj)
+    if class_name in _SECTION_CLASSES and isinstance(obj, QWidget):
+        return _AccessibleSections(obj)
     return None
 
 

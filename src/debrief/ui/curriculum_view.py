@@ -2520,6 +2520,10 @@ class _QuestBeatOverlay(QWidget):
         QAccessible.updateAccessibility(
             QAccessibleEvent(self._continue_button, QAccessible.Event.Focus)
         )
+        host = self.parent()
+        publish = getattr(host, "_publish_accessible_sections_changed", None)
+        if callable(publish):
+            publish()
         self.update()
 
     def dismiss(self) -> None:
@@ -4057,6 +4061,7 @@ class CurriculumView(QWidget):
 
     def show_lesson_loading(self, lesson_id: str) -> None:
         self._model_setup_required = False
+        self._lesson_error_route = None
         self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
         spec = self._find_spec(lesson_id)
@@ -4204,6 +4209,7 @@ class CurriculumView(QWidget):
     def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
         """Keep the course map visible while one uncached lesson waits for a model."""
         self._model_setup_required = True
+        self._lesson_error_route = None
         self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat("当前关卡等待模型")
@@ -4230,6 +4236,7 @@ class CurriculumView(QWidget):
         if row is not None:
             row.set_generation_failed(msg)
         self._body_stack.setCurrentIndex(1)
+        self._lesson_error_route = None
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
@@ -4240,6 +4247,7 @@ class CurriculumView(QWidget):
         self._lesson_error_route = route
         v.addWidget(route, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)
+        self._publish_accessible_sections_changed()
 
     def _retry_failed_lesson(self, lesson_id: str) -> None:
         self.show_lesson_loading(lesson_id)
@@ -4409,6 +4417,35 @@ class CurriculumView(QWidget):
             if blocked
             else "浏览按项目证据生成的课程地图和当前学习关卡"
         )
+        self._publish_accessible_sections_changed()
+
+    def accessible_sections(self) -> tuple[QWidget, ...]:
+        """Return only the controls relevant to the currently visible course state."""
+        if self._beat_overlay.isVisible() and self._beat_overlay.is_blocking_beat():
+            return (self._beat_overlay,)
+
+        sections: list[QWidget] = []
+        if not self._regen_btn.isHidden():
+            sections.append(self._regen_btn)
+        if self._body_stack.currentWidget() is self._map_scroll:
+            dock = self._quest_map._launch_dock
+            if not dock.isHidden() and not dock._start_button.isHidden():
+                sections.append(dock._start_button)
+            sections.extend(self._quest_map._nodes.values())
+        else:
+            sections.extend((self._map_btn, self._sidebar))
+            repair = getattr(self, "_lesson_error_route", None)
+            if repair is not None and repair.isVisible():
+                sections.append(repair)
+            else:
+                sections.append(self._lesson_page)
+        return tuple(section for section in sections if section is not None)
+
+    def _publish_accessible_sections_changed(self) -> None:
+        if QAccessible.isActive():
+            QAccessible.updateAccessibility(
+                QAccessibleEvent(self, QAccessible.Event.ObjectReorder)
+            )
 
     def show_course_map(self) -> None:
         self._pending_map_return = False
@@ -4418,6 +4455,7 @@ class CurriculumView(QWidget):
         self._quest_map.set_active_lesson(None)
         self._show_course_brief()
         self._sync_ambient_timer()
+        self._publish_accessible_sections_changed()
 
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
@@ -4554,6 +4592,7 @@ class CurriculumView(QWidget):
         if not spec or not detail:
             return
         self._model_setup_required = False
+        self._lesson_error_route = None
         self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
         self.clear_lesson_progress(lesson_id)
@@ -4567,6 +4606,7 @@ class CurriculumView(QWidget):
                 break
         self._lesson_page.show_lesson(spec, detail)
         bump_explicit_font_sizes(self, 2)
+        self._publish_accessible_sections_changed()
 
     def refresh_lesson(self, lesson_id: str) -> None:
         """Task C: 答错重出新题后, 刷新当前 lesson 页 (重建 widget 列表, 把新题渲染出来).
@@ -4687,6 +4727,7 @@ class CurriculumView(QWidget):
         else:
             self.show_lesson_loading(lesson_id)
         self.lesson_open_requested.emit(lesson_id)
+        self._publish_accessible_sections_changed()
 
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id
