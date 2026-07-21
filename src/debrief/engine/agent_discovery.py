@@ -58,6 +58,7 @@ class AgentInfo:
     name: str
     icon_path: Path | None
     projects: list[AgentProject] = field(default_factory=list)
+    has_local_records: bool = False
 
     @property
     def project_count(self) -> int:
@@ -197,6 +198,7 @@ def discover_claude_code(icon: Path | None = None) -> AgentInfo:
     for child in base.iterdir():
         if not child.is_dir():
             continue
+        info.has_local_records = True
         decoded = _decode_path(child.name)
         if not decoded or not Path(decoded).exists() or not Path(decoded).is_dir():
             continue  # 文件夹不在了 → 跳过 (不放点不开的项)
@@ -221,6 +223,7 @@ def discover_cursor(icon: Path | None = None) -> AgentInfo:
     for child in base.iterdir():
         if not child.is_dir() or child.name.isdigit():
             continue  # 时间戳目录 (没绑路径) 跳过
+        info.has_local_records = True
         decoded = _decode_path(child.name)
         if not decoded or not Path(decoded).exists() or not Path(decoded).is_dir():
             continue
@@ -263,10 +266,10 @@ def _codex_session_cwd(path: Path, max_lines: int = 40) -> str | None:
     return None
 
 
-def _scan_codex_cwds(base: Path, max_files: int = 200) -> dict[str, str]:
+def _scan_codex_cwds(base: Path, max_files: int = 200) -> tuple[dict[str, str], bool]:
     """扫 Codex jsonl, 拿每个文件第 1 个 "cwd" 字段, 按 cwd 聚合.
 
-    返回 {cwd_path: latest_jsonl_mtime_iso}
+    返回 ({cwd_path: latest_jsonl_mtime_iso}, 是否发现安全的 rollout 记录)。
     """
     cwd_to_mtime: dict[str, str] = {}
     files = [path for path in base.rglob("rollout-*.jsonl") if _is_safe_trace_file(base, path)]
@@ -278,7 +281,7 @@ def _scan_codex_cwds(base: Path, max_files: int = 200) -> dict[str, str]:
         mt = _mtime_iso(f)
         if cwd not in cwd_to_mtime or mt > cwd_to_mtime[cwd]:
             cwd_to_mtime[cwd] = mt
-    return cwd_to_mtime
+    return cwd_to_mtime, bool(files)
 
 
 def find_codex_session_files(project_path: str | Path, max_files: int = 400) -> list[Path]:
@@ -311,7 +314,7 @@ def discover_codex(icon: Path | None = None) -> AgentInfo:
     info = AgentInfo(id="codex", name="Codex", icon_path=icon)
     if not base.exists():
         return info
-    cwds = _scan_codex_cwds(base)
+    cwds, info.has_local_records = _scan_codex_cwds(base)
     for cwd, mt in cwds.items():
         if not cwd or not Path(cwd).exists() or not Path(cwd).is_dir():
             continue
@@ -756,9 +759,10 @@ def _scan_generic_profile_projects(
     max_files: int = 260,
     *,
     cancelled: Callable[[], bool] | None = None,
-) -> tuple[dict[str, float], bool]:
+) -> tuple[dict[str, float], bool, bool]:
     project_mtimes: dict[str, float] = {}
     saw_root = False
+    saw_record = False
     profile_roots = _profile_memory_roots(profile)
     memory_roots = [root for root, _configured in profile_roots if root.exists()]
     for root, configured in profile_roots:
@@ -772,6 +776,7 @@ def _scan_generic_profile_projects(
             if direct is not None and _is_discoverable_user_project(direct):
                 project_mtimes[str(direct)] = max(project_mtimes.get(str(direct), 0.0), _mtime_float(root))
         for file_path in _iter_memory_files(root, max_files=max_files):
+            saw_record = True
             if cancelled and cancelled():
                 break
             try:
@@ -793,7 +798,7 @@ def _scan_generic_profile_projects(
                             project_mtimes[path] = max(project_mtimes.get(path, 0.0), _mtime_float(file_path))
             except OSError:
                 continue
-    return project_mtimes, saw_root
+    return project_mtimes, saw_root, saw_record
 
 
 def discover_generic_agent(
@@ -809,14 +814,19 @@ def discover_generic_agent(
     exists and yields project evidence, or when an env-configured root points
     directly at a valid project.
     """
-    project_mtimes, saw_root = _scan_generic_profile_projects(
+    project_mtimes, saw_root, saw_record = _scan_generic_profile_projects(
         profile,
         max_files=max_files,
         cancelled=cancelled,
     )
     if not project_mtimes and not saw_root:
         return None
-    info = AgentInfo(id=profile.id, name=profile.name, icon_path=icon)
+    info = AgentInfo(
+        id=profile.id,
+        name=profile.name,
+        icon_path=icon,
+        has_local_records=saw_record,
+    )
     for path, mt in project_mtimes.items():
         info.projects.append(AgentProject(
             path=path,
@@ -1120,6 +1130,7 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
     sessions = _recent_hermes_sessions(max_sessions)
     if not sessions:
         return info
+    info.has_local_records = True
     cache = _hermes_load_cache()
     cache_dirty = False
     proj_to_mtime: dict[str, float] = {}  # path -> latest session mtime
@@ -1210,6 +1221,7 @@ def discover_vscode(icon: Path | None = None) -> AgentInfo:
         for uri in ((data.get("profileAssociations") or {}).get("workspaces") or {}).keys():
             if uri:
                 uris.append(uri)
+    info.has_local_records = bool(uris)
     seen: set[str] = set()
     for uri in uris:
         path = _uri_to_path(uri)

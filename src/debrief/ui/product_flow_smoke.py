@@ -215,12 +215,31 @@ def run_packaged_product_flow_smoke() -> int:
                 empty_state = first_window._agent_view._empty_state
                 if empty_state._title.text() != "未发现 Gemini CLI 项目记忆":
                     raise RuntimeError("empty Agent did not identify the missing project source")
-                if "配置、会话记录和备份日志" not in empty_state._body.text():
+                if "配置、会话记录和工作区数据" not in empty_state._body.text():
                     raise RuntimeError("empty Agent did not explain what the local scan checked")
-                if empty_state._detail.text() != "本机扫描完成 · 0 个项目 · 0 条可导入路线":
+                if empty_state._detail.text() != "本机未发现开发记录 · 0 个项目 · 可直接选择文件夹":
                     raise RuntimeError("empty Agent did not expose a truthful zero-result summary")
-                if "未发现可复盘项目" not in first_window._status_label.text():
+                if "未发现本地开发记录" not in first_window._status_label.text():
                     raise RuntimeError("empty Agent did not announce its zero-project status")
+
+                first_window._agent_view.set_agents([
+                    AgentInfo(
+                        id="hermes",
+                        name="Hermes",
+                        icon_path=None,
+                        projects=[],
+                        has_local_records=True,
+                    )
+                ])
+                first_window._agent_view.open_agent("hermes")
+                app.processEvents()
+                empty_state = first_window._agent_view._empty_state
+                if "已发现本机 Hermes 的会话或工作区记录" not in empty_state._body.text():
+                    raise RuntimeError("unlinked Agent records were reported as no local usage")
+                if "项目可能已移动" not in empty_state._body.text():
+                    raise RuntimeError("unlinked Agent records did not explain the recovery path")
+                if "暂未关联到有效项目" not in first_window._status_label.text():
+                    raise RuntimeError("unlinked Agent records were not announced in the shell")
                 first_window._on_navigation_selected("split")
                 app.processEvents()
                 if first_window._stack.currentWidget() is not first_window._agent_page:

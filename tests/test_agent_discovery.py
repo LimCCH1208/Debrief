@@ -33,6 +33,7 @@ def test_generic_agent_discovery_reads_configured_trace_roots(monkeypatch, tmp_p
     assert [p.name for p in info.projects] == ["qoder-lab"]
     assert info.projects[0].path == str(project)
     assert info.projects[0].raw["profile_family"] == "ide"
+    assert info.has_local_records
 
 
 def test_installed_generic_agent_with_no_project_stays_visible(monkeypatch, tmp_path) -> None:
@@ -50,6 +51,24 @@ def test_installed_generic_agent_with_no_project_stays_visible(monkeypatch, tmp_
     assert info is not None
     assert info.id == "gemini_cli"
     assert info.projects == []
+    assert info.has_local_records
+
+
+def test_installed_generic_agent_without_sessions_reports_no_local_records(
+    monkeypatch, tmp_path
+) -> None:
+    home = tmp_path / "home"
+    (home / ".gemini").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+
+    info = agent_discovery.discover_generic_agent(
+        profile_for_agent("gemini_cli"),
+        max_files=12,
+    )
+
+    assert info is not None
+    assert info.projects == []
+    assert not info.has_local_records
 
 
 def test_generic_trace_scan_prunes_system_generated_directories(monkeypatch, tmp_path) -> None:

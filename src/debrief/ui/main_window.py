@@ -1375,9 +1375,13 @@ class MainWindow(QMainWindow):
             self._status_label.setText(
                 f"{agent_name} 项目记忆已打开 · 发现 {count} 个项目。选择一条路线进入复盘。"
             )
+        elif agent is not None and agent.has_local_records:
+            self._status_label.setText(
+                f"{agent_name} 已发现本地开发记录 · 暂未关联到有效项目。可重新选择项目文件夹。"
+            )
         else:
             self._status_label.setText(
-                f"{agent_name} 本机扫描完成 · 未发现可复盘项目。"
+                f"{agent_name} 本机扫描完成 · 未发现本地开发记录。"
             )
 
     def _show_split_view(self, *, prefer_curriculum_evidence: bool = False) -> None:

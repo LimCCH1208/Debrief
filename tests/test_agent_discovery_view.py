@@ -1044,7 +1044,14 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
                 )
             ],
         ),
-        AgentInfo(id="hermes", name="Hermes", icon_path=None, projects=[]),
+        AgentInfo(
+            id="hermes",
+            name="Hermes",
+            icon_path=None,
+            projects=[],
+            has_local_records=True,
+        ),
+        AgentInfo(id="gemini_cli", name="Gemini CLI", icon_path=None, projects=[]),
     ])
     opened: list[tuple[str, str]] = []
     view.agent_opened.connect(lambda agent_id, name: opened.append((agent_id, name)))
@@ -1077,9 +1084,19 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
         assert view._detail_title.text() == "HERMES"
         assert view._empty_state.isVisible()
         assert not view._diagnosis.isVisible()
-        assert "会话、项目路径和备份日志" in view._empty_state._body.text()
-        assert "没扫到" not in view._empty_state._body.text()
-        assert view._empty_state._detail.text() == "本机扫描完成 · 0 个项目 · 0 条可导入路线"
+        assert "已发现本机 Hermes 的会话或工作区记录" in view._empty_state._body.text()
+        assert "项目可能已移动" in view._empty_state._body.text()
+        assert view._empty_state._detail.text() == "本机发现开发记录 · 0 个可关联项目 · 可重新选择文件夹"
         assert opened[-1] == ("hermes", "Hermes")
+
+        QTest.mouseClick(view._detail_back, Qt.MouseButton.LeftButton)
+        app.processEvents()
+        QTest.mouseClick(view._source_cells["gemini_cli"], Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert view._detail_title.text() == "GEMINI CLI"
+        assert "没有发现可导入的本地开发记录" in view._empty_state._body.text()
+        assert "你可能尚未用 Gemini CLI 做过项目" in view._empty_state._body.text()
+        assert view._empty_state._detail.text() == "本机未发现开发记录 · 0 个项目 · 可直接选择文件夹"
+        assert opened[-1] == ("gemini_cli", "Gemini CLI")
     finally:
         view.close()

@@ -6059,8 +6059,12 @@ class AgentDiscoveryView(QWidget):
             self._memory_index.hide()
             self._empty_state.set_message(
                 f"未发现 {a.name} 项目记忆",
-                self._empty_message(a.id, a.name),
-                "本机扫描完成 · 0 个项目 · 0 条可导入路线",
+                self._empty_message(a),
+                (
+                    "本机发现开发记录 · 0 个可关联项目 · 可重新选择文件夹"
+                    if a.has_local_records
+                    else "本机未发现开发记录 · 0 个项目 · 可直接选择文件夹"
+                ),
             )
             self._empty_state.show()
         other_projects = [
@@ -6104,17 +6108,17 @@ class AgentDiscoveryView(QWidget):
 
         bump_explicit_font_sizes(self._detail_scene, 1)
 
-    def _empty_message(self, agent_id: str, agent_name: str) -> str:
-        if agent_id == "hermes":
+    def _empty_message(self, agent: AgentInfo) -> str:
+        if agent.has_local_records:
             return (
-                "debrief 已检查本机 Hermes 会话、项目路径和备份日志，"
-                "但没有找到仍然存在且包含代码的项目文件夹。\n"
-                "如果项目已移动，可直接拖入文件夹重新关联。"
+                f"debrief 已发现本机 {agent.name} 的会话或工作区记录，"
+                "但其中没有能够关联到当前有效代码项目的数据。\n"
+                "项目可能已移动、删除或尚未保存；可以直接选择项目文件夹重新关联。"
             )
         return (
-            f"debrief 已检查本机 {agent_name} 配置、会话记录和备份日志，"
-            "当前没有找到关联到项目文件夹的数据。\n"
-            "你可能尚未用它做过项目；也可以直接拖入项目文件夹建立复盘入口。"
+            f"debrief 已检查本机 {agent.name} 的配置、会话记录和工作区数据，"
+            "没有发现可导入的本地开发记录。\n"
+            f"你可能尚未用 {agent.name} 做过项目；也可以直接选择项目文件夹建立复盘入口。"
         )
 
     def _format_project(self, p: AgentProject) -> str:

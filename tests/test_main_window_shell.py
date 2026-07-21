@@ -270,6 +270,57 @@ def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(
         window.close()
 
 
+def test_agent_status_distinguishes_unlinked_records_from_no_usage(monkeypatch) -> None:
+    from debrief.engine.agent_discovery import AgentInfo
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(
+        "debrief.ui.main_window.schedule_owned_callback",
+        lambda *_args, **_kwargs: None,
+    )
+
+    class _Status:
+        text = ""
+
+        def setText(self, text: str) -> None:  # noqa: N802 - Qt compatibility
+            self.text = text
+
+    status = _Status()
+    window = type(
+        "Window",
+        (),
+        {
+            "_agent_view": type(
+                "AgentView",
+                (),
+                {
+                    "_agents": {
+                        "hermes": AgentInfo(
+                            id="hermes",
+                            name="Hermes",
+                            icon_path=None,
+                            has_local_records=True,
+                        ),
+                        "gemini_cli": AgentInfo(
+                            id="gemini_cli",
+                            name="Gemini CLI",
+                            icon_path=None,
+                        ),
+                    }
+                },
+            )(),
+            "_status_label": status,
+        },
+    )()
+
+    MainWindow._on_agent_opened(window, "hermes", "Hermes")
+    assert "已发现本地开发记录" in status.text
+    assert "暂未关联到有效项目" in status.text
+
+    MainWindow._on_agent_opened(window, "gemini_cli", "Gemini CLI")
+    assert "未发现本地开发记录" in status.text
+
+
 def test_main_window_refuses_to_close_until_workers_stop() -> None:
     from debrief.ui.main_window import MainWindow
 
@@ -774,7 +825,7 @@ def test_main_window_tracks_agent_memory_page_navigation(monkeypatch, tmp_path) 
         window._agent_view.agent_opened.emit("hermes", "Hermes")
         app.processEvents()
         assert window._agent_page.verticalScrollBar().value() == 0
-        assert window._status_label.text() == "Hermes 本机扫描完成 · 未发现可复盘项目。"
+        assert window._status_label.text() == "Hermes 本机扫描完成 · 未发现本地开发记录。"
 
         window._agent_view._scene_stack.setCurrentWidget(window._agent_view._detail_scene)
         window._show_agent_view()
