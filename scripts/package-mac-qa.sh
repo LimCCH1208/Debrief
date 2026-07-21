@@ -60,6 +60,7 @@ IDLE_POWER_REPORT="$DMG.idle-power.json"
 KEYCHAIN_QA_SERVICE="com.debrief.qa.package-$BUILD_NUMBER"
 KEYCHAIN_QA_ACCOUNT="local-qa"
 KEYCHAIN_QA_SECRET="qa-$(uuidgen)-$(uuidgen)"
+KEYCHAIN_CROSS_BUILD_GATE=false
 codesign --verify --deep --strict "$APP"
 SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 DESIGNATED_REQUIREMENT="$(codesign -dr - "$APP" 2>&1)"
@@ -101,7 +102,7 @@ ln -s /Applications "$STAGING_DIR/Applications"
 printf '%s\n' \
   'LOCAL QA BUILD ONLY' \
   'This disk image uses an ad-hoc local QA signature and is not notarized for distribution.' \
-  'Model credentials may need to be entered again after replacing this QA build.' \
+  'Credentials from older builds may need one final re-entry; credentials saved by this build survive later replacements.' \
   > "$STAGING_DIR/LOCAL-QA-ONLY.txt"
 
 rm -f "$DMG" "$CHECKSUM" "$MANIFEST" "$CRASH_GATE_REPORT" "$IDLE_POWER_REPORT"
@@ -132,6 +133,13 @@ DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke delete \
   || fail "mounted DMG credential-store delete smoke failed"
+if [[ -n "${DEBRIEF_QA_PREVIOUS_APP:-}" ]]; then
+  scripts/check-mac-keychain-upgrade.sh \
+    "$DEBRIEF_QA_PREVIOUS_APP" \
+    "$MOUNT_DIR/debrief.app" \
+    || fail "mounted DMG cross-build credential-store smoke failed"
+  KEYCHAIN_CROSS_BUILD_GATE=true
+fi
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "mounted DMG exercise sandbox smoke failed"
 QT_QPA_PLATFORM=offscreen \
@@ -211,8 +219,8 @@ trap - EXIT
   || fail "macOS wrote a native debrief crash report during QA packaging"
 (cd "$QA_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$CHECKSUM")")
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
-  "$VERSION" "$BUILD_NUMBER" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "keychain_cross_build_gate": %s,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
+  "$VERSION" "$BUILD_NUMBER" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$KEYCHAIN_CROSS_BUILD_GATE" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \
   "$DMG" "$CHECKSUM" "$MANIFEST" "$IDLE_POWER_REPORT" "$CRASH_GATE_REPORT"

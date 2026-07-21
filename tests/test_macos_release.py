@@ -793,7 +793,8 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     assert 'designated requirement is tied to one build hash' in source
     assert '"keychain_identity_stable": %s' in source
     assert '"keychain_roundtrip_gate": true' in source
-    assert "Model credentials may need to be entered again" in source
+    assert '"keychain_cross_build_gate": %s' in source
+    assert "Credentials from older builds may need one final re-entry" in source
     assert '"notarized": false' in source
     assert '"installed_launches": 3' in source
     assert '"idle_power_gate": true' in source

@@ -923,8 +923,8 @@ class ConfigManager:
             state = self._secret_store.read_state
             if state == "access_denied":
                 return (
-                    "macOS 阻止当前版本读取原有 API Key。模型和 API Base 已保留；"
-                    "请重新输入密钥继续。保存后 debrief 会说明密钥能否跨会话保留。"
+                    "旧版安全槽位无法由当前版本读取。模型和 API Base 已保留；"
+                    "请最后重新输入一次 API Key，保存后升级 debrief 不再需要重复输入。"
                 )
             if state == "timeout":
                 return (
