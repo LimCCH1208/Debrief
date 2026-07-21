@@ -1,0 +1,10 @@
+{
+  "build": "1081",
+  "delivery_kind": "local-build",
+  "product": "debrief",
+  "public_source_snapshot": false,
+  "repository_commit": "ab29bba8d634a523777bbaf7dd144f3b01a5c469",
+  "schema_version": 1,
+  "source_commit": "ab29bba8d634a523777bbaf7dd144f3b01a5c469",
+  "version": "0.1.0"
+}
