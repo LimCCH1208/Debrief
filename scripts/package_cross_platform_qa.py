@@ -87,7 +87,7 @@ def _verify_restored_startup(executable: Path, state_root: Path) -> None:
     env = dict(os.environ)
     env.update({
         "DEBRIEF_DATA_DIR": str(data_dir),
-        "DEBRIEF_SMOKE_EXIT_MS": "350",
+        "DEBRIEF_SMOKE_EXIT_MS": "1200",
         "DEBRIEF_USE_KEYCHAIN": "0",
         "HOME": str(state_root),
         "USERPROFILE": str(state_root),

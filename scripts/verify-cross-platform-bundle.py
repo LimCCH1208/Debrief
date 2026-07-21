@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         env.update({
             "DEBRIEF_DATA_DIR": data_dir,
             "DEBRIEF_FONT_REPORT": str(font_report),
-            "DEBRIEF_SMOKE_EXIT_MS": "350",
+            "DEBRIEF_SMOKE_EXIT_MS": "1200",
             "HOME": data_dir,
             "USERPROFILE": data_dir,
             "APPDATA": str(Path(data_dir) / "AppData" / "Roaming"),

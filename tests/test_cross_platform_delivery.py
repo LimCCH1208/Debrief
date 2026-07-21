@@ -293,7 +293,7 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert '"--exercise-sandbox-contract-smoke"' in source
     assert '"QT_QPA_PLATFORM": "offscreen"' in source
     assert 'env.pop("DEBRIEF_USE_KEYCHAIN", None)' in source
-    assert '"DEBRIEF_SMOKE_EXIT_MS": "350"' in source
+    assert '"DEBRIEF_SMOKE_EXIT_MS": "1200"' in source
     assert '"DEBRIEF_FONT_REPORT"' in source
     assert 'parser.add_argument("--dist-dir"' in source
     assert "native credential-store startup failed" in source
