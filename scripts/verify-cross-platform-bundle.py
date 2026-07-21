@@ -165,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         for mode in (
             "--exercise-sandbox-contract-smoke",
             "--quest-flow-smoke",
+            "--curriculum-cache-smoke",
             "--product-flow-smoke",
         ):
             result = subprocess.run(

@@ -149,6 +149,8 @@ fi
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "mounted DMG quest flow smoke failed"
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --curriculum-cache-smoke \
+  || fail "mounted DMG curriculum cache recovery smoke failed"
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "mounted DMG product flow smoke failed"
