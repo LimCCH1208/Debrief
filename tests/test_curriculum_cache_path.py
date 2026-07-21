@@ -330,9 +330,17 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     )
 
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        ("\n" * 13)
+        + "if __name__ == '__main__':\n"
+        "    run()\n",
+        encoding="utf-8",
+    )
     curriculum = Curriculum(
         project_id=25,
-        project_path=str(tmp_path / "project"),
+        project_path=str(project),
         generated_at="2026-07-21T00:00:00",
         skeleton=[LessonSpec(
             id="lesson-1",
@@ -345,8 +353,23 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
             )],
         )],
         details={"lesson-1": LessonDetail(
-            content_md="缺少完整教学结构",
-            exercises=[Exercise(user_answer="程序从入口开始")],
+            content_md=(
+                "## 3. 用法逐步拆\n"
+                "例子 1：读取设置后显示首页。先读取设置，再显示首页。\n"
+                "## 5. 容易踩的坑\n不要把所有代码当成同时执行。"
+            ),
+            exercises=[
+                Exercise(
+                    checkpoint_role="understanding",
+                    user_answer="程序从入口开始",
+                ),
+                Exercise(
+                    type="mcq",
+                    checkpoint_role="transfer",
+                    intro="读取设置后显示首页，下面哪个顺序正确？",
+                    expected_output="B",
+                ),
+            ],
         )},
     )
     save_curriculum(curriculum)
@@ -359,6 +382,12 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     assert loaded is not None
     detail = loaded.details["lesson-1"]
     assert detail.exercises[0].user_answer == "程序从入口开始"
+    assert len(detail.exercises) == 2
+    assert detail.exercises[-1].checkpoint_role == "transfer"
+    assert detail.exercises[-1].type == "describe_state"
+    assert "`main.py` 第 14 行" in detail.exercises[-1].intro
+    assert "if __name__ == '__main__':" in detail.exercises[-1].code
+    assert detail.exercises[-1].user_answer == ""
     assert detail.user_code_refs == [CodeRef(
         file="main.py",
         lines=[14],
@@ -369,6 +398,64 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     repaired = json.loads(cache_path(25).read_text(encoding="utf-8"))
     assert repaired["detail_prompt_version"] == curriculum.detail_prompt_version
     assert repaired["details"]["lesson-1"]["exercises"][0]["user_answer"] == "程序从入口开始"
+
+
+def test_cache_never_replaces_an_answered_transfer_checkpoint(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("run()\n", encoding="utf-8")
+    answered_transfer = Exercise(
+        type="mcq",
+        checkpoint_role="transfer",
+        intro="读取设置后显示首页，下面哪个顺序正确？",
+        code="读取设置后显示首页",
+        expected_output="B",
+        user_answer="B",
+        grade="correct",
+    )
+    curriculum = Curriculum(
+        project_id=26,
+        project_path=str(project),
+        generated_at="2026-07-21T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口顺序",
+            user_code_refs=[CodeRef(file="main.py", lines=[1])],
+        )],
+        details={"lesson-1": LessonDetail(
+            content_md=(
+                "## 3. 用法逐步拆\n"
+                "例子 1：读取设置后显示首页。先读取设置，再显示首页。"
+            ),
+            exercises=[
+                Exercise(checkpoint_role="understanding", user_answer="入口"),
+                answered_transfer,
+            ],
+        )},
+    )
+    save_curriculum(curriculum)
+
+    loaded = load_curriculum(26)
+
+    assert loaded is not None
+    preserved = loaded.details["lesson-1"].exercises[-1]
+    assert preserved.type == "mcq"
+    assert preserved.user_answer == "B"
+    assert preserved.grade == "correct"
+    assert preserved.code == "读取设置后显示首页"
 
 
 def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:

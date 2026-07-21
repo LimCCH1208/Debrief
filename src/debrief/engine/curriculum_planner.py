@@ -303,6 +303,15 @@ def _transfer_reuses_worked_example(exercise: Exercise, walkthrough: str) -> boo
         return True
     if intro_signal and len(intro_signal) >= 24 and intro_signal in lesson_signal:
         return True
+    intro_segments = {
+        _normalized_scenario_text(segment)
+        for segment in re.split(r"[，。；：！？,.!?:;\n]+", exercise.intro)
+    }
+    if any(
+        len(segment) >= 8 and segment in lesson_signal
+        for segment in intro_segments
+    ):
+        return True
     anchors = _scenario_anchors(f"{exercise.intro}\n{exercise.code}")
     return len(anchors) >= 2 and all(anchor in lesson_signal for anchor in anchors)
 
@@ -830,6 +839,77 @@ def _ground_generated_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> b
     return _ground_cached_lesson_detail(detail, spec)
 
 
+def _repair_unanswered_reused_transfer(
+    detail: LessonDetail,
+    spec: LessonSpec,
+    project_path: str,
+) -> bool:
+    """Replace only an untouched transfer check that repeats the walkthrough."""
+    if len(detail.exercises) < 2:
+        return False
+    transfer = detail.exercises[-1]
+    if (
+        transfer.checkpoint_role != "transfer"
+        or str(transfer.user_answer or "").strip()
+        or str(transfer.grade or "").strip()
+    ):
+        return False
+    walkthrough = _numbered_lesson_section(detail.content_md, 3)
+    if not _transfer_reuses_worked_example(transfer, walkthrough):
+        return False
+
+    ref = next(
+        (
+            item for item in (spec.user_code_refs or [])
+            if str(item.file or "").strip() and list(item.lines or [])
+        ),
+        None,
+    )
+    if ref is None:
+        return False
+    try:
+        line = max(1, int(ref.lines[0]))
+    except (TypeError, ValueError):
+        return False
+    file_rel = str(ref.file or "").strip()
+    snippet = _read_code_snippet(
+        project_path,
+        file_rel,
+        [line],
+        context_each_side=0,
+    )
+    if not snippet:
+        return False
+
+    reason = str(ref.why_relevant or spec.title or "本关真实代码证据").strip()
+    replacement = Exercise(
+        type="describe_state",
+        intro=(
+            f"换到你自己的项目：请看 `{file_rel}` 第 {line} 行。"
+            f"不要复述正文例子，请说明它怎样证明「{spec.title}」，以及程序接下来会怎么走。"
+        ),
+        code=snippet,
+        expected_output=(
+            f"这段证据说明：{reason}。从第 {line} 行出发，"
+            "再沿相邻代码说明下一步执行关系。"
+        ),
+        hint=(
+            f"先定位箭头标出的第 {line} 行，再找它交给下一步的动作；"
+            "用“先……再……”组织答案。"
+        ),
+        explanation=(
+            f"先看 `{file_rel}` 第 {line} 行承担的动作，项目扫描把它标记为“{reason}”。"
+            "再沿这一行后面的调用或控制关系追踪下一步，所以答案需要同时说清当前作用和后续去向。"
+        ),
+        checkpoint_role="transfer",
+        language=str(transfer.language or detail.exercises[0].language or "Python"),
+    )
+    if _transfer_reuses_worked_example(replacement, walkthrough):
+        return False
+    detail.exercises[-1] = replacement
+    return True
+
+
 def load_curriculum(project_id: int) -> Curriculum | None:
     p = cache_path(project_id)
     if not p.exists():
@@ -910,6 +990,12 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             if spec is None:
                 continue
             if _ground_cached_lesson_detail(detail, spec):
+                cache_repaired = True
+            if _repair_unanswered_reused_transfer(
+                detail,
+                spec,
+                str(data.get("project_path") or ""),
+            ):
                 cache_repaired = True
             issues = lesson_detail_quality_issues(detail, spec)
             if not issues:
