@@ -101,5 +101,8 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["separate_process_restart_verified"] is True
     assert journey["next_quest_entered"] is True
     assert journey["next_quest_checkpoint_roles"] == ["understanding", "transfer"]
+    assert journey["replay_trail_verified"] is True
+    assert journey["replay_trail_day"]
+    assert journey["replay_trail_messages"] == 2
     assert journey["prefetch_suppressed"] == ["lesson_03"]
     assert journey["failed_prefetch_not_repeated"] is True

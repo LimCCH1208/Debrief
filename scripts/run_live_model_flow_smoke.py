@@ -20,6 +20,7 @@ _EXPECTED_SCREENSHOTS = {
     "01b-lesson-generation-recovery.png",
     "03-repair-route.png",
     "04-settlement.png",
+    "07b-replay-trail.png",
     "08-process-restarted-course-map.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
@@ -91,6 +92,10 @@ def validate_evidence(
         raise RuntimeError("live model flow did not verify a separate-process restart")
     if not report.get("next_quest_entered"):
         raise RuntimeError("live model flow did not enter the unlocked next quest")
+    if not report.get("replay_trail_verified"):
+        raise RuntimeError("live model flow did not verify the persisted replay trail")
+    if int(report.get("replay_trail_messages") or 0) != 2:
+        raise RuntimeError("live model flow replay trail did not retain one complete exchange")
     if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
         raise RuntimeError("unlocked next quest did not preserve its checkpoint contract")
     if not report.get("prefetch_suppressed") or not report.get("failed_prefetch_not_repeated"):

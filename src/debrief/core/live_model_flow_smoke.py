@@ -846,6 +846,36 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("successful code replay did not update its mentioned concept")
             capture(restart_window, "07-code-replay-recovered.png")
 
+            active_days = reopened.list_active_days(project_id)
+            if len(active_days) != 1:
+                raise RuntimeError("successful code replay did not create one active replay day")
+            replay_day = active_days[0]
+            if int(replay_day.get("sc") or 0) != 1:
+                raise RuntimeError("successful code replay did not retain one replay segment")
+            if int(replay_day.get("mc") or 0) != 2:
+                raise RuntimeError("successful code replay did not retain one complete exchange")
+            replay_day_value = str(replay_day.get("d") or "")
+            restart_window._open_calendar()
+            wait_until(
+                lambda: (
+                    restart_window._calendar_panel is not None
+                    and restart_window._stack.currentWidget()
+                    is restart_window._calendar_panel
+                    and restart_window._calendar_panel._trail_field.isVisible()
+                    and not restart_window._calendar_panel._empty_trail.isVisible()
+                ),
+                "successful code replay did not open a populated replay trail",
+            )
+            calendar_panel = restart_window._calendar_panel
+            if calendar_panel._selected_day != replay_day_value:
+                raise RuntimeError("replay trail did not select the newly persisted day")
+            if not calendar_panel._day_focus.isVisible():
+                raise RuntimeError("replay trail did not expose the selected day evidence rail")
+            day_evidence = calendar_panel._evidence_by_day.get(replay_day_value, [])
+            if len(day_evidence) != 2:
+                raise RuntimeError("replay trail did not bind the complete persisted exchange")
+            capture(restart_window, "07b-replay-trail.png")
+
             restart_window._curriculum_ctrl.show_curriculum()
             wait_until(
                 lambda: (
@@ -897,6 +927,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "transfer_scenario": transfer_cue,
                             "settlement_stage_labels": list(settlement.stage_labels),
                             "xp": int(restart_window._total_xp or 0),
+                            "replay_trail_verified": True,
+                            "replay_trail_day": replay_day_value,
+                            "replay_trail_messages": len(day_evidence),
                             "prefetch_suppressed": list(
                                 restart_window._curriculum.prefetch_suppressed
                             ),
