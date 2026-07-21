@@ -1160,16 +1160,56 @@ class MainWindow(QMainWindow):
     def _on_agents_discovered(self, agents: list) -> None:
         worker = getattr(self, "_agent_scan_worker", None)
         project_indexes = getattr(worker, "project_indexes", None)
+        project_learning_states = self._collect_project_learning_states(agents)
         if project_indexes is None:
-            self._agent_view.set_agents(agents)
+            self._agent_view.set_agents(
+                agents,
+                project_learning_states=project_learning_states,
+            )
         else:
-            self._agent_view.set_agents(agents, project_indexes=project_indexes)
+            self._agent_view.set_agents(
+                agents,
+                project_indexes=project_indexes,
+                project_learning_states=project_learning_states,
+            )
         QTimer.singleShot(0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
         # Agent discovery is local-only. Do not upload README or manifest
         # content merely because the app started; the local index is enough
         # until the user explicitly begins a model-backed replay.
+
+    def _collect_project_learning_states(self, agents: list) -> dict[str, dict]:
+        """Build local-only course status shown before a project is opened."""
+        from ..engine.curriculum_planner import peek_curriculum_skeleton
+        from ..engine.gameful_learning import project_course_status
+
+        summaries: dict[str, dict] = {}
+        for project in (item for agent in agents for item in agent.projects):
+            if project.path in summaries:
+                continue
+            row = self._db.get_project_by_path(project.path)
+            if row is None:
+                path = Path(project.path)
+                if path.is_dir():
+                    row = self._db.get_project_by_path(str(path.resolve()))
+            if row is None:
+                summaries[project.path] = vars(project_course_status([]))
+                continue
+            project_id = int(row["id"])
+            lessons = peek_curriculum_skeleton(project_id)
+            states = {
+                str(state.get("lesson_id") or ""): state
+                for state in self._db.list_learning_node_states(project_id)
+            }
+            runs = {
+                str(run.get("lesson_id") or ""): run
+                for run in self._db.list_learning_quest_runs(project_id)
+            }
+            summaries[project.path] = vars(
+                project_course_status(lessons, states, runs)
+            )
+        return summaries
 
     def _reset_agent_overview_scroll(self) -> None:
         if (
@@ -1305,6 +1345,11 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def _show_agent_view(self) -> None:
+        agents = list(self._agent_view._agents.values())
+        if agents:
+            self._agent_view.set_project_learning_states(
+                self._collect_project_learning_states(agents)
+            )
         self._agent_view.show_overview()
         self._agent_page.verticalScrollBar().setValue(0)
         self._status_label.setText("项目记忆已打开。选择一个 Agent 查看本机项目记录。")

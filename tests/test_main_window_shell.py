@@ -43,6 +43,75 @@ def test_main_window_starts_agent_scan_after_shell_construction(
         window.close()
 
 
+def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from types import SimpleNamespace
+
+    from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec, save_curriculum
+    from debrief.ui.main_window import MainWindow
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "project")
+    save_curriculum(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-21T00:00:00",
+        skeleton=[
+            LessonSpec(id="one", title="项目入口", status="current"),
+            LessonSpec(id="two", title="调用顺序"),
+        ],
+    ))
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="one",
+        part=1,
+        state="observing",
+        micro_goal="找到变化位置",
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="two",
+        part=1,
+        state="locked-risk",
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="stale_old_route",
+        part=1,
+        state="archived",
+    )
+    db.upsert_learning_quest_run(
+        project_id=project_id,
+        lesson_id="one",
+        beat="waiting_model_grade",
+    )
+    agents = [AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project),
+                name="project",
+                last_active="2026-07-21T00:00:00",
+            )
+        ],
+    )]
+
+    try:
+        owner = SimpleNamespace(_db=db)
+        status = MainWindow._collect_project_learning_states(owner, agents)[str(project)]
+        assert status["phase"] == "waiting_model"
+        assert status["action_label"] == "继续第 1 关"
+        assert status["detail"] == "第 1/2 关 · 答案已保存"
+    finally:
+        db.close()
+
+
 def test_main_window_resyncs_shell_motion_after_becoming_visible(
     monkeypatch, tmp_path
 ) -> None:

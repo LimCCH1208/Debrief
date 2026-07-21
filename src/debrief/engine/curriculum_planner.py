@@ -717,6 +717,41 @@ def cache_path(project_id: int) -> Path:
     return _appdata() / f"curriculum_{project_id}.json"
 
 
+def peek_curriculum_skeleton(project_id: int) -> list[LessonSpec]:
+    """Read the current route for project-list progress without repairing its cache."""
+    path = cache_path(project_id)
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        cached_version = int(data.get("prompt_version", 0))
+        if cached_version < CURRICULUM_PROMPT_VERSION and not (
+            cached_version == 7 and _cached_language(data) == "Python"
+        ):
+            return []
+        return [
+            LessonSpec(
+                id=str(item["id"]),
+                title=str(item["title"]),
+                part=int(item.get("part", 1)),
+                prereqs=list(item.get("prereqs", [])),
+                concept_refs=list(item.get("concept_refs", [])),
+                user_code_refs=[
+                    CodeRef(**ref)
+                    for ref in item.get("user_code_refs", [])
+                    if isinstance(ref, dict)
+                ],
+                estimated_minutes=int(item.get("estimated_minutes", 5)),
+                status=str(item.get("status", "pending")),
+            )
+            for item in data.get("skeleton", [])
+            if isinstance(item, dict) and item.get("id") and item.get("title")
+        ]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        logger.warning("peek curriculum route failed for project {}: {}", project_id, exc)
+        return []
+
+
 def _cached_language(data: dict) -> str:
     explicit = str(data.get("language") or "").strip()
     if explicit:

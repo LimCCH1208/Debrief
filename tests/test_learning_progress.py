@@ -226,6 +226,9 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
         assert run["correct_chain"] == 0
         assert run["best_chain"] == 3
         assert run["mistakes"] == 2
+        assert [item["lesson_id"] for item in reopened.list_learning_quest_runs(project_id)] == [
+            "lesson-2"
+        ]
     finally:
         reopened.close()
 

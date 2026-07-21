@@ -167,8 +167,9 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
     class _AgentView:
         agents = None
 
-        def set_agents(self, agents) -> None:
+        def set_agents(self, agents, **kwargs) -> None:
             self.agents = agents
+            self.kwargs = kwargs
 
     class _Agent:
         project_count = 2
@@ -178,6 +179,7 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
         (),
         {
             "_agent_view": _AgentView(),
+            "_collect_project_learning_states": lambda self, agents: {},
             "_reset_agent_overview_scroll": lambda self: None,
         },
     )()
@@ -188,3 +190,4 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
     MainWindow._on_agents_discovered(window, [_Agent()])
 
     assert len(window._agent_view.agents) == 1
+    assert window._agent_view.kwargs == {"project_learning_states": {}}

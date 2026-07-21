@@ -230,20 +230,30 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
 
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
-    view.set_agents([
-        AgentInfo(
-            id="codex",
-            name="Codex",
-            icon_path=None,
-            projects=[
-                AgentProject(
-                    path=str(project_root),
-                    name="demo",
-                    last_active="2026-07-06T00:00:00",
-                )
-            ],
-        )
-    ])
+    view.set_agents(
+        [
+            AgentInfo(
+                id="codex",
+                name="Codex",
+                icon_path=None,
+                projects=[
+                    AgentProject(
+                        path=str(project_root),
+                        name="demo",
+                        last_active="2026-07-06T00:00:00",
+                    )
+                ],
+            )
+        ],
+        project_learning_states={
+            str(project_root): {
+                "phase": "waiting_model",
+                "action_label": "继续第 1 关",
+                "status_label": "等待模型",
+                "detail": "第 1/5 关 · 答案已保存",
+            }
+        },
+    )
     view.show()
     app.processEvents()
     view.open_agent("codex")
@@ -269,17 +279,31 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         dock = view._diagnosis.findChild(_DiagnosisReadinessDock)
         assert dock is not None
         assert dock.accessibleName() == "复盘路线准备舱"
-        assert "复盘路线准备就绪" in dock.accessibleDescription()
+        assert "等待模型" in dock.accessibleDescription()
+        assert "答案已保存" in dock.accessibleDescription()
         assert "预计修复" in dock.accessibleDescription()
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
-        assert gate.accessibleName() == "开始当前项目课程"
-        assert gate.text() == "开始课程"
+        assert gate.accessibleName() == "继续第 1 关: demo"
+        assert gate.text() == "继续第 1 关"
         assert "demo" in gate.accessibleDescription()
         assert not gate.uses_source_ports()
         assert gate.uses_open_command()
         gate.click()
         assert opened == [str(project_root)]
+        view.set_project_learning_states({
+            str(project_root): {
+                "phase": "ready",
+                "action_label": "开始第 1 关",
+                "status_label": "课程已就绪",
+                "detail": "第 1/5 关 · 从项目入口开始",
+            }
+        })
+        app.processEvents()
+        refreshed_gate = view._diagnosis.findChild(_DiagnosisActionGate)
+        assert refreshed_gate is not None
+        assert refreshed_gate.accessibleName() == "开始第 1 关: demo"
+        assert "课程已就绪" in view._diagnosis.accessibleDescription()
         assert not dock._rail.uses_source_ports()
         assert dock._rail.uses_codex_style_header_symbols()
         assert dock._rail.uses_open_readiness_signal()
@@ -513,8 +537,8 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert route.accessibleName() == "项目记忆路线: screen-copilot"
         assert route.uses_source_ports()
         assert route.uses_quiet_project_route_runway()
-        assert gate.accessibleName() == "进入 screen-copilot 课程"
-        assert "打开 screen-copilot" in gate.accessibleDescription()
+        assert gate.accessibleName() == "生成课程: screen-copilot"
+        assert "生成项目课程" in gate.accessibleDescription()
         assert "AI 桌面屏幕助手" in route.accessibleDescription()
         assert "Python" in route.accessibleDescription()
         assert glyph.accessibleName() == "项目代码证据节点"
@@ -973,8 +997,8 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert "Codex 的其他 1 个可复盘项目" in view._project_list.accessibleDescription()
         assert view._project_list.count() == 1
         route = view._project_list.route(0)
-        assert route._route_gate.text() == "进入课程"
-        assert route._route_gate.accessibleName() == "进入 beta 课程"
+        assert route._route_gate.text() == "生成课程"
+        assert route._route_gate.accessibleName() == "生成课程: beta"
         assert route._route_gate.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert "项目记忆路线" in route.accessibleName()
         assert "按 Enter" in view._project_list.accessibleDescription()

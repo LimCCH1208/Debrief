@@ -62,6 +62,16 @@ class CourseQuestBrief:
 
 
 @dataclass(frozen=True)
+class ProjectCourseStatus:
+    phase: str
+    action_label: str
+    status_label: str
+    detail: str
+    position: int = 0
+    total: int = 0
+
+
+@dataclass(frozen=True)
 class DailyQuestSignal:
     completed: int
     target: int
@@ -599,6 +609,93 @@ def current_quest_brief(
         state=goal.state,
         micro_goal=micro_goal,
         action_label=action_label,
+    )
+
+
+def project_course_status(
+    lessons: list[object] | tuple[object, ...],
+    states: dict[str, dict] | None = None,
+    runs: dict[str, dict] | None = None,
+) -> ProjectCourseStatus:
+    """Summarize the persisted course state before a learner opens a project."""
+    items = list(lessons or ())
+    if not items:
+        return ProjectCourseStatus(
+            "new",
+            "生成课程",
+            "尚未生成",
+            "选择后读取项目证据并编排课程",
+        )
+
+    by_id = states or {}
+    run_by_id = runs or {}
+    archived = 0
+    for lesson in items:
+        lesson_id = str(getattr(lesson, "id", "") or "")
+        state = str((by_id.get(lesson_id) or {}).get("state") or "").strip()
+        status = str(getattr(lesson, "status", "pending") or "pending")
+        if state == "archived" or (not state and status == "completed"):
+            archived += 1
+    if archived == len(items):
+        return ProjectCourseStatus(
+            "completed",
+            "查看成果",
+            "课程已完成",
+            f"{len(items)}/{len(items)} 关已归档",
+            len(items),
+            len(items),
+        )
+
+    brief = current_quest_brief(items, by_id)
+    if brief is None:
+        return ProjectCourseStatus(
+            "ready",
+            "查看课程",
+            "课程已就绪",
+            f"{archived}/{len(items)} 关已归档",
+            min(len(items), archived + 1),
+            len(items),
+        )
+
+    run = dict(run_by_id.get(brief.lesson_id) or {})
+    beat = str(run.get("beat") or "").strip()
+    if beat == "waiting_model_grade":
+        return ProjectCourseStatus(
+            "waiting_model",
+            f"继续第 {brief.position} 关",
+            "等待模型",
+            f"第 {brief.position}/{brief.total} 关 · 答案已保存",
+            brief.position,
+            brief.total,
+        )
+    if brief.state == "review_due":
+        return ProjectCourseStatus(
+            "review_due",
+            f"复习第 {brief.position} 关",
+            "待复习",
+            f"第 {brief.position}/{brief.total} 关 · {brief.micro_goal}",
+            brief.position,
+            brief.total,
+        )
+
+    state = str((by_id.get(brief.lesson_id) or {}).get("state") or "").strip()
+    started = bool(run) or state not in {"", "available", "locked-risk"}
+    if started:
+        return ProjectCourseStatus(
+            "active",
+            f"继续第 {brief.position} 关",
+            "学习中",
+            f"第 {brief.position}/{brief.total} 关 · {brief.micro_goal}",
+            brief.position,
+            brief.total,
+        )
+    return ProjectCourseStatus(
+        "ready",
+        f"开始第 {brief.position} 关",
+        "课程已就绪",
+        f"共 {brief.total} 关 · {brief.micro_goal}",
+        brief.position,
+        brief.total,
     )
 
 

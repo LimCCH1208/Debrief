@@ -3197,15 +3197,25 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.end()
 
 
+def _course_entry_copy(learning_state: dict | None) -> tuple[str, str, str]:
+    state = dict(learning_state or {})
+    return (
+        str(state.get("action_label") or "生成课程"),
+        str(state.get("status_label") or "尚未生成"),
+        str(state.get("detail") or "选择后读取项目证据并生成项目课程"),
+    )
+
+
 class _ProjectRouteGate(QToolButton):
     """Small quiet command gate for opening a project replay route."""
 
-    def __init__(self, project_title: str, parent=None):
+    def __init__(self, project_title: str, learning_state: dict | None = None, parent=None):
         super().__init__(parent)
-        self.setFixedSize(112, 40)
-        self.setText("进入课程")
-        self.setAccessibleName(f"进入 {project_title} 课程")
-        self.setAccessibleDescription(f"打开 {project_title} 的课程闯关地图")
+        self._display_text, _status, detail = _course_entry_copy(learning_state)
+        self.setFixedSize(126, 40)
+        self.setText(self._display_text)
+        self.setAccessibleName(f"{self._display_text}: {project_title}")
+        self.setAccessibleDescription(f"{detail}; 打开 {project_title} 的课程学习状态")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("background: transparent; border: none;")
@@ -3237,7 +3247,11 @@ class _ProjectRouteGate(QToolButton):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 190))
-        painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入课程")
+        painter.drawText(
+            rect.adjusted(8, 0, -24, 0),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            self._display_text,
+        )
 
         arrow_y = rect.center().y()
         painter.setPen(QPen(QColor(255, 255, 255, 26), 0.44))
@@ -3257,7 +3271,15 @@ class ProjectMemoryRoute(QFrame):
     """A review-ready project memory route rendered inside the list widget."""
     clicked = Signal()
 
-    def __init__(self, project: AgentProject, index: dict, *, compact_row: bool = False, parent=None):
+    def __init__(
+        self,
+        project: AgentProject,
+        index: dict,
+        *,
+        compact_row: bool = False,
+        learning_state: dict | None = None,
+        parent=None,
+    ):
         super().__init__(parent)
         self._compact_row = compact_row
         self._hovered = False
@@ -3283,6 +3305,7 @@ class ProjectMemoryRoute(QFrame):
         debt_signal_count = max(1, min(9, len(cues) + len(tech)))
         debt_scores = score_from_project_index(index)
         order = repair_order(debt_scores, limit=3)
+        _action_label, learning_label, learning_detail = _course_entry_copy(learning_state)
         if detail:
             self.setToolTip(detail)
         self.setAccessibleName(f"项目记忆路线: {title}")
@@ -3295,6 +3318,7 @@ class ProjectMemoryRoute(QFrame):
                     f"记忆点 {' / '.join(cues) if cues else '暂无'}",
                     f"技术 {' / '.join(tech) if tech else '未知'}",
                     f"建议路线 {' -> '.join(order) if order else '先修路径'}",
+                    f"课程状态 {learning_label}; {learning_detail}",
                 ] if part
             )
         )
@@ -3311,7 +3335,11 @@ class ProjectMemoryRoute(QFrame):
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
-        self._route_gate = _ProjectRouteGate(title)
+        phase = str((learning_state or {}).get("phase") or "new")
+        tone = "mint" if phase == "completed" else "amber" if phase in {"active", "waiting_model", "review_due"} else "neutral"
+        self._learning_chip = _Chip(learning_label, tone=tone)
+        head.addWidget(self._learning_chip)
+        self._route_gate = _ProjectRouteGate(title, learning_state)
         self._route_gate.clicked.connect(self.clicked)
         head.addWidget(self._route_gate, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(head)
@@ -3645,13 +3673,14 @@ class _DiagnosisReadinessRail(QFrame):
 class _DiagnosisActionGate(QToolButton):
     """Thin command gate that keeps the diagnosis CTA source-light."""
 
-    def __init__(self, parent=None):
+    def __init__(self, project_title: str, learning_state: dict | None = None, parent=None):
         super().__init__(parent)
+        self._display_text, _status, detail = _course_entry_copy(learning_state)
         self.setMinimumHeight(38)
         self.setMaximumHeight(42)
-        self.setText("开始课程")
-        self.setAccessibleName("开始当前项目课程")
-        self.setAccessibleDescription("进入当前项目的课程闯关地图")
+        self.setText(self._display_text)
+        self.setAccessibleName(f"{self._display_text}: {project_title}")
+        self.setAccessibleDescription(f"{detail}; 打开 {project_title} 的课程学习状态")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("background: transparent; border: none;")
@@ -3674,7 +3703,11 @@ class _DiagnosisActionGate(QToolButton):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 194))
-        painter.drawText(rect.adjusted(9, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "开始课程")
+        painter.drawText(
+            rect.adjusted(9, 0, -24, 0),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            self._display_text,
+        )
         painter.setPen(QPen(QColor(255, 255, 255, 30), 0.42))
         arrow_y = rect.center().y()
         painter.drawLine(QPointF(rect.right() - 18, arrow_y - 4.0), QPointF(rect.right() - 12, arrow_y))
@@ -3688,13 +3721,22 @@ class _DiagnosisReadinessDock(QFrame):
 
     clicked = Signal()
 
-    def __init__(self, project: AgentProject, order: list[str], parent=None):
+    def __init__(
+        self,
+        project: AgentProject,
+        project_title: str,
+        order: list[str],
+        learning_state: dict | None = None,
+        parent=None,
+    ):
         super().__init__(parent)
+        _action_label, learning_label, learning_detail = _course_entry_copy(learning_state)
         self.setObjectName("DiagnosisReadinessDock")
         self.setMinimumWidth(138)
         self.setAccessibleName("复盘路线准备舱")
         self.setAccessibleDescription(
-            f"复盘路线准备就绪; 预计修复 {max(1, len(order))} 类知识缺口; 最近 {_short_date(project.last_active)}"
+            f"{learning_label}; {learning_detail}; 预计修复 {max(1, len(order))} 类知识缺口; "
+            f"最近 {_short_date(project.last_active)}"
         )
         self.setStyleSheet("QFrame#DiagnosisReadinessDock { background: transparent; border: none; }")
 
@@ -3703,7 +3745,7 @@ class _DiagnosisReadinessDock(QFrame):
         layout.setSpacing(6)
         layout.addStretch(1)
 
-        status = QLabel("复盘准备就绪")
+        status = QLabel(learning_label)
         status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         status.setStyleSheet(
             f"color: {theme.FG}; font-size: 10px; font-weight: 680; background: transparent;"
@@ -3713,13 +3755,13 @@ class _DiagnosisReadinessDock(QFrame):
         self._rail = _DiagnosisReadinessRail(order)
         layout.addWidget(self._rail)
 
-        impact = QLabel(f"{max(1, len(order))} 类缺口待修复")
+        impact = QLabel(learning_detail)
         impact.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        impact.setWordWrap(False)
+        impact.setWordWrap(True)
         impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px; background: transparent;")
         layout.addWidget(impact)
 
-        self._action = _DiagnosisActionGate()
+        self._action = _DiagnosisActionGate(project_title, learning_state)
         self._action.clicked.connect(lambda _checked=False: self.clicked.emit())
         layout.addWidget(self._action)
 
@@ -4089,7 +4131,12 @@ class DiagnosisPanel(QFrame):
 
         painter.end()
 
-    def set_project(self, project: AgentProject | None, index: dict | None) -> None:
+    def set_project(
+        self,
+        project: AgentProject | None,
+        index: dict | None,
+        learning_state: dict | None = None,
+    ) -> None:
         while self._root.count():
             self._dispose_layout_item(self._root.takeAt(0))
         self._project_path = project.path if project else ""
@@ -4103,7 +4150,8 @@ class DiagnosisPanel(QFrame):
         order = repair_order(scores, limit=3)
         self.setAccessibleDescription(
             f"{index.get('tagline') or '从这个项目开始修复知识负债'}; "
-            f"建议路线 {' -> '.join(order) if order else '先修路径'}"
+            f"建议路线 {' -> '.join(order) if order else '先修路径'}; "
+            f"课程状态 {_course_entry_copy(learning_state)[1]}; {_course_entry_copy(learning_state)[2]}"
         )
 
         copy = QVBoxLayout()
@@ -4138,8 +4186,7 @@ class DiagnosisPanel(QFrame):
 
         self._root.addWidget(_DiagnosisLearningField(scores, order), 7)
 
-        dock = _DiagnosisReadinessDock(project, order)
-        dock._action.setAccessibleDescription(f"进入 {project_title} 的课程闯关地图")
+        dock = _DiagnosisReadinessDock(project, project_title, order, learning_state)
         dock.clicked.connect(lambda path=project.path: self.clicked.emit(path))
         self._root.addWidget(dock, 2)
 
@@ -5437,6 +5484,7 @@ class AgentDiscoveryView(QWidget):
         self._source_columns = 1
         self._active_id: str | None = None
         self._project_indexes: dict[str, dict] = {}  # path -> 记忆索引
+        self._project_learning_states: dict[str, dict] = {}
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
@@ -5903,10 +5951,12 @@ class AgentDiscoveryView(QWidget):
         agents: list[AgentInfo],
         *,
         project_indexes: dict[str, dict] | None = None,
+        project_learning_states: dict[str, dict] | None = None,
     ) -> None:
         self._agents = {a.id: a for a in agents}
         self._detail_back.setVisible(bool(agents))
         self._project_indexes = dict(project_indexes or {})
+        self._project_learning_states = dict(project_learning_states or {})
         self._indexes_prepared_off_thread = project_indexes is not None
         if project_indexes is None:
             # Direct/test callers keep the fallback. MainWindow supplies the
@@ -5957,6 +6007,12 @@ class AgentDiscoveryView(QWidget):
     def is_showing_overview(self) -> bool:
         return self._scene_stack.currentWidget() is self._overview_scene
 
+    def set_project_learning_states(self, states: dict[str, dict]) -> None:
+        """Refresh local course progress without rebuilding Agent project cards."""
+        self._project_learning_states = dict(states)
+        if self._active_id and self._active_id in self._agents:
+            self._select_agent(self._active_id)
+
     def reset_overview_scroll(self) -> None:
         if self.is_showing_overview():
             self._source_scroller.verticalScrollBar().setValue(0)
@@ -5989,7 +6045,11 @@ class AgentDiscoveryView(QWidget):
             cell.set_active(aid == agent_id)
         a = self._agents[agent_id]
         first_project = a.projects[0] if a.projects else None
-        self._diagnosis.set_project(first_project, self._index_for(first_project) if first_project else None)
+        self._diagnosis.set_project(
+            first_project,
+            self._index_for(first_project) if first_project else None,
+            self._learning_state_for(first_project),
+        )
         if first_project:
             self._memory_index.set_project(first_project, self._index_for(first_project))
             self._empty_state.hide()
@@ -6027,7 +6087,12 @@ class AgentDiscoveryView(QWidget):
         )
         for p in other_projects:
             idx = self._index_for(p)
-            route = ProjectMemoryRoute(p, idx, compact_row=True)
+            route = ProjectMemoryRoute(
+                p,
+                idx,
+                compact_row=True,
+                learning_state=self._learning_state_for(p),
+            )
             self._project_list.add_route(route, p.path)
         self._project_list.setFixedHeight(len(other_projects) * 150 + 4)
         self._apply_detail_readability()
@@ -6085,6 +6150,11 @@ class AgentDiscoveryView(QWidget):
                 idx = project_namer.build_local_project_index(p.path)
             self._project_indexes[p.path] = idx
         return idx
+
+    def _learning_state_for(self, project: AgentProject | None) -> dict:
+        if project is None:
+            return {}
+        return dict(self._project_learning_states.get(project.path) or {})
 
     def apply_taglines(self, taglines: dict[str, str]) -> None:
         """合并新拿到的标签 (路径 -> 短描述), 当前列表立即重绘."""

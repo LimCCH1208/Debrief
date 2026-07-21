@@ -301,17 +301,17 @@ def run_packaged_product_flow_smoke() -> int:
                 )
                 window._agent_view.open_agent("codex")
                 app.processEvents()
-                start_course = next(
+                course_entry = next(
                     (
                         button
                         for button in window._agent_view.findChildren(QToolButton)
-                        if button.accessibleName() == "开始当前项目课程"
+                        if button.accessibleName() == "生成课程: async-lab"
                     ),
                     None,
                 )
-                if start_course is None or not start_course.isEnabled():
+                if course_entry is None or not course_entry.isEnabled():
                     raise RuntimeError("Agent project is missing its course entry action")
-                start_course.click()
+                course_entry.click()
                 app.processEvents()
                 if window._import_worker is None:
                     raise RuntimeError("first Agent course entry did not start project import")
@@ -347,7 +347,7 @@ def run_packaged_product_flow_smoke() -> int:
                     (
                         button
                         for button in window._agent_view.findChildren(QToolButton)
-                        if button.accessibleName() == "开始当前项目课程"
+                        if button.accessibleName() == "生成课程: async-lab"
                         and button.isVisible()
                     ),
                     None,

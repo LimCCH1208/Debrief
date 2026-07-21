@@ -8,6 +8,7 @@ from debrief.engine.gameful_learning import (
     lesson_settlement_beat,
     lesson_story_beat,
     micro_goal_for,
+    project_course_status,
     quest_beat_for_grade,
     state_for_grade,
     review_interval_days,
@@ -52,6 +53,46 @@ def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
 
     lessons = [LessonSpec(id="done", title="完成", status="completed")]
     assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
+
+
+def test_project_course_status_exposes_real_entry_state() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    lessons = [
+        LessonSpec(id="one", title="入口", status="current"),
+        LessonSpec(id="two", title="调用", status="pending"),
+    ]
+
+    new = project_course_status([])
+    ready = project_course_status(lessons, {
+        "one": {"state": "available"},
+        "two": {"state": "locked-risk"},
+    })
+    active = project_course_status(lessons, {
+        "one": {"state": "observing", "micro_goal": "找到变化位置"},
+        "two": {"state": "locked-risk"},
+    })
+    waiting = project_course_status(
+        lessons,
+        {
+            "one": {"state": "observing"},
+            "two": {"state": "locked-risk"},
+        },
+        {"one": {"beat": "waiting_model_grade"}},
+    )
+    complete = project_course_status(lessons, {
+        "one": {"state": "archived"},
+        "two": {"state": "archived"},
+    })
+
+    assert (new.phase, new.action_label, new.status_label) == (
+        "new", "生成课程", "尚未生成",
+    )
+    assert ready.phase == "ready" and ready.action_label == "开始第 1 关"
+    assert active.phase == "active" and active.detail == "第 1/2 关 · 找到变化位置"
+    assert waiting.phase == "waiting_model"
+    assert waiting.action_label == "继续第 1 关" and "答案已保存" in waiting.detail
+    assert complete.phase == "completed" and complete.action_label == "查看成果"
 
 
 def test_daily_quest_signal_is_clear_and_low_pressure() -> None:

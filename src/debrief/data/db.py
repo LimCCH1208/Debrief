@@ -1192,6 +1192,15 @@ class DB:
             ).fetchone()
             return dict(row) if row else None
 
+    def list_learning_quest_runs(self, project_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM learning_quest_run WHERE project_id = ? "
+                "ORDER BY lesson_id",
+                (int(project_id),),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
                               stderr: str, exit_code: int, elapsed_ms: int) -> int:
