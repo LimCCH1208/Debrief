@@ -112,6 +112,55 @@ def test_prepare_local_project_indexes_caches_fallbacks(monkeypatch, tmp_path):
     assert project_namer.load_cache()[str(project)]["source"] == "local"
 
 
+def test_project_index_keeps_specific_memory_cues_and_technology_names(tmp_path):
+    project = tmp_path / "agent-memory"
+    project.mkdir()
+
+    index = project_namer._normalize_index(
+        {
+            "title": "自进化代理助手",
+            "tagline": "从真实会话里整理可复盘的项目记忆",
+            "detail": "通过终端入口与跨平台消息网关，把使用经验沉淀为下一次课程。",
+            "cues": ["多平台消息网关（Telegram、Discord）", "终端全功能交互（slash 命令、流式响应）"],
+            "tech": ["Python (prompt_toolkit)", "OpenAI / Anthropic"],
+        },
+        project,
+    )
+
+    assert index["cues"] == [
+        "多平台消息网关（Telegram、Discord）",
+        "终端全功能交互（slash 命令、流式响应）",
+    ]
+    assert index["tech"] == ["Python (prompt_toolkit)", "OpenAI / Anthropic"]
+
+
+def test_prepare_local_project_indexes_repairs_truncated_legacy_fragments(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "hermes-agent-src"
+    project.mkdir()
+    project_namer.save_cache(
+        {
+            str(project): {
+                "schema": 2,
+                "title": "自进化代理助手",
+                "tagline": "具备技能自创建与跨平台记忆的自我改进型代理",
+                "detail": "从终端对话和多平台网关整理项目记忆并生成复盘课程。",
+                "cues": ["多平台消息网关（Telegram、D"],
+                "tech": ["Python (prompt_too", "OpenAI / Anthropic"],
+                "source": "llm",
+            }
+        }
+    )
+
+    index = project_namer.prepare_local_project_indexes([str(project)])[str(project)]
+
+    assert index["cues"] == ["多平台消息网关"]
+    assert index["tech"] == ["Python", "OpenAI / Anthropic"]
+    assert project_namer.load_cache()[str(project)] == index
+
+
 def test_extract_json_object_handles_markdown_and_braces_in_strings():
     raw = """
 先给你结果:

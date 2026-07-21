@@ -29,6 +29,10 @@ _CACHE_SCHEMA = 2
 _MAX_README_LINES = 60
 _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
+_MAX_CUE_CHARS = 36
+_MAX_TECH_CHARS = 30
+
+
 def _appdata() -> Path:
     return ensure_private_directory(user_data_dir())
 
@@ -413,7 +417,16 @@ def _clean_str(value, limit: int) -> str:
     return _clip(str(value or ""), limit)
 
 
-def _clean_list(value, *, limit: int, item_limit: int = 18) -> list[str]:
+def _drop_unclosed_suffix(text: str) -> str:
+    """Remove a visibly truncated parenthetical suffix from legacy cache data."""
+    cleaned = text
+    for opener, closer in (("(", ")"), ("（", "）"), ("[", "]"), ("【", "】")):
+        if cleaned.count(opener) > cleaned.count(closer):
+            cleaned = cleaned.rsplit(opener, 1)[0].rstrip(" ,，。.;；:：/-")
+    return cleaned
+
+
+def _clean_list(value, *, limit: int, item_limit: int = _MAX_CUE_CHARS) -> list[str]:
     if isinstance(value, str):
         parts = re.split(r"[,，/、|]\s*", value)
     elif isinstance(value, list):
@@ -422,7 +435,7 @@ def _clean_list(value, *, limit: int, item_limit: int = 18) -> list[str]:
         parts = []
     out: list[str] = []
     for part in parts:
-        s = _clean_str(part, item_limit)
+        s = _drop_unclosed_suffix(_clean_str(part, item_limit))
         if s and s not in out:
             out.append(s)
         if len(out) >= limit:
@@ -442,8 +455,16 @@ def _normalize_index(raw: dict, path: Path, fallback: dict | None = None) -> dic
     title = _clean_str(raw.get("title") or raw.get("display_name") or fb("title") or path.name, 24)
     tagline = _clean_str(raw.get("tagline") or raw.get("summary") or fb("tagline") or "", 56)
     detail = _clean_str(raw.get("detail") or raw.get("memory_detail") or raw.get("description") or fb("detail") or "", 90)
-    cues = _clean_list(raw.get("cues") or raw.get("memory_cues") or fb("cues"), limit=4)
-    tech = _clean_list(raw.get("tech") or raw.get("tech_stack") or fb("tech"), limit=6)
+    cues = _clean_list(
+        raw.get("cues") or raw.get("memory_cues") or fb("cues"),
+        limit=4,
+        item_limit=_MAX_CUE_CHARS,
+    )
+    tech = _clean_list(
+        raw.get("tech") or raw.get("tech_stack") or fb("tech"),
+        limit=6,
+        item_limit=_MAX_TECH_CHARS,
+    )
     if not tagline:
         tagline = _clean_str(detail or title, 56)
     if not detail:
