@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import base64
 import ctypes
 import json
+import subprocess
 import threading
 
 from debrief.data.config_store import (
     ConfigManager,
     MacKeychainSecretStore,
+    _MacSecurityCommand,
     SystemKeyringSecretStore,
     _MacSecurityFramework,
     _default_secret_store,
@@ -260,8 +263,43 @@ def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
 def test_default_mac_keychain_service_uses_upgrade_safe_slot() -> None:
     store = MacKeychainSecretStore(backend=object())
 
-    assert store.service == "com.debrief.app.llm-api-key.v2"
+    assert store.service == "com.debrief.app.llm-api-key.v3"
+    assert store.previous_service == "com.debrief.app.llm-api-key.v2"
     assert store.legacy_service == "com.debrief.app.llm-api-key"
+
+
+def test_security_command_writes_secret_through_stdin(monkeypatch) -> None:
+    calls = []
+
+    def run(arguments, **kwargs):
+        calls.append((arguments, kwargs))
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr("debrief.data.config_store.subprocess.run", run)
+    backend = _MacSecurityCommand("com.debrief.qa.secret", "local-qa")
+
+    assert backend.write("sk-never-in-argv") == 0
+    arguments, kwargs = calls[0]
+    assert "sk-never-in-argv" not in arguments
+    assert arguments == ["/usr/bin/security", "-i"]
+    assert "sk-never-in-argv" not in kwargs["input"]
+    assert base64.b64encode(b"sk-never-in-argv").decode("ascii") in kwargs["input"]
+    assert "-T /usr/bin/security" in kwargs["input"]
+
+
+def test_security_command_maps_native_missing_status(monkeypatch) -> None:
+    def run(arguments, **_kwargs):
+        return subprocess.CompletedProcess(
+            arguments,
+            44,
+            "",
+            "find-generic-password: returned -25300\n",
+        )
+
+    monkeypatch.setattr("debrief.data.config_store.subprocess.run", run)
+    backend = _MacSecurityCommand("com.debrief.qa.missing", "local-qa")
+
+    assert backend.read() == ("", -25300)
 
 
 def test_frozen_smoke_can_explicitly_disable_keychain(monkeypatch) -> None:

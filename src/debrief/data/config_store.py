@@ -1,10 +1,13 @@
 """运行时配置管理 —— config.json + .env 合并。复用自 screen-copilot 风格，schema 精简。"""
 from __future__ import annotations
 
+import base64
 import ctypes
 import ctypes.util
 import json
 import os
+import re
+import subprocess
 import sys
 import threading
 from contextlib import contextmanager
@@ -387,10 +390,99 @@ class _MacSecurityFramework:
                 self._core.CFRelease(ref)
 
 
+class _MacSecurityCommand:
+    """Use Apple's stable security executable without putting secrets in argv."""
+
+    _ERR_SUCCESS = 0
+    _ERR_ITEM_NOT_FOUND = -25300
+    _SECURITY = "/usr/bin/security"
+
+    def __init__(self, service: str, account: str, *, timeout_seconds: float = 1.0):
+        self._service = self._validated_identifier(service)
+        self._account = self._validated_identifier(account)
+        self._timeout_seconds = max(0.1, float(timeout_seconds))
+
+    @staticmethod
+    def _validated_identifier(value: str) -> str:
+        text = str(value or "").strip()
+        allowed = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        if not text or len(text) > 160 or any(char not in allowed for char in text):
+            raise ValueError("invalid Keychain service or account identifier")
+        return text
+
+    @staticmethod
+    def _status(result: subprocess.CompletedProcess[str]) -> int:
+        if result.returncode == 0:
+            return 0
+        match = re.search(r"returned\s+(-?\d+)", result.stderr or "")
+        if match:
+            return int(match.group(1))
+        if result.returncode == 44:
+            return _MacSecurityCommand._ERR_ITEM_NOT_FOUND
+        return -1
+
+    def _run(
+        self,
+        arguments: list[str],
+        *,
+        input_text: str | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [self._SECURITY, *arguments],
+            input=input_text,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=self._timeout_seconds,
+        )
+
+    def read(self) -> tuple[str, int]:
+        result = self._run(
+            ["-i"],
+            input_text=(
+                f"find-generic-password -a {self._account} "
+                f"-s {self._service} -w\n"
+            ),
+        )
+        status = self._status(result)
+        if status != 0:
+            return "", status
+        encoded = result.stdout.strip()
+        try:
+            value = base64.b64decode(encoded, validate=True).decode("utf-8")
+        except (UnicodeError, ValueError):
+            return "", -1
+        return value, status
+
+    def write(self, value: str) -> int:
+        encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+        result = self._run(
+            ["-i"],
+            input_text=(
+                f"add-generic-password -U -a {self._account} "
+                f"-s {self._service} -T {self._SECURITY} -w {encoded}\n"
+            ),
+        )
+        return self._status(result)
+
+    def delete(self) -> int:
+        result = self._run(
+            [
+                "delete-generic-password",
+                "-a",
+                self._account,
+                "-s",
+                self._service,
+            ]
+        )
+        return self._status(result)
+
+
 class MacKeychainSecretStore:
     """Store the model credential in the user's macOS login keychain."""
 
-    default_service = "com.debrief.app.llm-api-key.v2"
+    default_service = "com.debrief.app.llm-api-key.v3"
+    previous_service = "com.debrief.app.llm-api-key.v2"
     legacy_service = "com.debrief.app.llm-api-key"
     default_account = "default"
     _ERR_AUTH_FAILED = -25293
@@ -410,21 +502,21 @@ class MacKeychainSecretStore:
             (account or self.default_account).strip() or self.default_account
         )
         self._backend = backend
-        self._legacy_backend = None
+        self._legacy_backends: tuple[Any, ...] = ()
         self._read_timeout_seconds = max(0.05, float(read_timeout_seconds))
         self._state_lock = threading.Lock()
         self._read_state = "not_read"
         self._last_status: int | None = None
         if self._backend is None and sys.platform == "darwin":
             try:
-                self._backend = _MacSecurityFramework(self.service, self.account)
-                if service is None and self.service != self.legacy_service:
-                    self._legacy_backend = _MacSecurityFramework(
-                        self.legacy_service,
-                        self.account,
+                self._backend = _MacSecurityCommand(self.service, self.account)
+                if service is None:
+                    self._legacy_backends = (
+                        _MacSecurityFramework(self.previous_service, self.account),
+                        _MacSecurityFramework(self.legacy_service, self.account),
                     )
-            except (OSError, AttributeError):
-                logger.exception("macOS Security Framework 初始化失败")
+            except (OSError, AttributeError, ValueError):
+                logger.exception("macOS 钥匙串后端初始化失败")
         if self._backend is None:
             self._set_read_state("unavailable")
 
@@ -453,17 +545,18 @@ class MacKeychainSecretStore:
         def read_keychain() -> None:
             try:
                 result["value"], result["status"] = self._backend.read()
-                if (
-                    result["status"] == _MacSecurityFramework._ERR_ITEM_NOT_FOUND
-                    and self._legacy_backend is not None
-                ):
-                    legacy_value, legacy_status = self._legacy_backend.read()
-                    result["value"] = legacy_value
-                    result["status"] = legacy_status
-                    result["legacy"] = True
-                    if legacy_status == 0 and legacy_value:
-                        result["migration_status"] = self._backend.write(legacy_value)
-            except (OSError, UnicodeError) as exc:
+                if result["status"] == _MacSecurityFramework._ERR_ITEM_NOT_FOUND:
+                    for legacy_backend in self._legacy_backends:
+                        legacy_value, legacy_status = legacy_backend.read()
+                        if legacy_status == _MacSecurityFramework._ERR_ITEM_NOT_FOUND:
+                            continue
+                        result["value"] = legacy_value
+                        result["status"] = legacy_status
+                        result["legacy"] = True
+                        if legacy_status == 0 and legacy_value:
+                            result["migration_status"] = self._backend.write(legacy_value)
+                        break
+            except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
                 result["error"] = exc
             finally:
                 completed.set()
@@ -511,7 +604,7 @@ class MacKeychainSecretStore:
             return False
         try:
             status = self._backend.write(secret)
-        except (OSError, UnicodeError):
+        except (OSError, UnicodeError, subprocess.SubprocessError):
             self._set_read_state("error")
             logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
             return False
@@ -533,7 +626,7 @@ class MacKeychainSecretStore:
             return False
         try:
             status = self._backend.delete()
-        except OSError:
+        except (OSError, subprocess.SubprocessError):
             logger.warning("macOS Keychain 清理失败")
             return False
         return status in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}
