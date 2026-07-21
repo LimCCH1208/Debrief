@@ -70,4 +70,7 @@ def test_mac_qa_package_runs_build_source_gate() -> None:
     root = Path(__file__).resolve().parents[1]
     source = (root / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
 
-    assert ".venv/bin/python scripts/check_build_source_clean.py" in source
+    assert 'SOURCE_CHECK_PYTHON="$PWD/.venv/bin/python"' in source
+    assert 'SOURCE_CHECK_PYTHON="$(command -v python3 || true)"' in source
+    assert '"$SOURCE_CHECK_PYTHON" scripts/check_build_source_clean.py' in source
+    assert "Python 3 is required to verify packaged inputs" in source
