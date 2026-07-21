@@ -298,6 +298,33 @@ class ModelPickerDialog(QDialog):
         self._route = _ProviderRouteRail()
         root.addWidget(self._route)
 
+        self._recovery_band = QFrame()
+        self._recovery_band.setObjectName("CredentialRecoveryBand")
+        self._recovery_band.setAccessibleName("模型密钥需要重新验证")
+        self._recovery_band.setStyleSheet(
+            f"QFrame#CredentialRecoveryBand {{ background: {theme.BG_HOVER}; "
+            f"border-top: 1px solid {theme.BORDER_HOT}; "
+            f"border-bottom: 1px solid {theme.BORDER}; }}"
+        )
+        recovery_layout = QHBoxLayout(self._recovery_band)
+        recovery_layout.setContentsMargins(12, 10, 12, 10)
+        recovery_layout.setSpacing(18)
+        recovery_layout.addWidget(
+            _PixelLabel("KEY RECOVERY", scale=1, color=theme.FOCUS_RING),
+            0,
+            Qt.AlignmentFlag.AlignTop,
+        )
+        self._recovery_text = QLabel(self._credential_recovery_message)
+        self._recovery_text.setWordWrap(True)
+        self._recovery_text.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; line-height: 145%; "
+            "background: transparent;"
+        )
+        self._recovery_text.setAccessibleName("模型密钥恢复说明")
+        recovery_layout.addWidget(self._recovery_text, 1)
+        self._recovery_band.setVisible(bool(self._credential_recovery_message))
+        root.addWidget(self._recovery_band)
+
         body = QHBoxLayout()
         body.setSpacing(22)
 
@@ -480,12 +507,17 @@ class ModelPickerDialog(QDialog):
         self._provider_changed()
         if self._credential_recovery_message and not self._api_key.text().strip():
             self._api_key.setPlaceholderText("重新输入 API Key 继续当前课程")
-            self._status.setText(self._credential_recovery_message)
+            self._status.setText("等待重新输入 API Key")
             self._set_catalog_state("needs_key")
         else:
             self._set_catalog_state("idle")
         self._sync_use_state()
-        self._provider.setFocus(Qt.FocusReason.OtherFocusReason)
+        focus_target = (
+            self._api_key
+            if self._credential_recovery_message and not self._api_key.text().strip()
+            else self._provider
+        )
+        focus_target.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def uses_provider_model_discovery(self) -> bool:
         return True

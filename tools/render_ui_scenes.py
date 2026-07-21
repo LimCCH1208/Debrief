@@ -1081,6 +1081,25 @@ def main() -> None:
         )
         render(app, recovery_picker, "35d-model-picker-recovery.png", (980, 720))
 
+        credential_recovery_picker = ModelPickerDialog(
+            {
+                "provider": "deepseek",
+                "model": "deepseek/deepseek-chat",
+                "api_base": "https://api.deepseek.com/v1",
+                "api_key": "",
+                "api_key_recovery_message": (
+                    "旧版安全槽位无法由当前版本读取。模型和 API Base 已保留；"
+                    "请最后重新输入一次 API Key，保存后升级 debrief 不再需要重复输入。"
+                ),
+            }
+        )
+        render(
+            app,
+            credential_recovery_picker,
+            "35e-model-picker-credential-recovery.png",
+            (980, 720),
+        )
+
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",
         "目录里没有找到可复盘的代码或文档文件。",

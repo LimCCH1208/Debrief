@@ -136,8 +136,12 @@ def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatc
     app.processEvents()
 
     try:
-        assert dialog._status.text() == recovery
+        assert dialog._recovery_band.isVisible()
+        assert dialog._recovery_text.text() == recovery
+        assert dialog._recovery_text.font().pixelSize() >= 13
+        assert dialog._status.text() == "等待重新输入 API Key"
         assert dialog._api_key.placeholderText() == "重新输入 API Key 继续当前课程"
+        assert dialog.focusWidget() is dialog._api_key
         assert dialog._use.accessibleDescription() == "重新输入 API Key 以继续当前课程"
         assert dialog._catalog_stack.currentWidget() is dialog._catalog_empty
         assert dialog._catalog_empty_title.text() == "重新输入 API Key"
