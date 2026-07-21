@@ -81,10 +81,17 @@ def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_pat
             source_project_id=other_id,
         )
         db.upsert_user_concept_v3("foreign-only", 3, source_project_id=other_id)
+        db.upsert_user_concept_v3(
+            "entry_point",
+            1,
+            domain="当前课程",
+            subdomain="第 1 部分",
+            source_project_id=current_id,
+        )
 
         rows = db.get_project_knowledge_for_tree(current_id)
 
-        assert {row["concept_name"] for row in rows} == {"await", "parse"}
+        assert {row["concept_name"] for row in rows} == {"await", "parse", "entry_point"}
         await_row = next(row for row in rows if row["concept_name"] == "await")
         assert await_row["mastery_level"] == 3
         assert await_row["domain"] == "Python"
@@ -96,5 +103,11 @@ def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_pat
         assert parse_row["domain"] == "当前项目"
         assert parse_row["subdomain"] == "function_def"
         assert json.loads(parse_row["source_projects"]) == [current_id]
+
+        entry_row = next(row for row in rows if row["concept_name"] == "entry_point")
+        assert entry_row["mastery_level"] == 1
+        assert entry_row["domain"] == "当前课程"
+        assert entry_row["evidence_count"] == 0
+        assert entry_row["file_path"] is None
     finally:
         db.close()

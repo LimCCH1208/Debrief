@@ -404,6 +404,45 @@ class DB:
             })
             grouped[name] = row
 
+        for name, knowledge in knowledge_by_name.items():
+            if name in grouped:
+                continue
+            try:
+                source_projects = json.loads(knowledge.get("source_projects") or "[]")
+                if not isinstance(source_projects, list):
+                    source_projects = []
+            except (json.JSONDecodeError, TypeError, ValueError):
+                source_projects = []
+            normalized_sources: set[int] = set()
+            for source_project in source_projects:
+                try:
+                    normalized_sources.add(int(source_project))
+                except (TypeError, ValueError):
+                    continue
+            if project not in normalized_sources:
+                continue
+
+            row = dict(knowledge)
+            knowledge_status = str(row.get("mastery") or "pending")
+            level = row.get("mastery_level")
+            row.update({
+                "concept_name": name,
+                "mastery": knowledge_status,
+                "mastery_level": (
+                    level_by_status.get(knowledge_status, 0)
+                    if level is None else int(level)
+                ),
+                "domain": row.get("domain") or "当前课程",
+                "subdomain": row.get("subdomain") or "课程概念",
+                "source_projects": json.dumps(source_projects, ensure_ascii=False),
+                "file_path": None,
+                "line": None,
+                "kind": row.get("subdomain") or "course_concept",
+                "evidence_count": 0,
+                "current_project_id": project,
+            })
+            grouped[name] = row
+
         return sorted(
             grouped.values(),
             key=lambda row: (

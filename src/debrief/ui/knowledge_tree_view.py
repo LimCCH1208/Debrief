@@ -1823,8 +1823,14 @@ class KnowledgeTreeView(QWidget):
     def load_data(self, main_window) -> None:
         """Load user knowledge rows from MainWindow/DB into the grouped tree."""
         rows = self._read_rows(main_window)
+        preferred_concepts, curriculum_context = self._curriculum_concept_context(
+            main_window
+        )
+        rows = self._merge_curriculum_concepts(rows, curriculum_context)
         snapshot = [dict(row) for row in rows]
         if snapshot == self._loaded_rows_snapshot:
+            if preferred_concepts:
+                self._select_preferred_concept(preferred_concepts)
             return
         self._tree.clear()
         self._overview.set_metrics(_atlas_metrics(rows))
@@ -1934,7 +1940,8 @@ class KnowledgeTreeView(QWidget):
                     item.setForeground(0, QBrush(QColor(color)))
                     sub_item.addChild(item)
         self._tree.expandToDepth(1)
-        self._select_first_concept()
+        if not self._select_preferred_concept(preferred_concepts):
+            self._select_first_concept()
         self._loaded_rows_snapshot = snapshot
 
     def play_entrance(self) -> None:
@@ -1950,6 +1957,133 @@ class KnowledgeTreeView(QWidget):
                     self._tree.setCurrentItem(subdomain.child(0))
                     return
         self._inspector.set_empty("还没有可查看的概念证据。")
+
+    def _select_preferred_concept(self, concept_names: list[str]) -> bool:
+        preferred = {
+            str(name or "").strip().casefold()
+            for name in concept_names
+            if str(name or "").strip()
+        }
+        if not preferred:
+            return False
+        for top_index in range(self._tree.topLevelItemCount()):
+            domain = self._tree.topLevelItem(top_index)
+            for sub_index in range(domain.childCount()):
+                subdomain = domain.child(sub_index)
+                for concept_index in range(subdomain.childCount()):
+                    item = subdomain.child(concept_index)
+                    row = item.data(0, Qt.ItemDataRole.UserRole)
+                    name = str((row or {}).get("concept_name") or "").strip().casefold()
+                    if name in preferred:
+                        self._tree.setCurrentItem(item)
+                        self._tree.scrollToItem(item)
+                        return True
+        return False
+
+    @staticmethod
+    def _curriculum_concept_context(main_window) -> tuple[list[str], dict[str, dict]]:
+        curriculum = getattr(main_window, "_curriculum", None)
+        skeleton = list(getattr(curriculum, "skeleton", None) or [])
+        if not skeleton:
+            return [], {}
+
+        active_lesson_id = str(
+            getattr(main_window, "_current_lesson_id", None)
+            or getattr(getattr(main_window, "_curriculum_view", None), "_active_lesson_id", None)
+            or ""
+        ).split("#", 1)[0]
+        active_spec = next(
+            (spec for spec in skeleton if str(getattr(spec, "id", "")) == active_lesson_id),
+            None,
+        )
+        if active_spec is None:
+            active_spec = next(
+                (
+                    spec
+                    for spec in skeleton
+                    if str(getattr(spec, "status", "pending")) in {"current", "pending"}
+                ),
+                skeleton[0],
+            )
+
+        ordered_specs = [active_spec, *(spec for spec in skeleton if spec is not active_spec)]
+        project_id = getattr(main_window, "_project_id", None)
+        contexts: dict[str, dict] = {}
+        for spec in ordered_specs:
+            refs = [
+                str(value or "").strip()
+                for value in (getattr(spec, "concept_refs", None) or [])
+                if str(value or "").strip()
+            ]
+            code_ref = next(
+                (
+                    ref
+                    for ref in (getattr(spec, "user_code_refs", None) or [])
+                    if str(getattr(ref, "file", "") or "").strip()
+                ),
+                None,
+            )
+            file_path = str(getattr(code_ref, "file", "") or "").strip()
+            lines = list(getattr(code_ref, "lines", None) or [])
+            line = int(lines[0]) if lines else 1
+            for concept_name in refs:
+                key = concept_name.casefold()
+                contexts.setdefault(
+                    key,
+                    {
+                        "concept_name": concept_name,
+                        "mastery": "pending",
+                        "mastery_level": 0,
+                        "domain": "当前课程",
+                        "subdomain": f"第 {max(1, int(getattr(spec, 'part', 1) or 1))} 部分",
+                        "parent_concept": str(getattr(spec, "title", "") or ""),
+                        "source_projects": json.dumps(
+                            [int(project_id)] if project_id is not None else [],
+                            ensure_ascii=False,
+                        ),
+                        "sessions_count": 0,
+                        "xp": 0,
+                        "file_path": file_path or None,
+                        "line": line if file_path else None,
+                        "kind": "course_concept",
+                        "evidence_count": 1 if file_path else 0,
+                        "current_project_id": project_id,
+                        "curriculum_lesson_id": str(getattr(spec, "id", "") or ""),
+                    },
+                )
+        preferred = [
+            str(value or "").strip()
+            for value in (getattr(active_spec, "concept_refs", None) or [])
+            if str(value or "").strip()
+        ]
+        return preferred, contexts
+
+    @staticmethod
+    def _merge_curriculum_concepts(
+        rows: list[dict], curriculum_context: dict[str, dict]
+    ) -> list[dict]:
+        merged = [dict(row) for row in rows]
+        by_name = {
+            str(row.get("concept_name") or "").strip().casefold(): row
+            for row in merged
+            if str(row.get("concept_name") or "").strip()
+        }
+        for key, context in curriculum_context.items():
+            existing = by_name.get(key)
+            if existing is None:
+                row = dict(context)
+                merged.append(row)
+                by_name[key] = row
+                continue
+            for field in (
+                "file_path",
+                "line",
+                "parent_concept",
+                "curriculum_lesson_id",
+            ):
+                if not existing.get(field) and context.get(field):
+                    existing[field] = context[field]
+        return merged
 
     def _on_selection_changed(self) -> None:
         item = self._tree.currentItem()

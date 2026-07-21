@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
@@ -268,6 +269,72 @@ def test_knowledge_tree_prefers_current_project_over_unrelated_global_rows(monke
         assert "2 个概念" in view.accessibleDescription()
         assert "当前入口" in view.accessibleDescription()
         assert "无关旧概念" not in view.accessibleDescription()
+    finally:
+        view.close()
+
+
+def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    class DummyDb:
+        def get_project_knowledge_for_tree(self, project_id: int) -> list[dict]:
+            assert project_id == 42
+            return [
+                {
+                    "concept_name": "unrelated_symbol",
+                    "mastery_level": 0,
+                    "domain": "当前项目",
+                    "source_projects": "[42]",
+                    "file_path": "other.py",
+                    "line": 2,
+                }
+            ]
+
+    lesson = SimpleNamespace(
+        id="lesson-entry",
+        title="程序从哪里开始运行",
+        status="pending",
+        part=1,
+        concept_refs=["entry_point"],
+        user_code_refs=[
+            SimpleNamespace(
+                file="main.py",
+                lines=[14],
+                why_relevant="项目的实际启动入口",
+            )
+        ],
+    )
+
+    class DummyMainWindow:
+        _db = DummyDb()
+        _project_id = 42
+        _concepts: list[dict] = []
+        _curriculum = SimpleNamespace(skeleton=[lesson])
+        _current_lesson_id = "lesson-entry"
+        _curriculum_view = SimpleNamespace(_active_lesson_id="lesson-entry")
+
+    app = QApplication.instance() or QApplication([])
+    view = KnowledgeTreeView()
+    view.load_data(DummyMainWindow())
+    view.show()
+    app.processEvents()
+
+    try:
+        current = view._tree.currentItem()
+        assert current is not None
+        row = current.data(0, Qt.ItemDataRole.UserRole)
+        assert row["concept_name"] == "entry_point"
+        assert row["domain"] == "当前课程"
+        assert row["file_path"] == "main.py"
+        assert row["line"] == 14
+        assert "当前焦点：entry_point" in view.accessibleDescription()
+
+        evidence_rows: list[dict] = []
+        view.concept_evidence_requested.connect(evidence_rows.append)
+        view._inspector._lens._action_button.click()
+        assert evidence_rows == [row]
     finally:
         view.close()
 
