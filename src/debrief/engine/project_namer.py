@@ -31,6 +31,7 @@ _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
 _MAX_CUE_CHARS = 36
 _MAX_TECH_CHARS = 30
+_LEGACY_LIST_ITEM_CHARS = 18
 
 
 def _appdata() -> Path:
@@ -418,11 +419,17 @@ def _clean_str(value, limit: int) -> str:
 
 
 def _drop_unclosed_suffix(text: str) -> str:
-    """Remove a visibly truncated parenthetical suffix from legacy cache data."""
+    """Remove visibly truncated suffixes produced by the legacy 18-char limit."""
     cleaned = text
     for opener, closer in (("(", ")"), ("（", "）"), ("[", "]"), ("【", "】")):
         if cleaned.count(opener) > cleaned.count(closer):
             cleaned = cleaned.rsplit(opener, 1)[0].rstrip(" ,，。.;；:：/-")
+    legacy_domain = re.fullmatch(
+        r"([A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z]{2,})\s+[\u4e00-\u9fff]{1,3}",
+        cleaned,
+    )
+    if len(cleaned) == _LEGACY_LIST_ITEM_CHARS and legacy_domain:
+        cleaned = legacy_domain.group(1)
     return cleaned
 
 

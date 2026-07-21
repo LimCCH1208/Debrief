@@ -148,7 +148,7 @@ def test_prepare_local_project_indexes_repairs_truncated_legacy_fragments(
                 "tagline": "具备技能自创建与跨平台记忆的自我改进型代理",
                 "detail": "从终端对话和多平台网关整理项目记忆并生成复盘课程。",
                 "cues": ["多平台消息网关（Telegram、D"],
-                "tech": ["Python (prompt_too", "OpenAI / Anthropic"],
+                "tech": ["Python (prompt_too", "OpenAI / Anthropic", "agentskills.io 技能标"],
                 "source": "llm",
             }
         }
@@ -157,7 +157,7 @@ def test_prepare_local_project_indexes_repairs_truncated_legacy_fragments(
     index = project_namer.prepare_local_project_indexes([str(project)])[str(project)]
 
     assert index["cues"] == ["多平台消息网关"]
-    assert index["tech"] == ["Python", "OpenAI / Anthropic"]
+    assert index["tech"] == ["Python", "OpenAI / Anthropic", "agentskills.io"]
     assert project_namer.load_cache()[str(project)] == index
 
 
