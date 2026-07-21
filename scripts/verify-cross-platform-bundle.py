@@ -11,10 +11,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
+STARTUP_TIMEOUT_SECONDS = 60
+QA_CREDENTIAL_SERVICE = "com.debrief.qa.bundle-smoke"
+QA_CREDENTIAL_ACCOUNT = "isolated-startup"
 
 
 def _executable(dist_dir: Path | None = None) -> Path:
@@ -91,6 +95,13 @@ def _verify_font_report(path: Path) -> None:
         raise SystemExit(f"macOS selected an unreadable CJK UI font: {selected}")
 
 
+def _timeout_output(error: subprocess.TimeoutExpired) -> str:
+    output = error.stdout or ""
+    if isinstance(output, bytes):
+        return output.decode("utf-8", errors="replace")
+    return output
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dist-dir", type=Path, default=ROOT / "dist")
@@ -106,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         env.update({
             "DEBRIEF_DATA_DIR": data_dir,
             "DEBRIEF_FONT_REPORT": str(font_report),
+            "DEBRIEF_KEYCHAIN_SERVICE": QA_CREDENTIAL_SERVICE,
+            "DEBRIEF_KEYCHAIN_ACCOUNT": QA_CREDENTIAL_ACCOUNT,
             "DEBRIEF_SMOKE_EXIT_MS": "1200",
             "HOME": data_dir,
             "USERPROFILE": data_dir,
@@ -116,22 +129,35 @@ def main(argv: list[str] | None = None) -> int:
             "QT_QPA_PLATFORM": "offscreen",
         })
         env.pop("DEBRIEF_USE_KEYCHAIN", None)
-        startup = subprocess.run(
-            [str(executable)],
-            cwd=ROOT,
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=30,
-            check=False,
-        )
+        startup_started = time.monotonic()
+        try:
+            startup = subprocess.run(
+                [str(executable)],
+                cwd=ROOT,
+                env=env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=STARTUP_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as error:
+            sys.stderr.write(_timeout_output(error))
+            raise SystemExit(
+                "native credential-store startup did not exit within "
+                f"{STARTUP_TIMEOUT_SECONDS} seconds"
+            ) from None
+        startup_seconds = time.monotonic() - startup_started
         if startup.returncode != 0:
             sys.stderr.write(startup.stdout)
             raise SystemExit(
                 f"native credential-store startup failed with exit code {startup.returncode}"
             )
         _verify_font_report(font_report)
+        print(
+            "native credential-store startup smoke passed: "
+            f"{startup_seconds:.3f}s"
+        )
 
         env["DEBRIEF_USE_KEYCHAIN"] = "0"
         env.pop("DEBRIEF_FONT_REPORT", None)

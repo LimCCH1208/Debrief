@@ -53,6 +53,16 @@ class _CFDictionaryValueCallBacks(ctypes.Structure):
     ]
 
 
+class _CFArrayCallBacks(ctypes.Structure):
+    _fields_ = [
+        ("version", ctypes.c_long),
+        ("retain", ctypes.c_void_p),
+        ("release", ctypes.c_void_p),
+        ("copy_description", ctypes.c_void_p),
+        ("equal", ctypes.c_void_p),
+    ]
+
+
 class _MacSecurityFramework:
     """Minimal generic-password bridge to Apple's Security Framework."""
 
@@ -78,6 +88,9 @@ class _MacSecurityFramework:
         self._value_callbacks = _CFDictionaryValueCallBacks.in_dll(
             self._core, "kCFTypeDictionaryValueCallBacks"
         )
+        self._array_callbacks = _CFArrayCallBacks.in_dll(
+            self._core, "kCFTypeArrayCallBacks"
+        )
         self._k_sec_class = self._symbol(self._security, "kSecClass")
         self._k_sec_class_generic = self._symbol(
             self._security, "kSecClassGenericPassword"
@@ -98,6 +111,12 @@ class _MacSecurityFramework:
         self._k_sec_match_limit_one = self._symbol(
             self._security, "kSecMatchLimitOne"
         )
+        self._k_sec_match_search_list = self._symbol(
+            self._security, "kSecMatchSearchList"
+        )
+        self._k_sec_use_keychain = self._symbol(
+            self._security, "kSecUseKeychain"
+        )
         self._k_sec_use_authentication_ui = self._symbol(
             self._security, "kSecUseAuthenticationUI"
         )
@@ -108,6 +127,25 @@ class _MacSecurityFramework:
             self._security, "kSecUseAuthenticationUISkip"
         )
         self._k_cf_true = self._symbol(self._core, "kCFBooleanTrue")
+        default_keychain = ctypes.c_void_p()
+        status = int(
+            self._security.SecKeychainCopyDefault(
+                ctypes.byref(default_keychain)
+            )
+        )
+        if status != self._ERR_SUCCESS or not default_keychain.value:
+            raise OSError(f"failed to open the default Keychain: {status}")
+        self._default_keychain = int(default_keychain.value)
+        keychain_values = (ctypes.c_void_p * 1)(self._default_keychain)
+        search_list = self._core.CFArrayCreate(
+            None,
+            keychain_values,
+            1,
+            ctypes.byref(self._array_callbacks),
+        )
+        if not search_list:
+            raise OSError("failed to create the default Keychain search list")
+        self._default_keychain_search_list = int(search_list)
 
     @staticmethod
     def _symbol(library, name: str) -> int:
@@ -145,6 +183,13 @@ class _MacSecurityFramework:
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]
+        self._core.CFArrayCreate.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.c_long,
+            ctypes.c_void_p,
+        ]
+        self._core.CFArrayCreate.restype = ctypes.c_void_p
         self._core.CFRelease.argtypes = [ctypes.c_void_p]
         self._security.SecItemCopyMatching.argtypes = [
             ctypes.c_void_p,
@@ -157,6 +202,10 @@ class _MacSecurityFramework:
         self._security.SecItemUpdate.restype = ctypes.c_int32
         self._security.SecItemDelete.argtypes = [ctypes.c_void_p]
         self._security.SecItemDelete.restype = ctypes.c_int32
+        self._security.SecKeychainCopyDefault.argtypes = [
+            ctypes.POINTER(ctypes.c_void_p)
+        ]
+        self._security.SecKeychainCopyDefault.restype = ctypes.c_int32
         self._security.SecKeychainGetUserInteractionAllowed.argtypes = [
             ctypes.POINTER(ctypes.c_ubyte)
         ]
@@ -196,14 +245,27 @@ class _MacSecurityFramework:
             self._core.CFDictionarySetValue(ref, key, value)
         return ref
 
-    def _identity_entries(self) -> tuple[list[tuple[int, int]], list[int]]:
+    def _identity_entries(
+        self,
+        *,
+        for_add: bool = False,
+    ) -> tuple[list[tuple[int, int]], list[int]]:
         service = self._string(self._service)
         account = self._string(self._account)
+        keychain_entry = (
+            (self._k_sec_use_keychain, self._default_keychain)
+            if for_add
+            else (
+                self._k_sec_match_search_list,
+                self._default_keychain_search_list,
+            )
+        )
         return (
             [
                 (self._k_sec_class, self._k_sec_class_generic),
                 (self._k_sec_attr_service, service),
                 (self._k_sec_attr_account, account),
+                keychain_entry,
             ],
             [service, account],
         )
@@ -286,8 +348,11 @@ class _MacSecurityFramework:
                 status = int(self._security.SecItemUpdate(query, attrs))
                 if status != self._ERR_ITEM_NOT_FOUND:
                     return status
+                add_entries, add_owned = self._identity_entries(for_add=True)
                 add_query = self._dictionary(
-                    entries + [(self._k_sec_value_data, secret)] + noninteractive
+                    add_entries
+                    + [(self._k_sec_value_data, secret)]
+                    + noninteractive
                 )
                 try:
                     status = int(self._security.SecItemAdd(add_query, None))
@@ -296,6 +361,8 @@ class _MacSecurityFramework:
                     return status
                 finally:
                     self._core.CFRelease(add_query)
+                    for ref in add_owned:
+                        self._core.CFRelease(ref)
         finally:
             self._core.CFRelease(attrs)
             self._core.CFRelease(query)

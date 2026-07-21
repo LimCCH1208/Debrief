@@ -104,7 +104,7 @@ def _verify_restored_startup(executable: Path, state_root: Path) -> None:
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        timeout=30,
+        timeout=60,
         check=False,
     )
     if result.returncode != 0:

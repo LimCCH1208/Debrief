@@ -398,6 +398,29 @@ def test_keychain_queries_use_noninteractive_authentication_modes() -> None:
     assert backend._authentication_entry(skip_protected=False) == (101, 202)
 
 
+def test_keychain_queries_are_bound_to_the_default_login_keychain() -> None:
+    backend = object.__new__(_MacSecurityFramework)
+    backend._service = "com.debrief.app.qa"
+    backend._account = "isolated"
+    backend._k_sec_class = 1
+    backend._k_sec_class_generic = 2
+    backend._k_sec_attr_service = 3
+    backend._k_sec_attr_account = 4
+    backend._k_sec_match_search_list = 5
+    backend._default_keychain_search_list = 6
+    backend._k_sec_use_keychain = 7
+    backend._default_keychain = 8
+    backend._string = lambda value: 9 if value == backend._service else 10
+
+    entries, owned = backend._identity_entries()
+    add_entries, add_owned = backend._identity_entries(for_add=True)
+
+    assert entries == [(1, 2), (3, 9), (4, 10), (5, 6)]
+    assert owned == [9, 10]
+    assert add_entries == [(1, 2), (3, 9), (4, 10), (7, 8)]
+    assert add_owned == [9, 10]
+
+
 def test_keychain_bridge_disables_process_interaction_around_operations() -> None:
     class _Security:
         def __init__(self):
