@@ -15,7 +15,16 @@ if [[ "$(uname -s)" == "Darwin" && -z "${DEBRIEF_CODESIGN_IDENTITY:-}" ]]; then
 fi
 
 if command -v lsof >/dev/null 2>&1; then
-  RUNNING_PIDS="$(lsof -t -a -c debrief 2>/dev/null || true)"
+  RUNNING_PIDS="$(
+    while IFS= read -r pid; do
+      [[ -n "$pid" ]] || continue
+      PROCESS_COMMAND="$(ps -p "$pid" -o command= 2>/dev/null || true)"
+      if [[ "$PROCESS_COMMAND" == "$APP_EXECUTABLE" \
+        || "$PROCESS_COMMAND" == "$APP_EXECUTABLE "* ]]; then
+        printf '%s\n' "$pid"
+      fi
+    done < <(lsof -t -a -c debrief 2>/dev/null || true)
+  )"
   if [[ -n "$RUNNING_PIDS" ]]; then
     printf 'build error: dist/debrief.app is running (pid: %s). Quit that app before rebuilding.\n' \
       "$(printf '%s' "$RUNNING_PIDS" | tr '\n' ' ')" >&2

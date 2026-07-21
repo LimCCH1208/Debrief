@@ -142,6 +142,9 @@ def test_macos_build_refuses_to_replace_a_running_bundle() -> None:
     build_script = Path("scripts/build-mac.sh").read_text(encoding="utf-8")
 
     assert "lsof -t -a -c debrief" in build_script
+    assert 'ps -p "$pid" -o command=' in build_script
+    assert '"$PROCESS_COMMAND" == "$APP_EXECUTABLE"' in build_script
+    assert '"$PROCESS_COMMAND" == "$APP_EXECUTABLE "*' in build_script
     assert "Quit that app before rebuilding" in build_script
 
 
