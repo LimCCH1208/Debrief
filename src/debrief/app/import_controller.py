@@ -84,6 +84,8 @@ class ImportController:
             debt_banner.hide()
         mw._project_id = int(project_id)
         mw._project_root = root
+        if str(mw._cfg.get("last_project_path", "") or "") != str(root):
+            mw._cfg.set("last_project_path", str(root))
         mw._concepts = mw._db.list_concepts(mw._project_id)
         return mw._concepts
 
@@ -266,6 +268,7 @@ class ImportController:
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
             # 导入完成后直接进入项目复盘路线。
             mw._curriculum_ctrl.show_curriculum()
+            mw._remember_workspace_view("curriculum")
             history_sources = int(summary.get("history_sources") or 0)
             source_text = f" · {history_sources} 个来源" if history_sources else ""
             mw._status_label.setText(
@@ -337,6 +340,7 @@ class ImportController:
             mw._curriculum_view.set_project_context(root)
         if show_course:
             mw._curriculum_ctrl.show_curriculum()
+            mw._remember_workspace_view("curriculum")
             mw._status_label.setText(f"已恢复 {root.name} · 继续课程闯关")
         if proj.get("debt_summary"):
             self.show_debt(proj["debt_summary"])

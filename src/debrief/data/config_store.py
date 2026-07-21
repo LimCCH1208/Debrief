@@ -23,6 +23,8 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "remote_data_consent_scope":   ("REMOTE_DATA_CONSENT_SCOPE", ""),
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
+    "last_project_path": ("DEBRIEF_LAST_PROJECT_PATH", ""),
+    "last_view":    ("DEBRIEF_LAST_VIEW", "agent"),
 }
 _RETIRED_CONFIG_KEYS = frozenset({"teacher_id", "teacher_presence"})
 

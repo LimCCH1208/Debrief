@@ -399,7 +399,13 @@ class _EvidenceScrollContent(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, config: ConfigManager, db: DB):
+    def __init__(
+        self,
+        config: ConfigManager,
+        db: DB,
+        *,
+        restore_workspace: bool = True,
+    ):
         super().__init__()
         install_accessible_document_factory()
         self.setWindowTitle("debrief — AI 时代的代码复盘平台")
@@ -587,6 +593,8 @@ class MainWindow(QMainWindow):
         # does not depend on the first window paint or event-loop timer, which
         # can be delayed while macOS is restoring or locking the desktop.
         self._refresh_agents()
+        if restore_workspace:
+            QTimer.singleShot(0, self._restore_workspace_context)
 
     def sync_home_learning_state(self, *, reward: dict | None = None) -> None:
         """Refresh the shell summary from the course's persisted learning state."""
@@ -1073,6 +1081,7 @@ class MainWindow(QMainWindow):
             return
         if key in labels:
             self._status_label.setText(f"正在打开{labels[key]}…")
+            self._remember_workspace_view(key)
         if key == "agent":
             self._show_agent_view()
         elif key == "curriculum":
@@ -1087,6 +1096,50 @@ class MainWindow(QMainWindow):
             self._show_knowledge_tree()
         elif key == "calendar":
             self._open_calendar()
+
+    def _remember_workspace_view(self, key: str) -> None:
+        if key not in {"agent", "curriculum", "split", "knowledge", "calendar"}:
+            return
+        update = {}
+        if str(self._cfg.get("last_view", "agent") or "agent") != key:
+            update["last_view"] = key
+        if self._project_root is not None:
+            path_text = str(self._project_root)
+            if str(self._cfg.get("last_project_path", "") or "") != path_text:
+                update["last_project_path"] = path_text
+        if update:
+            self._cfg.update(update)
+
+    def _restore_workspace_context(self) -> None:
+        key = str(self._cfg.get("last_view", "agent") or "agent")
+        path_text = str(self._cfg.get("last_project_path", "") or "").strip()
+        if key == "agent" or not path_text:
+            return
+        if key not in {"curriculum", "split", "knowledge", "calendar"}:
+            self._cfg.set("last_view", "agent")
+            return
+        root = Path(path_text).expanduser()
+        if not root.is_dir():
+            self._cfg.update({"last_project_path": "", "last_view": "agent"})
+            return
+        resolved = str(root.resolve())
+        project = self._db.get_project_by_path(resolved)
+        if project is None and resolved != path_text:
+            project = self._db.get_project_by_path(path_text)
+        if project is None:
+            self._cfg.update({"last_project_path": "", "last_view": "agent"})
+            return
+        self._import_ctrl.load_project_from_db(
+            project,
+            show_course=(key == "curriculum"),
+        )
+        if key == "split":
+            self._show_split_view()
+        elif key == "knowledge":
+            self._show_knowledge_tree()
+        elif key == "calendar":
+            self._open_calendar()
+        self._status_label.setText(f"已恢复 {root.name} · 继续上次复盘")
 
     # ------------------ v0.3: 我的 agent 入口 ------------------
 

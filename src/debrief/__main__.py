@@ -243,7 +243,7 @@ def main() -> int:
 
     from .ui.main_window import MainWindow
 
-    win = MainWindow(config, db)
+    win = MainWindow(config, db, restore_workspace=not bool(args.import_path))
     win.show()
     _schedule_runtime_budget_report(app, win, args)
 

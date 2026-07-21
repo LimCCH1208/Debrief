@@ -1287,6 +1287,76 @@ def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeyp
         db.close()
 
 
+def test_main_window_restores_last_project_workspace_after_restart(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "resume-project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    config = ConfigManager(tmp_path / "config.json")
+    config.update({"last_project_path": str(project), "last_view": "split"})
+    window = MainWindow(config, db)
+
+    try:
+        QTest.qWait(20)
+        app.processEvents()
+        assert window._project_id == project_id
+        assert window._project_root == project
+        assert window._stack.currentWidget() is window._split_view
+        assert window._app_nav._current_key == "split"
+        assert window._code_panel.project_root() == project
+        assert "继续上次复盘" in window._status_label.text()
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+        db.close()
+
+
+def test_explicit_import_launch_skips_previous_workspace_restore(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "previous-project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    db.upsert_project(str(project), project.name)
+    config = ConfigManager(tmp_path / "config.json")
+    config.update({"last_project_path": str(project), "last_view": "curriculum"})
+    window = MainWindow(config, db, restore_workspace=False)
+
+    try:
+        QTest.qWait(20)
+        app.processEvents()
+        assert window._project_id is None
+        assert window._project_root is None
+        assert window._stack.currentWidget() is window._agent_page
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+        db.close()
+
+
 def test_project_and_route_clicks_return_before_page_loading(monkeypatch, tmp_path) -> None:
     """Keep macOS accessibility actions outside project and route restoration."""
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
