@@ -1546,6 +1546,45 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     host.close()
 
 
+def test_quest_beat_uses_plain_chinese_labels_and_neutral_graphite_field(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import (
+        _QuestBeatOverlay,
+        _quest_eyebrow_text,
+        _quest_stage_label,
+    )
+
+    assert _quest_eyebrow_text("MISSION 02 / 05") == "第 2 / 5 关"
+    assert _quest_eyebrow_text("MISSION COMPLETE") == "本关完成"
+    assert _quest_stage_label("OBSERVE") == "观察"
+    assert _quest_stage_label("NEXT ROUTE") == "下一关"
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 02 / 05", "变量如何保存项目状态",
+            "先读证据，再完成最小实验。", "bright", 1200,
+        ),
+    )
+    app.processEvents()
+    image = overlay.grab().toImage()
+    backdrop = image.pixelColor(8, 8)
+
+    assert max(backdrop.red(), backdrop.green(), backdrop.blue()) - min(
+        backdrop.red(), backdrop.green(), backdrop.blue()
+    ) <= 2
+    host.close()
+
+
 def test_blocking_quest_beat_publishes_native_accessibility_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
@@ -1735,9 +1774,9 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
     assert overlay._continue_button.isVisible()
     assert overlay._continue_button.text() == "查看下一关"
     assert overlay.accessibleDescription().endswith(
-        "代码证据：app.py:L2；迁移验证：已通过 · 头像上传任务；下一路线：验证任务恢复顺序"
+        "代码证据：app.py:L2；迁移验证：已通过 · 头像上传任务；下一关：验证任务恢复顺序"
     )
-    assert "下一路线：验证任务恢复顺序" in (
+    assert "下一关：验证任务恢复顺序" in (
         overlay._continue_button.accessibleDescription()
     )
     overlay.dismiss()

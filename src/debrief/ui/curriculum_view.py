@@ -81,11 +81,38 @@ def _quest_chapter_palette(part: int) -> tuple[str, str, str]:
 
 def _quest_beat_palette(tone: str) -> tuple[str, str, str]:
     return {
-        "success": ("#89B4A5", "#29413D", "#B7AA84"),
-        "bright": ("#9FB8C7", "#334550", "#B7AA84"),
-        "repair": ("#B7AA84", "#403C34", "#8FAFC0"),
-        "focus": ("#9CAAA8", "#29312F", "#B7AA84"),
-    }.get(str(tone or "focus"), ("#9CAAA8", "#29312F", "#B7AA84"))
+        "success": ("#A8B3AD", "#252925", "#B7AA84"),
+        "bright": ("#B8C0BC", "#292C29", "#B7AA84"),
+        "repair": ("#B7AA84", "#2B2924", "#9EA7A2"),
+        "focus": ("#A6AAA3", "#252725", "#B7AA84"),
+    }.get(str(tone or "focus"), ("#A6AAA3", "#252725", "#B7AA84"))
+
+
+def _quest_eyebrow_text(value: str) -> str:
+    text = str(value or "").strip()
+    if text.startswith("MISSION ") and "/" in text:
+        position, total = text.removeprefix("MISSION ").split("/", 1)
+        try:
+            return f"第 {int(position)} / {int(total)} 关"
+        except ValueError:
+            return text
+    return {
+        "MISSION COMPLETE": "本关完成",
+        "EVIDENCE LOCKED": "证据已确认",
+    }.get(text, text)
+
+
+def _quest_stage_label(value: str) -> str:
+    return {
+        "OBSERVE": "观察",
+        "PREDICT": "预测",
+        "VERIFY": "验证",
+        "EVIDENCE": "代码证据",
+        "CONCEPT": "概念理解",
+        "MASTERY": "掌握结果",
+        "TRANSFER": "迁移验证",
+        "NEXT ROUTE": "下一关",
+    }.get(str(value or ""), str(value or ""))
 
 
 def _exercise_chain_complete(exercises: list) -> bool:
@@ -2429,28 +2456,21 @@ class _QuestBeatOverlay(QWidget):
     def play(self, beat) -> None:
         self._beat = beat
         self._blocking = beat.kind in {"story_intro", "lesson_complete"}
-        primary, secondary, _highlight = _quest_beat_palette(beat.tone)
+        primary, _secondary, _highlight = _quest_beat_palette(beat.tone)
         self._continue_button.setStyleSheet(
-            f"QPushButton {{ color: #F7FBFD; background-color: {secondary}; "
+            f"QPushButton {{ color: {theme.FG}; background-color: {theme.BG_ELEVATED}; "
             f"border: 1px solid {primary}; padding: 9px 18px; "
             "font-size: 13px; font-weight: bold; text-align: center; }"
-            f"QPushButton:hover {{ background-color: {primary}; color: #071014; }}"
+            f"QPushButton:hover {{ background-color: {theme.BG_SELECTED}; color: {theme.FG}; }}"
             f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
         stage_details = tuple(getattr(beat, "stage_details", ()) or ())
         stage_labels = tuple(getattr(beat, "stage_labels", ()) or ())
         stage_summary = ""
         if len(stage_details) == 3:
-            accessible_labels = {
-                "EVIDENCE": "代码证据",
-                "CONCEPT": "掌握概念",
-                "MASTERY": "掌握结果",
-                "TRANSFER": "迁移验证",
-                "NEXT ROUTE": "下一路线",
-            }
             labels = stage_labels or ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
             stage_summary = "；".join(
-                f"{accessible_labels.get(label, label)}：{value}"
+                f"{_quest_stage_label(label)}：{value}"
                 for label, value in zip(
                     labels,
                     stage_details,
@@ -2612,10 +2632,9 @@ class _QuestBeatOverlay(QWidget):
         primary, secondary, highlight = _quest_beat_palette(self._beat.tone)
         if self._blocking:
             backdrop = QLinearGradient(0.0, 0.0, float(self.width()), float(self.height()))
-            backdrop.setColorAt(0.0, _tone(secondary, int(226 * fade)))
-            backdrop.setColorAt(0.18, QColor(5, 12, 16, int(238 * fade)))
-            backdrop.setColorAt(0.62, QColor(7, 9, 16, int(236 * fade)))
-            backdrop.setColorAt(1.0, _tone(primary, int(74 * fade)))
+            backdrop.setColorAt(0.0, QColor(4, 5, 5, int(244 * fade)))
+            backdrop.setColorAt(0.52, QColor(7, 8, 7, int(239 * fade)))
+            backdrop.setColorAt(1.0, QColor(12, 13, 12, int(244 * fade)))
             painter.fillRect(self.rect(), QBrush(backdrop))
         panel = self._panel_rect()
         width = panel.width()
@@ -2623,18 +2642,17 @@ class _QuestBeatOverlay(QWidget):
         panel.translate(0, lift)
         if self._blocking:
             field = QLinearGradient(panel.topLeft(), panel.bottomRight())
-            field.setColorAt(0.0, _tone(primary, int(48 * fade)))
-            field.setColorAt(0.38, QColor(9, 18, 23, int(236 * fade)))
-            field.setColorAt(0.74, _tone(secondary, int(34 * fade)))
-            field.setColorAt(1.0, _tone(highlight, int(28 * fade)))
+            field.setColorAt(0.0, QColor(255, 255, 255, int(7 * fade)))
+            field.setColorAt(0.42, QColor(14, 16, 14, int(240 * fade)))
+            field.setColorAt(0.82, QColor(19, 20, 18, int(236 * fade)))
+            field.setColorAt(1.0, _tone(primary, int(9 * fade)))
         else:
             field = QLinearGradient(panel.topLeft(), panel.topRight())
-            field.setColorAt(0.0, QColor(7, 12, 14, 0))
-            field.setColorAt(0.08, _tone(secondary, int(78 * fade)))
-            field.setColorAt(0.24, QColor(8, 14, 17, int(238 * fade)))
-            field.setColorAt(0.78, QColor(8, 14, 17, int(238 * fade)))
-            field.setColorAt(0.94, _tone(primary, int(52 * fade)))
-            field.setColorAt(1.0, QColor(7, 12, 14, 0))
+            field.setColorAt(0.0, QColor(8, 9, 8, 0))
+            field.setColorAt(0.10, QColor(13, 15, 13, int(230 * fade)))
+            field.setColorAt(0.50, QColor(16, 17, 15, int(240 * fade)))
+            field.setColorAt(0.90, QColor(13, 15, 13, int(230 * fade)))
+            field.setColorAt(1.0, QColor(8, 9, 8, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(panel)
@@ -2690,7 +2708,7 @@ class _QuestBeatOverlay(QWidget):
         painter.setPen(_tone(primary, int(235 * fade)))
         painter.drawText(
             QRectF(text_left, panel.top() + (48 if self._blocking else 20), panel.right() - text_left - 28, 22),
-            self._beat.eyebrow,
+            _quest_eyebrow_text(self._beat.eyebrow),
         )
         title_size = (22 if len(self._beat.title) > 24 else 27) if self._blocking else 17
         painter.setFont(_ui_font(title_size, QFont.Weight.Bold))
@@ -2758,7 +2776,7 @@ class _QuestBeatOverlay(QWidget):
                 painter.drawText(
                     QRectF(left, stage_y + 10.0, stage_width - 18.0, 20.0),
                     Qt.AlignmentFlag.AlignLeft,
-                    label,
+                    _quest_stage_label(label),
                 )
                 if index < len(stage_details) and stage_details[index]:
                     painter.setFont(_ui_font(
