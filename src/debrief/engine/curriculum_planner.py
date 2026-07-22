@@ -66,6 +66,7 @@ class Exercise:
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
     checkpoint_role: str = ""  # understanding / practice / transfer / repair / review
+    concept_refs: list[str] = field(default_factory=list)
     repair_for: int | None = None
     review: bool = False
     language: str = "Python"
@@ -183,6 +184,12 @@ def _exercise_from_cache(data: dict, language: str) -> Exercise:
     allowed = Exercise.__dataclass_fields__.keys()
     values = {key: value for key, value in data.items() if key in allowed}
     values["language"] = str(values.get("language") or language)
+    raw_concepts = values.get("concept_refs")
+    values["concept_refs"] = (
+        [str(item).strip() for item in raw_concepts if str(item).strip()]
+        if isinstance(raw_concepts, list)
+        else []
+    )
     if str(values.get("runtime_status") or "").lower() == "running":
         values["runtime_status"] = "interrupted"
     return Exercise(**values)
@@ -212,6 +219,11 @@ def _lesson_detail_from_data(data: dict, language: str = "Python") -> LessonDeta
             options=[str(option) for option in row.get("options", []) if option]
             if isinstance(row.get("options"), list) else [],
             checkpoint_role=str(row.get("checkpoint_role") or "").strip().lower(),
+            concept_refs=[
+                str(item).strip()
+                for item in row.get("concept_refs", [])
+                if str(item).strip()
+            ] if isinstance(row.get("concept_refs"), list) else [],
             language=language,
         )
         for row in exercises_raw
@@ -283,6 +295,44 @@ def _core_lesson_exercises(detail: LessonDetail) -> list[Exercise]:
         exercise for exercise in exercises
         if exercise.repair_for is None and not exercise.review
     ]
+
+
+def _concept_binding_key(value: str) -> str:
+    """Normalize one model-authored concept id without translating it."""
+    return re.sub(r"[\s_-]+", "", str(value or "").strip().casefold())
+
+
+def _exercise_concept_binding_issues(
+    exercise: Exercise,
+    spec: LessonSpec,
+    *,
+    index: int,
+) -> list[str]:
+    """Require every core check to name concepts from the current lesson."""
+    allowed = {
+        _concept_binding_key(concept): str(concept).strip()
+        for concept in spec.concept_refs
+        if _concept_binding_key(concept)
+    }
+    if not allowed:
+        return []
+    declared = [
+        str(concept).strip()
+        for concept in exercise.concept_refs
+        if str(concept).strip()
+    ]
+    if not declared:
+        return [f"练习 {index} 没有标明正在验证的本关概念"]
+    outside = [
+        concept
+        for concept in declared
+        if _concept_binding_key(concept) not in allowed
+    ]
+    if outside:
+        return [
+            f"练习 {index} 绑定了本关之外的概念: {', '.join(outside)}"
+        ]
+    return []
 
 
 def _normalized_scenario_text(value: str) -> str:
@@ -414,6 +464,7 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         if _transfer_reuses_worked_example(core_exercises[-1], walkthrough_section):
             issues.append("迁移检查复用了正文示例，没有换到新的代码或生活场景")
     for index, exercise in enumerate(core_exercises, start=1):
+        issues.extend(_exercise_concept_binding_issues(exercise, spec, index=index))
         missing_fields = [
             name for name, value in (
                 ("题面", exercise.intro),
@@ -537,7 +588,7 @@ def retry_exercise_quality_issues(
 
 
 CURRICULUM_PROMPT_VERSION = 8  # v8: 项目主语言进入课程契约和缓存
-CURRICULUM_DETAIL_PROMPT_VERSION = 10  # v10: 每关接回真实项目证据
+CURRICULUM_DETAIL_PROMPT_VERSION = 11  # v11: 每道核心练习绑定本关概念
 
 ProgressCallback = Callable[[dict], None]
 
@@ -985,6 +1036,7 @@ def _repair_unanswered_reused_transfer(
             "再沿这一行后面的调用或控制关系追踪下一步，所以答案需要同时说清当前作用和后续去向。"
         ),
         checkpoint_role="transfer",
+        concept_refs=list(spec.concept_refs),
         language=str(transfer.language or detail.exercises[0].language or "Python"),
     )
     if _transfer_reuses_worked_example(replacement, walkthrough):

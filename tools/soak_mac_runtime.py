@@ -221,6 +221,7 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
         exercises=[Exercise(
             type="predict_output",
             checkpoint_role="understanding",
+            concept_refs=["async", "await"],
             intro="read_history 完成后，结果交给谁？",
             code="trace = await agent.read_history(project)",
             expected_output="trace",
@@ -229,6 +230,7 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
         ), Exercise(
             type="mcq",
             checkpoint_role="transfer",
+            concept_refs=["async", "await"],
             intro="换到加载头像的新场景，哪一步最能说明 await 结束后从哪里继续？",
             code="avatar = await load_avatar()\nrender(avatar)",
             options=["A. 只找到 await", "B. 指出随后执行 render(avatar)", "C. 说应用永久停止", "D. 忽略 avatar"],
@@ -534,6 +536,8 @@ def run_soak(
                     workflow_mode == "workers"
                     or (
                         workflow_mode == "full"
+                        and workflow_counts["lesson_feedback_cycles"] >= 2
+                        and workflow_counts["learning_signal_cycles"] >= 2
                         and workflow_now >= full_next_due["workers"]
                     )
                 )

@@ -53,6 +53,7 @@ def _valid_data() -> dict:
             {
                 "type": "predict_output",
                 "checkpoint_role": "understanding",
+                "concept_refs": ["await"],
                 "intro": "先判断 await 右侧完成后，结果会交给谁。",
                 "code": "trace = await agent.read_history(project)",
                 "expected_output": "trace 保存 read_history 返回的结果",
@@ -62,6 +63,7 @@ def _valid_data() -> dict:
             {
                 "type": "mcq",
                 "checkpoint_role": "transfer",
+                "concept_refs": ["await"],
                 "intro": "换到加载个人资料的新场景，哪一步最能证明你知道等待结束后从哪里继续？",
                 "code": "profile = await load_profile()\nrender(profile)",
                 "options": [
@@ -254,6 +256,61 @@ def test_quality_gate_requires_explicit_understanding_and_transfer_roles() -> No
     )
 
     assert "最后一道检查点没有标记为新场景迁移验证" in issues
+
+
+def test_quality_gate_requires_each_exercise_to_bind_a_current_concept() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0].pop("concept_refs")
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1, concept_refs=["await"]),
+    )
+
+    assert "练习 1 没有标明正在验证的本关概念" in issues
+
+
+def test_quality_gate_rejects_exercise_concepts_from_another_lesson() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][1]["concept_refs"] = ["function_call"]
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1, concept_refs=["await"]),
+    )
+
+    assert "练习 2 绑定了本关之外的概念: function_call" in issues
+
+
+def test_quality_gate_accepts_normalized_current_concept_bindings() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["concept_refs"] = ["async-await"]
+    data["exercises"][1]["concept_refs"] = ["Async Await"]
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1, concept_refs=["async_await"]),
+    )
+
+    assert not any("绑定" in issue or "概念" in issue for issue in issues)
 
 
 def test_quality_gate_ignores_runtime_repair_and_review_checkpoints() -> None:

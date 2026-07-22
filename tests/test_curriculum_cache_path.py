@@ -191,6 +191,7 @@ def test_curriculum_cache_restores_bounded_runtime_evidence(monkeypatch, tmp_pat
         skeleton=[LessonSpec(id="lesson-1", title="输出顺序")],
         details={"lesson-1": LessonDetail(exercises=[Exercise(
             code="print('real')",
+            concept_refs=["output_order"],
             user_answer="guess",
             runtime_status="passed",
             runtime_stdout="real",
@@ -207,6 +208,7 @@ def test_curriculum_cache_restores_bounded_runtime_evidence(monkeypatch, tmp_pat
     assert restored.runtime_status == "passed"
     assert restored.runtime_stdout == "real"
     assert restored.runtime_elapsed_ms == 12
+    assert restored.concept_refs == ["output_order"]
 
 
 def test_curriculum_cache_marks_inflight_runtime_as_interrupted(monkeypatch, tmp_path) -> None:

@@ -73,6 +73,10 @@ SKELETON_RESPONSE = {
         },
     ]
 }
+_LESSON_CONCEPT_REFS = {
+    lesson["id"]: list(lesson["concept_refs"])
+    for lesson in SKELETON_RESPONSE["lessons"]
+}
 LESSON_RESPONSE = {
     "content_md": """## 0. 接上一课
 这是第一课，我们从最基础的地方开始：先弄清楚一个程序究竟从哪里开始、电脑接下来会做什么。后面的变量、函数和异步任务都要建立在这个顺序感上，所以这一关先把整条学习路线的地基搭稳。
@@ -118,6 +122,7 @@ LESSON_RESPONSE = {
         {
             "type": "describe_state",
             "checkpoint_role": "understanding",
+            "concept_refs": _LESSON_CONCEPT_REFS["lesson_01"],
             "intro": "请用这一课的三个关键词补全判断：程序会从哪里开始，又会怎样处理后面的指令？",
             "code": "",
             "expected_output": "程序会从入口开始，按顺序执行指令",
@@ -127,6 +132,7 @@ LESSON_RESPONSE = {
         {
             "type": "predict_output",
             "checkpoint_role": "transfer",
+            "concept_refs": _LESSON_CONCEPT_REFS["lesson_01"],
             "intro": "换到机场登机的新场景，下面两步按什么顺序出现在标准输出里？",
             "code": "print('核验登机牌')\nprint('允许登机')",
             "options": [],
@@ -298,6 +304,7 @@ def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
             {
                 "type": "describe_state",
                 "checkpoint_role": "understanding",
+                "concept_refs": _LESSON_CONCEPT_REFS[lesson_id],
                 "intro": f"请用一句话复述这一关的核心判断：{blueprint['title']}。",
                 "code": "",
                 "expected_output": blueprint["answer"],
@@ -310,6 +317,7 @@ def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
             {
                 "type": "mcq",
                 "checkpoint_role": "transfer",
+                "concept_refs": _LESSON_CONCEPT_REFS[lesson_id],
                 "intro": blueprint["question"],
                 "code": "",
                 "options": blueprint["options"],
