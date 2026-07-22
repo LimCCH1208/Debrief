@@ -620,6 +620,8 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     prefetch = _Task(user_facing=False)
     grade = _Task(answer="42")
     retry = _Task()
+    debt = _Task()
+    daily = _Task()
     controller = type(
         "Controller",
         (),
@@ -637,6 +639,8 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
         {
             "_curriculum_ctrl": controller,
             "_curriculum_worker": None,
+            "_debt_worker": debt,
+            "_last_daily_worker": daily,
             "_lesson_workers": {"lesson-1": lesson, "lesson-2": prefetch},
             "_grade_workers": {"lesson-1#0": grade},
             "_retired_project_workers": [],
@@ -648,11 +652,18 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
 
     assert controller._pending_model_submission == ("lesson-1#0", "42")
     assert controller._pending_model_lesson_id == "lesson-1"
-    assert all(task.stop_requested for task in (lesson, prefetch, grade, retry))
+    assert all(
+        task.stop_requested
+        for task in (lesson, prefetch, grade, retry, debt, daily)
+    )
+    assert window._debt_worker is None
+    assert window._last_daily_worker is None
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert controller._retry_workers == {}
-    assert set(window._retired_project_workers) == {lesson, prefetch, grade, retry}
+    assert set(window._retired_project_workers) == {
+        lesson, prefetch, grade, retry, debt, daily,
+    }
 
 
 def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_path) -> None:

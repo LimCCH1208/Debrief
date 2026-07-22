@@ -1376,6 +1376,12 @@ class MainWindow(QMainWindow):
             for lesson_key, worker in controller._retry_workers.items()
             if worker_is_active(worker)
         }
+        debt = self._debt_worker if worker_is_active(self._debt_worker) else None
+        daily = (
+            self._last_daily_worker
+            if worker_is_active(self._last_daily_worker)
+            else None
+        )
 
         resume_needed = active_skeleton
         if active_skeleton:
@@ -1411,6 +1417,8 @@ class MainWindow(QMainWindow):
             *active_lessons.values(),
             *active_grades.values(),
             *active_retries.values(),
+            debt,
+            daily,
         ]
         for worker in dict.fromkeys(item for item in workers if item is not None):
             request_stop = getattr(worker, "request_stop", None)
@@ -1425,6 +1433,8 @@ class MainWindow(QMainWindow):
                     finished.connect(self._prune_retired_project_workers)
 
         self._curriculum_worker = None
+        self._debt_worker = None
+        self._last_daily_worker = None
         self._lesson_workers.clear()
         self._grade_workers.clear()
         controller._retry_workers.clear()

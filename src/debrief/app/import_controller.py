@@ -36,6 +36,7 @@ class ImportController:
     def _stamp_project_worker(self, worker) -> None:
         mw = self._mw
         setattr(worker, "_debrief_project_epoch", int(getattr(mw, "_project_epoch", 0)))
+        setattr(worker, "_debrief_model_epoch", int(getattr(mw, "_model_epoch", 0)))
         setattr(worker, "_debrief_project_id", getattr(mw, "_project_id", None))
         setattr(worker, "_debrief_project_root", str(getattr(mw, "_project_root", "") or ""))
 
@@ -44,6 +45,8 @@ class ImportController:
         return (
             int(getattr(worker, "_debrief_project_epoch", -1))
             == int(getattr(mw, "_project_epoch", 0))
+            and int(getattr(worker, "_debrief_model_epoch", -1))
+            == int(getattr(mw, "_model_epoch", 0))
             and getattr(worker, "_debrief_project_id", None) == getattr(mw, "_project_id", None)
             and str(getattr(worker, "_debrief_project_root", ""))
             == str(getattr(mw, "_project_root", "") or "")
