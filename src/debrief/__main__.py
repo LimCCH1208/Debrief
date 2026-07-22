@@ -105,6 +105,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--runtime-budget-report", help=argparse.SUPPRESS)
     p.add_argument("--runtime-budget-warmup-ms", type=int, default=4000, help=argparse.SUPPRESS)
     p.add_argument("--runtime-budget-sample-ms", type=int, default=8000, help=argparse.SUPPRESS)
+    p.add_argument("--qa-screenshot", help=argparse.SUPPRESS)
+    p.add_argument(
+        "--qa-screenshot-timeout-ms",
+        type=int,
+        default=30000,
+        help=argparse.SUPPRESS,
+    )
     return p.parse_args(argv)
 
 
@@ -168,6 +175,49 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
         app.quit()
 
     QTimer.singleShot(warmup_ms, begin_sample)
+
+
+def _schedule_qa_screenshot(app, win, args: argparse.Namespace) -> None:
+    """Capture the real imported course surface for packaged acceptance tests."""
+    configured = str(args.qa_screenshot or "").strip()
+    if not configured:
+        return
+    from PySide6.QtCore import QTimer
+
+    destination = Path(configured).expanduser().resolve()
+    deadline = time.monotonic() + max(1000, int(args.qa_screenshot_timeout_ms)) / 1000
+    win.resize(1280, 820)
+
+    def capture() -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        image = win.grab()
+        if image.isNull() or not image.save(str(destination)):
+            logger.error("QA screenshot capture failed: {}", destination)
+            app.exit(4)
+            return
+        logger.info("QA screenshot captured: {}", destination)
+        app.quit()
+
+    def wait_for_course() -> None:
+        import_worker = getattr(win, "_import_worker", None)
+        import_running = bool(
+            import_worker is not None
+            and getattr(import_worker, "isRunning", lambda: False)()
+        )
+        if (
+            getattr(win, "_project_id", None) is not None
+            and getattr(win, "_curriculum", None) is not None
+            and not import_running
+        ):
+            QTimer.singleShot(250, capture)
+            return
+        if time.monotonic() >= deadline:
+            logger.error("QA screenshot timed out before the course surface was ready")
+            app.exit(3)
+            return
+        QTimer.singleShot(50, wait_for_course)
+
+    QTimer.singleShot(100, wait_for_course)
 
 
 def _acquire_single_instance_lock(data_dir: Path):
@@ -246,6 +296,7 @@ def main() -> int:
     win = MainWindow(config, db, restore_workspace=not bool(args.import_path))
     win.show()
     _schedule_runtime_budget_report(app, win, args)
+    _schedule_qa_screenshot(app, win, args)
 
     smoke_exit_ms = int(os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0") or 0)
     if smoke_exit_ms > 0:

@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from debrief.data.db import DB
+from scripts.audit_real_project_flow import fingerprint_project, inspect_import_state
+
+
+def _write_audit_state(tmp_path: Path, *, evidence_line: int = 1) -> tuple[Path, Path]:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('ready')\n", encoding="utf-8")
+    data_dir = tmp_path / "data"
+    database = DB(data_dir / "temp" / "debrief.db")
+    project_id, _concepts, _history = database.import_project_snapshot(
+        str(project.resolve()),
+        "project",
+        [{"name": "print", "file": "app.py", "line": 1, "kind": "call"}],
+        {"codex": [{
+            "session_uuid": "session-1",
+            "ts": "2026-07-22T12:00:00",
+            "role": "assistant",
+            "content": "Added the project entry point.",
+            "mentioned_files": ["app.py"],
+        }]},
+    )
+    lessons = []
+    for index in range(4):
+        lesson_id = f"local_{index + 1:02d}"
+        lessons.append({
+            "id": lesson_id,
+            "title": f"Lesson {index + 1}",
+            "part": index + 1,
+            "user_code_refs": [{"file": "app.py", "lines": [evidence_line]}],
+        })
+        database.upsert_learning_node_state(
+            project_id=project_id,
+            lesson_id=lesson_id,
+            part=index + 1,
+            state="current" if index == 0 else "locked-risk",
+        )
+    database.close()
+    curriculum_dir = data_dir / "curriculum"
+    curriculum_dir.mkdir()
+    (curriculum_dir / f"curriculum_{project_id}.json").write_text(
+        json.dumps({
+            "project_id": project_id,
+            "project_path": str(project.resolve()),
+            "outline_source": "local",
+            "skeleton": lessons,
+        }),
+        encoding="utf-8",
+    )
+    (data_dir / "config.json").write_text(
+        json.dumps({"last_project_id": project_id}),
+        encoding="utf-8",
+    )
+    return project, data_dir
+
+
+def test_real_project_state_requires_valid_persisted_evidence(tmp_path: Path) -> None:
+    project, data_dir = _write_audit_state(tmp_path)
+
+    report = inspect_import_state(data_dir, project)
+
+    assert report["database_integrity"] == "ok"
+    assert report["concept_count"] == 1
+    assert report["history_count"] == 1
+    assert report["lesson_count"] == 4
+    assert report["evidence_reference_count"] == 4
+
+
+def test_real_project_state_rejects_out_of_range_evidence(tmp_path: Path) -> None:
+    project, data_dir = _write_audit_state(tmp_path, evidence_line=2)
+
+    with pytest.raises(RuntimeError, match="line is out of range"):
+        inspect_import_state(data_dir, project)
+
+
+def test_project_fingerprint_ignores_build_outputs_but_detects_source_changes(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "app.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    build = project / "build"
+    build.mkdir()
+    (build / "generated.py").write_text("value = 2\n", encoding="utf-8")
+    initial = fingerprint_project(project)
+
+    (build / "generated.py").write_text("value = 3\n", encoding="utf-8")
+    assert fingerprint_project(project) == initial
+
+    source.write_text("value = 4\n", encoding="utf-8")
+    assert fingerprint_project(project)["sha256"] != initial["sha256"]

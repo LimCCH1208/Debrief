@@ -36,6 +36,23 @@ def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
         assert stat.S_IMODE((tmp_path / "one").stat().st_mode) == 0o700
 
 
+def test_hidden_real_project_screenshot_arguments_are_parsed() -> None:
+    from debrief.__main__ import _parse_args
+
+    args = _parse_args([
+        "--import",
+        "/tmp/project",
+        "--qa-screenshot",
+        "/tmp/course.png",
+        "--qa-screenshot-timeout-ms",
+        "45000",
+    ])
+
+    assert args.import_path == "/tmp/project"
+    assert args.qa_screenshot == "/tmp/course.png"
+    assert args.qa_screenshot_timeout_ms == 45000
+
+
 def test_importing_main_has_no_user_data_side_effects(tmp_path) -> None:
     data_dir = tmp_path / "import-only-data"
     env = os.environ.copy()
