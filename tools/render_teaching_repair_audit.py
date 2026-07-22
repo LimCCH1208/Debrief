@@ -154,6 +154,18 @@ def main(output: Path) -> None:
     _capture(app, repairing, output / "02-small-repair-and-evidence-reset.png")
     repairing.close()
 
+    interrupted = LessonPage()
+    interrupted.show_lesson(spec, LessonDetail(
+        content_md=_content(),
+        user_code_refs=spec.user_code_refs,
+        exercises=[_root()],
+    ))
+    interrupted.show_retry_failure(
+        "模型连接中断，当前答案和错题证据已经保留。"
+    )
+    _capture(app, interrupted, output / "03-repair-generation-recovery.png")
+    interrupted.close()
+
     repaired = LessonPage()
     repaired.show_lesson(spec, LessonDetail(
         content_md=_content(),
@@ -166,7 +178,7 @@ def main(output: Path) -> None:
         "support_level": 0,
         "progress": {"total_xp": 95, "current_streak": 4},
     })
-    _capture(app, repaired, output / "03-repair-complete.png")
+    _capture(app, repaired, output / "04-repair-complete.png")
     repaired.close()
 
     pulse = LessonPage()
@@ -190,14 +202,14 @@ def main(output: Path) -> None:
         QTest.qWait(34)
         frames.append(_capture(app, pulse, output / f".pulse-{index:02d}.png"))
     frames[0].save(
-        output / "04-repair-success-pulse.gif",
+        output / "05-repair-success-pulse.gif",
         save_all=True,
         append_images=frames[1:],
         duration=[68] * 11 + [700],
         loop=0,
         optimize=True,
     )
-    frames[6].save(output / "04-repair-success-pulse-mid.png")
+    frames[6].save(output / "05-repair-success-pulse-mid.png")
     for frame in output.glob(".pulse-*.png"):
         frame.unlink()
     pulse.close()

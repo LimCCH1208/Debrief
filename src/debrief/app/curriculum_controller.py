@@ -1117,10 +1117,28 @@ class CurriculumController:
         logger.info("kick ExerciseRetryWorker for {} (第 {} 次重试)",
                     lesson_key, self._retry_count[lesson_id])
 
+    def retry_repair_exercise(self, lesson_key: str) -> None:
+        """Retry one failed repair without regrading or losing its evidence."""
+        lesson_id = lesson_key.split("#", 1)[0]
+        if not self._has_model_credentials():
+            self._pending_model_retry_key = lesson_key
+            self._pending_model_submission = None
+            self._pending_model_lesson_id = lesson_id
+            self._show_lesson_model_required(
+                lesson_id,
+                "错题证据已经保存。选择复盘模型后，debrief 会自动重新生成修复题。",
+                status="修复题待生成 · 等待选择复盘模型",
+            )
+            return
+        self._pending_model_retry_key = None
+        self._maybe_kick_retry(lesson_key)
+
     def on_retry_ok(self, lesson_key: str, new_exercise) -> None:
         """Task C: 新题出好了, 追加到 detail.exercises 并刷新 lesson 页."""
         mw = self._mw
         lesson_id = lesson_key.split("#")[0]
+        if self._pending_model_retry_key == lesson_key:
+            self._pending_model_retry_key = None
         if not mw._curriculum:
             return
         detail = mw._curriculum.details.get(lesson_id)
@@ -1173,6 +1191,20 @@ class CurriculumController:
         used = self._retry_count.get(lesson_id, 0)
         if used > 0:
             self._retry_count[lesson_id] = used - 1
+        support_level = self._retry_count.get(lesson_id, 0)
+        self._pending_model_retry_key = lesson_key
+        self._pending_model_submission = None
+        self._pending_model_lesson_id = lesson_id
+        self._persist_game_state(
+            lesson_key,
+            "repairing",
+            support_level=support_level,
+            checkpoint_index=(
+                int(lesson_key.split("#", 1)[1]) + 1
+                if "#" in lesson_key and lesson_key.split("#", 1)[1].isdigit()
+                else 1
+            ),
+        )
         # 只在用户还在该 lesson 时提示
         if lesson_id == mw._current_lesson_id:
             try:

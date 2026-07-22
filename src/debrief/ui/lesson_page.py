@@ -1294,6 +1294,8 @@ class _ExerciseValidationSignal(QFrame):
 class _ExerciseRepairQueue(QFrame):
     """Backend-driven repair generation queue; it has no polling timer."""
 
+    retry_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ExerciseRepairQueue")
@@ -1332,9 +1334,23 @@ class _ExerciseRepairQueue(QFrame):
             self._stage_labels.append(stage)
             stages.addWidget(stage)
         root.addLayout(stages)
+        self._retry_btn = _LessonCommandButton("重新生成", mode="validate")
+        self._retry_btn.setAccessibleName("重新生成当前修复题")
+        self._retry_btn.setToolTip("保留当前答案和错题证据，重新生成修复题")
+        self._retry_btn.clicked.connect(self._request_retry)
+        self._retry_btn.hide()
+        root.addWidget(self._retry_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self._set_stage_states(["active", "pending", "pending"])
 
+    def _request_retry(self) -> None:
+        self._retry_btn.setEnabled(False)
+        self._retry_btn.setText("重新连接中")
+        self.retry_requested.emit()
+
     def apply_event(self, event: dict) -> None:
+        self._retry_btn.hide()
+        self._retry_btn.setEnabled(False)
+        self._retry_btn.setText("重新生成")
         title = str(event.get("title") or "正在准备修复检查点").strip()
         message = str(event.get("message") or "").strip()
         model = str(event.get("model") or "").strip()
@@ -1359,6 +1375,9 @@ class _ExerciseRepairQueue(QFrame):
         self._title.setText("修复题暂未生成")
         self._detail.setText(message or "当前答案和反馈已保留，可以稍后重试。")
         self._set_stage_states(["done", "error", "pending"])
+        self._retry_btn.setText("重新生成")
+        self._retry_btn.setEnabled(True)
+        self._retry_btn.show()
         self.setAccessibleDescription(f"修复题生成失败。{self._detail.text()}")
 
     def _set_stage_states(self, states: list[str]) -> None:
@@ -2186,6 +2205,7 @@ class PredictOutputWidget(_SourceFieldFrame):
     submit_requested = Signal(str)  # 用户答案
     continue_requested = Signal()
     runtime_finished = Signal(str, str, str, int, int)
+    repair_retry_requested = Signal()
 
     PLACEHOLDERS = {
         "predict_output": "猜猜程序会输出什么？(多行用 \\n 分隔)",
@@ -2377,18 +2397,21 @@ class PredictOutputWidget(_SourceFieldFrame):
     def apply_backend_progress(self, event: dict) -> None:
         if str(event.get("task") or "") != "retry":
             return
-        if self._repair_queue is None:
-            self._repair_queue = _ExerciseRepairQueue(self)
-            self.layout().addWidget(self._repair_queue)
-        self._repair_queue.apply_event(event)
-        self._repair_queue.show()
+        queue = self._ensure_repair_queue()
+        queue.apply_event(event)
+        queue.show()
 
     def show_repair_failure(self, message: str) -> None:
+        queue = self._ensure_repair_queue()
+        queue.show_failure(message)
+        queue.show()
+
+    def _ensure_repair_queue(self) -> _ExerciseRepairQueue:
         if self._repair_queue is None:
             self._repair_queue = _ExerciseRepairQueue(self)
+            self._repair_queue.retry_requested.connect(self.repair_retry_requested)
             self.layout().addWidget(self._repair_queue)
-        self._repair_queue.show_failure(message)
-        self._repair_queue.show()
+        return self._repair_queue
 
     def uses_source_feedback_receipt(self) -> bool:
         qss = self._feedback_view.verticalScrollBar().styleSheet()
@@ -4134,6 +4157,7 @@ class LessonPage(QWidget):
     exercise_executed = Signal(str, str, str, int, int)
     exercise_runtime_started = Signal(str)
     exercise_runtime_recorded = Signal(str, str, str, str, int, int)
+    repair_retry_requested = Signal(str)
     lesson_completed = Signal(str)        # lesson_id
     ask_chat = Signal(str)                # lesson_id
     quest_started = Signal(str)           # course brief primary action
@@ -4511,6 +4535,11 @@ class LessonPage(QWidget):
                 lambda code, stdout, stderr, exit_code, elapsed_ms, lid=spec.id, j=idx:
                 self._on_checkpoint_runtime(
                     lid, j, code, stdout, stderr, exit_code, elapsed_ms
+                )
+            )
+            w.repair_retry_requested.connect(
+                lambda lid=spec.id, j=idx: self.repair_retry_requested.emit(
+                    f"{lid}#{j}"
                 )
             )
             self._v.addWidget(w)

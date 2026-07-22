@@ -1067,6 +1067,12 @@ def test_lesson_retry_queue_tracks_backend_events_without_polling(monkeypatch) -
     page.show_retry_failure("连接中断，证据已保留。")
     assert queue._title.text() == "修复题暂未生成"
     assert "证据已保留" in queue._detail.text()
+    assert not queue._retry_btn.isHidden()
+    retried: list[str] = []
+    page.repair_retry_requested.connect(retried.append)
+    queue._retry_btn.click()
+    assert retried == ["lesson-repair#0"]
+    assert not queue._retry_btn.isEnabled()
     page.close()
     app.processEvents()
 

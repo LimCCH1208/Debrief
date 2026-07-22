@@ -511,6 +511,9 @@ class MainWindow(QMainWindow):
         self._curriculum_view.exercise_runtime_recorded.connect(
             self._curriculum_ctrl.on_exercise_runtime_recorded
         )
+        self._curriculum_view.repair_retry_requested.connect(
+            self._curriculum_ctrl.retry_repair_exercise
+        )
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)
         self._curriculum_view.part_completed.connect(self._show_part_celebration)
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)

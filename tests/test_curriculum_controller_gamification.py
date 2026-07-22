@@ -851,6 +851,81 @@ def test_retry_error_uses_replay_assist_language() -> None:
     assert mw._curriculum_view.retry_failures == [
         ("lesson-1", "模型连接中断，当前答案和错题证据已经保留。")
     ]
+    assert controller._pending_model_retry_key == "lesson-1#0"
+
+
+def test_retry_error_rolls_back_persisted_support_and_resumes_after_model_setup(
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = tmp_path / "project"
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(mw._project_root),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口", part=1)],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(grade="wrong", user_answer="B")],
+            )
+        },
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="repairing",
+        support_level=1,
+        checkpoint_index=1,
+        micro_goal="换一个更小的例子再试",
+    )
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    try:
+        controller.on_retry_err("lesson-1#0", "模型响应超时")
+
+        state = db.get_learning_node_state(project_id, "lesson-1")
+        assert state is not None
+        assert state["state"] == "repairing"
+        assert state["support_level"] == 0
+        assert controller._pending_model_retry_key == "lesson-1#0"
+
+        resumed: list[str] = []
+        controller._maybe_kick_retry = resumed.append
+        controller.resume_after_model_setup()
+        assert resumed == ["lesson-1#0"]
+        assert controller._pending_model_retry_key is None
+    finally:
+        db.close()
+
+
+def test_retry_repair_without_credentials_opens_model_recovery() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    controller = CurriculumController(mw)
+
+    controller.retry_repair_exercise("lesson-1#0")
+
+    assert controller._pending_model_retry_key == "lesson-1#0"
+    assert mw._curriculum_view.model_required == [
+        (
+            "lesson-1",
+            "错题证据已经保存。选择复盘模型后，debrief 会自动重新生成修复题。",
+        )
+    ]
+    assert mw._status_label.text == "修复题待生成 · 等待选择复盘模型"
 
 
 def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
