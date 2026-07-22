@@ -81,6 +81,9 @@ class _Recorder:
     def clear_project(self) -> None:
         self.calls.append(("clear_project",))
 
+    def set_current_context(self, file_path, line, line_text) -> None:
+        self.calls.append(("set_current_context", file_path, line, line_text))
+
     def set_project(self, root: Path) -> None:
         self.calls.append(("set_project", root))
 
@@ -362,6 +365,7 @@ def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path)
     assert mw._project_id == 42
     assert mw._project_root == project
     assert ("clear_project",) in mw._code_panel.calls
+    assert ("set_current_context", None, None, None) in mw._chat_panel.calls
     assert "项目索引已保留" in mw._status_label.text
     assert "查看日志" not in mw._status_label.text
     assert mw._project_transition.aborted == ["复盘路线打开失败"]

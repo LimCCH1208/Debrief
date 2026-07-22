@@ -271,24 +271,30 @@ class ChatController:
         worker = StreamWorker(build_stream, model=router.config.model)
         thread = QThread()
         model_epoch = int(getattr(mw, "_model_epoch", 0))
+        project_epoch = int(getattr(mw, "_project_epoch", 0))
+        project_id = getattr(mw, "_project_id", None)
 
-        def model_is_current() -> bool:
-            return model_epoch == int(getattr(mw, "_model_epoch", 0))
+        def context_is_current() -> bool:
+            return (
+                model_epoch == int(getattr(mw, "_model_epoch", 0))
+                and project_epoch == int(getattr(mw, "_project_epoch", 0))
+                and project_id == getattr(mw, "_project_id", None)
+            )
 
         def handle_chunk(text: str) -> None:
-            if model_is_current():
+            if context_is_current():
                 on_chunk(text)
 
         def handle_done(text: str) -> None:
             try:
-                if model_is_current():
+                if context_is_current():
                     on_done(text)
             finally:
                 thread.quit()
 
         def handle_error(error: str) -> None:
             try:
-                if model_is_current():
+                if context_is_current():
                     on_err(error)
             finally:
                 thread.quit()

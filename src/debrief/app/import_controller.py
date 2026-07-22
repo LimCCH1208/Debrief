@@ -79,6 +79,7 @@ class ImportController:
         chat_panel = getattr(mw, "_chat_panel", None)
         if chat_panel is not None:
             chat_panel.clear()
+            chat_panel.set_current_context(None, None, None)
         code_panel = getattr(mw, "_code_panel", None)
         if code_panel is not None:
             code_panel.clear_project()

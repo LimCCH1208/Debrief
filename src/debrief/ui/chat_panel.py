@@ -2640,12 +2640,30 @@ class ChatPanel(QWidget):
         self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
         return True
 
+    def retire_for_project_change(self) -> bool:
+        """Stop a project-owned stream before the next project clears the panel."""
+        if self._thread is None:
+            self._streaming = False
+            return False
+        self._stream_retired = True
+        self.request_stop()
+        self._streaming = False
+        self._assistant_response_cursor = None
+        self._active_attempt_start = None
+        self._recoverable_attempt_start = None
+        self._anchor_retry_available = False
+        self._active_stream_line = None
+        self._stream_mode = "free"
+        self._stop_thinking_indicator()
+        return True
+
     def wait(self, wait_ms: int) -> bool:
         return self._thread is None or self._thread.wait(wait_ms)
 
     def clear(self) -> None:
         self._view.clear()
         self._buffer = []
+        self._streaming = False
         self._assistant_response_cursor = None
         self._active_attempt_start = None
         self._recoverable_attempt_start = None

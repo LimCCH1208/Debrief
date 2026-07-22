@@ -458,6 +458,29 @@ def run_packaged_product_flow_smoke() -> int:
                 second_record = database.get_project_by_path(str(second_project))
                 if second_record is None:
                     raise RuntimeError("project-switch fixture was not indexed")
+                window._chat_ctrl.on_line_focused(
+                    "app.py",
+                    1,
+                    "async def build_route(agent, project):",
+                )
+                project_switch_session = database.create_session(project_id, "app.py", 1)
+                database.add_message(
+                    project_switch_session,
+                    "user",
+                    "切换项目之前的复盘线索",
+                )
+                window._current_session_id = project_switch_session
+                window._chat_ctrl._active_session_id = project_switch_session
+                window._chat_ctrl._active_project_epoch = window._project_epoch
+                window._chat_ctrl._active_project_id = project_id
+                window._chat_ctrl._active_model_epoch = window._model_epoch
+                window._chat_panel.append_assistant_start()
+                project_switch_chat_worker = _DelayedChatWorker()
+                project_switch_chat_thread = _DelayedChatThread()
+                window._chat_panel._worker = project_switch_chat_worker
+                window._chat_panel._thread = project_switch_chat_thread
+                project_switch_replies: list[str] = []
+                window._chat_panel.assistant_finished.connect(project_switch_replies.append)
                 stale_debt = _DelayedProjectWorker()
                 window._import_ctrl._stamp_project_worker(stale_debt)
                 stale_debt.finished_ok.connect(
@@ -468,6 +491,29 @@ def run_packaged_product_flow_smoke() -> int:
                 window._debt_worker = stale_debt
                 window._import_ctrl.load_project_from_db(second_record, show_course=True)
                 app.processEvents()
+                if not project_switch_chat_worker.stop_requested:
+                    raise RuntimeError("project switch did not stop the old code replay worker")
+                if not project_switch_chat_thread.interrupted:
+                    raise RuntimeError("project switch did not interrupt the old code replay thread")
+                if window._chat_panel._current_line is not None:
+                    raise RuntimeError("project switch retained the previous code evidence line")
+                if window._chat_panel._quick_btn.isEnabled():
+                    raise RuntimeError("project switch kept the previous replay action enabled")
+                window._chat_panel.append_assistant_chunk("上一个项目的迟到回复")
+                window._chat_panel._on_stream_done("上一个项目的迟到回复")
+                app.processEvents()
+                if project_switch_replies:
+                    raise RuntimeError("old project completion reached the new project replay")
+                if "上一个项目的迟到回复" in window._chat_panel._view.toPlainText():
+                    raise RuntimeError("old project text reached the new project replay surface")
+                if any(
+                    row.get("role") == "assistant"
+                    and "上一个项目的迟到回复" in str(row.get("content") or "")
+                    for row in database.list_messages(project_switch_session)
+                ):
+                    raise RuntimeError("old project reply was persisted after project switch")
+                if window._chat_panel._thread is not None:
+                    raise RuntimeError("retired project replay thread was not cleaned up")
                 if not stale_debt.stop_requested:
                     raise RuntimeError("project switch did not cancel old model work")
                 if window._project_id != second_project_id:

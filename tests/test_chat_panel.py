@@ -636,6 +636,66 @@ def test_chat_panel_retires_old_model_stream_without_accepting_completion(monkey
     assert "复盘模型已切换" in panel._view.toPlainText()
 
 
+def test_chat_panel_retires_stream_and_context_when_project_changes(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    class _Worker:
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class _Thread:
+        def __init__(self) -> None:
+            self.interrupted = False
+            self.quit_called = False
+
+        def requestInterruption(self) -> None:  # noqa: N802
+            self.interrupted = True
+
+        def quit(self) -> None:
+            self.quit_called = True
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+        def deleteLater(self) -> None:  # noqa: N802
+            pass
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.set_current_context("old/app.py", 7, "old_project_call()")
+    panel.append_assistant_start()
+    worker = _Worker()
+    thread = _Thread()
+    panel._worker = worker
+    panel._thread = thread
+    finished: list[str] = []
+    panel.assistant_finished.connect(finished.append)
+
+    assert panel.retire_for_project_change()
+    panel.clear()
+    panel.set_current_context(None, None, None)
+    panel.append_assistant_chunk("上一个项目的迟到回复")
+    panel._on_stream_done("上一个项目的迟到回复")
+    app.processEvents()
+
+    assert worker.stop_requested
+    assert thread.interrupted and thread.quit_called
+    assert finished == []
+    assert panel._thread is None
+    assert panel._current_line is None
+    assert panel._current_file_path is None
+    assert not panel._quick_btn.isEnabled()
+    assert panel._context_label.text() == "尚未选中代码"
+    assert "上一个项目的迟到回复" not in panel._view.toPlainText()
+    assert "复盘模型已切换" not in panel._view.toPlainText()
+
+
 def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/chat_panel.py"

@@ -525,6 +525,15 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
         def request_stop(self) -> None:
             self.stop_requested = True
 
+    class _ChatTask(_Task):
+        def __init__(self) -> None:
+            super().__init__()
+            self.retired_for_project = False
+
+        def retire_for_project_change(self) -> bool:
+            self.retired_for_project = True
+            return True
+
     class _Controller:
         def __init__(self, retry) -> None:
             self._retry_workers = {"lesson-1#0": retry}
@@ -546,7 +555,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     grade = _Task()
     retry = _Task()
     daily = _Task()
-    chat = _Task()
+    chat = _ChatTask()
     exercise = _Task()
     curriculum_view = _Task()
     curriculum_controller = _Controller(retry)
@@ -576,7 +585,8 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
 
     assert window._project_epoch == 4
     assert all(task.stop_requested for task in (skeleton, debt, daily, lesson, grade, retry))
-    assert chat.stop_requested and exercise.stop_requested and curriculum_view.stop_requested
+    assert chat.retired_for_project and not chat.stop_requested
+    assert exercise.stop_requested and curriculum_view.stop_requested
     assert window._curriculum_worker is None
     assert window._debt_worker is None
     assert window._last_daily_worker is None

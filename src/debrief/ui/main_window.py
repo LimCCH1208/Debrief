@@ -1339,8 +1339,14 @@ class MainWindow(QMainWindow):
                 finished = getattr(worker, "finished", None)
                 if finished is not None:
                     finished.connect(self._prune_retired_project_workers)
+        chat_panel = getattr(self, "_chat_panel", None)
+        if chat_panel is not None and chat_panel.isRunning():
+            retire_chat = getattr(chat_panel, "retire_for_project_change", None)
+            if callable(retire_chat):
+                retire_chat()
+            else:
+                chat_panel.request_stop()
         for task in (
-            getattr(self, "_chat_panel", None),
             getattr(self, "_exercise", None),
             getattr(self, "_curriculum_view", None),
         ):

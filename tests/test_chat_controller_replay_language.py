@@ -318,7 +318,7 @@ def test_late_chat_result_from_previous_model_is_not_persisted() -> None:
     assert db.messages == []
 
 
-def test_inline_review_discards_callbacks_after_model_switch(monkeypatch) -> None:
+def test_inline_review_discards_callbacks_after_model_or_project_switch(monkeypatch) -> None:
     from types import SimpleNamespace
 
     from PySide6 import QtCore
@@ -387,6 +387,8 @@ def test_inline_review_discards_callbacks_after_model_switch(monkeypatch) -> Non
     )
     mw = SimpleNamespace(
         _model_epoch=3,
+        _project_epoch=7,
+        _project_id=1,
         _concepts=[],
         _router=router,
         _cfg=_consented_config(api_key="configured", model="openai/old-model"),
@@ -406,6 +408,23 @@ def test_inline_review_discards_callbacks_after_model_switch(monkeypatch) -> Non
     mw._model_epoch = 4
     worker.chunk.emit("旧模型片段")
     worker.finished.emit("旧模型答案")
+
+    assert received == []
+    assert controller._inline_threads == []
+
+    project_worker = controller.send_inline_review(
+        lesson_title="异步入口",
+        lesson_content_md="正文",
+        paragraph_text="段落",
+        question="为什么？",
+        on_chunk=lambda text: received.append(("chunk", text)),
+        on_done=lambda text: received.append(("done", text)),
+        on_err=lambda text: received.append(("error", text)),
+    )
+    mw._project_epoch = 8
+    mw._project_id = 2
+    project_worker.chunk.emit("旧项目片段")
+    project_worker.finished.emit("旧项目答案")
 
     assert received == []
     assert controller._inline_threads == []
