@@ -2205,6 +2205,7 @@ class PredictOutputWidget(_SourceFieldFrame):
     submit_requested = Signal(str)  # 用户答案
     continue_requested = Signal()
     runtime_finished = Signal(str, str, str, int, int)
+    runtime_settled = Signal()
     repair_retry_requested = Signal()
 
     PLACEHOLDERS = {
@@ -2512,28 +2513,31 @@ class PredictOutputWidget(_SourceFieldFrame):
         stderr: str,
         elapsed_ms: int,
     ) -> None:
-        self._runtime_receipt = build_runtime_receipt(
-            exit_code=exit_code,
-            stdout=stdout,
-            stderr=stderr,
-            elapsed_ms=elapsed_ms,
-        )
-        self.runtime_finished.emit(
-            self._exercise_code,
-            stdout,
-            stderr,
-            exit_code,
-            elapsed_ms,
-        )
-        if self._last_grade_payload is not None:
-            self._render_execution_trace(*self._last_grade_payload)
-        thread = self._runtime_thread
-        if thread is not None:
-            thread.quit()
-            thread.wait(2000)
-            thread.deleteLater()
-        self._runtime_thread = None
-        self._runtime_worker = None
+        try:
+            self._runtime_receipt = build_runtime_receipt(
+                exit_code=exit_code,
+                stdout=stdout,
+                stderr=stderr,
+                elapsed_ms=elapsed_ms,
+            )
+            self.runtime_finished.emit(
+                self._exercise_code,
+                stdout,
+                stderr,
+                exit_code,
+                elapsed_ms,
+            )
+            if self._last_grade_payload is not None:
+                self._render_execution_trace(*self._last_grade_payload)
+        finally:
+            thread = self._runtime_thread
+            if thread is not None:
+                thread.quit()
+                thread.wait(2000)
+                thread.deleteLater()
+            self._runtime_thread = None
+            self._runtime_worker = None
+            self.runtime_settled.emit()
 
     def _render_execution_trace(
         self,
@@ -2556,6 +2560,9 @@ class PredictOutputWidget(_SourceFieldFrame):
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
         return bool(self._runtime_thread is not None and self._runtime_thread.isRunning())
+
+    def has_pending_runtime(self) -> bool:
+        return self._runtime_thread is not None
 
     def request_stop(self) -> None:
         if self._runtime_worker is not None:
@@ -4174,6 +4181,7 @@ class LessonPage(QWidget):
         self._language_name = "Python"
         self._exercise_widget: PredictOutputWidget | None = None
         self._exercise_widgets: list[PredictOutputWidget] = []
+        self._retired_exercise_widgets: set[PredictOutputWidget] = set()
         self._active_exercise_index: int | None = None
         self._stepper: _StepperBar | None = None
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
@@ -4250,8 +4258,11 @@ class LessonPage(QWidget):
         for anim in self._entry_anims:
             anim.stop()
         self._entry_anims = []
+        current_exercises = tuple(self._exercise_widgets)
         self.request_stop()
-        self.wait(1000)
+        for widget in current_exercises:
+            if widget.isRunning() or widget.has_pending_runtime():
+                self._retire_exercise_widget(widget)
         while self._v.count():
             item = self._v.takeAt(0)
             self._dispose_layout_item(item)
@@ -4271,23 +4282,45 @@ class LessonPage(QWidget):
         self._paragraph_widgets = []
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
-        return any(widget.isRunning() for widget in self._exercise_widgets)
+        return any(widget.isRunning() for widget in self._runtime_widgets())
 
     def request_stop(self) -> None:
-        for widget in self._exercise_widgets:
+        for widget in self._runtime_widgets():
             widget.request_stop()
 
     def wait(self, wait_ms: int) -> bool:
         deadline = time.monotonic() + max(0, int(wait_ms)) / 1000
-        for widget in self._exercise_widgets:
+        for widget in self._runtime_widgets():
             remaining = max(0, int((deadline - time.monotonic()) * 1000))
             if widget.isRunning() and not widget.wait(remaining):
                 return False
         return True
 
+    def _runtime_widgets(self) -> tuple[PredictOutputWidget, ...]:
+        return tuple(dict.fromkeys((*self._exercise_widgets, *self._retired_exercise_widgets)))
+
+    def _retire_exercise_widget(self, widget: PredictOutputWidget) -> None:
+        if widget in self._retired_exercise_widgets:
+            return
+        self._retired_exercise_widgets.add(widget)
+        widget.runtime_settled.connect(
+            lambda retired=widget: self._release_retired_exercise_widget(retired)
+        )
+
+    def _release_retired_exercise_widget(self, widget: PredictOutputWidget) -> None:
+        if widget not in self._retired_exercise_widgets or widget.isRunning():
+            return
+        self._retired_exercise_widgets.discard(widget)
+        widget.hide()
+        widget.setParent(None)
+        widget.deleteLater()
+
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
         if widget is not None:
+            if widget in self._retired_exercise_widgets:
+                widget.hide()
+                return
             widget.setParent(None)
             widget.deleteLater()
             return

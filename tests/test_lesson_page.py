@@ -580,6 +580,112 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     app.processEvents()
 
 
+def test_lesson_page_retires_running_checkpoint_until_runtime_settles(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import LessonPage, PredictOutputWidget
+
+    class StubbornRuntimeWidget(PredictOutputWidget):
+        def __init__(self) -> None:
+            super().__init__("预测输出。", "print(4)", ex_type="predict_output")
+            self.running = True
+            self.stop_requests = 0
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt shutdown protocol
+            return self.running
+
+        def request_stop(self) -> None:
+            self.stop_requests += 1
+
+        def wait(self, _wait_ms: int) -> bool:
+            return not self.running
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page._clear()
+    runtime = StubbornRuntimeWidget()
+    page._v.addWidget(runtime)
+    page._exercise_widgets = [runtime]
+
+    page._clear()
+
+    assert runtime.stop_requests == 1
+    assert runtime in page._retired_exercise_widgets
+    assert runtime.parent() is not None
+    assert runtime.isHidden()
+    assert page.isRunning()
+    assert not page.wait(0)
+
+    runtime.running = False
+    runtime.runtime_settled.emit()
+    app.processEvents()
+
+    assert runtime not in page._retired_exercise_widgets
+    assert runtime.parent() is None
+    assert not page.isRunning()
+    assert page.wait(0)
+    page.close()
+    app.processEvents()
+
+
+def test_lesson_switch_cancels_and_settles_real_checkpoint_worker(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from threading import Event
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.engine.exercise_sandbox import ExerciseRunResult
+    from debrief.ui import lesson_page as lesson_page_module
+    from debrief.ui.lesson_page import LessonPage
+
+    entered = Event()
+
+    def run_until_cancelled(_code, timeout=5.0, stop_event=None):
+        _ = timeout
+        entered.set()
+        assert stop_event is not None and stop_event.wait(1.0)
+        return ExerciseRunResult(130, "", "练习已取消", 20)
+
+    monkeypatch.setattr(lesson_page_module, "run_exercise_code", run_until_cancelled)
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    recorded: list[tuple] = []
+    page.exercise_runtime_recorded.connect(lambda *args: recorded.append(args))
+    page.show_lesson(
+        LessonSpec(id="old", title="旧关卡"),
+        LessonDetail(exercises=[Exercise(
+            type="predict_output",
+            intro="输出什么？",
+            code="print(4)",
+            expected_output="4",
+        )]),
+    )
+    previous = page._exercise_widgets[0]
+    previous._start_runtime_validation()
+    assert entered.wait(1.0)
+
+    page.show_lesson(
+        LessonSpec(id="next", title="下一关"),
+        LessonDetail(content_md="## 下一关\n\n继续复盘。"),
+    )
+
+    deadline = time.monotonic() + 2.0
+    while page._retired_exercise_widgets and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert previous not in page._retired_exercise_widgets
+    assert previous.parent() is None
+    assert recorded == [("old#0", "print(4)", "", "练习已取消", 130, 20)]
+    assert not page.isRunning()
+    assert page.wait(0)
+    page.close()
+    app.processEvents()
+
+
 def test_lesson_page_restores_persisted_runtime_receipt(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
