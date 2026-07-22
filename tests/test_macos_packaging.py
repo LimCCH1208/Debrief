@@ -151,6 +151,29 @@ def test_macos_build_refuses_to_replace_a_running_bundle() -> None:
     assert "Quit that app before rebuilding" in build_script
 
 
+def test_macos_qa_install_never_overwrites_a_running_frozen_bundle() -> None:
+    install_script = Path("scripts/install-mac-qa-app.sh").read_text(encoding="utf-8")
+    package_script = Path("scripts/package-mac-qa.sh").read_text(encoding="utf-8")
+
+    assert 'DEST_APP="${DEBRIEF_INSTALL_APP:-/Applications/debrief.app}"' in install_script
+    assert 'lsof -t "$DEST_EXECUTABLE"' in install_script
+    assert "ps -p" not in install_script
+    assert "a live PyInstaller bundle must never be overwritten" in install_script
+    assert 'STAGED_APP="$DEST_PARENT/.debrief-build${SOURCE_BUILD}-installing.app"' in install_script
+    assert 'mv "$DEST_APP" "$BACKUP_APP"' in install_script
+    assert 'mv "$STAGED_APP" "$DEST_APP"' in install_script
+    assert 'mv "$BACKUP_APP" "$DEST_APP"' in install_script
+    assert "scripts/install-mac-qa-app.sh" in package_script
+
+
+def test_curriculum_onboarding_is_preloaded_with_the_course_surface() -> None:
+    source = Path("src/debrief/ui/curriculum_view.py").read_text(encoding="utf-8")
+
+    assert "from .onboarding_overlay import OnboardingOverlay, has_seen" in source
+    method = source.split("def _maybe_show_onboarding", 1)[1].split("\n    def ", 1)[0]
+    assert "from .onboarding_overlay import" not in method
+
+
 def test_macos_accessibility_audit_targets_product_windows() -> None:
     audit = Path("tools/audit_macos_accessibility.swift").read_text(encoding="utf-8")
 

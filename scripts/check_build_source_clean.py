@@ -19,6 +19,7 @@ BUILD_INPUTS = (
     "config.example.json",
     ".env.example",
     "scripts/build-mac.sh",
+    "scripts/install-mac-qa-app.sh",
     "scripts/package-mac-qa.sh",
     "scripts/resolve-mac-build-number.sh",
     "scripts/run-live-model-flow-smoke.sh",

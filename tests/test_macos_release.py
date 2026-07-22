@@ -830,6 +830,19 @@ def test_local_qa_package_script_has_valid_shell_syntax() -> None:
     assert result.returncode == 0, result.stdout
 
 
+def test_local_qa_install_script_has_valid_shell_syntax() -> None:
+    result = subprocess.run(
+        ["bash", "-n", "scripts/install-mac-qa-app.sh"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+
+
 def test_clean_mac_artifact_script_has_valid_shell_syntax() -> None:
     result = subprocess.run(
         ["bash", "-n", "scripts/build-clean-mac-artifact.sh"],

@@ -33,6 +33,7 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
 from .lesson_page import LessonPage
+from .onboarding_overlay import OnboardingOverlay, has_seen
 from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     bump_explicit_font_sizes,
@@ -4513,7 +4514,6 @@ class CurriculumView(QWidget):
         self._quest_map.set_daily_quest(progress, animate=animate)
 
     def _maybe_show_onboarding(self) -> None:
-        from .onboarding_overlay import has_seen, OnboardingOverlay
         if has_seen():
             return
         if not self._curriculum or not self._curriculum.skeleton:

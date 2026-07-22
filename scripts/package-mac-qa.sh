@@ -230,3 +230,4 @@ printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arc
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \
   "$DMG" "$CHECKSUM" "$MANIFEST" "$IDLE_POWER_REPORT" "$CRASH_GATE_REPORT"
+printf 'Safe local install: scripts/install-mac-qa-app.sh %q\n' "$APP"
