@@ -1,0 +1,5 @@
+01:55:30 | INFO    | debrief.__main__:245 - debrief 启动: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-real-state-audit.gl5kg0hh/state (logs: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-real-state-audit.gl5kg0hh/state/temp/logs)
+01:55:30 | WARNING | debrief.core.llm_router:156 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。
+This plugin does not support propagateSizeHints()
+01:55:30 | INFO    | debrief.app.workers:71 - agent 后台准备完成: discovery=0.143s index=0.001s total=0.144s
+01:55:30 | INFO    | debrief.ui.main_window:1203 - agent 扫描: 9 家 / 14 个项目
