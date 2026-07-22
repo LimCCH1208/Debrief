@@ -407,7 +407,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
-    from debrief.engine import curriculum_planner
+    from debrief.engine import concept_extractor, curriculum_planner, project_scanner
     from debrief.engine.gameful_learning import (
         checkpoint_progress,
         current_quest_brief,
@@ -477,14 +477,31 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
         },
     ):
-        project = ui_data_root / "fixture-project" / "async-lab"
-        project.mkdir(parents=True, exist_ok=True)
-        (project / "app.py").write_text(
-            "async def build_route(agent, project):\n"
-            "    trace = await agent.read_history(project)\n"
-            "    return trace\n",
-            encoding="utf-8",
-        )
+        configured_project = os.environ.get("DEBRIEF_QA_PROJECT_PATH", "").strip()
+        if configured_project:
+            project = Path(configured_project).expanduser().resolve()
+            if not project.is_dir():
+                raise RuntimeError(f"real-project UI smoke path is missing: {project}")
+            project_files = project_scanner.list_code_files(project)
+            extracted = concept_extractor.extract_all(project_files, project)
+            concepts = concept_extractor.select_learning_concepts(extracted)
+            if not project_files or not concepts:
+                raise RuntimeError("real-project UI smoke found no replayable code evidence")
+        else:
+            project = ui_data_root / "fixture-project" / "async-lab"
+            project.mkdir(parents=True, exist_ok=True)
+            (project / "app.py").write_text(
+                "async def build_route(agent, project):\n"
+                "    trace = await agent.read_history(project)\n"
+                "    return trace\n",
+                encoding="utf-8",
+            )
+            project_files = [project / "app.py"]
+            concepts = [
+                {"name": "entry_point", "file": "app.py", "line": 1, "kind": "structure"},
+                {"name": "async", "file": "app.py", "line": 1, "kind": "syntax"},
+                {"name": "await", "file": "app.py", "line": 2, "kind": "syntax"},
+            ]
         config = ConfigManager(ui_data_root / "config.json", secret_store=None)
         config.update({
             "provider": "relay",
@@ -497,12 +514,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             "temperature": 0.0,
         })
         db = DB(ui_data_root / "temp" / "debrief.db")
-        project_id = db.upsert_project(str(project), project.name)
-        db.add_concepts(project_id, [
-            {"name": "entry_point", "file": "app.py", "line": 1, "kind": "structure"},
-            {"name": "async", "file": "app.py", "line": 1, "kind": "syntax"},
-            {"name": "await", "file": "app.py", "line": 2, "kind": "syntax"},
-        ])
+        if configured_project:
+            project_id, _added, _history = db.import_project_snapshot(
+                str(project), project.name, concepts, {},
+            )
+        else:
+            project_id = db.upsert_project(str(project), project.name)
+            db.add_concepts(project_id, concepts)
 
         original_refresh = MainWindow._refresh_agents
         MainWindow._refresh_agents = lambda self: None
@@ -569,6 +587,31 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("UI quest did not start from zero isolated XP")
             first_id = window._curriculum.skeleton[0].id
             second_id = window._curriculum.skeleton[1].id
+            evidence_specs = [
+                spec for spec in window._curriculum.skeleton if spec.user_code_refs
+            ]
+            evidence_reference_count = 0
+            for spec in window._curriculum.skeleton:
+                for reference in spec.user_code_refs:
+                    source = project / reference.file
+                    if not project_scanner.is_safe_project_file(project, source):
+                        raise RuntimeError(
+                            f"real-project UI course produced unsafe evidence: {reference.file}"
+                        )
+                    line_count = len(
+                        source.read_text(encoding="utf-8", errors="replace").splitlines()
+                    )
+                    if not reference.lines or any(
+                        int(line) < 1 or int(line) > line_count
+                        for line in reference.lines
+                    ):
+                        raise RuntimeError(
+                            "real-project UI course produced invalid evidence lines: "
+                            f"{reference.file}"
+                        )
+                    evidence_reference_count += 1
+            if configured_project and len(evidence_specs) != len(window._curriculum.skeleton):
+                raise RuntimeError("real-project UI course left a lesson without code evidence")
             capture(window, "01-course-map.png")
 
             first_row = window._curriculum_view._lesson_rows.get(first_id)
@@ -620,6 +663,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("explicit lesson retry did not clear prefetch suppression")
 
             detail = window._curriculum.details[first_id]
+            if configured_project and not detail.user_code_refs:
+                raise RuntimeError("real-project UI lesson lost its source reference")
             if [exercise.checkpoint_role for exercise in detail.exercises[:2]] != [
                 "understanding",
                 "transfer",
@@ -917,24 +962,35 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("restarted UI did not recommend the next available quest")
             capture(restart_window, "05-restarted-course-map.png")
 
-            restart_window._show_split_view()
+            restart_window._show_split_view(prefer_curriculum_evidence=True)
             wait_until(
                 lambda: (
                     restart_window._stack.currentWidget() is restart_window._split_view
                     and restart_window._current_ctx is not None
-                    and restart_window._current_ctx.file_rel == "app.py"
-                    and restart_window._current_ctx.line == 1
                     and restart_window._chat_panel._quick_btn.isEnabled()
                 ),
-                "restarted UI did not bind the first code line for replay",
+                "restarted UI did not bind current-lesson evidence for replay",
             )
+            replay_context = restart_window._current_ctx
+            if replay_context is None:
+                raise RuntimeError("restarted UI lost its replay evidence context")
+            replay_file = str(replay_context.file_rel)
+            replay_line = int(replay_context.line)
+            replay_source = project / replay_file
+            if not project_scanner.is_safe_project_file(project, replay_source):
+                raise RuntimeError("restarted UI selected code outside the real project")
+            replay_lines = replay_source.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines()
+            if replay_line < 1 or replay_line > len(replay_lines):
+                raise RuntimeError("restarted UI selected an invalid replay line")
             replay_panel = restart_window._chat_panel
             _arm_qa_relay_failures(api_base, count=3)
             replay_panel._quick_btn.click()
             wait_until(
                 lambda: (
                     replay_panel._thread is None
-                    and replay_panel._quick_btn.text() == "重新复盘第 1 行"
+                    and replay_panel._quick_btn.text() == f"重新复盘第 {replay_line} 行"
                 ),
                 "code replay did not expose a visible retry after the relay outage",
             )
@@ -944,7 +1000,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             failed_messages = reopened.list_messages(session_id)
             if [row.get("role") for row in failed_messages] != ["user"]:
                 raise RuntimeError("failed code replay persisted an incomplete assistant answer")
-            if restart_window._current_ctx.line != 1:
+            if restart_window._current_ctx.line != replay_line:
                 raise RuntimeError("failed code replay lost the selected line")
             replay_text = replay_panel._view.toPlainText()
             if "AI 复盘中断" not in replay_text or "当前代码上下文已经保留" not in replay_text:
@@ -955,7 +1011,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     replay_panel._thread is None
-                    and replay_panel._quick_btn.text() == "复盘第 1 行"
+                    and replay_panel._quick_btn.text() == f"复盘第 {replay_line} 行"
                     and any(
                         row.get("role") == "assistant"
                         for row in reopened.list_messages(session_id)
@@ -975,7 +1031,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if "AI 复盘中断" in recovered_replay_text or "LLM 调用失败" in recovered_replay_text:
                 raise RuntimeError("recovered code replay kept the stale failed attempt visible")
             answer = str(assistant_rows[0].get("content") or "")
-            if "💡" not in answer or "🎯 你在第 1 行用了 async def" not in answer or "💭" not in answer:
+            if (
+                "💡" not in answer
+                or f"🎯 你在第 {replay_line} 行用了" not in answer
+                or "💭" not in answer
+            ):
                 raise RuntimeError("recovered code replay did not return the three-part teaching anchor")
             if replay_panel._explanation_field is None:
                 raise RuntimeError("recovered code replay did not expose its follow-up learning actions")
@@ -983,7 +1043,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 str(row.get("name") or ""): str(row.get("status") or "")
                 for row in reopened.list_concepts(project_id)
             }
-            if concept_states.get("async") != "learning":
+            if not configured_project and concept_states.get("async") != "learning":
                 raise RuntimeError("successful code replay did not update its mentioned concept")
             capture(restart_window, "07-code-replay-recovered.png")
 
@@ -1072,6 +1132,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "schema": 1,
                             "project_id": project_id,
                             "project_path": str(project),
+                            "real_project": bool(configured_project),
+                            "project_file_count": len(project_files),
+                            "concept_count": len(concepts),
+                            "lesson_count": len(restart_window._curriculum.skeleton),
+                            "evidence_lesson_count": len(evidence_specs),
+                            "evidence_reference_count": evidence_reference_count,
+                            "first_lesson_detail_reference_count": len(
+                                detail.user_code_refs
+                            ),
+                            "replay_file": replay_file,
+                            "replay_line": replay_line,
                             "first_lesson_id": first_id,
                             "second_lesson_id": second_id,
                             "first_lesson_state": "archived",
@@ -1170,8 +1241,8 @@ def run_packaged_live_model_resume_smoke() -> int:
         project = Path(str(report["project_path"]))
         first_id = str(report["first_lesson_id"])
         second_id = str(report["second_lesson_id"])
-        if not (project / "app.py").is_file():
-            raise RuntimeError("resume smoke lost its persisted project fixture")
+        if not project.is_dir():
+            raise RuntimeError("resume smoke lost its persisted project")
 
         config = ConfigManager(ui_data_root / "config.json", secret_store=None)
         resume_api_key = os.environ.get("DEBRIEF_QA_RELAY_KEY", "").strip()

@@ -7,7 +7,10 @@ import pytest
 
 from debrief.data.db import DB
 from scripts.audit_real_project_flow import fingerprint_project, inspect_import_state
-from scripts.run_live_model_flow_smoke import validate_real_project_backend
+from scripts.run_live_model_flow_smoke import (
+    validate_real_project_backend,
+    validate_real_project_ui,
+)
 
 
 def _write_audit_state(tmp_path: Path, *, evidence_line: int = 1) -> tuple[Path, Path]:
@@ -160,3 +163,40 @@ def test_real_project_model_report_rejects_missing_lesson_evidence(tmp_path: Pat
 
     with pytest.raises(RuntimeError, match="without source evidence"):
         validate_real_project_backend(report_path, project, before)
+
+
+def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('ready')\n", encoding="utf-8")
+    report_path = tmp_path / "journey.json"
+    report_path.write_text(
+        json.dumps({
+            "real_project": True,
+            "project_path": str(project),
+            "lesson_count": 5,
+            "evidence_lesson_count": 5,
+            "evidence_reference_count": 5,
+            "first_lesson_detail_reference_count": 1,
+            "replay_file": "app.py",
+            "replay_line": 1,
+        }),
+        encoding="utf-8",
+    )
+
+    report = validate_real_project_ui(report_path, project.resolve())
+
+    assert report["real_project"] is True
+
+
+def test_real_project_ui_report_rejects_synthetic_project(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    report_path = tmp_path / "journey.json"
+    report_path.write_text(
+        json.dumps({"real_project": False, "project_path": str(project)}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="synthetic project"):
+        validate_real_project_ui(report_path, project.resolve())

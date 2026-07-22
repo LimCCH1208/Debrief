@@ -445,11 +445,15 @@ def _retry_response(prompt: str) -> str:
 def _anchor_replay_response(prompt: str) -> str:
     line_match = re.search(r"用户刚点击「复盘第 (\d+) 行」", prompt)
     line = line_match.group(1) if line_match else "1"
+    selected_match = re.search(r"- 选中行内容: `([^`\n]*)`", prompt)
+    selected = selected_match.group(1).strip() if selected_match else ""
+    symbol_match = re.search(r"[A-Za-z_][A-Za-z0-9_]*", selected)
+    symbol = symbol_match.group(0) if symbol_match else "async def"
     return (
-        "💡 你这段代码让项目能够从入口开始读取开发历史。\n\n"
-        f"🎯 你在第 {line} 行用了 async def "
-        "(人话: 异步函数, 像先登记一个可以等待完成的任务)——这是 ch11 异步的入口。\n\n"
-        "💭 想一下: 如果删掉 async, 你猜下一行的 await 会怎样?"
+        "💡 你这段代码让当前项目沿真实证据继续执行。\n\n"
+        f"🎯 你在第 {line} 行用了 {symbol}——"
+        "先确认这一行产生的结果，再看下一步怎样使用它。\n\n"
+        "💭 想一下: 如果跳过这一行, 你猜下一步会拿到什么?"
     )
 
 

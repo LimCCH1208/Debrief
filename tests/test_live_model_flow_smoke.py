@@ -130,3 +130,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["replay_trail_messages"] == 2
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
+    assert journey["real_project"] is True
+    assert journey["project_path"] == str(real_project)
+    assert journey["lesson_count"] == journey["evidence_lesson_count"]
+    assert journey["evidence_reference_count"] >= journey["lesson_count"]
+    assert journey["first_lesson_detail_reference_count"] >= 1
+    assert journey["replay_file"] == "app.py"
+    assert journey["replay_line"] >= 1

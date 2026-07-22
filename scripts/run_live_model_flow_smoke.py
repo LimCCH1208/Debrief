@@ -165,6 +165,40 @@ def validate_real_project_backend(
     return report
 
 
+def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
+    if not report_path.is_file():
+        raise RuntimeError("real-project UI flow did not write a journey report")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not report.get("real_project"):
+        raise RuntimeError("real-project UI flow silently used a synthetic project")
+    if Path(str(report.get("project_path") or "")).resolve() != project_dir:
+        raise RuntimeError("real-project UI flow opened a different project")
+    lesson_count = int(report.get("lesson_count") or 0)
+    if lesson_count < 5:
+        raise RuntimeError("real-project UI flow rendered fewer than five lessons")
+    if int(report.get("evidence_lesson_count") or 0) != lesson_count:
+        raise RuntimeError("real-project UI flow rendered a lesson without source evidence")
+    if int(report.get("evidence_reference_count") or 0) < lesson_count:
+        raise RuntimeError("real-project UI flow rendered too few source references")
+    if int(report.get("first_lesson_detail_reference_count") or 0) < 1:
+        raise RuntimeError("real-project UI lesson lost its source reference")
+    replay_file = str(report.get("replay_file") or "").strip()
+    replay_line = int(report.get("replay_line") or 0)
+    replay_source = (project_dir / replay_file).resolve()
+    try:
+        replay_source.relative_to(project_dir)
+    except ValueError as error:
+        raise RuntimeError("real-project UI replay escaped the project") from error
+    if not replay_source.is_file():
+        raise RuntimeError("real-project UI replay source is missing")
+    line_count = len(
+        replay_source.read_text(encoding="utf-8", errors="replace").splitlines()
+    )
+    if replay_line < 1 or replay_line > line_count:
+        raise RuntimeError("real-project UI replay line is out of range")
+    return report
+
+
 def _wait_for_relay(process: subprocess.Popen[str], ready_file: Path, relay_log: Path) -> int:
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
@@ -270,6 +304,7 @@ def run_live_model_flow_smoke(
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)
                 if real_project is not None and source_before is not None:
+                    validate_real_project_ui(journey_report, real_project)
                     validate_real_project_backend(
                         backend_report,
                         real_project,
