@@ -1207,6 +1207,31 @@ def test_project_worker_result_is_discarded_after_project_epoch_changes(tmp_path
     assert delivered == []
 
 
+def test_project_worker_result_is_discarded_after_model_epoch_changes(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 4
+    mw._model_epoch = 2
+    mw._project_id = 1
+    mw._project_root = project
+    controller = CurriculumController(mw)
+
+    class _Worker:
+        pass
+
+    worker = _Worker()
+    controller._stamp_project_worker(worker)
+    delivered: list[str] = []
+
+    mw._model_epoch = 3
+    controller._dispatch_project_worker(worker, delivered.append, "stale")
+
+    assert delivered == []
+
+
 def test_current_lesson_failure_cancels_background_prefetch(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine import curriculum_planner

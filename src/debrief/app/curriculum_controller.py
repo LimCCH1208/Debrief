@@ -65,6 +65,7 @@ class CurriculumController:
     def _stamp_project_worker(self, worker) -> None:
         mw = self._mw
         setattr(worker, "_debrief_project_epoch", int(getattr(mw, "_project_epoch", 0)))
+        setattr(worker, "_debrief_model_epoch", int(getattr(mw, "_model_epoch", 0)))
         setattr(worker, "_debrief_project_id", getattr(mw, "_project_id", None))
         setattr(worker, "_debrief_project_root", str(getattr(mw, "_project_root", "") or ""))
 
@@ -73,6 +74,8 @@ class CurriculumController:
         return (
             int(getattr(worker, "_debrief_project_epoch", -1))
             == int(getattr(mw, "_project_epoch", 0))
+            and int(getattr(worker, "_debrief_model_epoch", -1))
+            == int(getattr(mw, "_model_epoch", 0))
             and getattr(worker, "_debrief_project_id", None) == getattr(mw, "_project_id", None)
             and str(getattr(worker, "_debrief_project_root", ""))
             == str(getattr(mw, "_project_root", "") or "")
@@ -193,8 +196,8 @@ class CurriculumController:
         mw = self._mw
         self._pending_model_skeleton = False
         from ..engine import curriculum_planner
-        if curriculum_planner.bind_curriculum_evidence(curr, mw._concepts or []):
-            curriculum_planner.save_curriculum(curr)
+        curriculum_planner.bind_curriculum_evidence(curr, mw._concepts or [])
+        curriculum_planner.save_curriculum(curr)
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()
@@ -590,6 +593,11 @@ class CurriculumController:
         mw = self._mw
         if self._pending_model_lesson_id == lesson_id:
             self._pending_model_lesson_id = None
+        if mw._curriculum is not None:
+            mw._curriculum.details[lesson_id] = detail
+            from ..engine import curriculum_planner
+
+            curriculum_planner.save_curriculum(mw._curriculum)
         self._set_prefetch_suppressed(lesson_id, False)
         mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:

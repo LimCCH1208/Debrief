@@ -429,6 +429,7 @@ class MainWindow(QMainWindow):
         self._project_id: int | None = None
         self._project_root: Path | None = None
         self._project_epoch = 0
+        self._model_epoch = 0
         self._retired_project_workers: list[object] = []
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
@@ -849,6 +850,11 @@ class MainWindow(QMainWindow):
     # ------------------ 配置 ------------------
 
     def _open_settings(self) -> None:
+        resume_course = (
+            self._curriculum_view.needs_model_setup()
+            or self._curriculum_ctrl._find_persisted_model_submission() is not None
+        )
+        previous_route = self._model_route_tuple()
         if self._settings_dialog is None:
             self._settings_dialog = SettingsDialog(self._cfg, self)
         dlg = self._settings_dialog
@@ -856,6 +862,10 @@ class MainWindow(QMainWindow):
             if dlg.exec() == SettingsDialog.DialogCode.Accepted:
                 self._router.update_config(self._build_llm_config())
                 self._discard_settings_dialog()
+                self._apply_saved_model_configuration(
+                    previous_route,
+                    resume_course=resume_course,
+                )
                 self._import_ctrl.kick_debt_generation()
         except Exception:
             self._discard_settings_dialog()
@@ -872,11 +882,7 @@ class MainWindow(QMainWindow):
             self._curriculum_view.needs_model_setup()
             or self._curriculum_ctrl._find_persisted_model_submission() is not None
         )
-        previous_route = (
-            str(self._cfg.get("provider", "auto") or "auto"),
-            str(self._cfg.get("model", "") or ""),
-            str(self._cfg.get("api_base", "") or "").rstrip("/"),
-        )
+        previous_route = self._model_route_tuple()
         picker = ModelPickerDialog(
             {
                 "provider": self._cfg.get("provider", "auto"),
@@ -903,37 +909,61 @@ class MainWindow(QMainWindow):
             if selected_key == current_key or (not selected_key and current_key):
                 selected.pop("api_key", None)
             self._cfg.update(selected)
-            current_route = (
-                str(self._cfg.get("provider", "auto") or "auto"),
-                str(self._cfg.get("model", "") or ""),
-                str(self._cfg.get("api_base", "") or "").rstrip("/"),
+            self._apply_saved_model_configuration(
+                previous_route,
+                resume_course=resume_course,
             )
-            display_model = model_display_name(current_route[1])
-            route_changed = current_route != previous_route
-            session_only_key = (
-                bool(str(self._cfg.get("api_key") or "").strip())
-                and self._cfg.api_key_storage_label() == "仅当前会话"
-            )
-            if route_changed and self._curriculum is not None and not resume_course:
-                self._curriculum_view.show_model_route_changed(display_model)
-                status = f"{display_model} 已接入"
-                if session_only_key:
-                    status += " · API Key 仅本次使用"
-                self._status_label.setText(f"{status} · 课程待应用")
-            elif resume_course and session_only_key:
-                self._status_label.setText(
-                    "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
-                )
-            else:
-                status = "复盘大模型已更新"
-                if session_only_key:
-                    status += " · API Key 仅本次使用"
-                self._status_label.setText(status)
-            if resume_course:
-                self._curriculum_ctrl.resume_after_model_setup()
             self._import_ctrl.kick_debt_generation()
         finally:
             picker.deleteLater()
+
+    def _model_route_tuple(self) -> tuple[str, str, str]:
+        return (
+            str(self._cfg.get("provider", "auto") or "auto"),
+            str(self._cfg.get("model", "") or ""),
+            str(self._cfg.get("api_base", "") or "").rstrip("/"),
+        )
+
+    def _apply_saved_model_configuration(
+        self,
+        previous_route: tuple[str, str, str],
+        *,
+        resume_course: bool,
+    ) -> None:
+        current_route = self._model_route_tuple()
+        route_changed = current_route != previous_route
+        resuming_model_task = (
+            self._retire_course_tasks_for_model_change()
+            if route_changed
+            else False
+        )
+        session_only_key = (
+            bool(str(self._cfg.get("api_key") or "").strip())
+            and self._cfg.api_key_storage_label() == "仅当前会话"
+        )
+        if (
+            route_changed
+            and self._curriculum is not None
+            and not resume_course
+            and not resuming_model_task
+        ):
+            display_model = model_display_name(current_route[1])
+            self._curriculum_view.show_model_route_changed(display_model)
+            status = f"{display_model} 已接入"
+            if session_only_key:
+                status += " · API Key 仅本次使用"
+            self._status_label.setText(f"{status} · 课程待应用")
+        elif resume_course or resuming_model_task:
+            status = "模型已接入"
+            if session_only_key:
+                status += " · API Key 仅本次使用"
+            self._status_label.setText(f"{status} · 正在恢复当前关卡")
+            self._curriculum_ctrl.resume_after_model_setup()
+        else:
+            status = "复盘大模型已更新"
+            if session_only_key:
+                status += " · API Key 仅本次使用"
+            self._status_label.setText(status)
 
     def _build_llm_config(self) -> LLMConfig:
         return LLMConfig(
@@ -966,7 +996,20 @@ class MainWindow(QMainWindow):
             "max_tokens",
             "temperature",
         )):
-            self._router.update_config(self._build_llm_config())
+            old_route = (
+                str(self._router.config.provider or "auto"),
+                str(self._router.config.model or ""),
+                str(self._router.config.data_endpoint or "").rstrip("/"),
+            )
+            new_config = self._build_llm_config()
+            new_route = (
+                str(new_config.provider or "auto"),
+                str(new_config.model or ""),
+                str(new_config.data_endpoint or "").rstrip("/"),
+            )
+            if new_route != old_route:
+                self._model_epoch = int(getattr(self, "_model_epoch", 0)) + 1
+            self._router.update_config(new_config)
 
     # ------------------ App-shell navigation ------------------
 
@@ -1335,6 +1378,80 @@ class MainWindow(QMainWindow):
         self._curriculum_ctrl.reset_project_context()
         self._chat_ctrl.reset_project_context()
         self._current_lesson_id = None
+
+    def _retire_course_tasks_for_model_change(self) -> bool:
+        """Cancel work owned by the old model and remember the visible checkpoint."""
+        controller = self._curriculum_ctrl
+        skeleton = self._curriculum_worker
+        active_skeleton = worker_is_active(skeleton)
+        active_lessons = {
+            lesson_id: worker
+            for lesson_id, worker in self._lesson_workers.items()
+            if worker_is_active(worker)
+        }
+        active_grades = {
+            lesson_key: worker
+            for lesson_key, worker in self._grade_workers.items()
+            if worker_is_active(worker)
+        }
+        active_retries = {
+            lesson_key: worker
+            for lesson_key, worker in controller._retry_workers.items()
+            if worker_is_active(worker)
+        }
+
+        resume_needed = active_skeleton
+        if active_skeleton:
+            controller._pending_model_skeleton = True
+
+        if active_grades:
+            lesson_key, worker = next(iter(active_grades.items()))
+            answer = str(getattr(worker, "_answer", "") or "")
+            if answer:
+                controller._pending_model_submission = (lesson_key, answer)
+                controller._pending_model_lesson_id = lesson_key.split("#", 1)[0]
+                resume_needed = True
+        elif active_retries:
+            lesson_key = next(iter(active_retries))
+            controller._pending_model_retry_key = lesson_key
+            controller._pending_model_lesson_id = lesson_key.split("#", 1)[0]
+            resume_needed = True
+        else:
+            visible_lesson = next(
+                (
+                    lesson_id
+                    for lesson_id, worker in active_lessons.items()
+                    if bool(getattr(worker, "_user_facing", True))
+                ),
+                None,
+            )
+            if visible_lesson:
+                controller._pending_model_lesson_id = visible_lesson
+                resume_needed = True
+
+        workers = [
+            skeleton if active_skeleton else None,
+            *active_lessons.values(),
+            *active_grades.values(),
+            *active_retries.values(),
+        ]
+        for worker in dict.fromkeys(item for item in workers if item is not None):
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+            else:
+                worker.requestInterruption()
+            if worker not in self._retired_project_workers:
+                self._retired_project_workers.append(worker)
+                finished = getattr(worker, "finished", None)
+                if finished is not None:
+                    finished.connect(self._prune_retired_project_workers)
+
+        self._curriculum_worker = None
+        self._lesson_workers.clear()
+        self._grade_workers.clear()
+        controller._retry_workers.clear()
+        return resume_needed
 
     def _prune_retired_project_workers(self) -> None:
         self._retired_project_workers[:] = [

@@ -1927,6 +1927,7 @@ async def generate_skeleton(
     cross_mastered: list[str] | None = None,
     cross_learning: list[str] | None = None,
     progress: ProgressCallback | None = None,
+    persist: bool = True,
 ) -> Curriculum | None:
     """生成 lesson 骨架. 三段 fallback 链:
        1. 用户选择的模型 — 不在后台替换为其他型号
@@ -2059,7 +2060,8 @@ async def generate_skeleton(
         title="正在写入复盘路线缓存",
         message=f"已生成 {len(skeleton)} 个复盘节点，正在落盘并刷新复盘路线。",
     )
-    save_curriculum(curr)
+    if persist:
+        save_curriculum(curr)
     return curr
 
 
@@ -2171,6 +2173,7 @@ async def generate_lesson_detail(
     lesson_id: str,
     user_profile: dict | None = None,
     progress: ProgressCallback | None = None,
+    persist: bool = True,
 ) -> LessonDetail | None:
     """LLM 调用 — 给定骨架, 生成 lesson 详情 (content_md + predict output 例题)."""
     spec = next((s for s in curriculum.skeleton if s.id == lesson_id), None)
@@ -2348,7 +2351,8 @@ async def generate_lesson_detail(
         message=f"{spec.title} 已生成，正在写回复盘路线缓存。",
         lesson_id=lesson_id,
     )
-    save_curriculum(curriculum)
+    if persist:
+        save_curriculum(curriculum)
     return detail
 
 

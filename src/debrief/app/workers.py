@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -213,6 +214,7 @@ class CurriculumSkeletonWorker(AsyncWorker):
             cross_mastered=self._cross_mastered,
             cross_learning=self._cross_learning,
             progress=self.progress.emit,
+            persist=False,
         )
 
     def _on_ok(self, curr) -> None:
@@ -234,7 +236,7 @@ class LessonDetailWorker(AsyncWorker):
     def __init__(self, router, curriculum, lesson_id: str, user_profile: dict | None):
         super().__init__()
         self._router = _snapshot_task_router(router)
-        self._curr = curriculum
+        self._curr = deepcopy(curriculum)
         self._lesson_id = lesson_id
         self._profile = user_profile
         # 用于 thinking_indicator 跨 widget 重建时显示真实 elapsed
@@ -245,6 +247,7 @@ class LessonDetailWorker(AsyncWorker):
         return await curriculum_planner.generate_lesson_detail(
             self._router, self._curr, self._lesson_id, self._profile,
             progress=self.progress.emit,
+            persist=False,
         )
 
     def _on_ok(self, detail) -> None:

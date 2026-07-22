@@ -78,6 +78,42 @@ def test_router_snapshot_has_an_independent_config_object() -> None:
     assert snapshot.config.api_key == "secret"
 
 
+def test_curriculum_workers_defer_cache_writes_to_the_controller(monkeypatch) -> None:
+    from debrief.engine import curriculum_planner
+
+    calls: list[tuple[str, object, dict]] = []
+
+    async def generate_skeleton(*args, **kwargs):
+        calls.append(("skeleton", None, kwargs))
+        return object()
+
+    async def generate_lesson_detail(_router, curriculum, *_args, **kwargs):
+        calls.append(("lesson", curriculum, kwargs))
+        return object()
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "generate_skeleton",
+        generate_skeleton,
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "generate_lesson_detail",
+        generate_lesson_detail,
+    )
+    router = LLMRouter(LLMConfig(model="openai/model", api_key="secret"))
+    curriculum = SimpleNamespace(details={})
+    skeleton_worker = CurriculumSkeletonWorker(router, 1, "/project", [], None)
+    lesson_worker = LessonDetailWorker(router, curriculum, "lesson-1", None)
+
+    asyncio.run(skeleton_worker._work())
+    asyncio.run(lesson_worker._work())
+
+    assert calls[0][2]["persist"] is False
+    assert calls[1][2]["persist"] is False
+    assert calls[1][1] is not curriculum
+
+
 def test_chat_stream_keeps_the_model_selected_when_the_stream_was_created(
     monkeypatch,
 ) -> None:

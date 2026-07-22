@@ -589,6 +589,72 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert set(window._retired_project_workers) == {skeleton, debt, daily, lesson, grade, retry}
 
 
+def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+    class _Task:
+        def __init__(self, *, answer: str = "", user_facing: bool = True) -> None:
+            self._answer = answer
+            self._user_facing = user_facing
+            self._debrief_request_pending = True
+            self.stop_requested = False
+            self.finished = _Signal()
+
+        def isFinished(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return False
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    lesson = _Task()
+    prefetch = _Task(user_facing=False)
+    grade = _Task(answer="42")
+    retry = _Task()
+    controller = type(
+        "Controller",
+        (),
+        {
+            "_retry_workers": {"lesson-1#0": retry},
+            "_pending_model_skeleton": False,
+            "_pending_model_submission": None,
+            "_pending_model_retry_key": None,
+            "_pending_model_lesson_id": None,
+        },
+    )()
+    window = type(
+        "Window",
+        (),
+        {
+            "_curriculum_ctrl": controller,
+            "_curriculum_worker": None,
+            "_lesson_workers": {"lesson-1": lesson, "lesson-2": prefetch},
+            "_grade_workers": {"lesson-1#0": grade},
+            "_retired_project_workers": [],
+            "_prune_retired_project_workers": lambda self: None,
+        },
+    )()
+
+    assert MainWindow._retire_course_tasks_for_model_change(window)
+
+    assert controller._pending_model_submission == ("lesson-1#0", "42")
+    assert controller._pending_model_lesson_id == "lesson-1"
+    assert all(task.stop_requested for task in (lesson, prefetch, grade, retry))
+    assert window._lesson_workers == {}
+    assert window._grade_workers == {}
+    assert controller._retry_workers == {}
+    assert set(window._retired_project_workers) == {lesson, prefetch, grade, retry}
+
+
 def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_path) -> None:
     from debrief.app import workers
     from debrief.ui.main_window import MainWindow
