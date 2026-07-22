@@ -10,7 +10,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .llm_router import LLMConfig, LLMRouter
-from .model_catalog import ModelCatalog, runtime_api_base, validate_api_base
+from .model_catalog import (
+    ModelCatalog,
+    routing_model_name,
+    runtime_api_base,
+    validate_api_base,
+)
 from .outbound_privacy import CURRENT_REMOTE_DATA_CONSENT_VERSION, remote_data_scope
 
 
@@ -401,7 +406,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
 
@@ -417,13 +422,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     from debrief.ui.model_picker_dialog import ModelPickerDialog
     from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
 
-    discovered = ModelCatalog().discover("relay", api_base, api_key, timeout=5.0)
-    option = next(
-        (candidate for candidate in discovered.models if candidate.model_id == _QA_MODEL_ID),
-        None,
-    )
-    if option is None:
-        raise RuntimeError("QA relay model discovery did not return the UI quest model")
+    expected_routing_model = routing_model_name("relay", api_base, _QA_MODEL_ID)
 
     data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
     if not data_root_value:
@@ -448,11 +447,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             time.sleep(0.01)
         raise RuntimeError(message)
 
-    def capture(window: MainWindow, name: str) -> None:
+    def capture(widget, name: str) -> None:
         if screenshot_root is None:
             return
         app.processEvents()
-        if not window.grab().save(str(screenshot_root / name)):
+        if not widget.grab().save(str(screenshot_root / name)):
             raise RuntimeError(f"failed to capture UI quest evidence: {name}")
 
     def submit(widget, answer: str) -> None:
@@ -504,12 +503,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ]
         config = ConfigManager(ui_data_root / "config.json", secret_store=None)
         config.update({
-            "provider": "relay",
-            "model": option.routing_model,
-            "api_key": api_key,
-            "api_base": api_base,
-            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
-            "remote_data_consent_scope": remote_data_scope("relay", api_base),
+            "provider": "auto",
+            "model": "",
+            "api_key": "",
+            "api_base": "",
+            "remote_data_consent_version": 0,
+            "remote_data_consent_scope": "",
             "max_tokens": 16000,
             "temperature": 0.0,
         })
@@ -539,6 +538,103 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             window._curriculum = None
             window.resize(1280, 820)
             window.show()
+
+            picker_state: dict[str, object] = {
+                "opened": False,
+                "ready": False,
+                "model_count": 0,
+                "error": "",
+            }
+
+            def finish_initial_model_picker(picker: ModelPickerDialog) -> None:
+                if not picker.isVisible():
+                    return
+                if picker._tasks or not picker._scan.isEnabled():
+                    QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+                    return
+                if not picker._model_list.count():
+                    picker_state["error"] = (
+                        picker._status.text() or "模型目录没有返回可用模型"
+                    )
+                    picker.reject()
+                    return
+                match = next(
+                    (
+                        index
+                        for index in range(picker._model_list.count())
+                        if picker._model_list.item(index).data(
+                            Qt.ItemDataRole.UserRole
+                        ) == _QA_MODEL_ID
+                    ),
+                    -1,
+                )
+                if match < 0:
+                    picker_state["error"] = "模型目录没有返回指定 QA 模型"
+                    picker.reject()
+                    return
+                picker._model_list.setCurrentRow(match)
+                picker._privacy_consent.setChecked(True)
+                app.processEvents()
+                if not picker._use.isEnabled():
+                    picker_state["error"] = picker._use.accessibleDescription()
+                    picker.reject()
+                    return
+                picker_state["ready"] = True
+                picker_state["model_count"] = picker._model_list.count()
+                capture(picker, "00-model-picker-ready.png")
+                picker._use.click()
+
+            def configure_initial_model_picker() -> None:
+                picker = next(
+                    (
+                        widget
+                        for widget in app.topLevelWidgets()
+                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                    ),
+                    None,
+                )
+                if picker is None:
+                    QTimer.singleShot(10, configure_initial_model_picker)
+                    return
+                picker_state["opened"] = True
+                relay_index = picker._provider.findData("relay")
+                if relay_index < 0:
+                    picker_state["error"] = "模型选择页缺少自定义中转站入口"
+                    picker.reject()
+                    return
+                picker._provider.setCurrentIndex(relay_index)
+                picker._api_base.setText(api_base)
+                picker._api_key.setText(api_key)
+                picker._scan.click()
+                QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+
+            QTimer.singleShot(0, configure_initial_model_picker)
+            window._shell_commands._model_btn.click()
+            if picker_state["error"]:
+                raise RuntimeError(
+                    f"initial model picker failed: {picker_state['error']}"
+                )
+            if not picker_state["opened"] or not picker_state["ready"]:
+                raise RuntimeError("initial model picker did not complete its visible route")
+            if (
+                config.get("provider") != "relay"
+                or config.get("model") != expected_routing_model
+                or config.get("api_key") != api_key
+                or str(config.get("api_base") or "").rstrip("/")
+                != api_base.rstrip("/")
+                or int(config.get("remote_data_consent_version") or 0)
+                != CURRENT_REMOTE_DATA_CONSENT_VERSION
+                or config.get("remote_data_consent_scope")
+                != remote_data_scope("relay", api_base)
+            ):
+                raise RuntimeError("initial model picker did not persist the selected route")
+            if (
+                window._router.config.provider != "relay"
+                or window._router.config.model != expected_routing_model
+                or window._router.config.api_key != api_key
+            ):
+                raise RuntimeError("initial model picker did not refresh the live model router")
+
             window._curriculum_ctrl.show_curriculum()
             wait_until(
                 lambda: (
@@ -1150,6 +1246,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "lesson_count": len(restart_window._curriculum.skeleton),
                             "evidence_lesson_count": len(evidence_specs),
                             "evidence_reference_count": evidence_reference_count,
+                            "initial_model_picker_verified": True,
+                            "initial_model_catalog_count": int(
+                                picker_state["model_count"]
+                            ),
+                            "initial_model_provider": str(config.get("provider") or ""),
+                            "initial_model": str(config.get("model") or ""),
                             "first_lesson_detail_reference_count": len(
                                 detail.user_code_refs
                             ),

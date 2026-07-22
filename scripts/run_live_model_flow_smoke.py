@@ -21,6 +21,7 @@ except ModuleNotFoundError:  # Direct `python scripts/...` execution.
 ROOT = Path(__file__).resolve().parents[1]
 _API_KEY = "sk-debrief-local-qa"
 _EXPECTED_SCREENSHOTS = {
+    "00-model-picker-ready.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",
@@ -56,8 +57,10 @@ def validate_evidence(
         if row.get("method") == "POST"
         and row.get("path") == "/v1/chat/completions"
     ]
-    if not gets:
-        raise RuntimeError("live model flow did not discover models")
+    if len(gets) < 2:
+        raise RuntimeError(
+            "live model flow did not discover models through both backend and visible picker"
+        )
     if len(posts) < 12:
         raise RuntimeError(
             f"live model flow expected at least 12 streamed model calls, got {len(posts)}"
@@ -84,6 +87,15 @@ def validate_evidence(
     if not journey_report.is_file():
         raise RuntimeError("live model flow did not write a quest journey report")
     report = json.loads(journey_report.read_text(encoding="utf-8"))
+    if not report.get("initial_model_picker_verified"):
+        raise RuntimeError("live model flow skipped the initial visible model picker")
+    if int(report.get("initial_model_catalog_count") or 0) < 1:
+        raise RuntimeError("live model flow model picker did not render a live catalog")
+    if (
+        report.get("initial_model_provider") != "relay"
+        or report.get("initial_model") != "openai/debrief-qa-learning"
+    ):
+        raise RuntimeError("live model flow picker did not preserve its selected route")
     if report.get("settlement_stage_labels") != [
         "EVIDENCE",
         "TRANSFER",
@@ -173,6 +185,15 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         raise RuntimeError("real-project UI flow silently used a synthetic project")
     if Path(str(report.get("project_path") or "")).resolve() != project_dir:
         raise RuntimeError("real-project UI flow opened a different project")
+    if not report.get("initial_model_picker_verified"):
+        raise RuntimeError("real-project UI flow skipped the initial model picker")
+    if int(report.get("initial_model_catalog_count") or 0) < 1:
+        raise RuntimeError("real-project UI flow did not render a live model catalog")
+    if (
+        report.get("initial_model_provider") != "relay"
+        or report.get("initial_model") != "openai/debrief-qa-learning"
+    ):
+        raise RuntimeError("real-project UI flow changed the model selected in the picker")
     lesson_count = int(report.get("lesson_count") or 0)
     if lesson_count < 5:
         raise RuntimeError("real-project UI flow rendered fewer than five lessons")

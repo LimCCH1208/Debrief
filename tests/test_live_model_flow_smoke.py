@@ -126,6 +126,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
 
     rows = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
     assert rows[0] == {"method": "GET", "path": "/v1/models"}
+    assert sum(
+        row == {"method": "GET", "path": "/v1/models"}
+        for row in rows
+    ) >= 2
     posts = [row for row in rows if row["method"] == "POST"]
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
@@ -165,6 +169,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["replay_trail_messages"] == 2
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
+    assert journey["initial_model_picker_verified"] is True
+    assert journey["initial_model_catalog_count"] >= 1
+    assert journey["initial_model_provider"] == "relay"
+    assert journey["initial_model"] == "openai/debrief-qa-learning"
     assert journey["real_project"] is use_real_project
     if use_real_project:
         assert journey["project_path"] == str(real_project)

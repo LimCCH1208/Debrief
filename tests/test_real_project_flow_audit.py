@@ -174,6 +174,10 @@ def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path
         json.dumps({
             "real_project": True,
             "project_path": str(project),
+            "initial_model_picker_verified": True,
+            "initial_model_catalog_count": 1,
+            "initial_model_provider": "relay",
+            "initial_model": "openai/debrief-qa-learning",
             "lesson_count": 5,
             "evidence_lesson_count": 5,
             "evidence_reference_count": 5,
@@ -187,6 +191,31 @@ def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path
     report = validate_real_project_ui(report_path, project.resolve())
 
     assert report["real_project"] is True
+
+
+def test_real_project_ui_report_rejects_skipped_initial_model_picker(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('ready')\n", encoding="utf-8")
+    report_path = tmp_path / "journey.json"
+    report_path.write_text(
+        json.dumps({
+            "real_project": True,
+            "project_path": str(project),
+            "lesson_count": 5,
+            "evidence_lesson_count": 5,
+            "evidence_reference_count": 5,
+            "first_lesson_detail_reference_count": 1,
+            "replay_file": "app.py",
+            "replay_line": 1,
+        }),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="skipped the initial model picker"):
+        validate_real_project_ui(report_path, project.resolve())
 
 
 def test_real_project_ui_report_rejects_synthetic_project(tmp_path: Path) -> None:
