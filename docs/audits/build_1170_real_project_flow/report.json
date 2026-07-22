@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "passed": true,
+  "app_build": "1170",
+  "project_name": "debrief",
+  "project_file_count": 551,
+  "project_byte_count": 5408738,
+  "source_fingerprint": "d86e141edf335eea680c5921115f123cda279e11e72ba6de966d5810c611991a",
+  "source_unchanged": true,
+  "import_seconds": 2.187,
+  "resume_seconds": 4.189,
+  "restart_preserved_course_state": true,
+  "error_log_count": 0,
+  "database_integrity": "ok",
+  "concept_count": 1846,
+  "history_count": 0,
+  "node_state_count": 14,
+  "lesson_count": 14,
+  "evidence_reference_count": 36,
+  "outline_source": "local"
+}
