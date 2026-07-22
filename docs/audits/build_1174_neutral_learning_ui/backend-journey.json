@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "project_name": "debrief-live-model-l99qrin6",
+  "project_path": "/private/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-model-l99qrin6",
+  "real_project": false,
+  "project_file_count": 1,
+  "concept_count": 3,
+  "lesson_count": 5,
+  "evidence_lesson_count": 4,
+  "evidence_reference_count": 4,
+  "first_lesson_detail_reference_count": 1,
+  "database_integrity": "ok",
+  "restart_preserved_course": true,
+  "restart_preserved_progress": true,
+  "progress_tasks": [
+    "grade",
+    "lesson_detail",
+    "retry",
+    "skeleton"
+  ],
+  "passed": true
+}
