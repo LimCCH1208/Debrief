@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "project_name": "debrief",
+  "project_path": "/Users/a1-6/Documents/debrief",
+  "real_project": true,
+  "project_file_count": 517,
+  "concept_count": 1848,
+  "lesson_count": 5,
+  "evidence_lesson_count": 5,
+  "evidence_reference_count": 5,
+  "first_lesson_detail_reference_count": 1,
+  "database_integrity": "ok",
+  "restart_preserved_course": true,
+  "restart_preserved_progress": true,
+  "progress_tasks": [
+    "grade",
+    "lesson_detail",
+    "retry",
+    "skeleton"
+  ],
+  "passed": true,
+  "source_fingerprint": "dfd651e10479620532e52328f0fbb2b90984352e12289d762bc6ad381c20e2f8",
+  "source_unchanged": true
+}
