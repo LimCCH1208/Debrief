@@ -275,6 +275,81 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
         app.setFont(previous_font)
 
 
+def test_model_picker_invalidates_catalog_and_provider_when_endpoint_changes(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "auto",
+            "model": "",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        })
+    )
+    dialog._apply_discovery_result(_result())
+    app.processEvents()
+
+    try:
+        assert dialog._resolved_provider == "relay"
+        assert dialog._model_list.count() == 2
+        assert dialog._manual_model.text() == "gpt-5-mini"
+
+        dialog._api_base.setText("https://api.anthropic.com/v1")
+        app.processEvents()
+
+        assert dialog._resolved_provider == ""
+        assert dialog._model_list.count() == 0
+        assert dialog._manual_model.text() == ""
+        assert dialog._catalog_stack.currentWidget() is dialog._catalog_empty
+        assert "服务地址已更改" in dialog._status.text()
+        assert "Claude 官方" in dialog._provider_note.text()
+        assert not dialog._privacy_consent.isChecked()
+
+        dialog._manual_model.setText("claude-sonnet-4-5")
+        dialog._privacy_consent.setChecked(True)
+        selected = dialog.selected_values()
+        assert selected["provider"] == "anthropic"
+        assert selected["model"] == "anthropic/claude-sonnet-4-5"
+    finally:
+        dialog.close()
+
+
+def test_model_picker_invalidates_catalog_but_keeps_model_when_key_changes(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "relay",
+            "model": "",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-old",
+        })
+    )
+    dialog._apply_discovery_result(_result())
+    app.processEvents()
+
+    try:
+        chosen_model = dialog._manual_model.text()
+        dialog._api_key.setText("sk-new")
+        app.processEvents()
+
+        assert dialog._model_list.count() == 0
+        assert dialog._manual_model.text() == chosen_model
+        assert "API Key 已更改" in dialog._status.text()
+        assert dialog._catalog_stack.currentWidget() is dialog._catalog_empty
+        assert dialog._use.isEnabled()
+    finally:
+        dialog.close()
+
+
 def test_model_picker_does_not_repeat_an_identical_display_name_and_id(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

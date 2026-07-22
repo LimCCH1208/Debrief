@@ -23,6 +23,7 @@ def run_packaged_product_flow_smoke() -> int:
 
     from ..app import workers as workers_module
     from ..app.curriculum_controller import CurriculumController
+    from ..core.model_catalog import DiscoveryResult, ModelOption
     from ..core.outbound_privacy import (
         CURRENT_REMOTE_DATA_CONSENT_VERSION,
         remote_data_scope,
@@ -176,6 +177,39 @@ def run_packaged_product_flow_smoke() -> int:
 
             original_refresh = MainWindow._refresh_agents
             original_model_picker = main_window_module.ModelPickerDialog
+            picker_probe = original_model_picker({
+                "provider": "auto",
+                "model": "",
+                "api_base": "https://relay.example.com/v1",
+                "api_key": "sk-smoke-only",
+            })
+            try:
+                picker_probe._apply_discovery_result(DiscoveryResult(
+                    provider_id="relay",
+                    provider_name="自定义中转站",
+                    protocol="OpenAI 兼容",
+                    endpoint="https://relay.example.com/v1/models",
+                    models=(
+                        ModelOption(
+                            "smoke-model",
+                            "openai/smoke-model",
+                            "Smoke model",
+                            "openai",
+                        ),
+                    ),
+                ))
+                picker_probe._api_base.setText("https://api.anthropic.com/v1")
+                app.processEvents()
+                if picker_probe._model_list.count() != 0:
+                    raise RuntimeError("model picker kept a stale catalog after endpoint change")
+                if picker_probe._manual_model.text():
+                    raise RuntimeError("model picker kept a stale model after endpoint change")
+                picker_probe._manual_model.setText("claude-sonnet-4-5")
+                if picker_probe.selected_values()["provider"] != "anthropic":
+                    raise RuntimeError("model picker kept a stale provider after endpoint change")
+            finally:
+                picker_probe.close()
+                picker_probe.deleteLater()
             MainWindow._refresh_agents = lambda self: None
             main_window_module.ModelPickerDialog = _SmokeModelPicker
             first_window = None

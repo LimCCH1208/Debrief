@@ -274,6 +274,7 @@ class ModelPickerDialog(QDialog):
         self._saved_consent_scope = str(
             values.get("remote_data_consent_scope", "") or ""
         )
+        self._last_api_base = str(values.get("api_base") or "").strip().rstrip("/")
         self._credential_recovery_message = str(
             values.get("api_key_recovery_message", "") or ""
         ).strip()
@@ -350,13 +351,13 @@ class ModelPickerDialog(QDialog):
         self._api_base = _PickerField(str(values.get("api_base") or ""))
         self._api_base.setAccessibleName("API Base")
         self._api_base.setPlaceholderText("选择官方服务后自动填写，或输入你的中转站地址")
-        self._api_base.textChanged.connect(self._sync_privacy_scope)
+        self._api_base.textChanged.connect(self._endpoint_changed)
         connection.addWidget(self._field_label("API Base"))
         connection.addWidget(self._api_base)
 
         self._api_key = _PickerField(str(values.get("api_key") or ""), secret=True)
         self._api_key.setAccessibleName("API Key")
-        self._api_key.textChanged.connect(self._sync_use_state)
+        self._api_key.textChanged.connect(self._credential_changed)
         connection.addWidget(self._field_label("API Key"))
         connection.addWidget(self._api_key)
 
@@ -567,7 +568,7 @@ class ModelPickerDialog(QDialog):
             self._api_key.clear()
             self._manual_model.clear()
             self._models.clear()
-            self._model_list.clear()
+            self._clear_model_list()
             self._sync_model_list_focus()
             self._search.clear()
             self._resolved_provider = ""
@@ -609,6 +610,55 @@ class ModelPickerDialog(QDialog):
         except RuntimeError:
             return ""
 
+    def _endpoint_changed(self) -> None:
+        current_base = self._api_base.text().strip().rstrip("/")
+        if current_base == self._last_api_base:
+            self._sync_privacy_scope()
+            return
+        previous_base = self._last_api_base
+        self._last_api_base = current_base
+        had_catalog = bool(self._models or self._model_list.count())
+        self._models.clear()
+        self._clear_model_list()
+        self._search.clear()
+        self._sync_model_list_focus()
+        if previous_base:
+            self._manual_model.clear()
+        provider_id = self._current_provider_id()
+        self._resolved_provider = "" if provider_id == "auto" else provider_id
+        if provider_id == "auto":
+            if current_base:
+                spec = resolve_provider("auto", current_base)
+                self._provider_note.setText(
+                    f"将根据域名自动识别；当前判断为 {spec.label}，协议为 {spec.protocol}。"
+                )
+            else:
+                self._provider_note.setText(
+                    "请选择官方服务，或填写你自己的中转站 API Base；debrief 不会默认连接任何服务。"
+                )
+        if had_catalog or previous_base:
+            self._status.setText("服务地址已更改，请重新读取可用模型")
+            self._route.set_route("idle", self._provider.currentText())
+            self._set_catalog_state(
+                "idle",
+                "服务地址已经变化。请重新读取该服务真正可用的模型，或填写新的模型 ID。",
+            )
+        self._sync_privacy_scope()
+
+    def _credential_changed(self) -> None:
+        if self._models or self._model_list.count():
+            self._models.clear()
+            self._clear_model_list()
+            self._search.clear()
+            self._sync_model_list_focus()
+            self._status.setText("API Key 已更改，请重新读取可用模型")
+            self._route.set_route("idle", self._provider.currentText())
+            self._set_catalog_state(
+                "idle",
+                "当前密钥可用的模型可能不同，请重新读取模型目录。手动填写的模型 ID 已保留。",
+            )
+        self._sync_use_state()
+
     def _sync_privacy_scope(self) -> None:
         scope = self._current_consent_scope()
         endpoint = self._api_base.text().strip() or "尚未选择的模型服务"
@@ -645,7 +695,7 @@ class ModelPickerDialog(QDialog):
         self._set_connection_inputs_enabled(False)
         self._status.setText("正在识别服务并读取模型…")
         self._route.set_route("scanning", self._provider.currentText())
-        self._model_list.clear()
+        self._clear_model_list()
         self._sync_model_list_focus()
         self._set_catalog_state("loading")
         task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
@@ -696,8 +746,15 @@ class ModelPickerDialog(QDialog):
         if task in self._tasks:
             self._tasks.remove(task)
 
+    def _clear_model_list(self) -> None:
+        previous = self._model_list.blockSignals(True)
+        try:
+            self._model_list.clear()
+        finally:
+            self._model_list.blockSignals(previous)
+
     def _render_models(self, model_options: list[ModelOption]) -> None:
-        self._model_list.clear()
+        self._clear_model_list()
         for model in model_options:
             display_name = (model.display_name or model.model_id).strip()
             metadata: list[str] = []
