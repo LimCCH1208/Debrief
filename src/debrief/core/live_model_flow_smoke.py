@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 import json
 import os
 import tempfile
@@ -40,8 +41,9 @@ def _arm_qa_relay_failures(api_base: str, *, count: int) -> None:
 
 async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     from debrief.data.db import DB
-    from debrief.engine import learning_progress
+    from debrief.engine import concept_extractor, learning_progress, project_scanner
     from debrief.engine.curriculum_planner import (
+        bind_curriculum_evidence,
         generate_lesson_detail,
         generate_retry_exercise,
         generate_skeleton,
@@ -85,28 +87,52 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     if not data_root_value:
         raise RuntimeError("DEBRIEF_DATA_DIR is required for isolated live model smoke")
     data_root = Path(data_root_value).expanduser()
+    configured_project = os.environ.get("DEBRIEF_QA_PROJECT_PATH", "").strip()
+    project_context = (
+        nullcontext(Path(configured_project).expanduser().resolve())
+        if configured_project
+        else tempfile.TemporaryDirectory(prefix="debrief-live-model-")
+    )
+    backend_report: dict[str, object] = {}
 
-    with tempfile.TemporaryDirectory(prefix="debrief-live-model-") as project_dir:
-        project = Path(project_dir)
-        (project / "app.py").write_text(
-            "async def build_route(agent, project):\n"
-            "    trace = await agent.read_history(project)\n"
-            "    return trace\n",
-            encoding="utf-8",
-        )
+    with project_context as project_dir:
+        project = Path(project_dir).resolve()
+        if configured_project:
+            if not project.is_dir():
+                raise RuntimeError(f"real-project model smoke path is missing: {project}")
+            project_files = project_scanner.list_code_files(project)
+            extracted = concept_extractor.extract_all(project_files, project)
+            concepts = concept_extractor.select_learning_concepts(extracted)
+            if not project_files or not concepts:
+                raise RuntimeError("real-project model smoke found no replayable code evidence")
+        else:
+            (project / "app.py").write_text(
+                "async def build_route(agent, project):\n"
+                "    trace = await agent.read_history(project)\n"
+                "    return trace\n",
+                encoding="utf-8",
+            )
+            project_files = [project / "app.py"]
+            concepts = [
+                {"name": "entry_point", "file": "app.py", "line": 1, "kind": "structure"},
+                {"name": "async", "file": "app.py", "line": 1, "kind": "syntax"},
+                {"name": "await", "file": "app.py", "line": 2, "kind": "syntax"},
+            ]
         db_path = data_root / "temp" / "debrief.db"
         db = DB(db_path)
-        project_id = db.upsert_project(str(project), project.name)
+        if configured_project:
+            project_id, _added, _history_items = db.import_project_snapshot(
+                str(project), project.name, concepts, {},
+            )
+        else:
+            project_id = db.upsert_project(str(project), project.name)
+            db.add_concepts(project_id, concepts)
         try:
             curriculum = await generate_skeleton(
                 router,
                 project_id=project_id,
                 project_path=str(project),
-                concepts=[
-                    {"name": "entry_point", "kind": "structure"},
-                    {"name": "async", "kind": "syntax"},
-                    {"name": "await", "kind": "syntax"},
-                ],
+                concepts=concepts,
                 progress=progress_events.append,
             )
         except BaseException:
@@ -115,6 +141,32 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         if curriculum is None or len(curriculum.skeleton) < 5:
             db.close()
             raise RuntimeError("live model flow did not generate a complete course map")
+        bind_curriculum_evidence(curriculum, concepts)
+        evidence_specs = [spec for spec in curriculum.skeleton if spec.user_code_refs]
+        if configured_project and len(evidence_specs) != len(curriculum.skeleton):
+            db.close()
+            raise RuntimeError("real-project model course left a lesson without code evidence")
+
+        evidence_reference_count = 0
+        for spec in curriculum.skeleton:
+            for reference in spec.user_code_refs:
+                source = project / reference.file
+                if not project_scanner.is_safe_project_file(project, source):
+                    db.close()
+                    raise RuntimeError(
+                        f"real-project model course produced unsafe evidence: {reference.file}"
+                    )
+                line_count = len(
+                    source.read_text(encoding="utf-8", errors="replace").splitlines()
+                )
+                if not reference.lines or any(
+                    int(line) < 1 or int(line) > line_count for line in reference.lines
+                ):
+                    db.close()
+                    raise RuntimeError(
+                        f"real-project model course produced invalid evidence lines: {reference.file}"
+                    )
+                evidence_reference_count += 1
 
         first = curriculum.skeleton[0]
         detail = await generate_lesson_detail(
@@ -130,6 +182,9 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         if issues:
             db.close()
             raise RuntimeError(f"live model lesson failed quality gate: {'; '.join(issues)}")
+        if configured_project and not detail.user_code_refs:
+            db.close()
+            raise RuntimeError("real-project model lesson lost its bound code evidence")
 
         first_grade, first_feedback = await grade_exercise(
             router,
@@ -265,6 +320,19 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
             db, project_id=project_id, lesson_id=first.id,
         )
         save_curriculum(curriculum)
+        backend_report = {
+            "schema_version": 1,
+            "project_name": project.name,
+            "project_path": str(project),
+            "real_project": bool(configured_project),
+            "project_file_count": len(project_files),
+            "concept_count": len(concepts),
+            "lesson_count": len(curriculum.skeleton),
+            "evidence_lesson_count": len(evidence_specs),
+            "evidence_reference_count": evidence_reference_count,
+            "first_lesson_detail_reference_count": len(detail.user_code_refs),
+            "database_integrity": db._conn.execute("PRAGMA integrity_check").fetchone()[0],
+        }
         db.close()
 
         reopened = DB(db_path)
@@ -305,6 +373,8 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
                 raise RuntimeError("quest completion did not preserve learning progress")
             if not reopened.get_daily_quest_progress().get("done"):
                 raise RuntimeError("quest completion did not close the daily goal")
+            backend_report["restart_preserved_course"] = True
+            backend_report["restart_preserved_progress"] = True
         finally:
             reopened.close()
 
@@ -314,6 +384,16 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         raise RuntimeError(f"live model flow missed backend progress tasks: {sorted(missing)}")
     if not any(event.get("model") == option.routing_model for event in progress_events):
         raise RuntimeError("live model flow progress did not expose the active model")
+    backend_report["progress_tasks"] = sorted(tasks)
+    backend_report["passed"] = True
+    report_value = os.environ.get("DEBRIEF_QA_BACKEND_REPORT", "").strip()
+    if report_value:
+        report_path = Path(report_value).expanduser()
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(backend_report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
 
 def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:

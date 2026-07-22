@@ -7,6 +7,7 @@ import pytest
 
 from debrief.data.db import DB
 from scripts.audit_real_project_flow import fingerprint_project, inspect_import_state
+from scripts.run_live_model_flow_smoke import validate_real_project_backend
 
 
 def _write_audit_state(tmp_path: Path, *, evidence_line: int = 1) -> tuple[Path, Path]:
@@ -108,3 +109,54 @@ def test_project_fingerprint_ignores_build_outputs_but_detects_source_changes(
 
     source.write_text("value = 4\n", encoding="utf-8")
     assert fingerprint_project(project)["sha256"] != initial["sha256"]
+
+
+def test_real_project_model_report_requires_evidence_and_preserved_state(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('ready')\n", encoding="utf-8")
+    before = fingerprint_project(project)
+    report_path = tmp_path / "backend.json"
+    report_path.write_text(
+        json.dumps({
+            "passed": True,
+            "real_project": True,
+            "project_path": str(project),
+            "lesson_count": 5,
+            "evidence_lesson_count": 5,
+            "evidence_reference_count": 7,
+            "first_lesson_detail_reference_count": 1,
+            "database_integrity": "ok",
+            "restart_preserved_course": True,
+            "restart_preserved_progress": True,
+        }),
+        encoding="utf-8",
+    )
+
+    report = validate_real_project_backend(report_path, project, before)
+
+    assert report["source_unchanged"] is True
+    assert report["source_fingerprint"] == before["sha256"]
+
+
+def test_real_project_model_report_rejects_missing_lesson_evidence(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('ready')\n", encoding="utf-8")
+    before = fingerprint_project(project)
+    report_path = tmp_path / "backend.json"
+    report_path.write_text(
+        json.dumps({
+            "passed": True,
+            "real_project": True,
+            "project_path": str(project),
+            "lesson_count": 5,
+            "evidence_lesson_count": 4,
+        }),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="without source evidence"):
+        validate_real_project_backend(report_path, project, before)

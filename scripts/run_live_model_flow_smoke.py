@@ -12,6 +12,11 @@ import sys
 import tempfile
 import time
 
+try:
+    from scripts.audit_real_project_flow import fingerprint_project
+except ModuleNotFoundError:  # Direct `python scripts/...` execution.
+    from audit_real_project_flow import fingerprint_project
+
 
 ROOT = Path(__file__).resolve().parents[1]
 _API_KEY = "sk-debrief-local-qa"
@@ -119,6 +124,47 @@ def validate_evidence(
         raise RuntimeError(f"live model flow missed screenshot evidence: {missing}")
 
 
+def validate_real_project_backend(
+    report_path: Path,
+    project_dir: Path,
+    source_before: dict,
+) -> dict:
+    if not report_path.is_file():
+        raise RuntimeError("real-project model flow did not write a backend report")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not report.get("passed") or not report.get("real_project"):
+        raise RuntimeError("real-project model flow did not complete its backend journey")
+    if Path(str(report.get("project_path") or "")).resolve() != project_dir:
+        raise RuntimeError("real-project model flow audited a different project")
+    lesson_count = int(report.get("lesson_count") or 0)
+    if lesson_count < 5:
+        raise RuntimeError("real-project model flow generated fewer than five lessons")
+    if int(report.get("evidence_lesson_count") or 0) != lesson_count:
+        raise RuntimeError("real-project model flow left a lesson without source evidence")
+    if int(report.get("evidence_reference_count") or 0) < lesson_count:
+        raise RuntimeError("real-project model flow produced too few source references")
+    if int(report.get("first_lesson_detail_reference_count") or 0) < 1:
+        raise RuntimeError("real-project model lesson lost its source reference")
+    if report.get("database_integrity") != "ok":
+        raise RuntimeError("real-project model database failed integrity validation")
+    if not report.get("restart_preserved_course") or not report.get(
+        "restart_preserved_progress"
+    ):
+        raise RuntimeError("real-project model flow lost course progress after restart")
+    source_after = fingerprint_project(project_dir)
+    if source_after != source_before:
+        raise RuntimeError("real-project model flow modified replayable project files")
+    report.update({
+        "source_fingerprint": source_before["sha256"],
+        "source_unchanged": True,
+    })
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return report
+
+
 def _wait_for_relay(process: subprocess.Popen[str], ready_file: Path, relay_log: Path) -> int:
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
@@ -148,7 +194,11 @@ def _run_app(executable: Path, mode: str, env: dict[str, str]) -> None:
         raise RuntimeError(f"{mode} failed with exit code {result.returncode}")
 
 
-def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -> None:
+def run_live_model_flow_smoke(
+    executable: Path,
+    audit_dir: Path | None = None,
+    project_dir: Path | None = None,
+) -> None:
     executable = executable.resolve()
     if not executable.is_file():
         raise RuntimeError(f"frozen debrief executable is missing: {executable}")
@@ -163,7 +213,12 @@ def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -
         failure_file = temp_root / "fail-next-chat.txt"
         screenshot_dir = temp_root / "screenshots"
         journey_report = temp_root / "journey.json"
+        backend_report = temp_root / "backend-journey.json"
         data_dir = temp_root / "data"
+        real_project = project_dir.expanduser().resolve() if project_dir is not None else None
+        if real_project is not None and not real_project.is_dir():
+            raise RuntimeError(f"real-project model smoke path is missing: {real_project}")
+        source_before = fingerprint_project(real_project) if real_project is not None else None
 
         relay_command = [
             sys.executable,
@@ -196,6 +251,7 @@ def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -
                     "DEBRIEF_QA_FAILURE_FILE": str(failure_file),
                     "DEBRIEF_QA_SCREENSHOT_DIR": str(screenshot_dir),
                     "DEBRIEF_QA_JOURNEY_REPORT": str(journey_report),
+                    "DEBRIEF_QA_BACKEND_REPORT": str(backend_report),
                     "DEBRIEF_DATA_DIR": str(data_dir),
                     "DEBRIEF_REDUCE_MOTION": "1",
                     "DEBRIEF_USE_KEYCHAIN": "0",
@@ -208,9 +264,17 @@ def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -
                     "XDG_CONFIG_HOME": str(temp_root / ".config"),
                     "XDG_DATA_HOME": str(temp_root / ".local" / "share"),
                 })
+                if real_project is not None:
+                    env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)
+                if real_project is not None and source_before is not None:
+                    validate_real_project_backend(
+                        backend_report,
+                        real_project,
+                        source_before,
+                    )
 
                 if audit_dir is not None:
                     audit_dir = audit_dir.resolve()
@@ -218,6 +282,7 @@ def run_live_model_flow_smoke(executable: Path, audit_dir: Path | None = None) -
                         shutil.rmtree(audit_dir)
                     audit_dir.mkdir(parents=True)
                     shutil.copy2(journey_report, audit_dir / "journey.json")
+                    shutil.copy2(backend_report, audit_dir / "backend-journey.json")
                     shutil.copy2(request_log, audit_dir / "requests.jsonl")
                     shutil.copytree(screenshot_dir, audit_dir / "screenshots")
             finally:
@@ -236,12 +301,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("executable", type=Path)
     parser.add_argument("--audit-dir", type=Path)
+    parser.add_argument("--project", type=Path)
     args = parser.parse_args(argv)
     audit_dir = args.audit_dir
     if audit_dir is None:
         configured = os.environ.get("DEBRIEF_QA_AUDIT_DIR", "").strip()
         audit_dir = Path(configured) if configured else None
-    run_live_model_flow_smoke(args.executable, audit_dir)
+    run_live_model_flow_smoke(args.executable, audit_dir, args.project)
     return 0
 
 

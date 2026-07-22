@@ -56,7 +56,21 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
     monkeypatch.setenv("DEBRIEF_QA_RELAY_KEY", api_key)
     journey_report = tmp_path / "journey.json"
+    backend_report = tmp_path / "backend-journey.json"
+    real_project = tmp_path / "real-project"
+    real_project.mkdir()
+    (real_project / "app.py").write_text(
+        "status = 'ready'\n"
+        "async def build_route(agent, project):\n"
+        "    trace = await agent.read_history(project)\n"
+        "    return trace\n"
+        "def main():\n"
+        "    return build_route\n",
+        encoding="utf-8",
+    )
     monkeypatch.setenv("DEBRIEF_QA_JOURNEY_REPORT", str(journey_report))
+    monkeypatch.setenv("DEBRIEF_QA_BACKEND_REPORT", str(backend_report))
+    monkeypatch.setenv("DEBRIEF_QA_PROJECT_PATH", str(real_project))
     try:
         import asyncio
 
@@ -91,6 +105,15 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert repair_posts
     assert any(row.get("runtime_evidence") for row in repair_posts)
     journey = json.loads(journey_report.read_text(encoding="utf-8"))
+    backend = json.loads(backend_report.read_text(encoding="utf-8"))
+    assert backend["real_project"] is True
+    assert backend["project_path"] == str(real_project)
+    assert backend["lesson_count"] == backend["evidence_lesson_count"]
+    assert backend["evidence_reference_count"] >= backend["lesson_count"]
+    assert backend["first_lesson_detail_reference_count"] >= 1
+    assert backend["database_integrity"] == "ok"
+    assert backend["restart_preserved_course"] is True
+    assert backend["restart_preserved_progress"] is True
     assert journey["settlement_stage_labels"] == [
         "EVIDENCE",
         "TRANSFER",
