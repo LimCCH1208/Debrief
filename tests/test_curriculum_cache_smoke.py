@@ -7,4 +7,7 @@ def test_packaged_curriculum_cache_smoke_restores_learning_evidence(capsys) -> N
     )
 
     assert run_packaged_curriculum_cache_smoke() == 0
-    assert "curriculum cache recovery smoke passed" in capsys.readouterr().out
+    assert (
+        "curriculum cache recovery and project identity smoke passed"
+        in capsys.readouterr().out
+    )

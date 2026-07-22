@@ -74,10 +74,70 @@ def run_packaged_curriculum_cache_smoke() -> int:
             ):
                 raise RuntimeError("recovered curriculum lost learning evidence")
             json.loads(primary.read_text(encoding="utf-8"))
+
+            stale = Curriculum(
+                project_id=91073,
+                project_path=str(Path(raw) / "old-project"),
+                generated_at="2026-07-22T01:00:00",
+                skeleton=[
+                    LessonSpec(
+                        id="old-lesson",
+                        title="旧项目课程",
+                        status="completed",
+                    )
+                ],
+            )
+            save_curriculum(stale)
+            stale_primary = cache_path(stale.project_id)
+            stale_backup = cache_backup_path(stale.project_id)
+            stale_payload = stale_primary.read_bytes()
+            expected_project = Path(raw) / "current-project"
+            if peek_curriculum_skeleton(
+                stale.project_id,
+                expected_project_path=expected_project,
+            ):
+                raise RuntimeError("project route preview exposed another project's cache")
+            if not stale_primary.is_file() or not stale_backup.is_file():
+                raise RuntimeError("read-only preview mutated the mismatched cache")
+            if load_curriculum(
+                stale.project_id,
+                expected_project_path=expected_project,
+            ) is not None:
+                raise RuntimeError("mismatched project cache was loaded")
+            if stale_primary.exists() or stale_backup.exists():
+                raise RuntimeError("mismatched project cache stayed on the active path")
+            archived = sorted((Path(raw) / "curriculum" / "orphaned").iterdir())
+            if len(archived) != 2:
+                raise RuntimeError("mismatched project cache was not fully archived")
+            if any(path.read_bytes() != stale_payload for path in archived):
+                raise RuntimeError("archived project cache lost persisted evidence")
+
+            current = Curriculum(
+                project_id=stale.project_id,
+                project_path=str(expected_project),
+                generated_at="2026-07-22T02:00:00",
+                skeleton=[
+                    LessonSpec(
+                        id="current-lesson",
+                        title="当前项目课程",
+                        status="current",
+                    )
+                ],
+            )
+            save_curriculum(current)
+            current_loaded = load_curriculum(
+                current.project_id,
+                expected_project_path=expected_project,
+            )
+            if (
+                current_loaded is None
+                or current_loaded.project_path != str(expected_project)
+            ):
+                raise RuntimeError("current project could not replace the archived stale cache")
     finally:
         if previous_data_dir is None:
             os.environ.pop("DEBRIEF_DATA_DIR", None)
         else:
             os.environ["DEBRIEF_DATA_DIR"] = previous_data_dir
-    print("curriculum cache recovery smoke passed")
+    print("curriculum cache recovery and project identity smoke passed")
     return 0
