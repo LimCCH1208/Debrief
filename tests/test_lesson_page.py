@@ -917,7 +917,11 @@ def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> N
         Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
     ).read_text(encoding="utf-8")
 
-    assert "REPLAY ROUTE" in source
+    assert '"PROGRESS"' in source
+    assert "REPLAY ROUTE" not in source
+    assert "KNOWLEDGE PATH" not in source
+    assert "QUEST MAP" not in source
+    assert "EVIDENCE RESET" not in source
     assert "复盘重点" in source
     assert "本节修复" not in source
     assert "LESSON INTAKE" not in source

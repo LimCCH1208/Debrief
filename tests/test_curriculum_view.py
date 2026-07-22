@@ -182,7 +182,7 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
 
     try:
         assert view._quest_map.uses_gameplay_contrast_layer()
-        assert _COURSE_ACCENT == "#91A39F"
+        assert _COURSE_ACCENT == "#A6AAA3"
         assert _quest_chapter_palette(1) == ("#9CAAA8", "#29312F", "#B7AA84")
         assert view._quest_map.uses_event_bound_world_state()
         assert view._quest_map.uses_low_power_chapter_fields()
@@ -398,11 +398,11 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
 
     launch = view._quest_map._launch_dock
     assert not launch.isHidden()
-    assert launch._eyebrow.text() == "NEXT MISSION  02/03"
+    assert launch._eyebrow.text() == "下一关  2/3"
     assert launch._title.text() == "从项目入口理解调用路径"
     assert launch._goal.text() == "这一关只完成一件事：范围已经缩小"
     assert launch._start_button.text() == "继续第 2 关"
-    assert "1 EVIDENCE" in launch._meta.text()
+    assert "1 处证据" in launch._meta.text()
     assert "范围已经缩小" in launch.accessibleDescription()
 
     launch._start_button.click()
@@ -623,17 +623,18 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "复盘节点状态" in current_row._node.accessibleDescription()
         assert "概念签名 路径" in current_row._node.accessibleDescription()
         assert "像素状态标记" in current_row._node.accessibleDescription()
-        assert "P2" in current_row._meta_label.text()
-        assert "概念3" in current_row._meta_label.text()
-        assert "证据1" in current_row._meta_label.text()
-        assert "证据1" in current_row.accessibleDescription()
+        assert "第 2 部分" in current_row._meta_label.text()
+        assert "3 个概念" in current_row._meta_label.text()
+        assert "1 处证据" in current_row._meta_label.text()
+        assert "1 处证据" in current_row.accessibleDescription()
+        assert current_row._status_code.isHidden()
         part_headers = [
             view._sidebar.itemWidget(view._sidebar.item(i))
             for i in range(view._sidebar.count())
             if isinstance(view._sidebar.itemWidget(view._sidebar.item(i)), _LessonPartHeader)
         ]
         assert part_headers
-        assert part_headers[0].accessibleName() == "复盘路线分段: PATH 01"
+        assert part_headers[0].accessibleName() == "课程第 1 部分"
 
         lesson_items = [
             view._sidebar.item(i)
@@ -649,7 +650,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "可开始" in lesson_items[1].data(
             Qt.ItemDataRole.AccessibleDescriptionRole
         )
-        assert "证据1" in lesson_items[1].data(
+        assert "1 处证据" in lesson_items[1].data(
             Qt.ItemDataRole.AccessibleDescriptionRole
         )
         assert view._sidebar.minimumWidth() >= 410
@@ -746,7 +747,7 @@ def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
             "第 2 关: 从项目入口理解调用路径"
         )
         assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == (
-            "修复中; 下一步 范围已经缩小; P2 · 9分 · 概念3 · 证据1"
+            "修复中; 下一步 范围已经缩小; 第 2 部分 · 9 分钟 · 3 个概念 · 1 处证据"
         )
     finally:
         view.close()
@@ -776,7 +777,7 @@ def test_learning_signal_uses_one_shot_motion(monkeypatch) -> None:
         assert cue._animation.state().name == "Running"
         assert cue._animation.duration() == 1800
         assert "证据" in cue._message
-        assert "TRACE" in cue.accessibleDescription()
+        assert "找证据" in cue.accessibleDescription()
         assert cue.toolTip() == cue._message
         cue._progress = 0.5
         shift, lift, scale, angle = cue._motion_pose()
@@ -1427,6 +1428,22 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "LessonIssue" not in source
     assert "_lesson_error_card" not in source
     assert "修复卡" not in source
+
+
+def test_curriculum_view_does_not_expose_internal_route_jargon() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/curriculum_view.py"
+    ).read_text(encoding="utf-8")
+
+    for jargon in (
+        "DEBRIEF / LEARNING SIGNAL",
+        "REPLAY ROUTE",
+        "NEXT MISSION",
+        "DAILY SIGNAL",
+        "PROJECT ROUTE",
+        "SIGNAL FIELD",
+    ):
+        assert jargon not in source
     assert "lower_path" not in source
     assert "upper_path" not in source
     assert "RoundCap" not in source

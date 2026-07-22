@@ -62,7 +62,7 @@ _QUEST_CHAPTER_PALETTES = {
     4: ("#AAA4BC", "#3D3A48", "#B7AA84"),
 }
 
-_COURSE_ACCENT = "#91A39F"
+_COURSE_ACCENT = "#A6AAA3"
 _CURRICULUM_AMBIENT_INTERVAL_MS = 800
 
 
@@ -96,14 +96,14 @@ class _LearningGuideCue(QFrame):
     """Low-power teaching signal driven by real lesson events."""
 
     _EXPRESSION_LABELS = {
-        "focused": "FOCUS",
-        "calm": "CALM",
-        "thinking": "THINK",
-        "curious": "TRACE",
-        "steady": "STEADY",
-        "bright": "BRIGHT",
-        "proud": "PROUD",
-        "celebrate": "CLEAR",
+        "focused": "专注",
+        "calm": "已保存",
+        "thinking": "思考中",
+        "curious": "找证据",
+        "steady": "继续",
+        "bright": "正确",
+        "proud": "已掌握",
+        "celebrate": "已完成",
     }
 
     _EVENT_MOTION = {
@@ -339,17 +339,19 @@ class _LearningGuideCue(QFrame):
             sweep.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
             painter.fillRect(QRectF(dialogue.left(), dialogue.top(), dialogue.width(), 1.2), sweep)
 
-        _draw_pixel_text(
-            painter, QPointF(dialogue.left() + 10, dialogue.top() + 7),
-            "DEBRIEF / LEARNING SIGNAL", scale=1, color=accent,
+        painter.setFont(_ui_font(9, QFont.Weight.DemiBold))
+        painter.setPen(accent)
+        painter.drawText(
+            QRectF(dialogue.left() + 10, dialogue.top() + 5, 88, 16),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "本关目标",
         )
-        expression_label = self._EXPRESSION_LABELS.get(self._expression, "FOCUS")
-        _draw_pixel_text(
-            painter,
-            QPointF(dialogue.right() - 50, dialogue.top() + 7),
+        expression_label = self._EXPRESSION_LABELS.get(self._expression, "专注")
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(dialogue.right() - 58, dialogue.top() + 5, 48, 16),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             expression_label,
-            scale=1,
-            color=QColor(theme.FG_FAINT),
         )
         font = painter.font()
         font.setPointSize(12)
@@ -441,9 +443,9 @@ class _ProjectHandoffRail(QFrame):
         mid = QPointF(rect.center().x(), rect.center().y() + 2)
         right = QPointF(rect.right() - rect.width() * 0.18, rect.center().y() + 2)
         nodes = [
-            ("MEM", _path_name(self._previous_path) if self._previous_path else "项目记忆", left),
-            ("ROUTE", _path_name(self._current_path), mid),
-            ("NEXT", "下一节点", right),
+            ("项目", _path_name(self._previous_path) if self._previous_path else "项目记忆", left),
+            ("当前课程", _path_name(self._current_path), mid),
+            ("下一步", "下一关", right),
         ]
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -464,13 +466,12 @@ class _ProjectHandoffRail(QFrame):
             painter.setPen(QPen(QColor(214, 232, 238, 112 if active else 58), 0.7))
             painter.drawRect(node_rect)
 
-            code_size = _pixel_text_size(code, scale=1)
-            _draw_pixel_text(
-                painter,
-                QPointF(point.x() - code_size.width() / 2, rect.top() + 5),
+            painter.setFont(_ui_font(8, QFont.Weight.DemiBold if active else QFont.Weight.Normal))
+            painter.setPen(QColor(255, 255, 255, 128 if active else 72))
+            painter.drawText(
+                QRectF(point.x() - 42, rect.top() + 2, 84, 16),
+                Qt.AlignmentFlag.AlignCenter,
                 code,
-                scale=1,
-                color=QColor(255, 255, 255, 128 if active else 72),
             )
             painter.setFont(_mono_font(10, QFont.Weight.DemiBold if active else QFont.Weight.Normal))
             painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
@@ -861,13 +862,12 @@ class _LessonProgressRail(QFrame):
             painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
 
         text = self.format() or f"{self.value()}/{maximum}"
-        pixel = self._state_code or f"PATH {self.value():02d}/{maximum:02d}"
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 10, rect.top() + 4),
-            pixel,
-            scale=1,
-            color=QColor(255, 255, 255, 106),
+        painter.setFont(_ui_font(9, QFont.Weight.DemiBold))
+        painter.setPen(QColor(255, 255, 255, 106))
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.top() + 1, 74, 16),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "课程进度",
         )
         painter.setFont(_mono_font(10, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_DIM))
@@ -966,11 +966,11 @@ def _lesson_meta(spec: LessonSpec) -> str:
     concepts = len(getattr(spec, "concept_refs", []) or [])
     refs = len(getattr(spec, "user_code_refs", []) or [])
     minutes = max(1, int(getattr(spec, "estimated_minutes", 5) or 5))
-    bits = [f"P{getattr(spec, 'part', 1)}", f"{minutes}分"]
+    bits = [f"第 {getattr(spec, 'part', 1)} 部分", f"{minutes} 分钟"]
     if concepts:
-        bits.append(f"概念{concepts}")
+        bits.append(f"{concepts} 个概念")
     if refs:
-        bits.append(f"证据{refs}")
+        bits.append(f"{refs} 处证据")
     return " · ".join(bits)
 
 
@@ -1200,16 +1200,10 @@ class _LessonNodeGlyph(QFrame):
             scale=2,
             color=tone,
         )
-        signature = self._signature_code
-        signature_size = _pixel_text_size(signature, scale=1)
-        signature_tone = QColor(tone)
-        signature_tone.setAlpha(max(48, alpha - 72))
-        _draw_pixel_text(
-            painter,
-            QPointF(center_x - signature_size.width() / 2, rect.bottom() - signature_size.height() - 5),
-            signature,
-            scale=1,
-            color=signature_tone,
+        painter.setPen(QPen(QColor(255, 255, 255, max(18, alpha - 118)), 0.7))
+        painter.drawLine(
+            QPointF(center_x - 7, rect.bottom() - 7),
+            QPointF(center_x + 7, rect.bottom() - 7),
         )
 
     def _paint_route_scanner(self, painter: QPainter, port: QRectF, engaged: bool, tone: QColor) -> None:
@@ -1375,6 +1369,7 @@ class _LessonRouteRow(QFrame):
         self._status_code = _PixelLabel(_status_code(spec.status), scale=1, color=theme.FG_FAINT)
         status_box.addWidget(self._status_label, 0, Qt.AlignmentFlag.AlignHCenter)
         status_box.addWidget(self._status_code, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._status_code.hide()
         status_box.addStretch(1)
         body_wrap.addLayout(status_box, 0)
         root.addLayout(body_wrap, 1)
@@ -1572,7 +1567,7 @@ class _LessonPartHeader(QFrame):
         self._part = int(part)
         self._title = title
         self.setFixedHeight(28)
-        self.setAccessibleName(f"复盘路线分段: PATH {self._part:02d}")
+        self.setAccessibleName(f"课程第 {self._part} 部分")
         self.setAccessibleDescription(title)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1596,13 +1591,12 @@ class _LessonPartHeader(QFrame):
             QPointF(rect.right() - 8, rect.center().y()),
         )
 
-        code = f"PATH {self._part:02d}"
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 8, rect.top() + 6),
-            code,
-            scale=1,
-            color=QColor(247, 249, 251, 126),
+        painter.setFont(_ui_font(9, QFont.Weight.DemiBold))
+        painter.setPen(QColor(247, 249, 251, 126))
+        painter.drawText(
+            QRectF(rect.left() + 8, rect.top() + 2, 64, rect.height() - 2),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            f"第 {self._part} 部分",
         )
         painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_FAINT))
@@ -1810,8 +1804,8 @@ class _QuestLaunchDock(QFrame):
         left = QVBoxLayout()
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(2)
-        self._eyebrow = QLabel("NEXT MISSION")
-        self._eyebrow.setFont(_mono_font(9, QFont.Weight.DemiBold))
+        self._eyebrow = QLabel("下一关")
+        self._eyebrow.setFont(_ui_font(9, QFont.Weight.DemiBold))
         self._title = QLabel("")
         self._title.setFont(_ui_font(20, QFont.Weight.Bold))
         self._title.setWordWrap(True)
@@ -1848,7 +1842,7 @@ class _QuestLaunchDock(QFrame):
             self.hide()
             return
         primary, secondary, _highlight = _quest_chapter_palette(brief.part)
-        self._eyebrow.setText(f"NEXT MISSION  {brief.position:02d}/{brief.total:02d}")
+        self._eyebrow.setText(f"下一关  {brief.position}/{brief.total}")
         self._eyebrow.setStyleSheet(
             f"color: {primary}; background: transparent; border: none;"
         )
@@ -1862,8 +1856,8 @@ class _QuestLaunchDock(QFrame):
         )
         concept = " / ".join(brief.concepts[:2]) or "项目行为"
         self._meta.setText(
-            f"PART {brief.part:02d}  ·  {brief.estimated_minutes} MIN  ·  "
-            f"{brief.evidence_count} EVIDENCE  ·  {concept}"
+            f"第 {brief.part} 部分  ·  {brief.estimated_minutes} 分钟  ·  "
+            f"{brief.evidence_count} 处证据  ·  {concept}"
         )
         self._meta.setStyleSheet(
             "color: rgba(188,202,208,150); background: transparent; border: none;"
@@ -1952,8 +1946,8 @@ class _DailyQuestPulse(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(1)
-        self._eyebrow = QLabel("DAILY SIGNAL")
-        self._eyebrow.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        self._eyebrow = QLabel("今日目标")
+        self._eyebrow.setFont(_ui_font(8, QFont.Weight.DemiBold))
         self._title = QLabel("")
         self._title.setFont(_ui_font(12, QFont.Weight.Bold))
         self._body = QLabel("")
@@ -1993,7 +1987,7 @@ class _DailyQuestPulse(QFrame):
             signal.completed > previous.completed or (signal.done and not previous.done)
         )
         self._signal = signal
-        self._eyebrow.setText("DAILY SIGNAL  /  CLEAR" if signal.done else "DAILY SIGNAL")
+        self._eyebrow.setText("今日目标 · 已完成" if signal.done else "今日目标")
         self._title.setText(signal.title)
         self._body.setText(signal.body)
         self._body.setToolTip(signal.body)
@@ -2268,7 +2262,9 @@ class _CourseQuestMap(QWidget):
         painter.setBrush(QBrush(header_field))
         painter.drawRect(QRectF(0, 0, rect.width(), 270))
 
-        _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(243, 241, 234, 220))
+        painter.setFont(_ui_font(20, QFont.Weight.DemiBold))
+        painter.setPen(QColor(243, 241, 234, 220))
+        painter.drawText(QRectF(54, 30, 220, 28), Qt.AlignmentFlag.AlignLeft, "课程路线")
         painter.setFont(_ui_font(13))
         painter.setPen(QColor(200, 204, 198, 190))
         painter.drawText(
@@ -2388,9 +2384,9 @@ class _CourseQuestMap(QWidget):
             previous_part = part
             y = node.y() - 25
             primary, _secondary, _highlight = _quest_chapter_palette(part)
-            painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
+            painter.setFont(_ui_font(9, QFont.Weight.DemiBold))
             painter.setPen(_tone(primary, 145))
-            painter.drawText(QRectF(54, y, 260, 18), Qt.AlignmentFlag.AlignLeft, f"CHAPTER {part:02d}  /  SIGNAL FIELD")
+            painter.drawText(QRectF(54, y, 260, 18), Qt.AlignmentFlag.AlignLeft, f"第 {part} 部分")
         painter.end()
 
 
@@ -3873,7 +3869,7 @@ class CurriculumView(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("REPLAY ROUTE", scale=1, color=theme.FG_FAINT))
+        title_box.addWidget(_PixelLabel("COURSE", scale=1, color=theme.FG_FAINT))
         self._title_label = QLabel("复盘路线")
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 18px; font-weight: 720; background: transparent;"

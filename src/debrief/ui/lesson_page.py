@@ -1058,7 +1058,7 @@ class _CodeRefBar(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(2)
-        self._eyebrow_label = _PixelLabel("CODE EVIDENCE", scale=1, color=theme.FG_FAINT)
+        self._eyebrow_label = _PixelLabel("EVIDENCE", scale=1, color=theme.FG_FAINT)
         copy.addWidget(self._eyebrow_label, 0, Qt.AlignmentFlag.AlignLeft)
         code_row = QHBoxLayout()
         code_row.setContentsMargins(0, 0, 0, 0)
@@ -3141,7 +3141,7 @@ class _LessonSignalMap(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 10),
-            "REPLAY ROUTE",
+            "PROGRESS",
             scale=1,
             color=QColor(255, 255, 255, 52),
         )
@@ -3834,7 +3834,7 @@ class _LessonAssistField(_SourceFieldFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(4)
-        copy.addWidget(_PixelLabel("EVIDENCE RESET", scale=1, color=theme.FG_FAINT))
+        copy.addWidget(_PixelLabel("RETRY", scale=1, color=theme.FG_FAINT))
         self._title = QLabel("拆开这个卡点")
         apply_pixel_title(self._title, 13)
         self._body = QLabel("")
@@ -3968,7 +3968,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        top.addWidget(_PixelLabel("QUEST MAP", scale=1, color=theme.FG_FAINT), 0)
+        top.addWidget(_PixelLabel("COURSE", scale=1, color=theme.FG_FAINT), 0)
         status_text = f"当前关卡 {quest.position}/{quest.total}" if quest else "课程地图已就绪"
         self._status_node = QLabel(status_text)
         self._status_node.setAccessibleName("课程地图状态")
@@ -3980,7 +3980,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         )
         top.addWidget(self._status_node, 0)
         detail_text = (
-            f"PART {quest.part:02d}  /  QUEST {quest.position:02d}"
+            f"第 {quest.part} 部分  ·  第 {quest.position} 关"
             if quest else "项目记忆 -> 课程关卡 -> 练习验证"
         )
         self._detail = QLabel(detail_text)
@@ -4430,7 +4430,7 @@ class LessonPage(QWidget):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(8)
-        eyebrow = _PixelLabel("KNOWLEDGE PATH", scale=1, color=theme.FG_FAINT)
+        eyebrow = _PixelLabel("LESSON", scale=1, color=theme.FG_FAINT)
         copy.addWidget(eyebrow)
         title_label = QLabel(title)
         title_label.setWordWrap(True)
