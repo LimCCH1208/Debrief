@@ -428,13 +428,13 @@ def run_packaged_product_flow_smoke() -> int:
                     (
                         button
                         for button in window._agent_view.findChildren(QToolButton)
-                        if button.accessibleName() == "生成课程: async-lab"
+                        if button.accessibleName() == "开始第 1 关: async-lab"
                         and button.isVisible()
                     ),
                     None,
                 )
                 if restored_course is None or not restored_course.isEnabled():
-                    raise RuntimeError("indexed Agent project lost its course entry action")
+                    raise RuntimeError("indexed Agent project lost its persisted course entry action")
                 restored_course.click()
                 app.processEvents()
                 if window._import_worker is not None:

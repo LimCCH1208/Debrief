@@ -160,8 +160,12 @@ class _DummyMainWindow:
         self.shown_page = page
 
 
-def test_course_map_uses_local_project_outline_without_credentials(tmp_path) -> None:
+def test_course_map_uses_local_project_outline_without_credentials(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import load_curriculum
 
     project = tmp_path / "demo"
     project.mkdir()
@@ -183,6 +187,67 @@ def test_course_map_uses_local_project_outline_without_credentials(tmp_path) -> 
     assert len(mw._curriculum.skeleton) >= 5
     assert mw._curriculum_view.curriculum is mw._curriculum
     assert mw._curriculum_worker is None
+    restored = load_curriculum(12)
+    assert restored is not None
+    assert restored.outline_source == "local"
+    assert [item.title for item in restored.skeleton] == [
+        item.title for item in mw._curriculum.skeleton
+    ]
+
+
+def test_local_course_map_stays_stable_when_project_index_changes(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    first = _DummyMainWindow(home_widget=None)
+    first._cfg["api_key"] = ""
+    first._router.config.api_key = ""
+    first._project_id = 15
+    first._project_root = project
+    first._concepts = [
+        {
+            "file_path": "src/main.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        },
+        {
+            "file_path": "src/service.py",
+            "line": 8,
+            "name": "Service",
+            "kind": "class_def",
+        },
+    ]
+
+    CurriculumController(first).show_curriculum()
+    original_titles = [item.title for item in first._curriculum.skeleton]
+    original_generated_at = first._curriculum.generated_at
+
+    restarted = _DummyMainWindow(home_widget=None)
+    restarted._cfg["api_key"] = ""
+    restarted._router.config.api_key = ""
+    restarted._project_id = 15
+    restarted._project_root = project
+    restarted._concepts = [
+        {
+            "file_path": "src/new.py",
+            "line": 3,
+            "name": "NewPath",
+            "kind": "class_def",
+        },
+        *reversed(first._concepts),
+    ]
+
+    CurriculumController(restarted).show_curriculum()
+
+    assert restarted._curriculum is not None
+    assert restarted._curriculum.outline_source == "local"
+    assert restarted._curriculum.generated_at == original_generated_at
+    assert [item.title for item in restarted._curriculum.skeleton] == original_titles
 
 
 def test_course_map_upgrades_cached_route_with_verified_entry_evidence(

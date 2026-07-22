@@ -146,13 +146,17 @@ class CurriculumController:
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
         if not self._has_model_credentials():
-            from ..engine.curriculum_planner import build_local_curriculum_outline
+            from ..engine.curriculum_planner import (
+                build_local_curriculum_outline,
+                save_curriculum,
+            )
 
             mw._curriculum = build_local_curriculum_outline(
                 mw._project_id,
                 str(mw._project_root),
                 mw._concepts or [],
             )
+            save_curriculum(mw._curriculum)
             mw._curriculum_view.set_curriculum(mw._curriculum)
             self._sync_game_states()
             return
