@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import threading
 from http.server import ThreadingHTTPServer
 
@@ -42,6 +43,20 @@ def test_qa_relay_keeps_compound_async_function_symbol() -> None:
     assert "🎯 你在第 2 行用了 async def" in response
 
 
+def test_qa_relay_prefers_await_over_assignment_target() -> None:
+    response = _response_for_payload({
+        "messages": [{
+            "role": "system",
+            "content": (
+                "用户刚点击「复盘第 3 行」按钮. 这是「先看一眼锚点」阶段\n"
+                "- 选中行内容: `trace = await agent.read_history(project)`"
+            ),
+        }],
+    })
+
+    assert "🎯 你在第 3 行用了 await" in response
+
+
 def test_live_model_smoke_rejects_non_loopback_relays() -> None:
     with pytest.raises(RuntimeError, match="loopback"):
         _qa_relay_base("https://relay.example.com/v1")
@@ -49,9 +64,11 @@ def test_live_model_smoke_rejects_non_loopback_relays() -> None:
         _qa_relay_base("http://127.0.0.1:18791/api")
 
 
+@pytest.mark.parametrize("use_real_project", [False, True])
 def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch,
     tmp_path,
+    use_real_project,
 ) -> None:
     request_log = tmp_path / "requests.jsonl"
     failure_file = tmp_path / "fail-next-chat.txt"
@@ -84,7 +101,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     )
     monkeypatch.setenv("DEBRIEF_QA_JOURNEY_REPORT", str(journey_report))
     monkeypatch.setenv("DEBRIEF_QA_BACKEND_REPORT", str(backend_report))
-    monkeypatch.setenv("DEBRIEF_QA_PROJECT_PATH", str(real_project))
+    if use_real_project:
+        monkeypatch.setenv("DEBRIEF_QA_PROJECT_PATH", str(real_project))
+    else:
+        monkeypatch.delenv("DEBRIEF_QA_PROJECT_PATH", raising=False)
     try:
         import asyncio
 
@@ -120,10 +140,11 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert any(row.get("runtime_evidence") for row in repair_posts)
     journey = json.loads(journey_report.read_text(encoding="utf-8"))
     backend = json.loads(backend_report.read_text(encoding="utf-8"))
-    assert backend["real_project"] is True
-    assert backend["project_path"] == str(real_project)
-    assert backend["lesson_count"] == backend["evidence_lesson_count"]
-    assert backend["evidence_reference_count"] >= backend["lesson_count"]
+    assert backend["real_project"] is use_real_project
+    if use_real_project:
+        assert backend["project_path"] == str(real_project)
+        assert backend["lesson_count"] == backend["evidence_lesson_count"]
+        assert backend["evidence_reference_count"] >= backend["lesson_count"]
     assert backend["first_lesson_detail_reference_count"] >= 1
     assert backend["database_integrity"] == "ok"
     assert backend["restart_preserved_course"] is True
@@ -144,10 +165,13 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["replay_trail_messages"] == 2
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
-    assert journey["real_project"] is True
-    assert journey["project_path"] == str(real_project)
-    assert journey["lesson_count"] == journey["evidence_lesson_count"]
-    assert journey["evidence_reference_count"] >= journey["lesson_count"]
+    assert journey["real_project"] is use_real_project
+    if use_real_project:
+        assert journey["project_path"] == str(real_project)
+        assert journey["lesson_count"] == journey["evidence_lesson_count"]
+        assert journey["evidence_reference_count"] >= journey["lesson_count"]
+    else:
+        assert Path(journey["project_path"]).name == "async-lab"
     assert journey["first_lesson_detail_reference_count"] >= 1
     assert journey["replay_file"] == "app.py"
     assert journey["replay_line"] >= 1

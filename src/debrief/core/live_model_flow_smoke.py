@@ -976,6 +976,14 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("restarted UI lost its replay evidence context")
             replay_file = str(replay_context.file_rel)
             replay_line = int(replay_context.line)
+            replay_expected_concept = next(
+                (
+                    candidate
+                    for candidate in ("async", "await")
+                    if candidate in str(replay_context.line_text)
+                ),
+                None,
+            )
             replay_source = project / replay_file
             if not project_scanner.is_safe_project_file(project, replay_source):
                 raise RuntimeError("restarted UI selected code outside the real project")
@@ -1043,7 +1051,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 str(row.get("name") or ""): str(row.get("status") or "")
                 for row in reopened.list_concepts(project_id)
             }
-            if not configured_project and concept_states.get("async") != "learning":
+            if (
+                not configured_project
+                and replay_expected_concept is not None
+                and concept_states.get(replay_expected_concept) != "learning"
+            ):
                 raise RuntimeError("successful code replay did not update its mentioned concept")
             capture(restart_window, "07-code-replay-recovered.png")
 
