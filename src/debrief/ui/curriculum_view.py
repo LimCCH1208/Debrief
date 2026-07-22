@@ -4214,19 +4214,27 @@ class CurriculumView(QWidget):
             self._learning_cue.play_event("model_apply_error")
         self._regen_btn.setEnabled(retry_enabled)
 
-    def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
+    def show_lesson_model_required(
+        self,
+        lesson_id: str,
+        msg: str,
+        *,
+        title: str = "当前关卡等待模型",
+        action_text: str = "选择复盘模型",
+        progress_text: str = "当前关卡等待模型",
+    ) -> None:
         """Keep the course map visible while one uncached lesson waits for a model."""
         self._model_setup_required = True
         self._lesson_error_route = None
         self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
-        self._progress.setFormat("当前关卡等待模型")
+        self._progress.setFormat(progress_text)
         self._set_active_lesson(lesson_id)
         self._body_stack.setCurrentIndex(1)
         self._lesson_page.show_error(
             msg,
-            title="当前关卡等待模型",
-            action_text="选择复盘模型",
+            title=title,
+            action_text=action_text,
         )
         self._learning_cue.play_event("model_waiting", msg)
         self._regen_btn.setEnabled(False)

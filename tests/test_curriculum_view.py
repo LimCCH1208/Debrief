@@ -979,6 +979,41 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
         view.close()
 
 
+def test_uncached_lesson_key_recovery_uses_precise_action_copy(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    curriculum = _sample_curriculum()
+    view.set_curriculum(curriculum)
+
+    view.show_lesson_model_required(
+        curriculum.skeleton[0].id,
+        "模型和 API Base 已保留。重新验证 API Key 后会自动继续。",
+        title="API Key 需要重新验证",
+        action_text="重新验证 API Key",
+        progress_text="等待 API Key",
+    )
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view.needs_model_setup()
+        assert view._progress.format() == "等待 API Key"
+        assert view._lesson_page._state_action_button is not None
+        assert view._lesson_page._state_action_button.text() == "重新验证 API Key"
+        assert (
+            view._lesson_page._state_action_button.parent().accessibleName()
+            == "API Key 需要重新验证"
+        )
+        assert "模型和 API Base 已保留" in view._learning_cue._message
+    finally:
+        view.close()
+
+
 def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -25,6 +25,7 @@ class _DummyCurriculumView:
         self.learning_events: list[tuple[str, str]] = []
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
+        self.model_required_options: list[dict] = []
         self.lesson_errors: list[tuple[str, str]] = []
         self.course_model_required: list[tuple[str, bool]] = []
         self.shown_lessons: list[str] = []
@@ -96,8 +97,9 @@ class _DummyCurriculumView:
     ) -> None:
         self.quest_feedback.append((grade, correct_chain, support_level, repaired))
 
-    def show_lesson_model_required(self, lesson_id: str, message: str) -> None:
+    def show_lesson_model_required(self, lesson_id: str, message: str, **options) -> None:
         self.model_required.append((lesson_id, message))
+        self.model_required_options.append(dict(options))
 
     def show_model_required(self, message: str, *, retry_enabled: bool = False) -> None:
         self.course_model_required.append((message, retry_enabled))
@@ -243,6 +245,42 @@ def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
     assert mw._curriculum_view.model_required[0][0] == "lesson-1"
     assert "自动回到这里继续" in mw._curriculum_view.model_required[0][1]
     assert getattr(mw, "_lesson_workers", {}) == {}
+
+
+def test_keychain_recovery_names_api_key_instead_of_claiming_model_is_missing() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    class RecoveryConfig(dict):
+        def api_key_recovery_message(self) -> str:
+            return (
+                "旧版安全槽位无法由当前版本读取。模型和 API Base 已保留；"
+                "请最后重新输入一次 API Key。"
+            )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg = RecoveryConfig(mw._cfg)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+    )
+
+    CurriculumController(mw).on_lesson_open_requested("lesson-1")
+
+    lesson_id, message = mw._curriculum_view.model_required[-1]
+    assert lesson_id == "lesson-1"
+    assert "模型和 API Base 已保留" in message
+    assert "重新验证 API Key 后" in message
+    assert mw._curriculum_view.model_required_options[-1] == {
+        "title": "API Key 需要重新验证",
+        "action_text": "重新验证 API Key",
+        "progress_text": "等待 API Key",
+    }
+    assert mw._status_label.text == "当前关卡未生成 · 等待重新验证 API Key"
 
 
 def test_cached_lesson_without_credentials_saves_answer_and_defers_grade(monkeypatch) -> None:

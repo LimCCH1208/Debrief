@@ -466,7 +466,33 @@ class CurriculumController:
         status: str,
     ) -> None:
         """Present one coherent waiting state across the lesson and app shell."""
-        self._mw._curriculum_view.show_lesson_model_required(lesson_id, message)
+        recovery_reader = getattr(self._mw._cfg, "api_key_recovery_message", None)
+        recovery_message = (
+            str(recovery_reader() or "").strip()
+            if callable(recovery_reader)
+            else ""
+        )
+        if recovery_message:
+            resumed_message = message.replace(
+                "选择官方 API 或中转站模型后",
+                "重新验证 API Key 后",
+            ).replace(
+                "选择复盘模型后",
+                "重新验证 API Key 后",
+            )
+            self._mw._curriculum_view.show_lesson_model_required(
+                lesson_id,
+                f"{recovery_message}\n\n{resumed_message}",
+                title="API Key 需要重新验证",
+                action_text="重新验证 API Key",
+                progress_text="等待 API Key",
+            )
+            status = status.replace(
+                "等待选择复盘模型",
+                "等待重新验证 API Key",
+            ).replace("等待模型", "等待 API Key")
+        else:
+            self._mw._curriculum_view.show_lesson_model_required(lesson_id, message)
         self._visible_generation_status_key = None
         status_label = getattr(self._mw, "_status_label", None)
         if status_label is not None:
