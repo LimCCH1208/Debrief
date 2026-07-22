@@ -68,6 +68,34 @@ _SUBDOMAIN_LABELS = {
     "import": "模块与依赖",
 }
 
+_CONCEPT_DISPLAY_NAMES = {
+    "entry_point": "程序入口",
+    "script_entry": "脚本入口",
+    "command_line_arguments": "命令行参数",
+    "arithmetic_operator": "算术运算符",
+    "comparison_operator": "比较运算符",
+    "floor_division": "整除",
+    "string_concatenation": "字符串拼接",
+    "for_loop": "for 循环",
+    "conditional": "条件判断",
+    "assignment": "变量赋值",
+    "iteration": "逐项遍历",
+    "exception": "异常处理",
+}
+
+
+def _concept_display_name(value: object) -> str:
+    """Return a learner-facing label without changing the stored concept key."""
+    raw = str(value or "").strip()
+    if not raw:
+        return "未命名概念"
+    mapped = _CONCEPT_DISPLAY_NAMES.get(raw.casefold())
+    if mapped:
+        return mapped
+    if "_" in raw and " " not in raw:
+        return raw.replace("_", " ")
+    return raw
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
@@ -438,7 +466,7 @@ class _KnowledgeOverview(QFrame):
         subdomain = _subdomain_display_name(row.get("subdomain"))
         action, _why, result = _repair_action_copy(row, level)
         self._focus = {
-            "concept": str(row.get("concept_name") or "未命名概念"),
+            "concept": _concept_display_name(row.get("concept_name")),
             "domain": f"{domain} / {subdomain}",
             "source": _source_text(row),
             "status": _LEVEL_LABEL_ZH.get(level, "练习中"),
@@ -676,7 +704,7 @@ class _ConceptFocusLens(QWidget):
         self._empty = False
         self._level = _level_from_row(row)
         self._xp = int(row.get("xp") or 0)
-        self._concept = str(row.get("concept_name") or "未命名概念")
+        self._concept = _concept_display_name(row.get("concept_name"))
         self._status = f"{_LEVEL_LABEL_ZH.get(self._level, '练习中')} · XP {self._xp}"
         domain = (row.get("domain") or "未分类").strip() or "未分类"
         subdomain = _subdomain_display_name(row.get("subdomain"))
@@ -977,7 +1005,7 @@ class _ConceptRepairStage(QFrame):
         level = _level_from_row(row)
         action, _why, result = _repair_action_copy(row, level)
         self._focus = {
-            "concept": str(row.get("concept_name") or "未命名概念"),
+            "concept": _concept_display_name(row.get("concept_name")),
             "status": _LEVEL_LABEL_ZH.get(level, "练习中"),
             "source": _source_text(row),
             "level": level,
@@ -1547,7 +1575,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         draw_pixel_title(
             painter,
             title_rect,
-            _shorten(str(row.get("concept_name") or index.data() or "未命名概念"), 24),
+            _shorten(_concept_display_name(row.get("concept_name") or index.data()), 24),
             14,
             accent_light=selected,
         )
@@ -1867,7 +1895,7 @@ class KnowledgeTreeView(QWidget):
         )
         preview_rows = rows[:8]
         preview = "；".join(
-            f"{str(row.get('concept_name') or '未命名概念')} "
+            f"{_concept_display_name(row.get('concept_name'))} "
             f"{_LEVEL_LABEL_ZH.get(_level_from_row(row), '待复盘')}"
             for row in preview_rows
         )
@@ -1902,7 +1930,12 @@ class KnowledgeTreeView(QWidget):
             domain_item.setFlags(domain_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             self._tree.addTopLevelItem(domain_item)
             for subdomain in sorted(grouped[domain]):
-                concepts = sorted(grouped[domain][subdomain], key=lambda r: (str(r.get("concept_name") or "")).lower())
+                concepts = sorted(
+                    grouped[domain][subdomain],
+                    key=lambda row: _concept_display_name(
+                        row.get("concept_name")
+                    ).casefold(),
+                )
                 sub_count = len(concepts)
                 sub_mastered = sum(1 for row in concepts if _level_from_row(row) >= 3)
                 sub_rate = int(round(sub_mastered / sub_count * 100)) if sub_count else 0
@@ -1930,7 +1963,7 @@ class KnowledgeTreeView(QWidget):
                     status = _LEVEL_LABEL_ZH.get(level, mastery_ladder.LEVEL_LABEL.get(level, "Encountered"))
                     source = _source_text(row)
                     xp = str(row.get("xp") or 0)
-                    concept_name = str(row.get("concept_name") or "未命名概念")
+                    concept_name = _concept_display_name(row.get("concept_name"))
                     concept_accessible = f"概念 {concept_name}，{status}，来源 {source}，XP {xp}"
                     item = QTreeWidgetItem([f"{concept_name} · {status} · {source} · XP {xp}"])
                     item.setData(0, Qt.ItemDataRole.AccessibleTextRole, concept_accessible)
@@ -2094,7 +2127,7 @@ class KnowledgeTreeView(QWidget):
             self._overview.set_focus(row)
             self._repair_stage.set_focus(row)
             self._inspector.set_row(row)
-            concept_name = str(row.get("concept_name") or "未命名概念")
+            concept_name = _concept_display_name(row.get("concept_name"))
             status = _LEVEL_LABEL_ZH.get(_level_from_row(row), "待复盘")
             self.setAccessibleDescription(
                 f"{self._accessible_overview}当前焦点：{concept_name}，{status}，"

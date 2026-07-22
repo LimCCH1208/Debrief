@@ -11,6 +11,7 @@ from debrief.ui.knowledge_tree_view import (
     _ROW_KIND_ROLE,
     _ROW_META_ROLE,
     _atlas_metrics,
+    _concept_display_name,
     _level_source_code,
     _level_from_row,
     _repair_action_button_label,
@@ -43,6 +44,13 @@ def test_knowledge_tree_translates_extractor_kinds_for_beginners() -> None:
     assert _subdomain_display_name("async_def") == "异步函数"
     assert _subdomain_display_name("function_def") == "函数"
     assert _subdomain_display_name("custom_runtime") == "custom runtime"
+
+
+def test_knowledge_tree_humanizes_internal_concept_keys_for_learners() -> None:
+    assert _concept_display_name("entry_point") == "程序入口"
+    assert _concept_display_name("comparison_operator") == "比较运算符"
+    assert _concept_display_name("project_specific_hook") == "project specific hook"
+    assert _concept_display_name("async def build_route") == "async def build_route"
 
 
 def test_knowledge_tree_source_copy_hides_raw_json() -> None:
@@ -329,7 +337,8 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         assert row["domain"] == "当前课程"
         assert row["file_path"] == "main.py"
         assert row["line"] == 14
-        assert "当前焦点：entry_point" in view.accessibleDescription()
+        assert "当前焦点：程序入口" in view.accessibleDescription()
+        assert "entry_point" not in view.accessibleDescription()
 
         evidence_rows: list[dict] = []
         view.concept_evidence_requested.connect(evidence_rows.append)
