@@ -249,7 +249,7 @@ class _ReviewIdentityNode(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        accent = QColor("#8CCCE4")
+        accent = QColor(theme.ACCENT)
         points = (QPointF(8, 24), QPointF(18, 10), QPointF(30, 20))
         painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 86), 0.7))
         painter.drawLine(points[0], points[1])

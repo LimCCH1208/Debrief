@@ -68,6 +68,14 @@ def test_support_palette_stays_muted_for_dark_ui() -> None:
     assert all(_saturation(color) <= 0.32 for color in support_colors)
 
 
+def test_global_focus_color_stays_neutral() -> None:
+    assert _saturation(theme.ACCENT) <= 0.08
+    assert theme.ACCENT == "#A6AAA3"
+    assert "126,174,211" not in theme.GLOBAL_QSS
+    assert "126,174,211" not in theme.PRIMARY_BTN_QSS
+    assert "126,174,211" not in theme.SECONDARY_BTN_QSS
+
+
 def test_global_controls_default_to_black_field_surfaces() -> None:
     assert theme.BG == "#030403"
     assert theme.BG_EDITOR == "#171B1D"

@@ -36,12 +36,12 @@ FG          = "#F3F1EA"   # Apple-like warm white, avoids blue chalkiness
 FG_DIM      = "#A8AAA3"   # 次要文字 / 提示
 FG_FAINT    = "#787D75"   # 极弱但仍可读
 
-ACCENT      = "#8CB7D2"   # Vercel/Cursor cold focus blue, desaturated
-ACCENT_ACTION = "#176CA8" # primary action fill, kept dark for white contrast
-ACCENT_ACTION_HOVER = "#1F7DBF"
-ACCENT_ACTION_PRESSED = "#115784"
-ACCENT_DIM  = "rgba(140,183,210,54)"
-ACCENT_SOFT = "rgba(140,183,210,22)"
+ACCENT      = "#A6AAA3"   # quiet silver-green focus; blue is reserved for source identities
+ACCENT_ACTION = "#40443F" # dark neutral action fill with readable white contrast
+ACCENT_ACTION_HOVER = "#4B504A"
+ACCENT_ACTION_PRESSED = "#343833"
+ACCENT_DIM  = "rgba(166,170,163,54)"
+ACCENT_SOFT = "rgba(166,170,163,22)"
 ACCENT_MINT = "#89B4A5"
 ACCENT_AMBER = "#B7AA84"
 ACCENT_LILAC = "#AAA4BC"
@@ -59,16 +59,16 @@ DEBT_TRACE = "rgba(159,184,199,42)"
 
 BORDER      = "rgba(255,255,255,18)"
 BORDER_SOFT = "rgba(255,255,255,10)"
-BORDER_HOT  = "rgba(140,183,210,118)"
-FOCUS_RING  = "rgba(140,183,210,145)"
+BORDER_HOT  = "rgba(166,170,163,118)"
+FOCUS_RING  = "rgba(166,170,163,145)"
 
 # Scene-light tokens used by handcrafted surfaces. These keep the app from
 # drifting into one-off black/white washes while staying low-power enough for
 # long code-reading sessions.
 SCENE_LIGHT = "rgba(246,248,250,18)"
 SCENE_LIGHT_SOFT = "rgba(246,248,250,8)"
-SCENE_SIGNAL = "rgba(214,232,238,44)"
-SCENE_SIGNAL_SOFT = "rgba(214,232,238,16)"
+SCENE_SIGNAL = "rgba(226,228,220,44)"
+SCENE_SIGNAL_SOFT = "rgba(226,228,220,16)"
 SCENE_FLOOR = "rgba(0,0,0,132)"
 SCENE_HAIRLINE = "rgba(255,255,255,14)"
 
@@ -131,7 +131,7 @@ QScrollBar:vertical {{
     background: transparent; width: 8px; margin: 0;
 }}
 QScrollBar::handle:vertical {{
-    background: rgba(214,232,238,28); min-height: 24px;
+    background: rgba(226,228,220,28); min-height: 24px;
 }}
 QScrollBar::handle:vertical:hover {{
     background: rgba(245,248,250,48);
@@ -142,7 +142,7 @@ QScrollBar:horizontal {{
     background: transparent; height: 8px; margin: 0;
 }}
 QScrollBar::handle:horizontal {{
-    background: rgba(214,232,238,28); min-width: 24px;
+    background: rgba(226,228,220,28); min-width: 24px;
 }}
 QScrollBar::handle:horizontal:hover {{
     background: rgba(245,248,250,48);
@@ -163,7 +163,7 @@ QTreeView::item:hover, QListWidget::item:hover {{
     background: rgba(255,255,255,5);
 }}
 QTreeView::item:selected, QListWidget::item:selected {{
-    background: rgba(214,232,238,10);
+    background: rgba(226,228,220,10);
     color: {FG};
 }}
 
@@ -177,9 +177,9 @@ QPlainTextEdit, QTextEdit, QLineEdit {{
     selection-background-color: {ACCENT_DIM};
 }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{
-    border: 1px solid rgba(126,174,211,62);
+    border: 1px solid rgba(166,170,163,62);
     border-top-color: {BORDER_HOT};
-    border-bottom-color: rgba(126,174,211,30);
+    border-bottom-color: rgba(166,170,163,30);
 }}
 
 QPushButton {{
@@ -192,16 +192,16 @@ QPushButton {{
     font-family: {FONT_UI};
 }}
 QPushButton:hover {{
-    background: rgba(214,232,238,7);
+    background: rgba(226,228,220,7);
     border-top-color: rgba(255,255,255,28);
-    border-bottom-color: rgba(126,174,211,28);
+    border-bottom-color: rgba(166,170,163,28);
 }}
 QPushButton:focus {{
-    border: 1px solid rgba(126,174,211,58);
+    border: 1px solid rgba(166,170,163,58);
     border-top-color: {FOCUS_RING};
 }}
 QPushButton:pressed {{
-    background: rgba(214,232,238,11);
+    background: rgba(226,228,220,11);
 }}
 
 QLabel {{ background: transparent; }}
@@ -214,21 +214,21 @@ QDialog {{ background: {BG}; }}
 # 主操作按钮: black-field command node + restrained accent edge.
 PRIMARY_BTN_QSS = f"""
 QPushButton {{
-    background: rgba(126,174,211,22);
+    background: rgba(166,170,163,22);
     color: {FG};
-    border: 1px solid rgba(126,174,211,46);
+    border: 1px solid rgba(166,170,163,46);
     border-top-color: rgba(255,255,255,26);
-    border-bottom-color: rgba(126,174,211,62);
+    border-bottom-color: rgba(166,170,163,62);
     padding: 7px 16px;
     font-weight: 600;
 }}
 QPushButton:hover {{
-    background: rgba(126,174,211,34);
+    background: rgba(166,170,163,34);
     border-top-color: rgba(255,255,255,34);
-    border-bottom-color: rgba(126,174,211,86);
+    border-bottom-color: rgba(166,170,163,86);
 }}
 QPushButton:pressed {{
-    background: rgba(126,174,211,18);
+    background: rgba(166,170,163,18);
 }}
 QPushButton:focus {{
     border: 1px solid {FOCUS_RING};
@@ -253,11 +253,11 @@ QPushButton {{
 QPushButton:hover {{
     background: rgba(255,255,255,6);
     border-top-color: rgba(255,255,255,26);
-    border-bottom-color: rgba(126,174,211,36);
+    border-bottom-color: rgba(166,170,163,36);
     color: {FG};
 }}
 QPushButton:focus {{
-    border: 1px solid rgba(126,174,211,58);
+    border: 1px solid rgba(166,170,163,58);
     border-top-color: {FOCUS_RING};
 }}
 QPushButton:pressed {{
