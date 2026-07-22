@@ -475,22 +475,24 @@ def run_packaged_product_flow_smoke() -> int:
                     )
                 if (
                     window._curriculum_view._body_stack.currentWidget()
-                    is not window._curriculum_view._map_scroll
+                    is window._curriculum_view._map_scroll
                 ):
-                    raise RuntimeError("course map was not shown before lesson content")
+                    raise RuntimeError("course route obscured the current lesson behind a separate map")
+                if window._curriculum_view._active_lesson_id != first_lesson_id:
+                    raise RuntimeError("course route did not open the current lesson directly")
 
                 locked_lesson_id = window._curriculum.skeleton[1].id
-                quest_nodes[locked_lesson_id].click()
+                window._curriculum_view._open_lesson(locked_lesson_id)
                 app.processEvents()
-                if window._current_lesson_id is not None:
+                if window._current_lesson_id != first_lesson_id:
                     raise RuntimeError("locked quest changed the active lesson")
-                if window._curriculum_ctrl._pending_model_lesson_id is not None:
+                if window._curriculum_ctrl._pending_model_lesson_id != first_lesson_id:
                     raise RuntimeError("locked quest started lesson generation")
                 if (
                     window._curriculum_view._body_stack.currentWidget()
-                    is not window._curriculum_view._map_scroll
+                    is window._curriculum_view._map_scroll
                 ):
-                    raise RuntimeError("locked quest moved away from the course map")
+                    raise RuntimeError("locked quest moved away from the current lesson")
 
                 expected_pages = {
                     "curriculum": lambda: window._curriculum_view,
@@ -526,10 +528,10 @@ def run_packaged_product_flow_smoke() -> int:
                     lambda lesson_id, *, prefetch: resumed_lessons.append((lesson_id, prefetch))
                 )
                 window._curriculum_ctrl.prefetch_ahead = lambda *args, **kwargs: None
-                active_node = window._curriculum_view._quest_map._nodes.get(first_lesson_id)
-                if active_node is None or not active_node.isEnabled():
-                    raise RuntimeError("current quest node disappeared after route navigation")
-                active_node.click()
+                active_row = window._curriculum_view._lesson_rows.get(first_lesson_id)
+                if active_row is None:
+                    raise RuntimeError("current lesson row disappeared after route navigation")
+                active_row.clicked.emit(first_lesson_id)
                 app.processEvents()
                 beat_overlay = window._curriculum_view._beat_overlay
                 wait_for_ui(100)
@@ -616,13 +618,10 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("course return rebuilt and lost the active lesson surface")
                 if window._repair_ribbon.has_course_return():
                     raise RuntimeError("course return action remained visible after returning")
-                window._curriculum_view._map_btn.click()
-                app.processEvents()
-                if (
-                    window._curriculum_view._body_stack.currentWidget()
-                    is not window._curriculum_view._map_scroll
-                ):
-                    raise RuntimeError("lesson map action did not return to the course route")
+                if not window._curriculum_view._map_btn.isHidden():
+                    raise RuntimeError("legacy map action remained visible in the classic course route")
+                if window._curriculum_view._body_stack.currentWidget() is window._curriculum_view._map_scroll:
+                    raise RuntimeError("course return hid the active lesson behind the legacy map")
 
                 config.set("api_key", "")
                 if window._router.config.api_key:

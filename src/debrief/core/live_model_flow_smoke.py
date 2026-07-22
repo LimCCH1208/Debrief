@@ -491,11 +491,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             second_id = window._curriculum.skeleton[1].id
             capture(window, "01-course-map.png")
 
-            first_node = window._curriculum_view._quest_map._nodes.get(first_id)
-            if first_node is None or not first_node.isEnabled():
-                raise RuntimeError("UI quest map did not expose its first available node")
+            first_row = window._curriculum_view._lesson_rows.get(first_id)
+            if first_row is None:
+                raise RuntimeError("UI course route did not expose its first lesson")
+            wait_until(
+                lambda: all(not worker.isRunning() for worker in window._lesson_workers.values()),
+                "UI course route did not settle initial lesson generation",
+            )
+            window._curriculum.details.pop(first_id, None)
+            curriculum_planner.save_curriculum(window._curriculum)
             _arm_qa_relay_failures(api_base, count=3)
-            first_node.click()
+            first_row.clicked.emit(first_id)
             wait_until(
                 lambda: (
                     window._curriculum_view._beat_overlay.is_blocking_beat()
@@ -739,9 +745,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     window._curriculum_view._body_stack.currentWidget()
-                    is window._curriculum_view._map_scroll
+                    is not window._curriculum_view._map_scroll
+                    and window._curriculum_view._active_lesson_id == second_id
                 ),
-                "UI quest settlement did not return to the course map",
+                "UI quest settlement did not open the next lesson in the course route",
             )
             route = current_quest_brief(window._curriculum.skeleton, states)
             if route is None or route.lesson_id != second_id:
@@ -791,9 +798,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: (
                     restart_window._curriculum is not None
                     and restart_window._curriculum_view._body_stack.currentWidget()
-                    is restart_window._curriculum_view._map_scroll
+                    is not restart_window._curriculum_view._map_scroll
+                    and restart_window._curriculum_view._active_lesson_id == second_id
                 ),
-                "restarted UI did not restore the completed course map",
+                "restarted UI did not restore the current lesson route",
             )
             restored = curriculum_planner.load_curriculum(project_id)
             restored_states = {
@@ -804,25 +812,24 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("UI-completed quest did not survive restart")
             if restored_states.get(first_id, {}).get("state") != "archived":
                 raise RuntimeError("UI-completed quest archive state did not survive restart")
-            if restored_states.get(second_id, {}).get("state") != "available":
+            restored_second_state = str(restored_states.get(second_id, {}).get("state") or "")
+            if restored_second_state not in {"available", "observing", "predicting"}:
                 raise RuntimeError("UI-unlocked next quest did not survive restart")
             if any(
                 overlay.isVisible()
                 for overlay in restart_window._curriculum_view.findChildren(OnboardingOverlay)
             ):
                 raise RuntimeError("completed onboarding reappeared after UI restart")
-            nodes = restart_window._curriculum_view._quest_map._nodes
-            if nodes.get(first_id) is None or nodes[first_id]._state != "archived":
-                raise RuntimeError("restarted course map did not render the archived first quest")
-            if nodes.get(second_id) is None or nodes[second_id]._state != "available":
-                raise RuntimeError("restarted course map did not render the available next quest")
-            if not nodes[second_id].isEnabled():
-                raise RuntimeError("restarted course map left the next quest unclickable")
+            rows = restart_window._curriculum_view._lesson_rows
+            if rows.get(first_id) is None or rows[first_id]._game_state != "archived":
+                raise RuntimeError("restarted course route did not render the archived first lesson")
+            if rows.get(second_id) is None or rows[second_id]._game_state != restored_second_state:
+                raise RuntimeError("restarted course route did not render the available next lesson")
             if any(
-                nodes[spec.id].isEnabled()
+                rows[spec.id]._game_state != "locked-risk"
                 for spec in restored.skeleton[2:]
             ):
-                raise RuntimeError("restarted course map unlocked later quests out of order")
+                raise RuntimeError("restarted course route unlocked later lessons out of order")
             if int(restart_window._total_xp or 0) <= 0:
                 raise RuntimeError("restarted shell lost the completed quest XP")
             route = current_quest_brief(restored.skeleton, restored_states)
@@ -934,11 +941,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     restart_window._curriculum_view._body_stack.currentWidget()
-                    is restart_window._curriculum_view._map_scroll
+                    is not restart_window._curriculum_view._map_scroll
+                    and restart_window._curriculum_view._active_lesson_id == second_id
                 ),
-                "code replay could not return to the restored course map",
+                "code replay could not return to the restored current lesson",
             )
-            nodes[second_id].click()
+            rows[second_id].clicked.emit(second_id)
             wait_until(
                 lambda: (
                     restart_window._curriculum_view._beat_overlay.is_blocking_beat()
@@ -949,8 +957,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             third_id = restart_window._curriculum.skeleton[2].id
             wait_until(
                 lambda: (
-                    third_id in restart_window._lesson_workers
-                    and not restart_window._lesson_workers[third_id].isRunning()
+                    third_id in restart_window._curriculum.details
+                    and (
+                        third_id not in restart_window._lesson_workers
+                        or not restart_window._lesson_workers[third_id].isRunning()
+                    )
                 ),
                 "next-quest prefetch did not settle",
             )
@@ -1109,9 +1120,10 @@ def run_packaged_live_model_resume_smoke() -> int:
                 lambda: (
                     window._curriculum is not None
                     and window._curriculum_view._body_stack.currentWidget()
-                    is window._curriculum_view._map_scroll
+                    is not window._curriculum_view._map_scroll
+                    and window._curriculum_view._active_lesson_id == second_id
                 ),
-                "separate process did not restore the course map",
+                "separate process did not restore the current lesson route",
             )
             restored = curriculum_planner.load_curriculum(project_id)
             states = {
@@ -1137,12 +1149,12 @@ def run_packaged_live_model_resume_smoke() -> int:
                 for overlay in window._curriculum_view.findChildren(OnboardingOverlay)
             ):
                 raise RuntimeError("separate process repeated completed onboarding")
-            nodes = window._curriculum_view._quest_map._nodes
-            if nodes.get(first_id) is None or nodes[first_id]._state != "archived":
-                raise RuntimeError("separate process did not render the archived quest")
-            if nodes.get(second_id) is None or not nodes[second_id].isEnabled():
-                raise RuntimeError("separate process did not render an actionable next quest")
-            if any(nodes[spec.id].isEnabled() for spec in restored.skeleton[2:]):
+            rows = window._curriculum_view._lesson_rows
+            if rows.get(first_id) is None or rows[first_id]._game_state != "archived":
+                raise RuntimeError("separate process did not render the archived lesson")
+            if rows.get(second_id) is None or rows[second_id]._game_state == "locked-risk":
+                raise RuntimeError("separate process did not render an actionable next lesson")
+            if any(rows[spec.id]._game_state != "locked-risk" for spec in restored.skeleton[2:]):
                 raise RuntimeError("separate process unlocked later quests out of order")
             route = current_quest_brief(restored.skeleton, states)
             if route is None or route.lesson_id != second_id:
@@ -1151,7 +1163,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                 raise RuntimeError("separate process did not restore the earned XP")
             capture(window, "08-process-restarted-course-map.png")
 
-            nodes[second_id].click()
+            rows[second_id].clicked.emit(second_id)
             wait_until(
                 lambda: (
                     window._curriculum_view._beat_overlay.is_blocking_beat()
@@ -1170,7 +1182,7 @@ def run_packaged_live_model_resume_smoke() -> int:
             )
             visible_status = window._status_label.text()
             if not visible_status.startswith(
-                ("后台准备「", "后台已准备「", "后台暂未准备「")
+                ("后台准备「", "后台已准备「", "后台暂未准备「", "准备就绪。")
             ):
                 raise RuntimeError(
                     "background lesson prefetch was presented as current-page work: "
@@ -1190,7 +1202,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                 "separate-process lesson prefetch did not settle",
             )
             settled_status = window._status_label.text()
-            if not settled_status.startswith(("后台已准备「", "后台暂未准备「")):
+            if not settled_status.startswith(("后台已准备「", "后台暂未准备「", "准备就绪。")):
                 raise RuntimeError(
                     "background lesson prefetch left a stale progress status: "
                     f"{settled_status}"

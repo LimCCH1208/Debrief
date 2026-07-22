@@ -3873,8 +3873,8 @@ class CurriculumView(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("COURSE QUEST", scale=1, color=theme.FG_FAINT))
-        self._title_label = QLabel("课程闯关")
+        title_box.addWidget(_PixelLabel("REPLAY ROUTE", scale=1, color=theme.FG_FAINT))
+        self._title_label = QLabel("复盘路线")
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 18px; font-weight: 720; background: transparent;"
         )
@@ -3947,6 +3947,7 @@ class CurriculumView(QWidget):
             f"QPushButton:focus {{ border-bottom: 1px solid {theme.FOCUS_RING}; }}"
         )
         self._map_btn.clicked.connect(self.show_course_map)
+        self._map_btn.hide()
         lesson_commands.addWidget(self._map_btn)
         lesson_commands.addStretch(1)
         lesson_layout.addLayout(lesson_commands)
@@ -4298,8 +4299,15 @@ class CurriculumView(QWidget):
         self._quest_map.set_lessons(curr.skeleton)
         self._quest_map.set_states(self._game_states)
         if replacing_course or not self._active_lesson_id:
-            self._show_course_brief()
-            self.show_course_map()
+            first_unfinished = next(
+                (spec for spec in curr.skeleton if spec.status != "completed"),
+                curr.skeleton[0] if curr.skeleton else None,
+            )
+            if first_unfinished is not None:
+                self._open_lesson(first_unfinished.id, play_story=False)
+            else:
+                self._body_stack.setCurrentIndex(1)
+                self._show_course_brief()
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
@@ -4441,7 +4449,9 @@ class CurriculumView(QWidget):
                 sections.append(dock._start_button)
             sections.extend(self._quest_map._nodes.values())
         else:
-            sections.extend((self._map_btn, self._sidebar))
+            if not self._map_btn.isHidden():
+                sections.append(self._map_btn)
+            sections.append(self._sidebar)
             repair = getattr(self, "_lesson_error_route", None)
             if repair is not None and repair.isVisible():
                 sections.append(repair)
@@ -4469,11 +4479,13 @@ class CurriculumView(QWidget):
         if self._pending_map_return:
             unlock_lesson_id = self._pending_unlock_lesson_id
             self._pending_unlock_lesson_id = ""
-            self.show_course_map()
-            if unlock_lesson_id and self._quest_map.reveal_quest(unlock_lesson_id):
-                node = self._quest_map._nodes.get(unlock_lesson_id)
-                if node is not None:
-                    self._map_scroll.ensureWidgetVisible(node, 80, 170)
+            self._pending_map_return = False
+            if unlock_lesson_id:
+                self._open_lesson(unlock_lesson_id, play_story=False)
+            else:
+                self._body_stack.setCurrentIndex(1)
+                self._set_active_lesson(None)
+                self._show_course_brief()
 
     def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
         self._quest_map.set_daily_quest(progress, animate=animate)
@@ -4708,7 +4720,7 @@ class CurriculumView(QWidget):
             spec.status = "completed"
         self._refresh_sidebar()
 
-    def _open_lesson(self, lesson_id: str) -> None:
+    def _open_lesson(self, lesson_id: str, *, play_story: bool = True) -> None:
         """sidebar 点击或外部调用 — 触发外层 listener 决定加载详情."""
         spec = self._find_spec(lesson_id)
         if not spec or not self._curriculum:
@@ -4725,10 +4737,11 @@ class CurriculumView(QWidget):
             (index + 1 for index, item in enumerate(self._curriculum.skeleton) if item.id == lesson_id),
             1,
         )
-        self._beat_overlay.setGeometry(self.rect())
-        self._beat_overlay.play(
-            lesson_story_beat(spec, position=position, total=len(self._curriculum.skeleton)),
-        )
+        if play_story:
+            self._beat_overlay.setGeometry(self.rect())
+            self._beat_overlay.play(
+                lesson_story_beat(spec, position=position, total=len(self._curriculum.skeleton)),
+            )
         # 缓存内容先立即显示，再通知 controller 恢复持久状态和教学事件。
         if lesson_id in self._curriculum.details:
             self.show_lesson(lesson_id)

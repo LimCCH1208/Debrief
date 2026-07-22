@@ -97,12 +97,12 @@ def test_curriculum_sections_follow_the_visible_course_state(monkeypatch) -> Non
     try:
         assert interface is not None
         assert interface.role() == QAccessible.Role.Section
-        map_sections = view.accessible_sections()
-        assert view._quest_map._launch_dock._start_button in map_sections
-        assert view._quest_map._nodes["l1"] in map_sections
-        assert view._quest_map._nodes["l2"] in map_sections
-        assert interface.childCount() == len(map_sections)
-        assert interface.child(1).object() is view._quest_map._launch_dock._start_button
+        lesson_sections = view.accessible_sections()
+        assert view._sidebar in lesson_sections
+        assert view._lesson_page in lesson_sections
+        assert view._quest_map._launch_dock._start_button not in lesson_sections
+        assert interface.childCount() == len(lesson_sections)
+        assert interface.child(1).object() is view._sidebar
 
         view._beat_overlay.play(
             QuestBeat(
@@ -131,7 +131,8 @@ def test_curriculum_sections_follow_the_visible_course_state(monkeypatch) -> Non
         repair = view._lesson_error_route
         assert repair is not None
         lesson_sections = view.accessible_sections()
-        assert view._map_btn in lesson_sections
+        assert view._map_btn not in lesson_sections
+        assert view._sidebar in lesson_sections
         assert repair in lesson_sections
         assert repair._retry_btn not in lesson_sections
         assert repair._model_btn not in lesson_sections

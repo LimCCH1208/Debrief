@@ -104,7 +104,7 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
     app.processEvents()
 
 
-def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeypatch) -> None:
+def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_start(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
@@ -123,9 +123,10 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
         {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
     ])
 
-    assert opened == []
-    assert view._active_lesson_id is None
-    assert view._body_stack.currentWidget() is view._map_scroll
+    assert opened == ["l2"]
+    assert view._active_lesson_id == "l2"
+    assert view._body_stack.currentIndex() == 1
+    assert view._map_btn.isHidden()
     assert set(view._quest_map._nodes) == {"l1", "l2", "l3"}
     locked = view._quest_map._nodes["l3"]
     assert locked._state == "locked-risk"
@@ -135,10 +136,8 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     assert "完成前一关后解锁" in locked.toolTip()
     assert "已锁定" in locked.accessibleName()
     assert "完成前一关后解锁" in locked.accessibleDescription()
-    assert "这是第 2 关，共 3 关" in view._lesson_page._empty_path_field._body.text()
-
     locked.click()
-    assert opened == []
+    assert opened == ["l2"]
     view._open_lesson("l3")
     assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
     assert "前一关完成后解锁" in view._learning_cue._message
@@ -150,7 +149,7 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     assert "已锁定" not in locked.accessibleName()
 
     view._open_lesson("l2")
-    assert opened == ["l2"]
+    assert opened == ["l2", "l2"]
     assert view._body_stack.currentIndex() == 1
     view.show_course_map()
     assert view._body_stack.currentWidget() is view._map_scroll
@@ -255,7 +254,7 @@ def test_course_map_reveals_only_an_explicit_unlocked_quest(monkeypatch) -> None
     view.close()
 
 
-def test_completion_waits_for_settlement_before_revealing_next_quest(monkeypatch) -> None:
+def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
     from PySide6.QtCore import QAbstractAnimation
@@ -291,9 +290,9 @@ def test_completion_waits_for_settlement_before_revealing_next_quest(monkeypatch
     view._on_beat_dismissed()
     app.processEvents()
     assert view._pending_unlock_lesson_id == ""
-    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Running
-    assert "第 3 关" in view._quest_map.accessibleDescription()
-    view._quest_map._reveal_animation.stop()
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    assert view._body_stack.currentIndex() == 1
+    assert view._active_lesson_id == "l3"
     view.close()
 
 
@@ -348,6 +347,7 @@ def test_local_course_map_explains_model_boundary(monkeypatch) -> None:
         {"lesson_id": "l2", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
         {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
     ])
+    view.show_course_map()
 
     try:
         body = view._lesson_page._empty_path_field._body.text()
@@ -381,6 +381,7 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
         },
         {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
     ])
+    view.show_course_map()
 
     brief = view._lesson_page._empty_path_field
     assert brief._title.text() == "从项目入口理解调用路径"
@@ -405,7 +406,7 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     assert "范围已经缩小" in launch.accessibleDescription()
 
     launch._start_button.click()
-    assert opened == ["l2"]
+    assert opened == ["l2", "l2"]
     assert view._active_lesson_id == "l2"
     view.close()
     app.processEvents()
