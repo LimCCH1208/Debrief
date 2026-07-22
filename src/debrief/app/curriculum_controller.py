@@ -1064,7 +1064,7 @@ class CurriculumController:
                 logger.exception("关卡反馈状态更新失败, 保留判分结果")
 
         if grade == "correct" and is_review and (award is None or award.inserted):
-            self._complete_lesson_review(lesson_base)
+            self._complete_lesson_review(lesson_id)
 
         # 答错 + 部分对都触发同型新题；支持强度封顶，练习次数不封顶。
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -1187,6 +1187,13 @@ class CurriculumController:
             parent = exercises[source_index]
             inherited = getattr(parent, "repair_for", None)
             new_exercise.repair_for = source_index if inherited is None else inherited
+            if not getattr(new_exercise, "concept_refs", None):
+                concept_source = parent
+                if isinstance(inherited, int) and 0 <= inherited < len(exercises):
+                    concept_source = exercises[inherited]
+                new_exercise.concept_refs = list(
+                    getattr(concept_source, "concept_refs", None) or []
+                )
         new_exercise.checkpoint_role = "repair"
         # append 到 exercises 列表
         try:
@@ -1342,10 +1349,11 @@ class CurriculumController:
             and getattr(exercises[root_index], "review", False)
         )
 
-    def _complete_lesson_review(self, lesson_id: str) -> None:
+    def _complete_lesson_review(self, lesson_key: str) -> None:
         mw = self._mw
         if mw._db is None or not mw._curriculum:
             return
+        lesson_id = lesson_key.split("#", 1)[0]
         spec = next(
             (item for item in mw._curriculum.skeleton if item.id == lesson_id),
             None,
@@ -1355,7 +1363,7 @@ class CurriculumController:
         try:
             from ..engine import mastery_ladder
 
-            for concept in spec.concept_refs:
+            for concept in self._checkpoint_concept_refs(lesson_key):
                 current = mw._db.get_mastery_level(concept)
                 new_level = mastery_ladder.apply_review_pass(current)
                 if new_level != current:
@@ -1611,20 +1619,113 @@ class CurriculumController:
         except Exception:
             logger.exception("同步今日任务失败, 保留课程主流程")
 
+    def _checkpoint_concept_refs(self, lesson_key: str) -> list[str]:
+        """Return canonical concepts actually checked by one grade event."""
+        mw = self._mw
+        if not mw._curriculum:
+            return []
+        from ..engine.curriculum_planner import canonical_concept_refs
+
+        lesson_id, _, index_text = lesson_key.partition("#")
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        if spec is None or not spec.concept_refs:
+            return []
+        detail = mw._curriculum.details.get(lesson_id)
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        try:
+            index = int(index_text or 0)
+        except ValueError:
+            index = 0
+        if 0 <= index < len(exercises):
+            exercise = exercises[index]
+            refs = list(getattr(exercise, "concept_refs", None) or [])
+            root_index = getattr(exercise, "repair_for", None)
+            if (
+                not refs
+                and isinstance(root_index, int)
+                and 0 <= root_index < len(exercises)
+            ):
+                refs = list(
+                    getattr(exercises[root_index], "concept_refs", None) or []
+                )
+            resolved = canonical_concept_refs(refs, spec.concept_refs)
+            if resolved:
+                return resolved
+        tagged_roots = any(
+            getattr(exercise, "concept_refs", None)
+            for exercise in exercises
+            if getattr(exercise, "repair_for", None) is None
+            and not getattr(exercise, "review", False)
+        )
+        return [] if tagged_roots else list(spec.concept_refs)
+
+    def _verified_lesson_concept_refs(self, lesson_id: str) -> list[str]:
+        """Return concepts backed by resolved core checkpoints in one lesson."""
+        mw = self._mw
+        if not mw._curriculum:
+            return []
+        from ..engine.curriculum_planner import canonical_concept_refs
+
+        lesson_base = lesson_id.split("#", 1)[0]
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_base),
+            None,
+        )
+        if spec is None or not spec.concept_refs:
+            return []
+        detail = mw._curriculum.details.get(lesson_base)
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        roots = [
+            (index, exercise)
+            for index, exercise in enumerate(exercises)
+            if getattr(exercise, "repair_for", None) is None
+            and not getattr(exercise, "review", False)
+        ]
+        tagged_roots = any(
+            getattr(exercise, "concept_refs", None)
+            for _, exercise in roots
+        )
+        verified: list[str] = []
+        for index, exercise in roots:
+            resolved = str(getattr(exercise, "grade", "") or "").lower() == "correct"
+            if not resolved:
+                resolved = any(
+                    getattr(candidate, "repair_for", None) == index
+                    and str(getattr(candidate, "grade", "") or "").lower() == "correct"
+                    for candidate in exercises
+                )
+            if not resolved:
+                continue
+            for concept in canonical_concept_refs(
+                list(getattr(exercise, "concept_refs", None) or []),
+                spec.concept_refs,
+            ):
+                if concept not in verified:
+                    verified.append(concept)
+        return verified if tagged_roots else list(spec.concept_refs)
+
     def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
-        """Advance concept mastery once for one newly persisted learning event."""
+        """Advance only concepts backed by the persisted learning event."""
         mw = self._mw
         if mw._db is None or not mw._curriculum:
             return
         try:
             from ..engine import mastery_ladder
 
-            lesson_base = lesson_id.split("#", 1)[0]
-            spec = next(
-                (item for item in mw._curriculum.skeleton if item.id == lesson_base),
-                None,
+            refs = (
+                self._verified_lesson_concept_refs(lesson_id)
+                if completed
+                else self._checkpoint_concept_refs(lesson_id)
             )
-            refs = list(spec.concept_refs) if spec and spec.concept_refs else []
             for concept in refs:
                 current = mw._db.get_mastery_level(concept)
                 mw._db.upsert_user_concept_v3(

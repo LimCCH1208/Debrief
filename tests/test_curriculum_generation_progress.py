@@ -253,6 +253,7 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     source_exercise = Exercise(
         code="print(1)",
         expected_output="1",
+        concept_refs=["await"],
         user_answer="2",
         runtime_status="passed",
         runtime_stdout="1",
@@ -274,6 +275,7 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
 
     assert exercise is not None
     assert exercise.code == "print(2)"
+    assert exercise.concept_refs == ["await"]
     assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
     assert all("deepseek" not in str(event).lower() for event in events)
     assert "错题修复练习生成引擎" in router.calls[0]["messages"][0]["content"]

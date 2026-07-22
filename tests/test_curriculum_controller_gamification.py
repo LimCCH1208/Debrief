@@ -751,6 +751,95 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         app.processEvents()
 
 
+def test_grade_advances_only_the_checkpoint_bound_concepts(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="等待不会阻塞其他任务",
+            concept_refs=["async_await", "event_loop"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[
+            Exercise(checkpoint_role="understanding", concept_refs=["async-await"]),
+            Exercise(checkpoint_role="transfer", concept_refs=["event_loop"]),
+            Exercise(checkpoint_role="practice", concept_refs=["other_lesson"]),
+        ])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    try:
+        controller.on_grade_ok("lesson-1#0", "correct", "等待点判断正确")
+
+        assert db.get_mastery_level("async_await") == 1
+        assert db.get_mastery_level("event_loop") == 0
+
+        controller.on_grade_ok("lesson-1#1", "correct", "调度关系判断正确")
+
+        assert db.get_mastery_level("async_await") == 1
+        assert db.get_mastery_level("event_loop") == 1
+
+        controller.on_grade_ok("lesson-1#2", "correct", "旧缓存标签不属于本关")
+
+        assert db.get_mastery_level("async_await") == 1
+        assert db.get_mastery_level("event_loop") == 1
+    finally:
+        db.close()
+
+
+def test_lesson_completion_advances_only_verified_concept_coverage(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="等待与调度",
+            concept_refs=["await", "event_loop"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[
+            Exercise(
+                checkpoint_role="understanding",
+                concept_refs=["await"],
+                grade="correct",
+            ),
+            Exercise(
+                checkpoint_role="transfer",
+                concept_refs=["await"],
+                grade="correct",
+            ),
+        ])},
+    )
+    try:
+        CurriculumController(mw).on_lesson_completed("lesson-1")
+
+        assert db.get_mastery_level("await") == 1
+        assert db.get_mastery_level("event_loop") == 0
+    finally:
+        db.close()
+
+
 def test_learning_signal_surprise_praise_triggers_on_real_xp_milestone(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
@@ -1841,6 +1930,54 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         db.close()
 
 
+def test_review_advances_only_the_review_checkpoint_concepts(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="异步任务复习",
+            status="completed",
+            concept_refs=["await", "event_loop"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[
+            Exercise(concept_refs=["await"], grade="correct"),
+            Exercise(
+                checkpoint_role="review",
+                concept_refs=["await"],
+                review=True,
+            ),
+        ])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    for concept in ("await", "event_loop"):
+        db.upsert_user_concept_v3(concept, 2, source_project_id=mw._project_id)
+        db.schedule_concept_review(concept, 2, practiced_at="2026-07-01T00:00:00")
+    try:
+        CurriculumController(mw).on_grade_ok(
+            "lesson-1#1",
+            "correct",
+            "等待点仍然记得",
+        )
+
+        assert db.get_mastery_level("await") == 3
+        assert db.get_mastery_level("event_loop") == 2
+        due = db.get_due_reviews("2099-01-01T00:00:00")
+        assert [row["concept_name"] for row in due] == ["event_loop"]
+    finally:
+        db.close()
+
+
 def test_submitted_answer_is_cached_before_grade_worker_finishes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app import workers
@@ -1939,8 +2076,11 @@ def test_max_support_repair_surfaces_evidence_decomposition_after_new_question(
         project_id=1,
         project_path=str(tmp_path / "project"),
         generated_at="2026-07-16T00:00:00",
-        skeleton=[LessonSpec(id="lesson-1", title="等待点")],
-        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+        skeleton=[LessonSpec(id="lesson-1", title="等待点", concept_refs=["await"])],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            grade="wrong",
+            concept_refs=["await"],
+        )])},
     )
     controller = CurriculumController(mw)
     controller._retry_count["lesson-1"] = controller._MAX_SUPPORT_LEVEL
@@ -1959,6 +2099,7 @@ def test_max_support_repair_surfaces_evidence_decomposition_after_new_question(
 
     assert len(mw._curriculum.details["lesson-1"].exercises) == 2
     assert mw._curriculum.details["lesson-1"].exercises[1].checkpoint_role == "repair"
+    assert mw._curriculum.details["lesson-1"].exercises[1].concept_refs == ["await"]
     assert mw._curriculum_view.retry_capped == [
         (
             "lesson-1",

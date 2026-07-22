@@ -302,6 +302,27 @@ def _concept_binding_key(value: str) -> str:
     return re.sub(r"[\s_-]+", "", str(value or "").strip().casefold())
 
 
+def canonical_concept_refs(
+    values: list[str] | tuple[str, ...],
+    allowed_values: list[str] | tuple[str, ...],
+) -> list[str]:
+    """Resolve model-authored refs to the lesson's canonical concept ids."""
+    allowed = {
+        _concept_binding_key(concept): str(concept).strip()
+        for concept in allowed_values
+        if _concept_binding_key(concept)
+    }
+    resolved: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        canonical = allowed.get(_concept_binding_key(value))
+        if canonical is None or canonical in seen:
+            continue
+        seen.add(canonical)
+        resolved.append(canonical)
+    return resolved
+
+
 def _exercise_concept_binding_issues(
     exercise: Exercise,
     spec: LessonSpec,
@@ -2653,6 +2674,10 @@ async def generate_retry_exercise(
             hint=str(data.get("hint", "")),
             explanation=str(data.get("explanation", "")),
             options=options,
+            concept_refs=canonical_concept_refs(
+                old_exercise.concept_refs,
+                spec.concept_refs,
+            ),
             language=old_exercise.language,
         )
         _emit_progress(
