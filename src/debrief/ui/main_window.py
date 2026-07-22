@@ -1223,7 +1223,10 @@ class MainWindow(QMainWindow):
                 summaries[project.path] = vars(project_course_status([]))
                 continue
             project_id = int(row["id"])
-            lessons = peek_curriculum_skeleton(project_id)
+            lessons = peek_curriculum_skeleton(
+                project_id,
+                expected_project_path=project.path,
+            )
             states = {
                 str(state.get("lesson_id") or ""): state
                 for state in self._db.list_learning_node_states(project_id)

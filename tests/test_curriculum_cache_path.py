@@ -15,6 +15,160 @@ def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None
     assert cache_backup_path(7) == data_dir / "curriculum" / "curriculum_7.json.bak"
 
 
+def test_curriculum_preview_ignores_reused_project_id_without_mutating_cache(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        peek_curriculum_skeleton,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    old_project = tmp_path / "old-project"
+    current_project = tmp_path / "current-project"
+    save_curriculum(Curriculum(
+        project_id=73,
+        project_path=str(old_project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="old", title="旧项目课程", status="current")],
+    ))
+    primary_before = cache_path(73).read_bytes()
+    backup_before = cache_backup_path(73).read_bytes()
+
+    route = peek_curriculum_skeleton(
+        73,
+        expected_project_path=current_project,
+    )
+
+    assert route == []
+    assert cache_path(73).read_bytes() == primary_before
+    assert cache_backup_path(73).read_bytes() == backup_before
+
+
+def test_curriculum_load_archives_reused_project_id_before_regeneration(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    old_project = tmp_path / "old-project"
+    current_project = tmp_path / "current-project"
+    save_curriculum(Curriculum(
+        project_id=74,
+        project_path=str(old_project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="old", title="旧项目课程", status="current")],
+    ))
+    expected_payload = cache_path(74).read_bytes()
+
+    loaded = load_curriculum(
+        74,
+        expected_project_path=current_project,
+    )
+
+    assert loaded is None
+    assert not cache_path(74).exists()
+    assert not cache_backup_path(74).exists()
+    archived = sorted((data_dir / "curriculum" / "orphaned").iterdir())
+    assert len(archived) == 2
+    assert all(path.read_bytes() == expected_payload for path in archived)
+
+    save_curriculum(Curriculum(
+        project_id=74,
+        project_path=str(current_project),
+        generated_at="2026-07-22T01:00:00",
+        skeleton=[LessonSpec(id="new", title="当前项目课程", status="current")],
+    ))
+    restored = load_curriculum(
+        74,
+        expected_project_path=current_project,
+    )
+    assert restored is not None
+    assert restored.project_path == str(current_project)
+    assert [lesson.id for lesson in restored.skeleton] == ["new"]
+
+
+def test_curriculum_load_prefers_matching_backup_over_newer_mismatched_primary(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    current_project = tmp_path / "current-project"
+    save_curriculum(Curriculum(
+        project_id=76,
+        project_path=str(current_project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="current", title="当前课程", status="current")],
+    ))
+    matching_backup = cache_backup_path(76).read_bytes()
+    save_curriculum(Curriculum(
+        project_id=77,
+        project_path=str(tmp_path / "unrelated-project"),
+        generated_at="2026-07-22T01:00:00",
+        skeleton=[LessonSpec(id="unrelated", title="错误课程", status="current")],
+    ))
+    cache_path(76).write_bytes(cache_path(77).read_bytes())
+
+    loaded = load_curriculum(
+        76,
+        expected_project_path=current_project,
+    )
+
+    assert loaded is not None
+    assert [lesson.id for lesson in loaded.skeleton] == ["current"]
+    assert cache_path(76).read_bytes() == matching_backup
+    assert cache_backup_path(76).read_bytes() == matching_backup
+    orphaned = tmp_path / "data" / "curriculum" / "orphaned"
+    assert not orphaned.exists()
+
+
+def test_curriculum_path_identity_normalizes_windows_drive_paths(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    save_curriculum(Curriculum(
+        project_id=75,
+        project_path=r"C:\Users\Learner\Project",
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="one", title="Windows 项目", status="current")],
+    ))
+
+    loaded = load_curriculum(
+        75,
+        expected_project_path="c:/users/learner/project",
+    )
+
+    assert loaded is not None
+    assert [lesson.id for lesson in loaded.skeleton] == ["one"]
+
+
 def test_curriculum_cache_recovers_latest_progress_when_primary_replace_fails(
     monkeypatch, tmp_path
 ) -> None:

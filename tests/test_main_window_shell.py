@@ -112,6 +112,48 @@ def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path
         db.close()
 
 
+def test_project_memory_ignores_course_cache_owned_by_reused_project_id(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from types import SimpleNamespace
+
+    from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec, save_curriculum
+    from debrief.ui.main_window import MainWindow
+
+    project = tmp_path / "current-project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "current-project")
+    save_curriculum(Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "unrelated-old-project"),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="old", title="不应显示的课程", status="completed")],
+    ))
+    agents = [AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[AgentProject(
+            path=str(project),
+            name="current-project",
+            last_active="2026-07-22T00:00:00",
+        )],
+    )]
+
+    try:
+        owner = SimpleNamespace(_db=db)
+        status = MainWindow._collect_project_learning_states(owner, agents)[str(project)]
+        assert status["phase"] == "new"
+        assert status["status_label"] == "尚未生成"
+        assert status["action_label"] == "生成课程"
+    finally:
+        db.close()
+
+
 def test_main_window_resyncs_shell_motion_after_becoming_visible(
     monkeypatch, tmp_path
 ) -> None:

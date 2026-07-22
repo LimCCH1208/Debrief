@@ -11,13 +11,14 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import re
 import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Callable
 
 from loguru import logger
@@ -813,6 +814,48 @@ def cache_backup_path(project_id: int) -> Path:
     return cache_path(project_id).with_suffix(".json.bak")
 
 
+def _project_path_identity(value: str | Path) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if re.match(r"^[A-Za-z]:[\\/]", raw) or raw.startswith("\\\\"):
+        return f"windows:{PureWindowsPath(raw).as_posix().casefold()}"
+    try:
+        resolved = Path(raw).expanduser().resolve(strict=False)
+    except (OSError, RuntimeError, ValueError):
+        resolved = Path(raw).expanduser()
+    return f"native:{os.path.normcase(os.path.normpath(str(resolved)))}"
+
+
+def _curriculum_matches_project_path(data: dict, expected_project_path: str | Path) -> bool:
+    cached = _project_path_identity(str(data.get("project_path") or ""))
+    expected = _project_path_identity(expected_project_path)
+    return bool(cached and expected and cached == expected)
+
+
+def _archive_mismatched_curriculum_cache(
+    project_id: int,
+    cached_project_path: str,
+) -> list[Path]:
+    """Preserve a cache whose numeric project id was reused by another path."""
+    archive_dir = ensure_private_directory(_appdata() / "orphaned")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    identity = hashlib.sha256(
+        _project_path_identity(cached_project_path).encode("utf-8")
+    ).hexdigest()[:10]
+    archived: list[Path] = []
+    for source in (cache_path(project_id), cache_backup_path(project_id)):
+        if not source.exists():
+            continue
+        target = archive_dir / f"{source.name}.{stamp}-{identity}"
+        try:
+            os.replace(source, target)
+            archived.append(target)
+        except OSError as exc:
+            logger.warning("archive mismatched curriculum cache failed: {}", exc)
+    return archived
+
+
 def _atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, raw_temporary = tempfile.mkstemp(
@@ -835,7 +878,11 @@ def _atomic_write_text(path: Path, text: str) -> None:
             pass
 
 
-def _read_curriculum_payload(project_id: int) -> tuple[dict, Path] | None:
+def _read_curriculum_payload(
+    project_id: int,
+    *,
+    expected_project_path: str | Path | None = None,
+) -> tuple[dict, Path] | None:
     primary = cache_path(project_id)
     candidates = [primary, cache_backup_path(project_id)]
     existing: list[tuple[int, Path]] = []
@@ -844,11 +891,22 @@ def _read_curriculum_payload(project_id: int) -> tuple[dict, Path] | None:
             existing.append((candidate.stat().st_mtime_ns, candidate))
         except OSError:
             continue
+    mismatched: tuple[dict, Path] | None = None
     for _, candidate in sorted(existing, key=lambda item: item[0], reverse=True):
         try:
             data = json.loads(candidate.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise TypeError("curriculum cache root must be an object")
+            if (
+                expected_project_path is not None
+                and not _curriculum_matches_project_path(
+                    data,
+                    expected_project_path,
+                )
+            ):
+                if mismatched is None:
+                    mismatched = (data, candidate)
+                continue
             if candidate != primary:
                 logger.warning(
                     "recover curriculum {} from backup {}",
@@ -862,16 +920,28 @@ def _read_curriculum_payload(project_id: int) -> tuple[dict, Path] | None:
                 candidate.name,
                 exc,
             )
-    return None
+    return mismatched
 
 
-def peek_curriculum_skeleton(project_id: int) -> list[LessonSpec]:
+def peek_curriculum_skeleton(
+    project_id: int,
+    *,
+    expected_project_path: str | Path | None = None,
+) -> list[LessonSpec]:
     """Read the current route for project-list progress without repairing its cache."""
-    loaded = _read_curriculum_payload(project_id)
+    loaded = _read_curriculum_payload(
+        project_id,
+        expected_project_path=expected_project_path,
+    )
     if loaded is None:
         return []
     try:
         data, _source = loaded
+        if (
+            expected_project_path is not None
+            and not _curriculum_matches_project_path(data, expected_project_path)
+        ):
+            return []
         cached_version = int(data.get("prompt_version", 0))
         if cached_version < CURRICULUM_PROMPT_VERSION and not (
             cached_version == 7 and _cached_language(data) == "Python"
@@ -1066,14 +1136,35 @@ def _repair_unanswered_reused_transfer(
     return True
 
 
-def load_curriculum(project_id: int) -> Curriculum | None:
+def load_curriculum(
+    project_id: int,
+    *,
+    expected_project_path: str | Path | None = None,
+) -> Curriculum | None:
     p = cache_path(project_id)
-    loaded = _read_curriculum_payload(project_id)
+    loaded = _read_curriculum_payload(
+        project_id,
+        expected_project_path=expected_project_path,
+    )
     if loaded is None:
         return None
     try:
         data, source = loaded
         recovered_from_backup = source != p
+        if (
+            expected_project_path is not None
+            and not _curriculum_matches_project_path(data, expected_project_path)
+        ):
+            archived = _archive_mismatched_curriculum_cache(
+                project_id,
+                str(data.get("project_path") or ""),
+            )
+            logger.warning(
+                "ignore curriculum {} for another project path; archived {} file(s)",
+                project_id,
+                len(archived),
+            )
+            return None
         # prompt 版本不匹配 → 自动作废, 强制 regenerate
         cached_ver = int(data.get("prompt_version", 0))
         cached_language = _cached_language(data)

@@ -112,7 +112,10 @@ class CurriculumController:
             mw._show_page(mw._curriculum_view)
             from ..engine import curriculum_planner
             if mw._curriculum is None:
-                mw._curriculum = curriculum_planner.load_curriculum(mw._project_id)
+                mw._curriculum = curriculum_planner.load_curriculum(
+                    mw._project_id,
+                    expected_project_path=mw._project_root,
+                )
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 if curriculum_planner.bind_curriculum_evidence(
                     mw._curriculum, mw._concepts or [],
