@@ -109,6 +109,34 @@ def run_packaged_product_flow_smoke() -> int:
             self.running = False
             self.finished.emit()
 
+    class _DelayedChatWorker:
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class _DelayedChatThread:
+        def __init__(self) -> None:
+            self.running = True
+            self.interrupted = False
+            self.deleted = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.running
+
+        def requestInterruption(self) -> None:  # noqa: N802 - Qt compatibility
+            self.interrupted = True
+
+        def quit(self) -> None:
+            self.running = False
+
+        def wait(self, _wait_ms: int) -> bool:
+            return not self.running
+
+        def deleteLater(self) -> None:  # noqa: N802 - Qt compatibility
+            self.deleted = True
+
     def wait_for_ui(milliseconds: int) -> None:
         loop = QEventLoop()
         QTimer.singleShot(milliseconds, loop.quit)
@@ -672,6 +700,67 @@ def run_packaged_product_flow_smoke() -> int:
                 app.processEvents()
                 if model_setup_requests != ["code-replay"]:
                     raise RuntimeError("code replay did not open the model picker when unconfigured")
+
+                session_id = database.create_session(project_id, "app.py", 1)
+                database.add_message(session_id, "user", "旧模型复盘线索")
+                window._current_session_id = session_id
+                window._chat_ctrl._active_session_id = session_id
+                window._chat_ctrl._active_project_epoch = window._project_epoch
+                window._chat_ctrl._active_project_id = project_id
+                window._chat_ctrl._active_model_epoch = window._model_epoch
+                window._chat_panel.append_assistant_start()
+                delayed_chat_worker = _DelayedChatWorker()
+                delayed_chat_thread = _DelayedChatThread()
+                window._chat_panel._worker = delayed_chat_worker
+                window._chat_panel._thread = delayed_chat_thread
+                completed_replies: list[str] = []
+                window._chat_panel.assistant_finished.connect(completed_replies.append)
+                old_model_epoch = window._model_epoch
+                previous_route = window._model_route_tuple()
+
+                config.update({
+                    "model": "openai/replacement-smoke-model",
+                    "api_key": "sk-replacement-smoke",
+                })
+                window._apply_saved_model_configuration(
+                    previous_route,
+                    resume_course=False,
+                )
+                app.processEvents()
+                if window._model_epoch != old_model_epoch + 1:
+                    raise RuntimeError("model switch did not advance the model ownership epoch")
+                if not delayed_chat_worker.stop_requested:
+                    raise RuntimeError("model switch did not stop the old code replay worker")
+                if not delayed_chat_thread.interrupted:
+                    raise RuntimeError("model switch did not interrupt the old code replay thread")
+                if any((
+                    window._chat_ctrl._active_session_id is not None,
+                    window._chat_ctrl._active_project_epoch is not None,
+                    window._chat_ctrl._active_project_id is not None,
+                    window._chat_ctrl._active_model_epoch is not None,
+                )):
+                    raise RuntimeError("model switch retained the old code replay ownership")
+                if window._current_ctx is None or window._current_ctx.line != 1:
+                    raise RuntimeError("model switch discarded the selected code evidence")
+
+                window._chat_panel.append_assistant_chunk("旧模型迟到回复")
+                window._chat_panel._on_stream_done("旧模型迟到回复")
+                app.processEvents()
+                if completed_replies:
+                    raise RuntimeError("old model completion reached the current replay session")
+                if "旧模型迟到回复" in window._chat_panel._view.toPlainText():
+                    raise RuntimeError("old model text reached the visible replay surface")
+                messages = database.list_messages(session_id)
+                if any(
+                    row.get("role") == "assistant"
+                    and "旧模型迟到回复" in str(row.get("content") or "")
+                    for row in messages
+                ):
+                    raise RuntimeError("old model reply was persisted after model switch")
+                if window._chat_panel._thread is not None:
+                    raise RuntimeError("retired code replay thread was not cleaned up")
+                if "复盘模型已切换" not in window._chat_panel._view.toPlainText():
+                    raise RuntimeError("model switch did not explain the interrupted replay")
             finally:
                 main_window_module.ModelPickerDialog = original_model_picker
                 if window is not None:
