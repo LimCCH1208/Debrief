@@ -55,7 +55,7 @@ def _write_audit_state(tmp_path: Path, *, evidence_line: int = 1) -> tuple[Path,
         encoding="utf-8",
     )
     (data_dir / "config.json").write_text(
-        json.dumps({"last_project_id": project_id}),
+        json.dumps({"last_project_path": str(project.resolve())}),
         encoding="utf-8",
     )
     return project, data_dir
@@ -77,6 +77,17 @@ def test_real_project_state_rejects_out_of_range_evidence(tmp_path: Path) -> Non
     project, data_dir = _write_audit_state(tmp_path, evidence_line=2)
 
     with pytest.raises(RuntimeError, match="line is out of range"):
+        inspect_import_state(data_dir, project)
+
+
+def test_real_project_state_rejects_mismatched_active_project(tmp_path: Path) -> None:
+    project, data_dir = _write_audit_state(tmp_path)
+    (data_dir / "config.json").write_text(
+        json.dumps({"last_project_path": str(tmp_path / "another-project")}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="did not persist the active project"):
         inspect_import_state(data_dir, project)
 
 

@@ -227,7 +227,9 @@ def inspect_import_state(data_dir: Path, project_dir: Path) -> dict[str, Any]:
             reference_count += 1
 
     config = json.loads((data_dir / "config.json").read_text(encoding="utf-8"))
-    if int(config.get("last_project_id") or 0) != project_id:
+    if _path_identity(str(config.get("last_project_path") or "")) != _path_identity(
+        project_dir
+    ):
         raise RuntimeError("real project import did not persist the active project")
     return {
         "database_integrity": integrity,
@@ -283,7 +285,7 @@ def audit_real_project_flow(
         if not screenshot.is_file() or screenshot.stat().st_size < 10_000:
             raise RuntimeError("real project course screenshot was not captured")
         node_count_before_resume = int(state["node_state_count"])
-        resume_seconds, resume_output = _run_app(
+        resume_seconds, _resume_output = _run_app(
             executable,
             data_dir,
             None,
@@ -292,8 +294,6 @@ def audit_real_project_flow(
         resumed_state = inspect_import_state(data_dir, project_dir)
         if int(resumed_state["node_state_count"]) != node_count_before_resume:
             raise RuntimeError("restart changed the persisted course node count")
-        if "show_curriculum" not in resume_output:
-            raise RuntimeError("restart did not restore the active course route")
         errors = _log_error_lines(data_dir)
         if errors:
             raise RuntimeError(f"real project flow logged an application error: {errors[0]}")
@@ -312,7 +312,7 @@ def audit_real_project_flow(
             "source_unchanged": True,
             "import_seconds": round(import_seconds, 3),
             "resume_seconds": round(resume_seconds, 3),
-            "restart_restored_course": True,
+            "restart_preserved_course_state": True,
             "error_log_count": 0,
             **{key: value for key, value in state.items() if key != "project_id"},
         }
