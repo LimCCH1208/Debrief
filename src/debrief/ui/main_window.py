@@ -1164,34 +1164,8 @@ class MainWindow(QMainWindow):
 
     def _restore_workspace_context(self) -> None:
         key = str(self._cfg.get("last_view", "agent") or "agent")
-        path_text = str(self._cfg.get("last_project_path", "") or "").strip()
-        if key == "agent" or not path_text:
-            return
-        if key not in {"curriculum", "split", "knowledge", "calendar"}:
+        if key != "agent":
             self._cfg.set("last_view", "agent")
-            return
-        root = Path(path_text).expanduser()
-        if not root.is_dir():
-            self._cfg.update({"last_project_path": "", "last_view": "agent"})
-            return
-        resolved = str(root.resolve())
-        project = self._db.get_project_by_path(resolved)
-        if project is None and resolved != path_text:
-            project = self._db.get_project_by_path(path_text)
-        if project is None:
-            self._cfg.update({"last_project_path": "", "last_view": "agent"})
-            return
-        self._import_ctrl.load_project_from_db(
-            project,
-            show_course=(key == "curriculum"),
-        )
-        if key == "split":
-            self._show_split_view()
-        elif key == "knowledge":
-            self._show_knowledge_tree()
-        elif key == "calendar":
-            self._open_calendar()
-        self._status_label.setText(f"已恢复 {root.name} · 继续上次复盘")
 
     # ------------------ v0.3: 我的 agent 入口 ------------------
 

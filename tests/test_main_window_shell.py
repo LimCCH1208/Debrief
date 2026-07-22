@@ -1579,7 +1579,9 @@ def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeyp
         db.close()
 
 
-def test_main_window_restores_last_project_workspace_after_restart(monkeypatch, tmp_path) -> None:
+def test_main_window_restarts_on_agent_chooser_without_selecting_a_project(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtTest import QTest
@@ -1595,7 +1597,7 @@ def test_main_window_restores_last_project_workspace_after_restart(monkeypatch, 
     project.mkdir()
     (project / "main.py").write_text("value = 1\n", encoding="utf-8")
     db = DB(tmp_path / "debrief.sqlite3")
-    project_id = db.upsert_project(str(project), project.name)
+    db.upsert_project(str(project), project.name)
     config = ConfigManager(tmp_path / "config.json")
     config.update({"last_project_path": str(project), "last_view": "split"})
     window = MainWindow(config, db)
@@ -1603,12 +1605,17 @@ def test_main_window_restores_last_project_workspace_after_restart(monkeypatch, 
     try:
         QTest.qWait(20)
         app.processEvents()
-        assert window._project_id == project_id
-        assert window._project_root == project
-        assert window._stack.currentWidget() is window._split_view
-        assert window._app_nav._current_key == "split"
-        assert window._code_panel.project_root() == project
-        assert "继续上次复盘" in window._status_label.text()
+        assert window._project_id is None
+        assert window._project_root is None
+        assert window._stack.currentWidget() is window._agent_page
+        assert window._app_nav._current_key == "agent"
+        assert window._code_panel.project_root() is None
+        assert config.get("last_view") == "agent"
+        assert config.get("last_project_path") == str(project)
+        assert all(
+            not window._app_nav._buttons[key].isEnabled()
+            for key in ("curriculum", "split", "knowledge", "calendar")
+        )
     finally:
         window.close()
         window.deleteLater()
