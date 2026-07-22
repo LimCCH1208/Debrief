@@ -447,8 +447,11 @@ def _anchor_replay_response(prompt: str) -> str:
     line = line_match.group(1) if line_match else "1"
     selected_match = re.search(r"- 选中行内容: `([^`\n]*)`", prompt)
     selected = selected_match.group(1).strip() if selected_match else ""
-    symbol_match = re.search(r"[A-Za-z_][A-Za-z0-9_]*", selected)
-    symbol = symbol_match.group(0) if symbol_match else "async def"
+    if re.search(r"\basync\s+def\b", selected):
+        symbol = "async def"
+    else:
+        symbol_match = re.search(r"[A-Za-z_][A-Za-z0-9_]*", selected)
+        symbol = symbol_match.group(0) if symbol_match else "async def"
     return (
         "💡 你这段代码让当前项目沿真实证据继续执行。\n\n"
         f"🎯 你在第 {line} 行用了 {symbol}——"

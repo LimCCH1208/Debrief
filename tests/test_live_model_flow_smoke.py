@@ -28,6 +28,20 @@ def test_qa_relay_returns_a_complete_anchor_replay() -> None:
     assert "💭" in response
 
 
+def test_qa_relay_keeps_compound_async_function_symbol() -> None:
+    response = _response_for_payload({
+        "messages": [{
+            "role": "system",
+            "content": (
+                "用户刚点击「复盘第 2 行」按钮. 这是「先看一眼锚点」阶段\n"
+                "- 选中行内容: `async def build_route():`"
+            ),
+        }],
+    })
+
+    assert "🎯 你在第 2 行用了 async def" in response
+
+
 def test_live_model_smoke_rejects_non_loopback_relays() -> None:
     with pytest.raises(RuntimeError, match="loopback"):
         _qa_relay_base("https://relay.example.com/v1")
