@@ -1359,6 +1359,18 @@ class MainWindow(QMainWindow):
     def _retire_course_tasks_for_model_change(self) -> bool:
         """Cancel work owned by the old model and remember the visible checkpoint."""
         controller = self._curriculum_ctrl
+        chat_controller = getattr(self, "_chat_ctrl", None)
+        if chat_controller is not None:
+            retire_chat = getattr(chat_controller, "retire_model_context", None)
+            if callable(retire_chat):
+                retire_chat()
+        chat_panel = getattr(self, "_chat_panel", None)
+        if chat_panel is not None and chat_panel.isRunning():
+            retire_stream = getattr(chat_panel, "retire_for_model_change", None)
+            if callable(retire_stream):
+                retire_stream()
+            else:
+                chat_panel.request_stop()
         skeleton = self._curriculum_worker
         active_skeleton = worker_is_active(skeleton)
         active_lessons = {

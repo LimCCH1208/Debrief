@@ -35,18 +35,31 @@ class ChatController:
         self._active_session_id: int | None = None
         self._active_project_epoch: int | None = None
         self._active_project_id: int | None = None
+        self._active_model_epoch: int | None = None
 
-    def reset_project_context(self) -> None:
-        """Cancel project-bound chat work and prevent late concept updates."""
-        self._active_session_id = None
-        self._active_project_epoch = None
-        self._active_project_id = None
+    def _stop_inline_threads(self) -> None:
         for thread, worker in list(getattr(self, "_inline_threads", [])):
             request_stop = getattr(worker, "request_stop", None)
             if callable(request_stop):
                 request_stop()
             thread.requestInterruption()
             thread.quit()
+
+    def reset_project_context(self) -> None:
+        """Cancel project-bound chat work and prevent late concept updates."""
+        self._active_session_id = None
+        self._active_project_epoch = None
+        self._active_project_id = None
+        self._active_model_epoch = None
+        self._stop_inline_threads()
+
+    def retire_model_context(self) -> None:
+        """Invalidate chat work started with the previously selected model."""
+        self._active_session_id = None
+        self._active_project_epoch = None
+        self._active_project_id = None
+        self._active_model_epoch = None
+        self._stop_inline_threads()
 
     # ===================== 行选中 =====================
 
@@ -211,6 +224,7 @@ class ChatController:
         self._active_session_id = session_id
         self._active_project_epoch = int(getattr(mw, "_project_epoch", 0))
         self._active_project_id = mw._project_id
+        self._active_model_epoch = int(getattr(mw, "_model_epoch", 0))
 
     # ===================== Step 2m: 段落 inline review 短复盘 =====================
 
@@ -256,10 +270,33 @@ class ChatController:
 
         worker = StreamWorker(build_stream, model=router.config.model)
         thread = QThread()
+        model_epoch = int(getattr(mw, "_model_epoch", 0))
+
+        def model_is_current() -> bool:
+            return model_epoch == int(getattr(mw, "_model_epoch", 0))
+
+        def handle_chunk(text: str) -> None:
+            if model_is_current():
+                on_chunk(text)
+
+        def handle_done(text: str) -> None:
+            try:
+                if model_is_current():
+                    on_done(text)
+            finally:
+                thread.quit()
+
+        def handle_error(error: str) -> None:
+            try:
+                if model_is_current():
+                    on_err(error)
+            finally:
+                thread.quit()
+
         worker.moveToThread(thread)
-        worker.chunk.connect(on_chunk)
-        worker.finished.connect(lambda txt: (on_done(txt), thread.quit()))
-        worker.failed.connect(lambda err: (on_err(err), thread.quit()))
+        worker.chunk.connect(handle_chunk)
+        worker.finished.connect(handle_done)
+        worker.failed.connect(handle_error)
         thread.started.connect(worker.run)
 
         # 持引用防 GC. thread.finished 时清理.
@@ -288,9 +325,16 @@ class ChatController:
         session_id = self._active_session_id
         project_epoch = self._active_project_epoch
         project_id = self._active_project_id
+        model_epoch = self._active_model_epoch
         self._active_session_id = None
         self._active_project_epoch = None
         self._active_project_id = None
+        self._active_model_epoch = None
+        if (
+            model_epoch is not None
+            and model_epoch != int(getattr(mw, "_model_epoch", 0))
+        ):
+            return
         if session_id is not None:
             mw._db.add_message(session_id, "assistant", full_text)
         if (

@@ -616,12 +616,31 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
         def request_stop(self) -> None:
             self.stop_requested = True
 
+    class _ChatPanel:
+        def __init__(self) -> None:
+            self.retired = False
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return True
+
+        def retire_for_model_change(self) -> None:
+            self.retired = True
+
+    class _ChatController:
+        def __init__(self) -> None:
+            self.retired = False
+
+        def retire_model_context(self) -> None:
+            self.retired = True
+
     lesson = _Task()
     prefetch = _Task(user_facing=False)
     grade = _Task(answer="42")
     retry = _Task()
     debt = _Task()
     daily = _Task()
+    chat_panel = _ChatPanel()
+    chat_controller = _ChatController()
     controller = type(
         "Controller",
         (),
@@ -638,6 +657,8 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
         (),
         {
             "_curriculum_ctrl": controller,
+            "_chat_panel": chat_panel,
+            "_chat_ctrl": chat_controller,
             "_curriculum_worker": None,
             "_debt_worker": debt,
             "_last_daily_worker": daily,
@@ -652,6 +673,8 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
 
     assert controller._pending_model_submission == ("lesson-1#0", "42")
     assert controller._pending_model_lesson_id == "lesson-1"
+    assert chat_panel.retired
+    assert chat_controller.retired
     assert all(
         task.stop_requested
         for task in (lesson, prefetch, grade, retry, debt, daily)

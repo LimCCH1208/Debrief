@@ -582,6 +582,60 @@ def test_stream_worker_cancels_blocked_async_stream() -> None:
     app.processEvents()
 
 
+def test_chat_panel_retires_old_model_stream_without_accepting_completion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    class _Worker:
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class _Thread:
+        def __init__(self) -> None:
+            self.interrupted = False
+            self.quit_called = False
+
+        def requestInterruption(self) -> None:  # noqa: N802
+            self.interrupted = True
+
+        def quit(self) -> None:
+            self.quit_called = True
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+        def deleteLater(self) -> None:  # noqa: N802
+            pass
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    worker = _Worker()
+    thread = _Thread()
+    panel._worker = worker
+    panel._thread = thread
+    panel._streaming = True
+    panel._active_stream_line = 7
+    finished: list[str] = []
+    panel.assistant_finished.connect(finished.append)
+
+    assert panel.retire_for_model_change()
+    panel.append_assistant_chunk("旧模型片段")
+    panel._on_stream_done("旧模型完整答案")
+    app.processEvents()
+
+    assert worker.stop_requested
+    assert thread.interrupted and thread.quit_called
+    assert finished == []
+    assert panel._thread is None
+    assert "旧模型完整答案" not in panel._view.toPlainText()
+    assert "复盘模型已切换" in panel._view.toPlainText()
+
+
 def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/chat_panel.py"

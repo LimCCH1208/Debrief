@@ -1893,6 +1893,7 @@ class ChatPanel(QWidget):
         self._worker: StreamWorker | None = None
         self._buffer: list[str] = []
         self._streaming = False
+        self._stream_retired = False
         self._assistant_response_cursor: QTextCursor | None = None
         self._active_attempt_start: int | None = None
         self._recoverable_attempt_start: int | None = None
@@ -2275,6 +2276,8 @@ class ChatPanel(QWidget):
         self._thinking_signal.show_error(reason)
 
     def apply_stream_progress(self, event: dict | object) -> None:
+        if self._stream_retired:
+            return
         self._thinking_signal.apply_generation_progress(event)
 
     def current_stream_progress(self) -> dict:
@@ -2545,6 +2548,7 @@ class ChatPanel(QWidget):
         """启动后台流式调用。build_stream(retry_callback) 返回 async generator。"""
         if self._thread is not None:
             return False  # 简化：一次只跑一个
+        self._stream_retired = False
         self._active_stream_line = self._current_line
         self._set_stream_controls_running()
         self.append_assistant_start()
@@ -2563,6 +2567,10 @@ class ChatPanel(QWidget):
         return True
 
     def _on_stream_done(self, full: str) -> None:
+        if self._stream_retired:
+            self._cleanup_thread()
+            self._stream_retired = False
+            return
         completed_mode = self._stream_mode
         self.append_assistant_done()
         self._cleanup_thread()
@@ -2581,6 +2589,10 @@ class ChatPanel(QWidget):
         self._restore_stream_controls()
 
     def _on_stream_failed(self, err: str) -> None:
+        if self._stream_retired:
+            self._cleanup_thread()
+            self._stream_retired = False
+            return
         failed_mode = self._stream_mode
         failed_line = self._active_stream_line
         self.append_error(f"LLM 调用失败:\n{err}")
@@ -2612,6 +2624,21 @@ class ChatPanel(QWidget):
         if self._thread is not None:
             self._thread.requestInterruption()
             self._thread.quit()
+
+    def retire_for_model_change(self) -> bool:
+        """Stop an old-model stream without accepting any queued completion."""
+        if self._thread is None:
+            return False
+        self._stream_retired = True
+        self.request_stop()
+        self.append_error(
+            "复盘模型已切换，旧模型的回复已停止。当前代码证据和复盘线索已保留。"
+        )
+        self._anchor_retry_available = self._active_stream_line is not None
+        self._active_stream_line = None
+        self._stream_mode = "free"
+        self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
+        return True
 
     def wait(self, wait_ms: int) -> bool:
         return self._thread is None or self._thread.wait(wait_ms)

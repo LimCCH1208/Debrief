@@ -283,3 +283,129 @@ def test_late_chat_result_cannot_update_concepts_after_project_switch() -> None:
 
     assert db.messages == [(11, "assistant", "CurrentProjectConcept")]
     assert db.status_updates == []
+
+
+def test_late_chat_result_from_previous_model_is_not_persisted() -> None:
+    from debrief.app.chat_controller import ChatController
+
+    class _DB:
+        def __init__(self) -> None:
+            self.messages = []
+
+        def add_message(self, *args) -> None:
+            self.messages.append(args)
+
+    db = _DB()
+    mw = type(
+        "Window",
+        (),
+        {
+            "_db": db,
+            "_model_epoch": 5,
+            "_project_epoch": 2,
+            "_project_id": 9,
+            "_concepts": [{"name": "OldModelConcept"}],
+        },
+    )()
+    controller = ChatController(mw)
+    controller._active_session_id = 17
+    controller._active_project_epoch = 2
+    controller._active_project_id = 9
+    controller._active_model_epoch = 4
+
+    controller.on_assistant_done("OldModelConcept")
+
+    assert db.messages == []
+
+
+def test_inline_review_discards_callbacks_after_model_switch(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from PySide6 import QtCore
+
+    from debrief.app.chat_controller import ChatController
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+        def emit(self, *args) -> None:
+            for callback in list(self.callbacks):
+                callback(*args)
+
+    class _Worker:
+        def __init__(self, *_args, **_kwargs) -> None:
+            self.chunk = _Signal()
+            self.finished = _Signal()
+            self.failed = _Signal()
+            self.stop_requested = False
+
+        def moveToThread(self, _thread) -> None:  # noqa: N802
+            pass
+
+        def run(self) -> None:
+            pass
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+        def deleteLater(self) -> None:  # noqa: N802
+            pass
+
+    class _Thread:
+        def __init__(self) -> None:
+            self.started = _Signal()
+            self.finished = _Signal()
+            self.quit_called = False
+            self.interrupted = False
+
+        def start(self) -> None:
+            pass
+
+        def quit(self) -> None:
+            self.quit_called = True
+            self.finished.emit()
+
+        def requestInterruption(self) -> None:  # noqa: N802
+            self.interrupted = True
+
+        def deleteLater(self) -> None:  # noqa: N802
+            pass
+
+    monkeypatch.setattr("debrief.ui.chat_panel.StreamWorker", _Worker)
+    monkeypatch.setattr(QtCore, "QThread", _Thread)
+    monkeypatch.setattr(
+        "debrief.app.chat_controller.debrief_prompter.build_inline_review_messages",
+        lambda **_kwargs: [],
+    )
+    router = SimpleNamespace(
+        config=SimpleNamespace(model="openai/old-model"),
+        ask_with_messages=lambda *_args, **_kwargs: None,
+    )
+    mw = SimpleNamespace(
+        _model_epoch=3,
+        _concepts=[],
+        _router=router,
+        _cfg=_consented_config(api_key="configured", model="openai/old-model"),
+    )
+    received: list[tuple[str, str]] = []
+    controller = ChatController(mw)  # type: ignore[arg-type]
+
+    worker = controller.send_inline_review(
+        lesson_title="异步入口",
+        lesson_content_md="正文",
+        paragraph_text="段落",
+        question="为什么？",
+        on_chunk=lambda text: received.append(("chunk", text)),
+        on_done=lambda text: received.append(("done", text)),
+        on_err=lambda text: received.append(("error", text)),
+    )
+    mw._model_epoch = 4
+    worker.chunk.emit("旧模型片段")
+    worker.finished.emit("旧模型答案")
+
+    assert received == []
+    assert controller._inline_threads == []
