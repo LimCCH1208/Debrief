@@ -790,6 +790,45 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         app.processEvents()
 
 
+def test_paragraph_keyboard_review_opens_and_focuses_input(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="entry", title="理解项目入口"),
+        LessonDetail(
+            content_md=(
+                "## 从真实代码开始\n\n"
+                "先找到项目从哪里启动，再沿调用顺序确认下一步。"
+            ),
+        ),
+    )
+    page.resize(920, 760)
+    page.show()
+    app.processEvents()
+
+    try:
+        paragraph = page._paragraph_widgets[0]
+        paragraph.setFocus(Qt.FocusReason.TabFocusReason)
+        QTest.keyClick(paragraph, Qt.Key.Key_Return)
+        app.processEvents()
+
+        assert paragraph._review_widget is not None
+        assert paragraph._review_widget._input.hasFocus()
+        assert QApplication.focusWidget() is paragraph._review_widget._input
+        assert not paragraph._review_btn.isVisible()
+    finally:
+        page.close()
+        app.processEvents()
+
+
 def test_lesson_hint_command_uses_unboxed_glyph(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

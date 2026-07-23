@@ -4912,6 +4912,16 @@ class LessonPage(QWidget):
         # followup_requested 不用单独接 — widget 内部 _on_followup 已重置 UI;
         # 下一次 _on_submit 自动 emit submitted, 走相同链路再问一遍.
 
+        def _focus_review_input() -> None:
+            if not isValid(self) or not isValid(widget):
+                return
+            self._v.activate()
+            self._scroll.ensureWidgetVisible(widget, 0, 36)
+            widget._input.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+        _focus_review_input()
+        schedule_owned_callback(widget, 0, _focus_review_input)
+
     def _emit_inline_review(self, paragraph_md: str, question: str,
                             widget: InlineReviewWidget) -> None:
         """把 inline review 请求转给外层 — 带上 lesson 标题 + 全文 + widget 引用."""
