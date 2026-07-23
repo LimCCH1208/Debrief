@@ -166,6 +166,8 @@ def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
+    view.resize(1100, 720)
+    view.show()
     first = _sample_curriculum()
     view.set_curriculum(first)
     view.set_game_states([
@@ -173,8 +175,15 @@ def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
         {"lesson_id": "l2", "state": "observing"},
     ])
     view._show_course_brief()
+    view._open_lesson("l2")
+    app.processEvents()
+    assert view._beat_overlay.isVisible()
 
+    view.hide()
     view.reset_project_context()
+    view.show()
+    app.processEvents()
+    assert view._beat_overlay.isHidden()
     second = Curriculum(
         project_id=8,
         project_path="/tmp/fresh-project",

@@ -1364,11 +1364,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 restart_window._curriculum.skeleton[0].id,
             ) or {}
             switch_first_lesson_id = restart_window._curriculum.skeleton[0].id
-            switch_brief = getattr(
-                restart_window._curriculum_view._lesson_page._empty_path_field,
-                "_quest",
-                None,
-            )
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             if (
                 str(switch_first_state.get("state") or "") == "archived"
                 or reopened.list_active_days(switch_project_id)
@@ -1376,22 +1373,27 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or restart_window._current_ctx is not None
             ):
                 raise RuntimeError("Agent project switch leaked replay progress or code context")
-            if (
-                restart_window._curriculum_view._active_lesson_id != switch_first_lesson_id
-                or (
-                    switch_brief is not None
-                    and (
-                        switch_brief.lesson_id != switch_first_lesson_id
-                        or switch_brief.position != 1
-                    )
-                )
-            ):
-                raise RuntimeError("fresh Agent project retained the previous course position")
             if (reopened.get_learning_node_state(project_id, first_id) or {}) != original_state:
                 raise RuntimeError("Agent project switch changed the original course progress")
             if reopened.list_active_days(project_id) != original_replay_days:
                 raise RuntimeError("Agent project switch changed the original replay trail")
             capture(restart_window, "07d-project-switch-course.png")
+            switch_brief = restart_window._curriculum_view._quest_map._launch_dock._brief
+            if (
+                restart_window._curriculum_view._active_lesson_id != switch_first_lesson_id
+                or restart_window._curriculum_view._beat_overlay.isVisible()
+                or switch_brief is None
+                or switch_brief.lesson_id != switch_first_lesson_id
+                or switch_brief.position != 1
+            ):
+                raise RuntimeError(
+                    "fresh Agent project retained the previous course position: "
+                    f"active={restart_window._curriculum_view._active_lesson_id!r}, "
+                    f"overlay_visible={restart_window._curriculum_view._beat_overlay.isVisible()!r}, "
+                    f"dock={getattr(switch_brief, 'lesson_id', None)!r}, "
+                    f"states={restart_window._curriculum_view._quest_map._states!r}, "
+                    f"statuses={[(item.id, item.status) for item in restart_window._curriculum.skeleton]!r}"
+                )
 
             restart_window._app_nav._buttons["agent"].click()
             wait_until(

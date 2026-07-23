@@ -2562,6 +2562,17 @@ class _QuestBeatOverlay(QWidget):
         self.blocking_changed.emit(False)
         self.dismissed.emit()
 
+    def reset(self) -> None:
+        """Discard a beat even while its parent page is hidden."""
+        self._animation.stop()
+        self._auto_dismiss_timer.stop()
+        self._continue_button.hide()
+        self.hide()
+        self._beat = None
+        self._progress = 0.0
+        self._blocking = False
+        self.blocking_changed.emit(False)
+
     def is_blocking_beat(self) -> bool:
         return self._blocking
 
@@ -4046,6 +4057,7 @@ class CurriculumView(QWidget):
         self._pending_unlock_lesson_id = ""
         self._pending_model_route_name = ""
         self._applying_model_route_name = ""
+        self._beat_overlay.reset()
         self._quest_map.set_active_lesson(None)
         self._quest_map.set_states({})
         self._quest_map.set_lessons([])
