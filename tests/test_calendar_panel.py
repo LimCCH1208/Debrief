@@ -335,8 +335,9 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_trail.isVisible()
         assert not panel._trail_field.isVisible()
         assert panel._recent_ledger.row_dates() == []
-        assert panel._empty_tail.isVisible()
+        assert not panel._empty_tail.isVisible()
         assert not panel._metric_rail.isVisible()
+        assert panel._empty_trail.height() >= 360
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
         assert not panel._empty_trail.uses_black_field_lumen()
         assert panel._empty_trail.uses_quiet_replay_history_workspace()
@@ -356,7 +357,9 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
         labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]
         assert "从当前项目选择一行代码" in labels
-        assert panel._empty_trail._start_replay.text() == "开始一次代码复盘"
+        assert panel._empty_trail._start_replay.text() == "开始第一次代码复盘"
+        assert panel._empty_trail._start_replay.minimumHeight() == 48
+        assert panel._empty_trail._start_replay.minimumWidth() == 220
         assert panel._empty_trail._start_replay.accessibleDescription() == (
             "打开当前项目的代码证据，选择一行并开始第一次复盘"
         )

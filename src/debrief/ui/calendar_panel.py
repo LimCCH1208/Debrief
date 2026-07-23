@@ -1767,15 +1767,16 @@ class _DaySummarySignalStrip(QFrame):
 class _CalendarEmptyTrailSignal(QFrame):
     """Static replay-intake path for an empty history page."""
 
-    _NODES = ("代码", "复盘", "轨迹")
+    _NODES = ("代码证据", "留下复盘", "沉淀轨迹")
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self.setMinimumHeight(88)
-        self.setMaximumHeight(104)
+        self.setMinimumHeight(132)
+        self.setMaximumHeight(220)
         self.setAccessibleName("复盘轨迹接入信号")
+        self.setAccessibleDescription("代码证据、留下复盘、沉淀轨迹三步起始路径")
         self.setStyleSheet("background: transparent;")
 
     def set_animation_phase(self, phase: float) -> None:
@@ -1825,26 +1826,45 @@ class _CalendarEmptyTrailSignal(QFrame):
             scale=1,
             color=QColor(142, 150, 160, 168),
         )
-        y = rect.center().y() - 2
-        left = rect.left() + 30
-        right = rect.right() - 30
+        y = rect.center().y() + 2
+        left = rect.left() + 42
+        right = rect.right() - 42
         node_positions = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.62))
+
+        for index in range(13):
+            x = left + (right - left) * index / 12
+            strength = 8 if index in {0, 6, 12} else 3
+            painter.setPen(QPen(QColor(255, 255, 255, strength), 0.42))
+            painter.drawLine(QPointF(x, y - 17), QPointF(x, y + 17))
+
+        lane = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        lane.setColorAt(0.0, QColor(183, 170, 132, 146))
+        lane.setColorAt(0.48, QColor(166, 170, 163, 74))
+        lane.setColorAt(1.0, QColor(243, 241, 234, 38))
+        painter.setPen(QPen(QBrush(lane), 0.82))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
         for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
-            active = index == 1
+            active = index == 0
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(140, 190, 220, 210) if active else QColor(238, 242, 246, 164))
-            size = 4.0 if active else 3.0
+            painter.setBrush(
+                QColor(183, 170, 132, 224)
+                if active
+                else QColor(226, 228, 220, 158)
+            )
+            size = 5.0 if active else 3.2
             painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
             font.setPointSize(10)
             font.setBold(active)
             painter.setFont(font)
-            painter.setPen(QColor(216, 222, 228, 206) if active else QColor(132, 140, 150, 174))
+            painter.setPen(
+                QColor(235, 226, 204, 218)
+                if active
+                else QColor(151, 156, 149, 184)
+            )
             painter.drawText(
-                QRectF(point.x() - 28, rect.bottom() - 18, 56, 12),
+                QRectF(point.x() - 48, rect.bottom() - 22, 96, 14),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
@@ -1868,9 +1888,10 @@ class _CalendarEmptyTrailState(QFrame):
             "QFrame#CalendarEmptyTrailState { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
+        self.setMinimumHeight(360)
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 14, 16, 14)
-        root.setSpacing(10)
+        root.setContentsMargins(28, 22, 28, 24)
+        root.setSpacing(16)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
@@ -1884,61 +1905,67 @@ class _CalendarEmptyTrailState(QFrame):
         top.addStretch(1)
         root.addLayout(top)
 
+        hero = QHBoxLayout()
+        hero.setContentsMargins(0, 0, 0, 0)
+        hero.setSpacing(30)
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(8)
         self._title = QLabel("等待第一次复盘轨迹")
         self._title.setAccessibleName("等待第一次复盘轨迹")
         self._title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 18px; font-weight: 650; "
+            f"color: {theme.FG}; font-size: 24px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
-        root.addWidget(self._title)
+        copy.addWidget(self._title)
 
         self._body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
         self._body.setAccessibleName("复盘轨迹说明")
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
-        root.addWidget(self._body)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 14px;")
+        copy.addWidget(self._body)
+        hero.addLayout(copy, 1)
+
+        self._start_replay = QPushButton("开始第一次代码复盘")
+        self._start_replay.setAccessibleName("开始第一次代码复盘")
+        self._start_replay.setAccessibleDescription(
+            "打开当前项目的代码证据，选择一行并开始第一次复盘"
+        )
+        self._start_replay.setIcon(load_icon("play", 14, theme.FG))
+        self._start_replay.setMinimumSize(220, 48)
+        self._start_replay.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._start_replay.clicked.connect(self.start_replay_requested.emit)
+        hero.addWidget(self._start_replay, 0, Qt.AlignmentFlag.AlignBottom)
+        root.addLayout(hero)
 
         self._signal = _CalendarEmptyTrailSignal()
-        root.addWidget(self._signal)
+        root.addWidget(self._signal, 1)
 
         path = QHBoxLayout()
         path.setContentsMargins(0, 0, 0, 0)
-        path.setSpacing(12)
+        path.setSpacing(28)
         for label, value in (
-            ("来源", "等待代码复盘"),
-            ("记录", "日期 · 片段 · 概念"),
-            ("下一步", "从当前项目选择一行代码"),
+            ("01 选择证据", "从当前项目选择一行代码"),
+            ("02 留下复盘", "解释它为什么这样运行"),
+            ("03 沉淀轨迹", "保存日期、证据与相关概念"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)
-            item.setSpacing(2)
+            item.setSpacing(4)
             label_widget = QLabel(label)
             label_widget.setAccessibleName(f"复盘轨迹{label}")
             label_widget.setStyleSheet(
-                f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 720; font-family: {theme.FONT_MONO};"
+                f"color: {theme.ACCENT_AMBER}; font-size: 11px; "
+                f"font-weight: 720; font-family: {theme.FONT_MONO};"
             )
             value_widget = QLabel(value)
             value_widget.setAccessibleName(f"{label}: {value}")
             value_widget.setWordWrap(True)
-            value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+            value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
             item.addWidget(label_widget)
             item.addWidget(value_widget)
             path.addLayout(item, 1)
         root.addLayout(path)
-
-        command_row = QHBoxLayout()
-        command_row.setContentsMargins(0, 2, 0, 0)
-        self._start_replay = QPushButton("开始一次代码复盘")
-        self._start_replay.setAccessibleName("开始一次代码复盘")
-        self._start_replay.setAccessibleDescription(
-            "打开当前项目的代码证据，选择一行并开始第一次复盘"
-        )
-        self._start_replay.setMinimumHeight(38)
-        self._start_replay.setStyleSheet(theme.SECONDARY_BTN_QSS)
-        self._start_replay.clicked.connect(self.start_replay_requested.emit)
-        command_row.addWidget(self._start_replay, 0)
-        command_row.addStretch(1)
-        root.addLayout(command_row)
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
@@ -2352,9 +2379,8 @@ class CalendarPanel(QWidget):
         self._empty_trail.start_replay_requested.connect(
             self.start_replay_requested.emit
         )
-        self._empty_trail.setMaximumHeight(320)
         self._empty_trail.hide()
-        layout.addWidget(self._empty_trail)
+        layout.addWidget(self._empty_trail, 1)
 
         self._trail_field = QWidget()
         self._trail_field.setAccessibleName("年度复盘轨迹场")
@@ -2637,7 +2663,7 @@ class CalendarPanel(QWidget):
             self._metric_rail.hide()
             self._empty_trail.show()
             self._trail_field.hide()
-            self._empty_tail.show()
+            self._empty_tail.hide()
             self._selected_day = ""
             self._heatmap.set_selected_day("")
             self._recent_ledger.set_selected_day("")
