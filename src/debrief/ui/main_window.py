@@ -858,6 +858,7 @@ class MainWindow(QMainWindow):
             or self._curriculum_ctrl._find_persisted_model_submission() is not None
         )
         previous_route = self._model_route_tuple()
+        previous_execution = self._model_execution_tuple()
         if self._settings_dialog is None:
             self._settings_dialog = SettingsDialog(self._cfg, self)
         dlg = self._settings_dialog
@@ -868,6 +869,7 @@ class MainWindow(QMainWindow):
                 self._apply_saved_model_configuration(
                     previous_route,
                     resume_course=resume_course,
+                    previous_execution=previous_execution,
                 )
                 self._import_ctrl.kick_debt_generation()
         except Exception:
@@ -886,6 +888,7 @@ class MainWindow(QMainWindow):
             or self._curriculum_ctrl._find_persisted_model_submission() is not None
         )
         previous_route = self._model_route_tuple()
+        previous_execution = self._model_execution_tuple()
         picker = ModelPickerDialog(
             {
                 "provider": self._cfg.get("provider", "auto"),
@@ -915,6 +918,7 @@ class MainWindow(QMainWindow):
             self._apply_saved_model_configuration(
                 previous_route,
                 resume_course=resume_course,
+                previous_execution=previous_execution,
             )
             self._import_ctrl.kick_debt_generation()
         finally:
@@ -927,17 +931,39 @@ class MainWindow(QMainWindow):
             str(self._cfg.get("api_base", "") or "").rstrip("/"),
         )
 
+    @staticmethod
+    def _llm_execution_tuple(config: LLMConfig) -> tuple:
+        return (
+            str(config.provider or "auto"),
+            str(config.model or ""),
+            str(config.data_endpoint or "").rstrip("/"),
+            str(config.api_key or ""),
+            int(config.remote_data_consent_version or 0),
+            str(config.remote_data_consent_scope or ""),
+            int(config.max_tokens or 0),
+            float(config.temperature or 0.0),
+        )
+
+    def _model_execution_tuple(self) -> tuple:
+        return self._llm_execution_tuple(self._build_llm_config())
+
     def _apply_saved_model_configuration(
         self,
         previous_route: tuple[str, str, str],
         *,
         resume_course: bool,
+        previous_execution: tuple | None = None,
     ) -> None:
         current_route = self._model_route_tuple()
         route_changed = current_route != previous_route
+        execution_changed = (
+            route_changed
+            if previous_execution is None
+            else self._model_execution_tuple() != previous_execution
+        )
         resuming_model_task = (
             self._retire_course_tasks_for_model_change()
-            if route_changed
+            if execution_changed
             else False
         )
         session_only_key = (
@@ -984,7 +1010,10 @@ class MainWindow(QMainWindow):
             remote_data_consent_scope=str(
                 self._cfg.get("remote_data_consent_scope", "") or ""
             ),
-            max_tokens=int(self._cfg.get("max_tokens", 2048)),
+            max_tokens=max(
+                256,
+                min(131072, int(self._cfg.get("max_tokens", 16000))),
+            ),
             temperature=float(self._cfg.get("temperature", 0.3)),
         )
 
@@ -999,18 +1028,10 @@ class MainWindow(QMainWindow):
             "max_tokens",
             "temperature",
         )):
-            old_route = (
-                str(self._router.config.provider or "auto"),
-                str(self._router.config.model or ""),
-                str(self._router.config.data_endpoint or "").rstrip("/"),
-            )
             new_config = self._build_llm_config()
-            new_route = (
-                str(new_config.provider or "auto"),
-                str(new_config.model or ""),
-                str(new_config.data_endpoint or "").rstrip("/"),
-            )
-            if new_route != old_route:
+            old_execution = self._llm_execution_tuple(self._router.config)
+            new_execution = self._llm_execution_tuple(new_config)
+            if new_execution != old_execution:
                 self._model_epoch = int(getattr(self, "_model_epoch", 0)) + 1
             self._router.update_config(new_config)
 

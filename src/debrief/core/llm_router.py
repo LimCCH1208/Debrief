@@ -126,7 +126,7 @@ class LLMConfig:
     data_endpoint: str | None = None
     remote_data_consent_version: int = 0
     remote_data_consent_scope: str = ""
-    max_tokens: int = 2048
+    max_tokens: int = 16000
     temperature: float = 0.3
 
     @classmethod
@@ -143,7 +143,7 @@ class LLMConfig:
             remote_data_consent_scope=os.getenv(
                 f"{prefix}REMOTE_DATA_CONSENT_SCOPE", ""
             ),
-            max_tokens=int(os.getenv(f"{prefix}MAX_TOKENS", "2048")),
+            max_tokens=int(os.getenv(f"{prefix}MAX_TOKENS", "16000")),
             temperature=float(os.getenv(f"{prefix}TEMPERATURE", "0.3")),
         )
 
@@ -222,6 +222,12 @@ class LLMRouter:
                 "DEBRIEF_LLM_IDLE_TIMEOUT", 60.0, 0.01, 600.0,
             ),
         )
+        configured_max_tokens = max(1, int(self.config.max_tokens or 16000))
+        requested_max_tokens = (
+            configured_max_tokens
+            if max_tokens is None
+            else max(1, int(max_tokens))
+        )
         kwargs: dict = {
             "model": model or self.config.model,
             "messages": safe_messages,
@@ -229,7 +235,7 @@ class LLMRouter:
             # Retry only in this router so attempt caps and UI progress events
             # match the actual provider requests.
             "num_retries": 0,
-            "max_tokens": max_tokens if max_tokens is not None else self.config.max_tokens,
+            "max_tokens": min(requested_max_tokens, configured_max_tokens),
             "temperature": temperature if temperature is not None else self.config.temperature,
             # Let the provider transport live for the full request. First-token
             # and stream-idle limits are enforced separately below.

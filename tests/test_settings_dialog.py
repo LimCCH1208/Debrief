@@ -317,6 +317,22 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     assert cfg.get("temperature") == 0.35
 
 
+def test_settings_rejects_an_invalid_model_output_budget(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    dialog = SettingsDialog(cfg)
+    dialog._max_tokens.setText("0")
+
+    dialog._save_btn.click()
+    app.processEvents()
+
+    assert dialog.result() == SettingsDialog.DialogCode.Rejected
+    assert "256 到 131072" in dialog._save_hint.text()
+
+
 def test_settings_save_does_not_delete_an_unreadable_keychain_item(
     monkeypatch, tmp_path,
 ) -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import threading
 import time
+from types import SimpleNamespace
 
 
 def test_initial_window_geometry_stays_inside_small_and_offset_screens() -> None:
@@ -1588,6 +1589,105 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         assert window._chat_panel._review_identity.uses_evidence_engine_identity()
         assert window._curriculum_view._learning_cue.accessibleName() == "debrief 教学提示"
         assert len(refreshed) == 1
+    finally:
+        window.close()
+
+
+def test_api_key_only_change_advances_model_epoch_and_invalidates_old_workers(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update(
+        {
+            "provider": "relay",
+            "model": "openai/test-model",
+            "api_key": "sk-old",
+            "api_base": "https://relay.example/v1",
+        },
+        save=False,
+    )
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    worker = SimpleNamespace()
+    window._curriculum_ctrl._stamp_project_worker(worker)
+    old_epoch = window._model_epoch
+    try:
+        cfg.set("api_key", "sk-new", save=False)
+        app.processEvents()
+
+        assert window._model_epoch == old_epoch + 1
+        assert window._router.config.api_key == "sk-new"
+        assert not window._curriculum_ctrl._project_worker_is_current(worker)
+
+        consent_worker = SimpleNamespace()
+        window._curriculum_ctrl._stamp_project_worker(consent_worker)
+        consent_epoch = window._model_epoch
+        cfg.update(
+            {
+                "remote_data_consent_version": 1,
+                "remote_data_consent_scope": "relay:https://relay.example/v1",
+            },
+            save=False,
+        )
+        app.processEvents()
+
+        assert window._model_epoch == consent_epoch + 1
+        assert not window._curriculum_ctrl._project_worker_is_current(consent_worker)
+    finally:
+        window.close()
+
+
+def test_api_key_only_change_retires_and_resumes_the_active_course_task(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update(
+        {
+            "provider": "relay",
+            "model": "openai/test-model",
+            "api_key": "sk-old",
+            "api_base": "https://relay.example/v1",
+        },
+        save=False,
+    )
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    previous_route = window._model_route_tuple()
+    previous_execution = window._model_execution_tuple()
+    retired: list[bool] = []
+    resumed: list[bool] = []
+    window._retire_course_tasks_for_model_change = lambda: retired.append(True) or True
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+    try:
+        cfg.set("api_key", "sk-new", save=False)
+        app.processEvents()
+        window._apply_saved_model_configuration(
+            previous_route,
+            resume_course=False,
+            previous_execution=previous_execution,
+        )
+
+        assert retired == [True]
+        assert resumed == [True]
+        assert "正在恢复当前关卡" in window._status_label.text()
     finally:
         window.close()
 

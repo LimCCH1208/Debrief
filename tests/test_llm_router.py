@@ -102,6 +102,42 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     assert captured["timeout"] == 17.0
 
 
+def test_llm_router_never_exceeds_the_configured_output_limit(monkeypatch) -> None:
+    captured: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured.update(kwargs)
+
+        async def chunks():
+            if False:
+                yield None
+
+        return chunks()
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(
+        _consented_config(
+            model="test/model",
+            api_key="secret",
+            max_tokens=4096,
+        )
+    )
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(
+            [{"role": "user", "content": "build a course"}],
+            max_tokens=16000,
+        ):
+            pass
+
+    asyncio.run(consume())
+
+    assert captured["max_tokens"] == 4096
+
+
 def test_llm_router_active_stream_can_outlive_legacy_timeout(monkeypatch) -> None:
     async def fake_completion(**_kwargs):
         async def chunks():

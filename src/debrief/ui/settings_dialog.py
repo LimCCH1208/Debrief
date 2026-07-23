@@ -1060,7 +1060,7 @@ class SettingsDialog(QDialog):
         )
         self._api_base = _SettingsField(str(config.get("api_base", "")))
         self._api_base.setAccessibleName("API Base")
-        self._max_tokens = _SettingsField(str(config.get("max_tokens", 2048)))
+        self._max_tokens = _SettingsField(str(config.get("max_tokens", 16000)))
         self._max_tokens.setAccessibleName("最大输出 token")
         self._temperature = _SettingsField(str(config.get("temperature", 0.3)))
         self._temperature.setAccessibleName("温度")
@@ -1178,6 +1178,26 @@ class SettingsDialog(QDialog):
         model = self._model.text().strip()
         api_key = self._api_key.text().strip()
         api_base = self._api_base.text().strip()
+        try:
+            max_tokens = int(self._max_tokens.text().strip())
+        except ValueError:
+            self._save_hint.setText("最大 Tokens 必须是整数")
+            self._max_tokens.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        if not 256 <= max_tokens <= 131072:
+            self._save_hint.setText("最大 Tokens 需要在 256 到 131072 之间")
+            self._max_tokens.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        try:
+            temperature = float(self._temperature.text().strip())
+        except ValueError:
+            self._save_hint.setText("温度必须是数字")
+            self._temperature.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        if not 0.0 <= temperature <= 2.0:
+            self._save_hint.setText("温度需要在 0 到 2 之间")
+            self._temperature.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
         if api_base:
             try:
                 validate_api_base(api_base)
@@ -1195,8 +1215,8 @@ class SettingsDialog(QDialog):
             "api_base": api_base,
             "remote_data_consent_version": self._remote_data_consent_version,
             "remote_data_consent_scope": self._remote_data_consent_scope,
-            "max_tokens": self._max_tokens.text().strip(),
-            "temperature": self._temperature.text().strip(),
+            "max_tokens": max_tokens,
+            "temperature": temperature,
         }
         # An empty field can mean the current build could not read an older
         # Keychain item. Do not turn an unrelated settings save into an
