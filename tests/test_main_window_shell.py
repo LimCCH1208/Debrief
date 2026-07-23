@@ -2012,8 +2012,8 @@ def test_main_window_restart_exposes_last_course_without_auto_opening_it(
         project_id=project_id,
         lesson_id="two",
         part=1,
-        state="observing",
-        micro_goal="找到状态变化位置",
+        state="available",
+        micro_goal="开始这条路径",
     )
     config = ConfigManager(tmp_path / "config.json")
     config.update({"last_project_path": str(project), "last_view": "curriculum"})
@@ -2029,9 +2029,12 @@ def test_main_window_restart_exposes_last_course_without_auto_opening_it(
         assert window._agent_view._resume_course._title.text() == (
             "继续 resume-project"
         )
-        assert window._agent_view._resume_course._state.text() == "学习中"
+        assert window._agent_view._resume_course._state.text() == "继续学习"
+        assert window._agent_view._resume_course._detail.text() == (
+            "已完成 1/3 关 · 第 2 关待开始"
+        )
         assert window._agent_view._resume_course._button.text() == (
-            "继续第 2 关  →"
+            "开始第 2 关  →"
         )
         assert config.get("last_view") == "agent"
     finally:

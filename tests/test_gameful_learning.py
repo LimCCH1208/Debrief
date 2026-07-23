@@ -73,6 +73,10 @@ def test_project_course_status_exposes_real_entry_state() -> None:
         "one": {"state": "observing", "micro_goal": "找到变化位置"},
         "two": {"state": "locked-risk"},
     })
+    between_quests = project_course_status(lessons, {
+        "one": {"state": "archived"},
+        "two": {"state": "available"},
+    })
     waiting = project_course_status(
         lessons,
         {
@@ -91,6 +95,17 @@ def test_project_course_status_exposes_real_entry_state() -> None:
     )
     assert ready.phase == "ready" and ready.action_label == "开始第 1 关"
     assert active.phase == "active" and active.detail == "第 1/2 关 · 找到变化位置"
+    assert (
+        between_quests.phase,
+        between_quests.action_label,
+        between_quests.status_label,
+        between_quests.detail,
+    ) == (
+        "active",
+        "开始第 2 关",
+        "继续学习",
+        "已完成 1/2 关 · 第 2 关待开始",
+    )
     assert waiting.phase == "waiting_model"
     assert waiting.action_label == "继续第 1 关" and "答案已保存" in waiting.detail
     assert complete.phase == "completed" and complete.action_label == "查看成果"

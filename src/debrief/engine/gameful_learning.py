@@ -696,6 +696,15 @@ def project_course_status(
             brief.position,
             brief.total,
         )
+    if archived:
+        return ProjectCourseStatus(
+            "active",
+            f"开始第 {brief.position} 关",
+            "继续学习",
+            f"已完成 {archived}/{brief.total} 关 · 第 {brief.position} 关待开始",
+            brief.position,
+            brief.total,
+        )
     return ProjectCourseStatus(
         "ready",
         f"开始第 {brief.position} 关",
