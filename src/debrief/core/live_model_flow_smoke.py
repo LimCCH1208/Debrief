@@ -834,6 +834,38 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError(
                     "UI quest did not preserve understanding and transfer checkpoint roles"
                 )
+            lesson_page = window._curriculum_view._lesson_page
+            teaching_gate = lesson_page._teaching_gate
+            if (
+                teaching_gate is None
+                or not teaching_gate.isVisibleTo(lesson_page._content)
+                or any(
+                    widget.isVisibleTo(lesson_page._content)
+                    for widget in lesson_page._exercise_widgets
+                )
+            ):
+                raise RuntimeError(
+                    "UI quest exposed an assessment before the generated teaching"
+                )
+            if lesson_page._cockpit._primary_button.text() != "从头学习":
+                raise RuntimeError(
+                    "UI quest did not present the teaching-first lesson action"
+                )
+            lesson_page._cockpit._primary_button.click()
+            app.processEvents()
+            capture(window, "01c-teaching-first.png")
+            teaching_gate._start_button.click()
+            wait_until(
+                lambda: (
+                    lesson_page._exercise_widgets[0].isVisibleTo(
+                        lesson_page._content
+                    )
+                    and lesson_page._teaching_complete
+                    and not teaching_gate.isVisibleTo(lesson_page._content)
+                    and lesson_page._exercise_widgets[0]._submit_btn.isEnabled()
+                ),
+                "UI quest did not enter the first understanding check after teaching",
+            )
             wait_until(
                 lambda: all(
                     not worker.isRunning()

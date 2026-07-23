@@ -234,8 +234,8 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit._part_node.accessibleName() == "复盘源节点: Part 2 · 项目代码"
         assert cockpit._duration_node.accessibleName() == "复盘源节点: 14 分钟"
         assert cockpit._action_node.accessibleName() == "复盘源节点: 理解 + 迁移"
-        assert cockpit._primary_button.text() == "开始理解检查"
-        assert cockpit._primary_button.accessibleName() == "跳到当前关卡的理解检查"
+        assert cockpit._primary_button.text() == "从头学习"
+        assert cockpit._primary_button.accessibleName() == "从课程讲解与项目证据开始"
         assert not cockpit._part_node.uses_source_ports()
         assert not cockpit._duration_node.uses_source_ports()
         assert not cockpit._action_node.uses_source_ports()
@@ -409,7 +409,9 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page.close()
 
 
-def test_lesson_stage_command_jumps_over_long_reading_to_current_checkpoint(monkeypatch) -> None:
+def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
+    monkeypatch,
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -434,11 +436,18 @@ def test_lesson_stage_command_jumps_over_long_reading_to_current_checkpoint(monk
         bar = page._scroll.verticalScrollBar()
         assert bar.maximum() > 0
         assert bar.value() == 0
+        assert page._teaching_gate is not None
+        assert page._teaching_gate.isVisibleTo(page._content)
+        assert not page._exercise_widgets[0].isVisibleTo(page._content)
         page._cockpit._primary_button.click()
         app.processEvents()
-        assert bar.value() > 0
+        assert page._paragraph_widgets[0].isVisibleTo(page._content)
+        assert not page._exercise_widgets[0].isVisibleTo(page._content)
+
+        page._teaching_gate._start_button.click()
+        app.processEvents()
         assert page._exercise_widgets[0].isVisibleTo(page._content)
-        assert page._exercise_widgets[0].hasFocus()
+        assert page._exercise_widgets[0].answer_has_focus()
     finally:
         page.close()
 
@@ -470,11 +479,18 @@ def test_lesson_primary_action_stays_in_compact_main_viewport(monkeypatch) -> No
         assert page._scroll.verticalScrollBar().value() == 0
         assert button.isVisibleTo(page._scroll.viewport())
         assert 0 <= button_top < page._scroll.viewport().height()
+        assert button.text() == "从头学习"
+        assert not page._exercise_widgets[0].isVisibleTo(page._content)
 
         button.click()
         app.processEvents()
         assert page._scroll.verticalScrollBar().value() > 0
-        assert page._exercise_widgets[0].hasFocus()
+        assert page._paragraph_widgets[0].isVisibleTo(page._content)
+        assert not page._exercise_widgets[0].hasFocus()
+
+        page._teaching_gate._start_button.click()
+        app.processEvents()
+        assert page._exercise_widgets[0].answer_has_focus()
     finally:
         page.close()
 

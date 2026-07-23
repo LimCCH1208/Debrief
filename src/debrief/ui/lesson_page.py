@@ -2425,6 +2425,23 @@ class PredictOutputWidget(_SourceFieldFrame):
         v.addWidget(self._execution_theatre)
         v.addWidget(self._feedback_view)
 
+    def focus_answer(self) -> None:
+        if self._answer_input is not None and self._answer_input.isEnabled():
+            self._answer_input.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            return
+        for option in self._mcq_buttons:
+            if option.isEnabled():
+                option.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                return
+        self.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def answer_has_focus(self) -> bool:
+        return bool(
+            self.hasFocus()
+            or (self._answer_input is not None and self._answer_input.hasFocus())
+            or any(option.hasFocus() for option in self._mcq_buttons)
+        )
+
     def apply_backend_progress(self, event: dict) -> None:
         if str(event.get("task") or "") != "retry":
             return
@@ -3413,8 +3430,8 @@ class _LessonCockpit(_SourceFieldFrame):
             "background: transparent;"
         )
         subtitle_row.addWidget(self._subtitle, 1)
-        self._primary_button = _LessonCommandButton("开始理解检查", mode="start")
-        self._primary_button.setAccessibleName("跳到当前关卡的理解检查")
+        self._primary_button = _LessonCommandButton("从头学习", mode="start")
+        self._primary_button.setAccessibleName("从课程讲解与项目证据开始")
         self._primary_button.setProperty("lessonStage", 0)
         self._primary_button.clicked.connect(self._request_primary_stage)
         subtitle_row.addWidget(self._primary_button, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -3433,12 +3450,12 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def _request_primary_stage(self) -> None:
         stage = int(self._primary_button.property("lessonStage") or 0)
-        self.stage_requested.emit(2 if stage >= 2 else 1)
+        self.stage_requested.emit(max(0, min(stage, 2)))
 
     def set_stage(self, stage: int) -> None:
         current = max(0, min(int(stage), 2))
         button_text, accessible_name = {
-            0: ("开始理解检查", "跳到当前关卡的理解检查"),
+            0: ("从头学习", "从课程讲解与项目证据开始"),
             1: ("继续当前检查", "回到当前尚未完成的检查点"),
             2: ("查看归档条件", "查看当前关卡的归档条件"),
         }[current]
@@ -3469,6 +3486,50 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
+
+
+class _LessonTeachingGate(QFrame):
+    """A quiet handoff from the completed explanation to its first check."""
+
+    checkpoint_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonTeachingGate")
+        self.setAccessibleName("课程讲解结束，准备进入理解检查")
+        self.setStyleSheet(
+            "QFrame#LessonTeachingGate { background: transparent; border: none; "
+            "border-top: 1px solid rgba(255,255,255,18); }"
+            "QLabel { background: transparent; border: none; }"
+        )
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 18, 0, 4)
+        root.setSpacing(18)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(4)
+        title = QLabel("讲解结束，检查刚学到的判断")
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 680;"
+        )
+        body = QLabel("下面只检查这一关的新概念；答错会回到对应证据，不会丢失进度。")
+        body.setWordWrap(True)
+        body.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%;"
+        )
+        copy.addWidget(title)
+        copy.addWidget(body)
+        root.addLayout(copy, 1)
+
+        self._start_button = _LessonCommandButton("开始理解检查", mode="start")
+        self._start_button.setAccessibleName("完成课程讲解并进入理解检查")
+        self._start_button.clicked.connect(self.checkpoint_requested.emit)
+        root.addWidget(self._start_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.setAccessibleDescription(f"{title.text()}。{body.text()}")
+
+    def uses_unboxed_teaching_handoff(self) -> bool:
+        return True
 
 
 class _ArchiveReceiptSignal(QWidget):
@@ -4225,6 +4286,8 @@ class LessonPage(QWidget):
         self._progression_feedback_widgets: dict[int, QWidget] = {}
         self._cockpit: _LessonCockpit | None = None
         self._paragraph_widgets: list[_ParagraphWidget] = []
+        self._teaching_gate: _LessonTeachingGate | None = None
+        self._teaching_complete = False
         self.setStyleSheet("background: transparent;")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         outer = QVBoxLayout(self)
@@ -4310,6 +4373,8 @@ class LessonPage(QWidget):
         self._progression_feedback_widgets = {}
         self._cockpit = None
         self._paragraph_widgets = []
+        self._teaching_gate = None
+        self._teaching_complete = False
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
         return any(widget.isRunning() for widget in self._runtime_widgets())
@@ -4539,12 +4604,26 @@ class LessonPage(QWidget):
 
         # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带段落复盘按钮.
         # 旧版整块 QTextBrowser 渲染无法在段下挂 inline review widget, 这里换成 widget list.
-        paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无复盘内容)")
+        content_md = str(detail.content_md or "").strip()
+        paragraphs = _split_md_into_paragraphs(content_md) if content_md else []
         for pmd in paragraphs:
             pw = _ParagraphWidget(pmd)
             pw.review_requested.connect(self._on_review_requested)
             self._v.addWidget(pw)
             self._paragraph_widgets.append(pw)
+
+        attempted = any(
+            str(getattr(exercise, "grade", "") or "").strip()
+            or str(getattr(exercise, "user_answer", "") or "").strip()
+            for exercise in ex_list
+        )
+        self._teaching_complete = not self._paragraph_widgets or attempted
+        if root_indices and self._paragraph_widgets:
+            self._teaching_gate = _LessonTeachingGate()
+            self._teaching_gate.checkpoint_requested.connect(
+                self._open_first_checkpoint
+            )
+            self._v.addWidget(self._teaching_gate)
 
         # 例题
         # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
@@ -4632,7 +4711,9 @@ class LessonPage(QWidget):
         if stage <= 0:
             target = self._paragraph_widgets[0] if self._paragraph_widgets else self._cockpit
         elif stage == 1:
-            if self._active_exercise_index is not None:
+            if not self._teaching_complete and self._teaching_gate is not None:
+                target = self._teaching_gate
+            elif self._active_exercise_index is not None:
                 target = self._exercise_widgets[self._active_exercise_index]
             else:
                 target = self._exercise_widgets[0] if self._exercise_widgets else self._action_dock
@@ -4642,8 +4723,26 @@ class LessonPage(QWidget):
             return
         self._v.activate()
         self._scroll.ensureWidgetVisible(target, 0, 28)
-        if stage == 1 and isinstance(target, PredictOutputWidget):
-            target.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        if isinstance(target, PredictOutputWidget):
+            target.focus_answer()
+
+            def _restore_answer_focus() -> None:
+                if isValid(target) and target.isVisible():
+                    target.focus_answer()
+
+            schedule_owned_callback(target, 0, _restore_answer_focus)
+            schedule_owned_callback(target, 80, _restore_answer_focus)
+
+    def _open_first_checkpoint(self) -> None:
+        if self._teaching_complete:
+            return
+        self._teaching_complete = True
+        if self._stepper is not None:
+            self._stepper.set_step(1)
+        if self._cockpit is not None:
+            self._cockpit.set_stage(1)
+        self._sync_checkpoint_surface()
+        self._focus_stage(1)
 
     def focus_active_checkpoint(self) -> None:
         """重建题目列表后，把用户留在当前可作答的检查点。"""
@@ -4804,15 +4903,34 @@ class LessonPage(QWidget):
         active = active_checkpoint_index(exercises)
         self._active_exercise_index = active
         for index, widget in enumerate(self._exercise_widgets):
-            widget.setVisible(active is not None and index == active)
+            widget.setVisible(
+                self._teaching_complete
+                and active is not None
+                and index == active
+            )
         for index, panel in self._progression_feedback_widgets.items():
-            panel.setVisible(active is not None and index == active)
+            panel.setVisible(
+                self._teaching_complete
+                and active is not None
+                and index == active
+            )
+        if self._teaching_gate is not None:
+            self._teaching_gate.setVisible(
+                not self._teaching_complete and active is not None
+            )
         if self._action_dock is not None:
             self._action_dock.setVisible(progress.total == 0 or progress.complete)
         if self._stepper is not None and progress.complete:
             self._stepper.set_step(2)
         if self._cockpit is not None and progress.complete:
             self._cockpit.set_stage(2)
+        elif (
+            self._cockpit is not None
+            and self._teaching_complete
+            and not self._paragraph_widgets
+            and active is not None
+        ):
+            self._cockpit.set_stage(1)
 
     def _advance_from_checkpoint(self, index: int) -> None:
         if index != self._active_exercise_index:
