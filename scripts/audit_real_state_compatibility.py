@@ -29,6 +29,7 @@ _DISCOVERY_PATTERN = re.compile(
 _DISCOVERY_TIME_PATTERN = re.compile(
     r"agent 后台准备完成: discovery=([0-9.]+)s"
 )
+_ALLOWED_NEW_EMPTY_TABLES = {"mastery_evidence"}
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> None:
@@ -64,6 +65,34 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
             )
             for table in tables
         }
+        fingerprints: dict[str, dict[str, Any]] = {}
+        for table in tables:
+            escaped = table.replace(chr(34), chr(34) * 2)
+            columns = [
+                str(row[1])
+                for row in connection.execute(f'PRAGMA table_info("{escaped}")')
+            ]
+            row_hashes: list[bytes] = []
+            for row in connection.execute(f'SELECT * FROM "{escaped}"'):
+                encoded = json.dumps(
+                    [
+                        {"blob_hex": bytes(value).hex()}
+                        if isinstance(value, (bytes, bytearray, memoryview))
+                        else value
+                        for value in row
+                    ],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                row_hashes.append(hashlib.sha256(encoded).digest())
+            row_hashes.sort()
+            content_hash = hashlib.sha256()
+            for digest in row_hashes:
+                content_hash.update(digest)
+            fingerprints[table] = {
+                "columns": columns,
+                "rows_sha256": content_hash.hexdigest(),
+            }
         logical_dump = hashlib.sha256()
         for line in connection.iterdump():
             logical_dump.update(line.encode("utf-8"))
@@ -78,9 +107,59 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
             ),
             "logical_dump_sha256": logical_dump.hexdigest(),
             "table_counts": counts,
+            "table_fingerprints": fingerprints,
         }
     finally:
         connection.close()
+
+
+def assess_database_change(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    *,
+    allowed_new_empty_tables: set[str] | frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    """Distinguish an expected empty-table migration from user-data changes."""
+    before_counts = dict(before.get("table_counts") or {})
+    after_counts = dict(after.get("table_counts") or {})
+    before_fingerprints = dict(before.get("table_fingerprints") or {})
+    after_fingerprints = dict(after.get("table_fingerprints") or {})
+    before_tables = set(before_counts)
+    after_tables = set(after_counts)
+    added = sorted(after_tables - before_tables)
+    removed = sorted(before_tables - after_tables)
+    changed = sorted(
+        table
+        for table in before_tables & after_tables
+        if (
+            before_counts.get(table) != after_counts.get(table)
+            or before_fingerprints.get(table) != after_fingerprints.get(table)
+        )
+    )
+    unexpected_added = sorted(
+        table for table in added if table not in allowed_new_empty_tables
+    )
+    populated_added = sorted(
+        table
+        for table in added
+        if table in allowed_new_empty_tables and int(after_counts.get(table) or 0) != 0
+    )
+    data_unchanged = not (
+        removed or changed or unexpected_added or populated_added
+    )
+    return {
+        "added_tables": added,
+        "changed_tables": changed,
+        "data_unchanged": data_unchanged,
+        "expected_empty_tables_added": sorted(
+            table
+            for table in added
+            if table in allowed_new_empty_tables and table not in populated_added
+        ),
+        "populated_added_tables": populated_added,
+        "removed_tables": removed,
+        "unexpected_added_tables": unexpected_added,
+    }
 
 
 def sanitized_environment(environment: Mapping[str, str]) -> tuple[dict[str, str], int]:
@@ -200,6 +279,7 @@ def main() -> int:
     runtime_log = ""
     copy_before: dict[str, Any] = {}
     copy_after: dict[str, Any] = {}
+    copy_change: dict[str, Any] = {}
     source_after: dict[str, Any] = {}
     exit_code: int | None = None
     provider_count: int | None = None
@@ -278,11 +358,17 @@ def main() -> int:
 
         copy_after = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-post-run-state.json", copy_after)
+        copy_change = assess_database_change(
+            copy_before,
+            copy_after,
+            allowed_new_empty_tables=_ALLOWED_NEW_EMPTY_TABLES,
+        )
+        _write_json(output / "copy-change-assessment.json", copy_change)
 
     source_after = database_snapshot(source_database)
     _write_json(output / "source-post-run-state.json", source_after)
-    if copy_before != copy_after:
-        failures.append("copied database changed during bounded startup")
+    if not copy_change.get("data_unchanged", False):
+        failures.append("copied database user data changed during bounded startup")
     if source_before != source_after:
         failures.append("source database changed during isolated audit")
     residual_processes = _running_processes()
@@ -312,7 +398,9 @@ def main() -> int:
         "schema_version": 1,
         "app_build": build,
         "app_version": version,
+        "copy_database_data_unchanged": bool(copy_change.get("data_unchanged")),
         "copy_database_unchanged": copy_before == copy_after,
+        "copy_schema_change": copy_change,
         "discovery": {
             "project_count": project_count,
             "provider_count": provider_count,

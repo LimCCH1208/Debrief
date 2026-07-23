@@ -34,6 +34,7 @@ def test_database_snapshot_is_stable_and_does_not_modify_database(tmp_path: Path
     assert first["integrity_check"] == "ok"
     assert first["foreign_key_violations"] == 0
     assert first["table_counts"] == {"project": 1}
+    assert first["table_fingerprints"]["project"]["columns"] == ["id", "name"]
     assert database.stat().st_mtime_ns == before_mtime
 
 
@@ -70,6 +71,79 @@ def test_sanitized_environment_removes_provider_credentials() -> None:
 
     assert removed == 4
     assert environment == {"PATH": "/usr/bin", "ORDINARY_SETTING": "kept"}
+
+
+def test_expected_empty_table_migration_preserves_user_data() -> None:
+    before = {
+        "table_counts": {"project": 2},
+        "table_fingerprints": {
+            "project": {"columns": ["id"], "rows_sha256": "same"},
+        },
+    }
+    after = {
+        "table_counts": {"project": 2, "mastery_evidence": 0},
+        "table_fingerprints": {
+            "project": {"columns": ["id"], "rows_sha256": "same"},
+            "mastery_evidence": {
+                "columns": ["evidence_key"],
+                "rows_sha256": "empty",
+            },
+        },
+    }
+
+    assessment = MODULE.assess_database_change(
+        before,
+        after,
+        allowed_new_empty_tables={"mastery_evidence"},
+    )
+
+    assert assessment["data_unchanged"]
+    assert assessment["expected_empty_tables_added"] == ["mastery_evidence"]
+    assert assessment["changed_tables"] == []
+
+
+@pytest.mark.parametrize(
+    ("after_counts", "after_fingerprint", "failure_key"),
+    [
+        ({"project": 2}, "changed", "changed_tables"),
+        (
+            {"project": 2, "mastery_evidence": 1},
+            "same",
+            "populated_added_tables",
+        ),
+    ],
+)
+def test_database_change_assessment_rejects_user_data_changes(
+    after_counts: dict[str, int],
+    after_fingerprint: str,
+    failure_key: str,
+) -> None:
+    before = {
+        "table_counts": {"project": 2},
+        "table_fingerprints": {
+            "project": {"columns": ["id"], "rows_sha256": "same"},
+        },
+    }
+    after_fingerprints = {
+        "project": {"columns": ["id"], "rows_sha256": after_fingerprint},
+    }
+    if "mastery_evidence" in after_counts:
+        after_fingerprints["mastery_evidence"] = {
+            "columns": ["evidence_key"],
+            "rows_sha256": "populated",
+        }
+
+    assessment = MODULE.assess_database_change(
+        before,
+        {
+            "table_counts": after_counts,
+            "table_fingerprints": after_fingerprints,
+        },
+        allowed_new_empty_tables={"mastery_evidence"},
+    )
+
+    assert not assessment["data_unchanged"]
+    assert assessment[failure_key]
 
 
 def test_output_directory_must_not_be_inside_source_state(tmp_path: Path) -> None:
