@@ -29,7 +29,9 @@ class _DummyCurriculumView:
         self.model_required: list[tuple[str, str]] = []
         self.model_required_options: list[dict] = []
         self.lesson_errors: list[tuple[str, str]] = []
+        self.lesson_error_options: list[dict] = []
         self.course_model_required: list[tuple[str, bool]] = []
+        self.course_errors: list[str] = []
         self.shown_lessons: list[str] = []
         self.loading_lessons: list[str] = []
         self.cleared_lesson_progress: list[str] = []
@@ -111,8 +113,12 @@ class _DummyCurriculumView:
     def show_model_required(self, message: str, *, retry_enabled: bool = False) -> None:
         self.course_model_required.append((message, retry_enabled))
 
-    def show_lesson_error(self, lesson_id: str, message: str) -> None:
+    def show_error(self, message: str) -> None:
+        self.course_errors.append(message)
+
+    def show_lesson_error(self, lesson_id: str, message: str, **options) -> None:
         self.lesson_errors.append((lesson_id, message))
+        self.lesson_error_options.append(dict(options))
 
     def show_lesson(self, lesson_id: str) -> None:
         self.shown_lessons.append(lesson_id)
@@ -942,13 +948,13 @@ def test_skeleton_model_error_resumes_after_model_setup() -> None:
 
     mw = _DummyMainWindow(home_widget=None)
     controller = CurriculumController(mw)
-    controller.on_skeleton_err("401 invalid API key")
+    controller.on_skeleton_err("401 invalid API key", "authentication")
 
     assert controller._pending_model_skeleton
     assert mw._curriculum_view.course_model_required == [
         (
             "复盘路线生成失败: 401 invalid API key\n"
-            "检查连接或更换模型后，debrief 会自动重新生成课程。",
+            "当前项目证据已经保留，重新生成即可从这里继续。",
             True,
         )
     ]
@@ -959,6 +965,22 @@ def test_skeleton_model_error_resumes_after_model_setup() -> None:
 
     assert resumed == [True]
     assert not controller._pending_model_skeleton
+
+
+def test_transient_skeleton_error_keeps_retry_local_instead_of_model_setup() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+
+    controller.on_skeleton_err("模型连接暂时不可用", "connection")
+
+    assert controller._pending_model_skeleton
+    assert mw._curriculum_view.course_model_required == []
+    assert mw._curriculum_view.course_errors == [
+        "复盘路线生成失败: 模型连接暂时不可用\n"
+        "当前项目证据已经保留，重新生成即可从这里继续。"
+    ]
 
 
 def test_model_setup_resumes_pending_retry() -> None:
@@ -2003,11 +2025,35 @@ def test_lesson_generation_error_can_resume_after_changing_model() -> None:
     mw = _DummyMainWindow(home_widget=None)
     controller = CurriculumController(mw)
 
-    controller.on_lesson_detail_err("lesson-1", "401 invalid API key")
+    controller.on_lesson_detail_err(
+        "lesson-1",
+        "401 invalid API key",
+        "authentication",
+    )
 
     assert controller._pending_model_lesson_id == "lesson-1"
     assert mw._curriculum_view.lesson_errors == [("lesson-1", "401 invalid API key")]
+    assert mw._curriculum_view.lesson_error_options == [
+        {"model_setup_required": True}
+    ]
     assert mw._status_label.text == "课程节点生成中断 · 当前位置已保留，请重试"
+
+
+def test_transient_lesson_error_does_not_mark_model_setup_required() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_detail_err(
+        "lesson-1",
+        "模型连接暂时不可用",
+        "connection",
+    )
+
+    assert mw._curriculum_view.lesson_error_options == [
+        {"model_setup_required": False}
+    ]
 
 
 def test_successful_lesson_retry_clears_stale_model_resume_target() -> None:

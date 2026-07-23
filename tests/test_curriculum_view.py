@@ -1179,7 +1179,11 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
         "message": "等待模型响应",
         "model": "deepseek/deepseek-v4-pro",
     })
-    view.show_lesson_error("l2", "401 invalid API key")
+    view.show_lesson_error(
+        "l2",
+        "401 invalid API key",
+        model_setup_required=True,
+    )
     view.show()
     app.processEvents()
 
@@ -1206,6 +1210,31 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
         assert row._progress_label.text() == "正在连接复盘模型 · 准备重新生成当前节点"
         assert retry == ["l2"]
         assert model == [True]
+    finally:
+        view.close()
+
+
+def test_transient_lesson_failure_keeps_model_configuration_ready(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(_sample_curriculum())
+
+    view.show_lesson_error(
+        "l2",
+        "模型连接暂时不可用",
+        model_setup_required=False,
+    )
+    view.show()
+    app.processEvents()
+
+    try:
+        assert not view.needs_model_setup()
+        assert view._progress.format() == "当前关卡待重试"
     finally:
         view.close()
 

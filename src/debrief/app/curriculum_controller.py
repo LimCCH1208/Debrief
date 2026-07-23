@@ -107,6 +107,29 @@ class CurriculumController:
         setattr(worker, "_debrief_request_pending", False)
         self._dispatch_project_worker(worker, callback, *args)
 
+    @staticmethod
+    def _worker_error_kind(worker: object) -> str:
+        error = getattr(worker, "_debrief_last_error", None)
+        return str(getattr(error, "kind", "") or "")
+
+    @staticmethod
+    def _requires_model_setup(error_kind: str, message: str) -> bool:
+        if error_kind:
+            return error_kind == "authentication"
+        lowered = str(message or "").lower()
+        return any(
+            marker in lowered
+            for marker in (
+                "401",
+                "403",
+                "api key 无效",
+                "invalid api key",
+                "authentication",
+                "unauthorized",
+                "forbidden",
+            )
+        )
+
     # ===================== 入口: 展示复盘路线 =====================
 
     def show_curriculum(self, *, source_scan_current: bool = False) -> None:
@@ -243,7 +266,10 @@ class CurriculumController:
         )
         worker.finished_err.connect(
             lambda error, worker=worker: self._dispatch_project_worker(
-                worker, self.on_skeleton_err, error
+                worker,
+                self.on_skeleton_err,
+                error,
+                self._worker_error_kind(worker),
             )
         )
         mw._curriculum_worker = worker
@@ -274,12 +300,19 @@ class CurriculumController:
             f"课程已按最新项目代码刷新 · {count} 个证据文件发生变化"
         )
 
-    def on_skeleton_err(self, err: str) -> None:
+    def on_skeleton_err(self, err: str, error_kind: str = "") -> None:
         self._pending_model_skeleton = True
-        self._mw._curriculum_view.show_model_required(
-            f"复盘路线生成失败: {err}\n检查连接或更换模型后，debrief 会自动重新生成课程。",
-            retry_enabled=True,
+        message = (
+            f"复盘路线生成失败: {err}\n"
+            "当前项目证据已经保留，重新生成即可从这里继续。"
         )
+        if self._requires_model_setup(error_kind, err):
+            self._mw._curriculum_view.show_model_required(
+                message,
+                retry_enabled=True,
+            )
+        else:
+            self._mw._curriculum_view.show_error(message)
 
     def regenerate_curriculum(self) -> None:
         mw = self._mw
@@ -536,7 +569,11 @@ class CurriculumController:
         )
         w.finished_err.connect(
             lambda failed_lesson_id, error, worker=w: self._dispatch_lesson_worker(
-                worker, self.on_lesson_detail_err, failed_lesson_id, error
+                worker,
+                self.on_lesson_detail_err,
+                failed_lesson_id,
+                error,
+                self._worker_error_kind(worker),
             )
         )
         mw._lesson_workers[lesson_id] = w
@@ -772,7 +809,12 @@ class CurriculumController:
             )
         self.prefetch_ahead(lesson_id, count=1)
 
-    def on_lesson_detail_err(self, lesson_id: str, err: str) -> None:
+    def on_lesson_detail_err(
+        self,
+        lesson_id: str,
+        err: str,
+        error_kind: str = "",
+    ) -> None:
         mw = self._mw
         w = mw._lesson_workers.get(lesson_id)
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
@@ -807,7 +849,11 @@ class CurriculumController:
             lesson_id,
             "课程节点生成中断 · 当前位置已保留，请重试",
         )
-        mw._curriculum_view.show_lesson_error(lesson_id, err)
+        mw._curriculum_view.show_lesson_error(
+            lesson_id,
+            err,
+            model_setup_required=self._requires_model_setup(error_kind, err),
+        )
 
     # ===================== 例题判分 =====================
 

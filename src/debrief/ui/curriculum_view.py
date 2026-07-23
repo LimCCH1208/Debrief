@@ -4241,9 +4241,15 @@ class CurriculumView(QWidget):
     def needs_model_setup(self) -> bool:
         return self._model_setup_required
 
-    def show_lesson_error(self, lesson_id: str, msg: str) -> None:
+    def show_lesson_error(
+        self,
+        lesson_id: str,
+        msg: str,
+        *,
+        model_setup_required: bool = False,
+    ) -> None:
         """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
-        self._model_setup_required = True
+        self._model_setup_required = model_setup_required
         self._sync_ambient_timer()
         self._set_active_lesson(lesson_id)
         self._progress.set_state_code("NODE / RETRY")

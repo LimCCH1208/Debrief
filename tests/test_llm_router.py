@@ -102,6 +102,76 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     assert captured["timeout"] == 17.0
 
 
+def test_router_snapshots_wait_for_cancelled_stream_to_close_before_next_request(
+    monkeypatch,
+) -> None:
+    first_entered = asyncio.Event()
+    release_first = asyncio.Event()
+    release_close = asyncio.Event()
+    calls: list[str] = []
+
+    class _BlockingStream:
+        closed = False
+
+        async def __aiter__(self):
+            first_entered.set()
+            await release_first.wait()
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="old"))]
+            )
+
+        async def aclose(self) -> None:
+            await release_close.wait()
+            self.closed = True
+
+    first_stream = _BlockingStream()
+
+    async def fake_completion(**kwargs):
+        calls.append(str(kwargs["model"]))
+        if len(calls) == 1:
+            return first_stream
+        return _Stream(["new"])
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="openai/old", api_key="secret"))
+    old_router = router.snapshot()
+    router.update_config(_consented_config(model="openai/new", api_key="secret"))
+    new_router = router.snapshot()
+
+    async def consume(active_router: LLMRouter) -> str:
+        return "".join([
+            chunk
+            async for chunk in active_router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+            )
+        ])
+
+    async def exercise() -> None:
+        old_task = asyncio.create_task(consume(old_router))
+        await asyncio.wait_for(first_entered.wait(), timeout=1)
+        new_task = asyncio.create_task(consume(new_router))
+        await asyncio.sleep(0.04)
+        assert calls == ["openai/old"]
+
+        old_task.cancel()
+        await asyncio.sleep(0.04)
+        assert calls == ["openai/old"]
+        assert not first_stream.closed
+
+        release_close.set()
+        with pytest.raises(asyncio.CancelledError):
+            await old_task
+        assert await asyncio.wait_for(new_task, timeout=1) == "new"
+
+    asyncio.run(exercise())
+
+    assert calls == ["openai/old", "openai/new"]
+    assert first_stream.closed
+
+
 def test_llm_router_never_exceeds_the_configured_output_limit(monkeypatch) -> None:
     captured: dict = {}
 

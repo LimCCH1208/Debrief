@@ -81,6 +81,7 @@ class AsyncWorker(QThread):
     def run(self) -> None:
         if self.isInterruptionRequested():
             return
+        self._debrief_last_error = None
         try:
             loop = asyncio.new_event_loop()
             self._async_loop = loop
@@ -102,6 +103,7 @@ class AsyncWorker(QThread):
                 loop.close()
                 self._async_loop = None
         except Exception as e:
+            self._debrief_last_error = e
             logger.exception("AsyncWorker {} 失败", type(self).__name__)
             try:
                 self._on_err(e)

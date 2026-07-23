@@ -38,6 +38,35 @@ def test_async_worker_request_stop_cancels_active_task() -> None:
     assert time.monotonic() - started < 1.5
 
 
+def test_async_worker_preserves_structured_model_error_for_ui_dispatch() -> None:
+    from debrief.engine.curriculum_planner import CurriculumModelError
+    from debrief.util.async_worker import AsyncWorker
+
+    captured: list[Exception] = []
+
+    class FailingWorker(AsyncWorker):
+        async def _work(self):
+            raise CurriculumModelError(
+                "模型连接暂时不可用",
+                stage="lesson_detail",
+                kind="connection",
+                status_code=503,
+            )
+
+        def _on_ok(self, _result) -> None:
+            raise AssertionError("failed worker must not finish normally")
+
+        def _on_err(self, error: Exception) -> None:
+            captured.append(error)
+
+    worker = FailingWorker()
+    worker.run()
+
+    assert captured == [worker._debrief_last_error]
+    assert worker._debrief_last_error.kind == "connection"
+    assert worker._debrief_last_error.status_code == 503
+
+
 def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
     from debrief.app import workers
     from debrief.engine.agent_discovery import AgentInfo

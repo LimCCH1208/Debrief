@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import threading
 from dataclasses import dataclass, replace
 from types import ModuleType
 from typing import AsyncIterator, Callable
@@ -44,6 +45,20 @@ class LLMStreamTimeout(TimeoutError):
         super().__init__(f"LLM stream timed out during {phase}")
         self.phase = phase
         self.emitted_content = emitted_content
+
+
+class _RequestCoordinator:
+    """Serialize provider calls shared by the main router and all snapshots."""
+
+    def __init__(self) -> None:
+        self._lease = threading.Lock()
+
+    async def acquire(self) -> None:
+        while not self._lease.acquire(blocking=False):
+            await asyncio.sleep(0.02)
+
+    def release(self) -> None:
+        self._lease.release()
 
 
 def _get_litellm() -> ModuleType:
@@ -153,8 +168,14 @@ class LLMConfig:
 
 
 class LLMRouter:
-    def __init__(self, config: LLMConfig):
+    def __init__(
+        self,
+        config: LLMConfig,
+        *,
+        request_coordinator: _RequestCoordinator | None = None,
+    ):
         self.config = config
+        self._request_coordinator = request_coordinator or _RequestCoordinator()
         if not config.api_key:
             from loguru import logger
             logger.warning(
@@ -168,9 +189,36 @@ class LLMRouter:
 
     def snapshot(self) -> "LLMRouter":
         """Freeze provider credentials and model selection for one background task."""
-        return LLMRouter(replace(self.config))
+        return LLMRouter(
+            replace(self.config),
+            request_coordinator=self._request_coordinator,
+        )
 
     async def ask_with_messages(
+        self,
+        messages: list[dict],
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        json_mode: bool = False,
+        retry_callback: RetryCallback | None = None,
+    ) -> AsyncIterator[str]:
+        """Run one provider stream after prior project/model work has released it."""
+        await self._request_coordinator.acquire()
+        try:
+            async for chunk in self._ask_with_messages_uncoordinated(
+                messages,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                json_mode=json_mode,
+                retry_callback=retry_callback,
+            ):
+                yield chunk
+        finally:
+            self._request_coordinator.release()
+
+    async def _ask_with_messages_uncoordinated(
         self,
         messages: list[dict],
         model: str | None = None,
