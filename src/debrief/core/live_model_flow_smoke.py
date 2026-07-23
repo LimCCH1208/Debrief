@@ -84,6 +84,7 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
             remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
             remote_data_consent_scope=consent_scope,
             max_tokens=16000,
+            model_max_output_tokens=option.max_output_tokens,
             temperature=0.0,
         )
     )
@@ -1499,6 +1500,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "initial_model_provider": str(config.get("provider") or ""),
                             "initial_model": str(config.get("model") or ""),
+                            "initial_model_max_output_tokens": int(
+                                config.get("model_max_output_tokens", 0) or 0
+                            ),
                             "empty_agent_state_verified": True,
                             "agent_project_entry_verified": True,
                             "agent_project_entry_agent": "codex",

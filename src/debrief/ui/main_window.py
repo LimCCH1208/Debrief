@@ -894,6 +894,9 @@ class MainWindow(QMainWindow):
                 "remote_data_consent_scope": self._cfg.get(
                     "remote_data_consent_scope", ""
                 ),
+                "model_max_output_tokens": self._cfg.get(
+                    "model_max_output_tokens", 0
+                ),
                 "api_key_recovery_message": self._cfg.api_key_recovery_message(),
             },
             self,
@@ -934,6 +937,7 @@ class MainWindow(QMainWindow):
             int(config.remote_data_consent_version or 0),
             str(config.remote_data_consent_scope or ""),
             int(config.max_tokens or 0),
+            int(config.model_max_output_tokens or 0),
             float(config.temperature or 0.0),
         )
 
@@ -1007,6 +1011,14 @@ class MainWindow(QMainWindow):
                 256,
                 min(131072, int(self._cfg.get("max_tokens", 16000))),
             ),
+            model_max_output_tokens=(
+                max(
+                    1,
+                    int(self._cfg.get("model_max_output_tokens", 0)),
+                )
+                if int(self._cfg.get("model_max_output_tokens", 0) or 0) > 0
+                else None
+            ),
             temperature=float(self._cfg.get("temperature", 0.3)),
         )
 
@@ -1019,6 +1031,7 @@ class MainWindow(QMainWindow):
             "remote_data_consent_version",
             "remote_data_consent_scope",
             "max_tokens",
+            "model_max_output_tokens",
             "temperature",
         )):
             new_config = self._build_llm_config()

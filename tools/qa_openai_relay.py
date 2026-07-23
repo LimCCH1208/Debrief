@@ -610,6 +610,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                         "id": MODEL_ID,
                         "object": "model",
                         "owned_by": "debrief-local-qa",
+                        "max_tokens": 2048,
                     }
                 ],
             },
@@ -649,6 +650,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "method": "POST",
                 "path": self.path,
                 "model": payload.get("model"),
+                "max_tokens": payload.get("max_tokens"),
                 "stream": bool(payload.get("stream")),
                 "message_count": len(messages) if isinstance(messages, list) else 0,
                 "status": 503 if should_fail else 200,

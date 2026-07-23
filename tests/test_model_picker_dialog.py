@@ -26,7 +26,13 @@ def _result() -> DiscoveryResult:
         endpoint="https://relay.example.com/v1/models",
         models=(
             ModelOption("gpt-5-mini", "openai/gpt-5-mini", "GPT-5 mini", "openai", 400000),
-            ModelOption("claude-sonnet-4", "openai/claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+            ModelOption(
+                "claude-sonnet-4",
+                "openai/claude-sonnet-4",
+                "Claude Sonnet 4",
+                "anthropic",
+                max_output_tokens=1024,
+            ),
         ),
     )
 
@@ -265,6 +271,7 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
             "model": "openai/claude-sonnet-4",
             "api_base": "https://relay.example.com/v1",
             "api_key": "sk-relay",
+            "model_max_output_tokens": 1024,
             "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
             "remote_data_consent_scope": remote_data_scope(
                 "relay", "https://relay.example.com/v1"
@@ -273,6 +280,31 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
     finally:
         dialog.close()
         app.setFont(previous_font)
+
+
+def test_model_picker_preserves_or_clears_the_selected_model_output_limit(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "relay",
+            "model": "openai/gpt-5-mini",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+            "model_max_output_tokens": 4096,
+        })
+    )
+    try:
+        assert dialog.selected_values()["model_max_output_tokens"] == 4096
+        dialog._manual_model.setText("manual-model")
+        app.processEvents()
+        assert dialog.selected_values()["model_max_output_tokens"] == 0
+    finally:
+        dialog.close()
 
 
 def test_model_picker_invalidates_catalog_and_provider_when_endpoint_changes(

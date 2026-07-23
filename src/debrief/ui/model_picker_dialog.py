@@ -268,6 +268,14 @@ class ModelPickerDialog(QDialog):
         self._models: list[ModelOption] = []
         self._resolved_provider = ""
         self._active_provider_id: str | None = None
+        self._initial_model = str(values.get("model") or "").strip()
+        try:
+            self._initial_model_max_output_tokens = max(
+                0,
+                int(values.get("model_max_output_tokens", 0) or 0),
+            )
+        except (TypeError, ValueError):
+            self._initial_model_max_output_tokens = 0
         self._saved_consent_version = int(
             values.get("remote_data_consent_version", 0) or 0
         )
@@ -534,15 +542,27 @@ class ModelPickerDialog(QDialog):
         if provider_id == "auto":
             provider_id = detect_provider(self._api_base.text())
         model_id = self._manual_model.text().strip()
+        routing_model = (
+            routing_model_name(provider_id, self._api_base.text(), model_id)
+            if model_id
+            else ""
+        )
+        model_max_output_tokens = 0
+        for option in self._models:
+            if option.model_id == model_id or option.routing_model == routing_model:
+                model_max_output_tokens = int(option.max_output_tokens or 0)
+                break
+        if (
+            not model_max_output_tokens
+            and routing_model == self._initial_model
+        ):
+            model_max_output_tokens = self._initial_model_max_output_tokens
         return {
             "provider": provider_id,
-            "model": (
-                routing_model_name(provider_id, self._api_base.text(), model_id)
-                if model_id
-                else ""
-            ),
+            "model": routing_model,
             "api_base": self._api_base.text().strip(),
             "api_key": self._api_key.text().strip(),
+            "model_max_output_tokens": model_max_output_tokens,
             "remote_data_consent_version": (
                 CURRENT_REMOTE_DATA_CONSENT_VERSION
                 if self._privacy_consent.isChecked()

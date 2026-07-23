@@ -41,6 +41,7 @@ def test_fresh_config_has_no_implicit_provider_endpoint_or_model(tmp_path) -> No
     assert config.get("api_key") == ""
     assert config.get("remote_data_consent_version") == 0
     assert config.get("remote_data_consent_scope") == ""
+    assert config.get("model_max_output_tokens") == 0
 
 
 def test_remote_data_consent_scope_persists_without_being_treated_as_a_secret(tmp_path) -> None:

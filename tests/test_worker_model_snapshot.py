@@ -29,6 +29,7 @@ def test_model_tasks_freeze_provider_configuration_at_construction() -> None:
         api_key="original-key",
         api_base="https://relay.example/v1",
         max_tokens=4096,
+        model_max_output_tokens=2048,
         temperature=0.2,
     ))
     workers = [
@@ -62,6 +63,7 @@ def test_model_tasks_freeze_provider_configuration_at_construction() -> None:
     assert all(item.config.api_key == "original-key" for item in task_routers)
     assert all(item.config.api_base == "https://relay.example/v1" for item in task_routers)
     assert all(item.config.max_tokens == 4096 for item in task_routers)
+    assert all(item.config.model_max_output_tokens == 2048 for item in task_routers)
     assert all(item.config.temperature == 0.2 for item in task_routers)
 
 

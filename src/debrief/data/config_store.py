@@ -25,6 +25,7 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "remote_data_consent_version": ("REMOTE_DATA_CONSENT_VERSION", 0),
     "remote_data_consent_scope":   ("REMOTE_DATA_CONSENT_SCOPE", ""),
     "max_tokens":  ("MAX_TOKENS", 16000),
+    "model_max_output_tokens": ("MODEL_MAX_OUTPUT_TOKENS", 0),
     "temperature": ("TEMPERATURE", 0.3),
     "last_project_path": ("DEBRIEF_LAST_PROJECT_PATH", ""),
     "last_view":    ("DEBRIEF_LAST_VIEW", "agent"),

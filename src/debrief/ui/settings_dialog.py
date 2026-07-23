@@ -1065,6 +1065,10 @@ class SettingsDialog(QDialog):
         self._temperature = _SettingsField(str(config.get("temperature", 0.3)))
         self._temperature.setAccessibleName("温度")
         self._provider_id = str(config.get("provider", "auto") or "auto")
+        self._model_max_output_tokens = int(
+            config.get("model_max_output_tokens", 0) or 0
+        )
+        self._model_max_output_model = self._model.text().strip()
         self._remote_data_consent_version = int(
             config.get("remote_data_consent_version", 0) or 0
         )
@@ -1216,6 +1220,11 @@ class SettingsDialog(QDialog):
             "remote_data_consent_version": self._remote_data_consent_version,
             "remote_data_consent_scope": self._remote_data_consent_scope,
             "max_tokens": max_tokens,
+            "model_max_output_tokens": (
+                self._model_max_output_tokens
+                if model == self._model_max_output_model
+                else 0
+            ),
             "temperature": temperature,
         }
         # An empty field can mean the current build could not read an older
@@ -1235,6 +1244,7 @@ class SettingsDialog(QDialog):
                 "api_base": self._api_base.text().strip(),
                 "remote_data_consent_version": self._remote_data_consent_version,
                 "remote_data_consent_scope": self._remote_data_consent_scope,
+                "model_max_output_tokens": self._model_max_output_tokens,
                 "api_key_recovery_message": self._cfg.api_key_recovery_message(),
             },
             self,
@@ -1247,6 +1257,10 @@ class SettingsDialog(QDialog):
             self._model.setText(selected["model"])
             self._api_key.setText(selected["api_key"])
             self._api_base.setText(selected["api_base"])
+            self._model_max_output_tokens = int(
+                selected.get("model_max_output_tokens", 0) or 0
+            )
+            self._model_max_output_model = self._model.text().strip()
             self._remote_data_consent_version = int(
                 selected.get("remote_data_consent_version", 0) or 0
             )

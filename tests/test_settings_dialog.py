@@ -399,6 +399,7 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
         def __init__(self, values, parent=None):
             assert values["model"] == ""
             assert values["api_base"] == ""
+            assert values["model_max_output_tokens"] == 0
 
         def exec(self):
             return QDialog.DialogCode.Accepted
@@ -409,6 +410,7 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
                 "model": "anthropic/claude-opus-4-6",
                 "api_base": "https://api.anthropic.com/v1",
                 "api_key": "sk-ant-test",
+                "model_max_output_tokens": 4096,
             }
 
         def deleteLater(self):
@@ -424,7 +426,33 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
     assert dialog._model.text() == "anthropic/claude-opus-4-6"
     assert dialog._api_base.text() == "https://api.anthropic.com/v1"
     assert dialog._api_key.text() == "sk-ant-test"
+    assert dialog._model_max_output_tokens == 4096
     assert _Picker.deleted is True
+
+
+def test_settings_manual_model_change_clears_the_previous_model_output_limit(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json", secret_store=None)
+    cfg.update({
+        "provider": "relay",
+        "model": "openai/old-model",
+        "api_base": "https://relay.example.com/v1",
+        "model_max_output_tokens": 4096,
+    })
+    dialog = SettingsDialog(cfg)
+    dialog._model.setText("openai/manual-model")
+    dialog._save()
+    app.processEvents()
+
+    assert cfg.get("model") == "openai/manual-model"
+    assert cfg.get("model_max_output_tokens") == 0
+    dialog.close()
 
 
 def test_config_file_is_owner_only_on_posix(tmp_path) -> None:

@@ -72,6 +72,10 @@ def validate_evidence(
         )
     if any(row.get("model") != "debrief-qa-learning" for row in posts):
         raise RuntimeError("live model flow changed the selected model")
+    if any(int(row.get("max_tokens") or 0) > 2048 for row in posts):
+        raise RuntimeError("live model flow exceeded the discovered model output limit")
+    if not any(int(row.get("max_tokens") or 0) == 2048 for row in posts):
+        raise RuntimeError("live model flow did not apply the discovered model output limit")
     if any(
         row.get("stream") is not True or int(row.get("message_count") or 0) < 1
         for row in posts
@@ -101,6 +105,8 @@ def validate_evidence(
         or report.get("initial_model") != "openai/debrief-qa-learning"
     ):
         raise RuntimeError("live model flow picker did not preserve its selected route")
+    if int(report.get("initial_model_max_output_tokens") or 0) != 2048:
+        raise RuntimeError("live model flow picker did not preserve the model output limit")
     if not report.get("empty_agent_state_verified"):
         raise RuntimeError("live model flow skipped the installed Agent empty state")
     if (
@@ -216,6 +222,8 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         or report.get("initial_model") != "openai/debrief-qa-learning"
     ):
         raise RuntimeError("real-project UI flow changed the model selected in the picker")
+    if int(report.get("initial_model_max_output_tokens") or 0) != 2048:
+        raise RuntimeError("real-project UI flow lost the selected model output limit")
     if not report.get("empty_agent_state_verified"):
         raise RuntimeError("real-project UI flow skipped the Agent empty state")
     if (

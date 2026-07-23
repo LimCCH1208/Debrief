@@ -1414,6 +1414,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
                 "model": "openai/test-model",
                 "api_key": "",
                 "api_base": "https://relay.example/v1",
+                "model_max_output_tokens": 1024,
             }
 
         def deleteLater(self):
@@ -1437,7 +1438,9 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         assert cfg.get("model") == "openai/test-model"
         assert cfg.get("api_base") == "https://relay.example/v1"
         assert cfg.get("api_key") == "sk-existing"
+        assert cfg.get("model_max_output_tokens") == 1024
         assert len(refreshed) == 1
+        assert refreshed[0].model_max_output_tokens == 1024
         assert resumed == [True]
         assert window._status_label.text() == (
             "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
