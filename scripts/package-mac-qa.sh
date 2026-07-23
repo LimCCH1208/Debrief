@@ -15,6 +15,7 @@ INSTALL_DATA="$INSTALL_ROOT/user-data"
 INSTALL_MARKER="$INSTALL_DATA/install-persistence.marker"
 CRASH_GATE_MARKER="$PWD/build/qa-native-crash-gate.marker"
 PREVIOUS_APP="${DEBRIEF_QA_PREVIOUS_APP:-}"
+SOURCE_HEAD_VERIFIED=false
 if [[ -z "$PREVIOUS_APP" && -d "/Applications/debrief.app" ]]; then
   PREVIOUS_APP="/Applications/debrief.app"
 fi
@@ -43,6 +44,7 @@ elif [[ "${1:-}" != "--skip-build" ]]; then
     || fail "Python 3 is required to verify packaged inputs"
   "$SOURCE_CHECK_PYTHON" scripts/check_build_source_clean.py \
     || fail "packaged inputs must match Git HEAD before a QA build"
+  SOURCE_HEAD_VERIFIED=true
   BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
   DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER" DEBRIEF_TARGET_ARCH=arm64 scripts/build-mac.sh
 elif [[ -n "${3:-}" ]]; then
@@ -56,11 +58,14 @@ fi
 [[ -d "$APP" ]] || fail "QA app bundle does not exist: $APP"
 [[ "$BUILD_NUMBER" =~ ^[0-9]+([.][0-9]+)*$ ]] \
   || fail "DEBRIEF_BUILD_NUMBER must contain digits and dots"
+GIT_COMMIT="$(git rev-parse HEAD)"
+GIT_SHORT_COMMIT="${GIT_COMMIT:0:12}"
 DMG="$QA_DIR/debrief-${VERSION}-${BUILD_NUMBER}-arm64-local-qa.dmg"
 CHECKSUM="$DMG.sha256"
 MANIFEST="$DMG.manifest.json"
 CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
 IDLE_POWER_REPORT="$DMG.idle-power.json"
+LIVE_MODEL_AUDIT_DIR="$QA_DIR/debrief-${VERSION}-${BUILD_NUMBER}-${GIT_SHORT_COMMIT}-live-model"
 KEYCHAIN_QA_SERVICE="com.debrief.qa.package-$BUILD_NUMBER"
 KEYCHAIN_QA_ACCOUNT="local-qa"
 KEYCHAIN_QA_SECRET="qa-$(uuidgen)-$(uuidgen)"
@@ -154,8 +159,15 @@ QT_QPA_PLATFORM=offscreen \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "mounted DMG product flow smoke failed"
+DEBRIEF_QA_AUDIT_DIR="$LIVE_MODEL_AUDIT_DIR" \
 scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" \
   || fail "mounted DMG live model flow smoke failed"
+[[ -s "$LIVE_MODEL_AUDIT_DIR/journey.json" ]] \
+  || fail "live model journey audit was not preserved"
+[[ -s "$LIVE_MODEL_AUDIT_DIR/requests.jsonl" ]] \
+  || fail "live model request audit was not preserved"
+[[ -d "$LIVE_MODEL_AUDIT_DIR/screenshots" ]] \
+  || fail "live model screenshot audit was not preserved"
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \
@@ -225,8 +237,8 @@ trap - EXIT
   || fail "macOS wrote a native debrief crash report during QA packaging"
 (cd "$QA_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$CHECKSUM")")
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "keychain_cross_build_gate": %s,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
-  "$VERSION" "$BUILD_NUMBER" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$KEYCHAIN_CROSS_BUILD_GATE" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "git_commit": "%s",\n  "source_head_verified": %s,\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "keychain_cross_build_gate": %s,\n  "live_model_gate": true,\n  "live_model_audit_dir": "%s",\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
+  "$VERSION" "$BUILD_NUMBER" "$GIT_COMMIT" "$SOURCE_HEAD_VERIFIED" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$KEYCHAIN_CROSS_BUILD_GATE" "$(basename "$LIVE_MODEL_AUDIT_DIR")" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \
   "$DMG" "$CHECKSUM" "$MANIFEST" "$IDLE_POWER_REPORT" "$CRASH_GATE_REPORT"

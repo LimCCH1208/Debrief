@@ -380,6 +380,7 @@ def test_source_refresh_reconciles_progress_after_new_route_is_saved(
         curriculum_source_change_pending,
         save_curriculum,
     )
+    from debrief.engine.learning_progress import record_lesson_completed
 
     project = tmp_path / "demo"
     project.mkdir()
@@ -423,6 +424,12 @@ def test_source_refresh_reconciles_progress_after_new_route_is_saved(
             beat="lesson_complete",
             best_chain=3,
         )
+    record_lesson_completed(
+        db,
+        project_id=project_id,
+        lesson_id="old-entry",
+        occurred_at="2026-07-23T09:05:00",
+    )
     source.write_text("def main():\n    return 2\n", encoding="utf-8")
 
     mw = _DummyMainWindow(home_widget=None)
@@ -467,6 +474,14 @@ def test_source_refresh_reconciles_progress_after_new_route_is_saved(
         assert kept_run is not None
         assert kept_run["beat"] == "lesson_complete"
         assert kept_run["best_chain"] == 3
+        assert mw._curriculum.skeleton[0].status == "completed"
+        assert db.list_learning_events()[0]["lesson_id"] == "new-entry"
+        assert record_lesson_completed(
+            db,
+            project_id=project_id,
+            lesson_id="new-entry",
+        ).xp == 0
+        assert db.get_learning_progress()["total_xp"] == 30
         assert db.get_learning_node_state(project_id, "old-entry") is None
         assert db.get_learning_node_state(project_id, "old-removed") is None
         assert db.get_learning_quest_run(project_id, "old-removed") is None
@@ -3187,7 +3202,12 @@ def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
         project_id=mw._project_id,
         project_path=str(tmp_path / "project"),
         generated_at="2026-07-11T00:00:00",
-        skeleton=[LessonSpec(id="lesson-1", title="异步入口", concept_refs=["异步任务"])],
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="异步入口",
+            status="completed",
+            concept_refs=["异步任务"],
+        )],
     )
     try:
         db.upsert_user_concept_v3("异步任务", 1, source_project_id=mw._project_id)
@@ -3200,6 +3220,59 @@ def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
         assert node["state"] == "review_due"
         assert node["micro_goal"] == "确认记忆仍然有效"
         assert mw._curriculum_view.game_states[0]["state"] == "review_due"
+    finally:
+        db.close()
+
+
+def test_due_review_never_unlocks_unfinished_later_lesson(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-11T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="入口", status="current"),
+            LessonSpec(
+                id="lesson-2",
+                title="异步调用",
+                status="pending",
+                concept_refs=["异步任务"],
+            ),
+            LessonSpec(id="lesson-3", title="验证", status="pending"),
+        ],
+    )
+    try:
+        db.upsert_user_concept_v3("异步任务", 1, source_project_id=mw._project_id)
+        db.schedule_concept_review(
+            "异步任务",
+            1,
+            practiced_at="2026-07-01T00:00:00",
+        )
+        db.upsert_learning_node_state(
+            project_id=mw._project_id,
+            lesson_id="lesson-2",
+            part=1,
+            state="review_due",
+        )
+
+        CurriculumController(mw)._sync_game_states()
+
+        states = {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        }
+        assert states == {
+            "lesson-1": "available",
+            "lesson-2": "locked-risk",
+            "lesson-3": "locked-risk",
+        }
     finally:
         db.close()
 

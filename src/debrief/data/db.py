@@ -1703,7 +1703,7 @@ class DB:
         project_id: int,
         lesson_id_map: dict[str, str],
     ) -> dict[str, int]:
-        """Keep only route state whose old lesson still maps to the refreshed route."""
+        """Keep route state and reward identity across a semantic route refresh."""
         mapping = {
             str(old).strip(): str(new).strip()
             for old, new in lesson_id_map.items()
@@ -1721,6 +1721,14 @@ class DB:
                 dict(row)
                 for row in self._conn.execute(
                     "SELECT * FROM learning_quest_run WHERE project_id = ?",
+                    (int(project_id),),
+                ).fetchall()
+            ]
+            event_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT id, evidence_key, lesson_id FROM learning_event "
+                    "WHERE project_id = ? AND lesson_id IS NOT NULL",
                     (int(project_id),),
                 ).fetchall()
             ]
@@ -1770,6 +1778,34 @@ class DB:
                         ),
                     )
                     kept_runs += 1
+                migrated_events = 0
+                for row in event_rows:
+                    old_lesson_id = str(row["lesson_id"] or "")
+                    old_base, marker, suffix = old_lesson_id.partition("#")
+                    new_base = mapping.get(old_base)
+                    if not new_base or new_base == old_base:
+                        continue
+                    new_lesson_id = (
+                        f"{new_base}{marker}{suffix}" if marker else new_base
+                    )
+                    old_prefix = (
+                        f"project:{int(project_id)}:lesson:{old_lesson_id}:"
+                    )
+                    new_prefix = (
+                        f"project:{int(project_id)}:lesson:{new_lesson_id}:"
+                    )
+                    old_evidence_key = str(row["evidence_key"] or "")
+                    new_evidence_key = (
+                        new_prefix + old_evidence_key[len(old_prefix):]
+                        if old_evidence_key.startswith(old_prefix)
+                        else old_evidence_key
+                    )
+                    cursor = self._conn.execute(
+                        "UPDATE OR IGNORE learning_event "
+                        "SET lesson_id = ?, evidence_key = ? WHERE id = ?",
+                        (new_lesson_id, new_evidence_key, int(row["id"])),
+                    )
+                    migrated_events += max(0, int(cursor.rowcount or 0))
                 self._conn.execute("COMMIT")
             except sqlite3.Error:
                 if self._conn.in_transaction:
@@ -1778,6 +1814,7 @@ class DB:
         return {
             "node_states": kept_nodes,
             "quest_runs": kept_runs,
+            "learning_events": migrated_events,
         }
 
     # ---------- exercise_attempt (v0.2) ----------

@@ -384,15 +384,31 @@ class CurriculumController:
         mw = self._mw
         mapping = _source_refresh_lesson_map(old_lessons, new_lessons)
         result = mw._db.reconcile_learning_route_state(mw._project_id, mapping)
+        completed_ids = {
+            new_id
+            for new_id in mapping.values()
+            if (
+                (row := mw._db.get_learning_node_state(mw._project_id, new_id))
+                and str(row.get("state") or "") == "archived"
+            )
+        }
+        for lesson in new_lessons:
+            lesson_id = str(_lesson_field(lesson, "id", "") or "").strip()
+            if lesson_id in completed_ids:
+                if isinstance(lesson, dict):
+                    lesson["status"] = "completed"
+                else:
+                    lesson.status = "completed"
         from ..engine import curriculum_planner
 
         curriculum_planner.clear_curriculum_source_change(mw._project_id)
         self._pending_source_refresh_lessons = None
         logger.info(
-            "课程刷新后保留学习状态: lessons={} nodes={} runs={}",
+            "课程刷新后保留学习状态: lessons={} nodes={} runs={} events={}",
             len(mapping),
             result.get("node_states", 0),
             result.get("quest_runs", 0),
+            result.get("learning_events", 0),
         )
 
     def _announce_source_refresh(self) -> None:
@@ -2324,7 +2340,7 @@ class CurriculumController:
                 len(mw._curriculum.skeleton),
             )
             active_states = {
-                "observing", "predicting", "validating", "repairing", "verified", "review_due",
+                "observing", "predicting", "validating", "repairing", "verified",
             }
             for index, spec in enumerate(mw._curriculum.skeleton):
                 current = states.get(spec.id)
@@ -2368,7 +2384,11 @@ class CurriculumController:
             for spec in mw._curriculum.skeleton:
                 due_dates = [due_by_concept[name] for name in spec.concept_refs if name in due_by_concept]
                 current = states.get(spec.id)
-                if due_dates and (not current or current.get("state") not in {"observing", "predicting", "validating", "repairing"}):
+                if (
+                    due_dates
+                    and current
+                    and current.get("state") == "archived"
+                ):
                     from ..engine.gameful_learning import micro_goal_for
 
                     goal = micro_goal_for("review_due")

@@ -358,13 +358,30 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
                 beat="lesson_complete",
                 best_chain=3,
             )
+        record_grade(
+            db,
+            project_id=project_id,
+            lesson_key="old-entry#0",
+            grade="correct",
+            occurred_at="2026-07-23T09:00:00",
+        )
+        record_lesson_completed(
+            db,
+            project_id=project_id,
+            lesson_id="old-entry",
+            occurred_at="2026-07-23T09:05:00",
+        )
 
         result = db.reconcile_learning_route_state(
             project_id,
             {"old-entry": "new-entry"},
         )
 
-        assert result == {"node_states": 1, "quest_runs": 1}
+        assert result == {
+            "node_states": 1,
+            "quest_runs": 1,
+            "learning_events": 2,
+        }
         assert db.get_learning_node_state(project_id, "old-entry") is None
         kept_node = db.get_learning_node_state(project_id, "new-entry")
         assert kept_node is not None
@@ -375,6 +392,25 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
         assert kept_run is not None
         assert kept_run["beat"] == "lesson_complete"
         assert kept_run["best_chain"] == 3
+        events = db.list_learning_events()
+        assert {event["lesson_id"] for event in events} == {
+            "new-entry",
+            "new-entry#0",
+        }
+        assert all(":lesson:new-entry" in event["evidence_key"] for event in events)
+        assert db.get_learning_progress()["total_xp"] == 40
+        assert record_grade(
+            db,
+            project_id=project_id,
+            lesson_key="new-entry#0",
+            grade="correct",
+        ).xp == 0
+        assert record_lesson_completed(
+            db,
+            project_id=project_id,
+            lesson_id="new-entry",
+        ).xp == 0
+        assert db.get_learning_progress()["total_xp"] == 40
     finally:
         db.close()
 
