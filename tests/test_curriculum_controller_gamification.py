@@ -303,9 +303,7 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     imported: list[Path] = []
     mw._import_ctrl = SimpleNamespace(import_project=imported.append)
     cleared: list[int] = []
-    mw._db = SimpleNamespace(
-        clear_learning_route_state=cleared.append,
-    )
+    mw._db = SimpleNamespace(clear_learning_route_state=cleared.append)
     controller = CurriculumController(mw)
 
     controller.show_curriculum()
@@ -319,10 +317,162 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     controller.kick_off_skeleton_worker = lambda: started.append(True)
     controller.show_curriculum(source_scan_current=True)
 
-    assert cleared == [16]
+    assert cleared == []
     assert started == [True]
     assert controller._pending_source_refresh_count == 1
-    assert not curriculum_source_change_pending(16)
+    assert controller._pending_source_refresh_lessons is not None
+    assert curriculum_source_change_pending(16)
+
+
+def test_source_refresh_maps_only_semantically_matching_lessons() -> None:
+    from debrief.app.curriculum_controller import _source_refresh_lesson_map
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    old_lessons = [
+        LessonSpec(
+            id="old-entry",
+            title="从 Python 项目入口读懂执行顺序",
+            part=1,
+            concept_refs=["main"],
+            user_code_refs=[CodeRef(file="main.py", lines=[1])],
+        ),
+        LessonSpec(
+            id="old-async",
+            title="理解异步任务",
+            part=2,
+            concept_refs=["asyncio"],
+            user_code_refs=[CodeRef(file="worker.py", lines=[8])],
+        ),
+    ]
+    new_lessons = [
+        LessonSpec(
+            id="new-entry",
+            title="从 Python 项目入口读懂执行顺序",
+            part=1,
+            concept_refs=["main"],
+            user_code_refs=[CodeRef(file="main.py", lines=[4])],
+        ),
+        LessonSpec(
+            id="old-async",
+            title="理解数据库事务",
+            part=2,
+            concept_refs=["transaction"],
+            user_code_refs=[CodeRef(file="db.py", lines=[8])],
+        ),
+    ]
+
+    assert _source_refresh_lesson_map(old_lessons, new_lessons) == {
+        "old-entry": "new-entry",
+    }
+
+
+def test_source_refresh_reconciles_progress_after_new_route_is_saved(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="old-entry",
+                title="从 Python 项目入口读懂执行顺序",
+                part=1,
+                concept_refs=["main"],
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            ),
+            LessonSpec(
+                id="old-removed",
+                title="已经消失的调用",
+                part=2,
+                concept_refs=["removed_call"],
+                user_code_refs=[CodeRef(file="main.py", lines=[2])],
+            ),
+        ],
+    )
+    save_curriculum(old_curriculum)
+    for lesson_id in ("old-entry", "old-removed"):
+        db.upsert_learning_node_state(
+            project_id=project_id,
+            lesson_id=lesson_id,
+            part=1,
+            state="archived",
+            checkpoint_index=2,
+        )
+        db.upsert_learning_quest_run(
+            project_id=project_id,
+            lesson_id=lesson_id,
+            beat="lesson_complete",
+            best_chain=3,
+        )
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._import_ctrl = SimpleNamespace(import_project=lambda _root: None)
+    controller = CurriculumController(mw)
+    try:
+        controller.show_curriculum()
+        assert curriculum_source_change_pending(project_id)
+
+        controller.kick_off_skeleton_worker = lambda: None
+        controller.show_curriculum(source_scan_current=True)
+        controller.on_skeleton_ok(Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-24T00:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="new-entry",
+                    title="从 Python 项目入口读懂执行顺序",
+                    part=1,
+                    concept_refs=["main"],
+                    user_code_refs=[CodeRef(file="main.py", lines=[1])],
+                ),
+                LessonSpec(
+                    id="new-path",
+                    title="新的执行分支",
+                    part=2,
+                    concept_refs=["new_path"],
+                    user_code_refs=[CodeRef(file="main.py", lines=[2])],
+                ),
+            ],
+        ))
+
+        kept_node = db.get_learning_node_state(project_id, "new-entry")
+        kept_run = db.get_learning_quest_run(project_id, "new-entry")
+        assert kept_node is not None
+        assert kept_node["state"] == "archived"
+        assert kept_node["checkpoint_index"] == 2
+        assert kept_run is not None
+        assert kept_run["beat"] == "lesson_complete"
+        assert kept_run["best_chain"] == 3
+        assert db.get_learning_node_state(project_id, "old-entry") is None
+        assert db.get_learning_node_state(project_id, "old-removed") is None
+        assert db.get_learning_quest_run(project_id, "old-removed") is None
+        assert not curriculum_source_change_pending(project_id)
+    finally:
+        db.close()
 
 
 def test_loaded_course_rechecks_referenced_source_when_reopened(

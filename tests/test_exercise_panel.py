@@ -354,6 +354,41 @@ def test_project_reset_discards_stale_freeform_runtime_result(monkeypatch) -> No
     panel.close()
 
 
+def test_runtime_receipt_stays_bound_to_the_code_that_was_executed(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_panel import ExercisePanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ExercisePanel()
+    emitted: list[tuple] = []
+    panel.attempt_finished.connect(lambda *args: emitted.append(args))
+    panel.set_code("print('old')\n")
+    panel._run_generation = 4
+    panel.set_code("print('new')\n")
+
+    panel._on_done_for_generation(
+        4,
+        0,
+        "old\n",
+        "",
+        11,
+        run_code="print('old')\n",
+    )
+    app.processEvents()
+
+    assert emitted == [("print('old')\n", "old\n", "", 0, 11)]
+    assert panel._editor.toPlainText() == "print('new')\n"
+    assert panel._run_state_node.text() == "需重跑"
+    assert panel._output_state_node.text() == "旧回执"
+    assert "对应修改前的代码" in panel._output.toPlainText()
+    assert panel._run_btn.isEnabled()
+    panel.close()
+
+
 def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/exercise_panel.py").read_text(encoding="utf-8")
 

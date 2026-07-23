@@ -1158,14 +1158,30 @@ def invalidate_curriculum_if_source_changed(curriculum: Curriculum) -> list[str]
         _curriculum_source_paths(curriculum),
     )
     if changed:
-        _archive_source_changed_curriculum_cache(curriculum.project_id, changed)
+        _archive_source_changed_curriculum_cache(
+            curriculum.project_id,
+            changed,
+            route_lessons=[asdict(spec) for spec in curriculum.skeleton],
+        )
     return changed
 
 
 def _archive_source_changed_curriculum_cache(
     project_id: int,
     changed_files: list[str],
+    *,
+    route_lessons: list[dict] | None = None,
 ) -> None:
+    if route_lessons is None:
+        for candidate in (cache_path(project_id), cache_backup_path(project_id)):
+            try:
+                payload = json.loads(candidate.read_text(encoding="utf-8"))
+                rows = payload.get("skeleton") if isinstance(payload, dict) else None
+                if isinstance(rows, list):
+                    route_lessons = [dict(row) for row in rows if isinstance(row, dict)]
+                    break
+            except (OSError, json.JSONDecodeError, TypeError):
+                continue
     archive_dir = ensure_private_directory(_appdata() / "outdated")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     for source in (cache_path(project_id), cache_backup_path(project_id)):
@@ -1183,6 +1199,7 @@ def _archive_source_changed_curriculum_cache(
                 "project_id": int(project_id),
                 "detected_at": datetime.now().astimezone().isoformat(),
                 "changed_files": changed_files,
+                "route_lessons": route_lessons or [],
             },
             ensure_ascii=False,
             indent=2,
@@ -1190,17 +1207,27 @@ def _archive_source_changed_curriculum_cache(
     )
 
 
-def consume_curriculum_source_change(project_id: int) -> dict | None:
+def read_curriculum_source_change(project_id: int) -> dict | None:
     marker = cache_source_change_path(project_id)
     try:
         data = json.loads(marker.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError):
         return None
+    return data if isinstance(data, dict) else None
+
+
+def clear_curriculum_source_change(project_id: int) -> None:
+    marker = cache_source_change_path(project_id)
     try:
         marker.unlink(missing_ok=True)
     except OSError as exc:
         logger.warning("clear curriculum source-change marker failed: {}", exc)
-    return data if isinstance(data, dict) else None
+
+
+def consume_curriculum_source_change(project_id: int) -> dict | None:
+    data = read_curriculum_source_change(project_id)
+    clear_curriculum_source_change(project_id)
+    return data
 
 
 def curriculum_source_change_pending(project_id: int) -> bool:
@@ -1522,7 +1549,15 @@ def load_curriculum(
             return None
         changed_files = _source_revision_changes(data)
         if changed_files:
-            _archive_source_changed_curriculum_cache(project_id, changed_files)
+            _archive_source_changed_curriculum_cache(
+                project_id,
+                changed_files,
+                route_lessons=[
+                    dict(row)
+                    for row in data.get("skeleton", [])
+                    if isinstance(row, dict)
+                ],
+            )
             logger.info(
                 "curriculum source changed for project {}: {}",
                 project_id,

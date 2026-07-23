@@ -340,6 +340,45 @@ def test_clear_learning_route_state_preserves_learning_history_and_other_project
         db.close()
 
 
+def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        project_id = _create_project(db, tmp_path, "refresh")
+        for lesson_id in ("old-entry", "old-removed"):
+            db.upsert_learning_node_state(
+                project_id=project_id,
+                lesson_id=lesson_id,
+                part=1,
+                state="archived",
+                checkpoint_index=2,
+            )
+            db.upsert_learning_quest_run(
+                project_id=project_id,
+                lesson_id=lesson_id,
+                beat="lesson_complete",
+                best_chain=3,
+            )
+
+        result = db.reconcile_learning_route_state(
+            project_id,
+            {"old-entry": "new-entry"},
+        )
+
+        assert result == {"node_states": 1, "quest_runs": 1}
+        assert db.get_learning_node_state(project_id, "old-entry") is None
+        kept_node = db.get_learning_node_state(project_id, "new-entry")
+        assert kept_node is not None
+        assert kept_node["state"] == "archived"
+        assert kept_node["checkpoint_index"] == 2
+        assert db.get_learning_quest_run(project_id, "old-removed") is None
+        kept_run = db.get_learning_quest_run(project_id, "new-entry")
+        assert kept_run is not None
+        assert kept_run["beat"] == "lesson_complete"
+        assert kept_run["best_chain"] == 3
+    finally:
+        db.close()
+
+
 def test_daily_quest_counts_meaningful_progress_without_penalizing_miss(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:

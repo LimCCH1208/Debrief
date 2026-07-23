@@ -20,6 +20,83 @@ if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
 
+def _lesson_field(lesson: object, name: str, default):
+    if isinstance(lesson, dict):
+        return lesson.get(name, default)
+    return getattr(lesson, name, default)
+
+
+def _lesson_progress_identity(lesson: object) -> tuple[int, str, frozenset[str]]:
+    try:
+        part = max(1, int(_lesson_field(lesson, "part", 1) or 1))
+    except (TypeError, ValueError):
+        part = 1
+    title = " ".join(
+        str(_lesson_field(lesson, "title", "") or "").casefold().split()
+    )
+    anchors = {
+        str(value or "").strip().casefold()
+        for value in (_lesson_field(lesson, "concept_refs", []) or [])
+        if str(value or "").strip()
+    }
+    for ref in (_lesson_field(lesson, "user_code_refs", []) or []):
+        file_value = _lesson_field(ref, "file", "")
+        normalized = str(file_value or "").strip().replace("\\", "/").casefold()
+        if normalized:
+            anchors.add(f"file:{normalized}")
+    return part, title, frozenset(anchors)
+
+
+def _source_refresh_lesson_map(
+    old_lessons: list[object],
+    new_lessons: list[object],
+) -> dict[str, str]:
+    """Map only lessons whose refreshed semantic identity is still trustworthy."""
+    new_by_id = {
+        str(_lesson_field(lesson, "id", "") or "").strip(): lesson
+        for lesson in new_lessons
+        if str(_lesson_field(lesson, "id", "") or "").strip()
+    }
+    mapping: dict[str, str] = {}
+    used_new_ids: set[str] = set()
+
+    def compatible(old: object, new: object) -> bool:
+        old_part, old_title, old_anchors = _lesson_progress_identity(old)
+        new_part, new_title, new_anchors = _lesson_progress_identity(new)
+        return (
+            old_part == new_part
+            and old_title == new_title
+            and (
+                bool(old_anchors.intersection(new_anchors))
+                or (not old_anchors and not new_anchors)
+            )
+        )
+
+    for old in old_lessons:
+        old_id = str(_lesson_field(old, "id", "") or "").strip()
+        if not old_id:
+            continue
+        same_id = new_by_id.get(old_id)
+        if same_id is not None and compatible(old, same_id):
+            mapping[old_id] = old_id
+            used_new_ids.add(old_id)
+            continue
+        old_part, _old_title, old_anchors = _lesson_progress_identity(old)
+        if not old_anchors:
+            continue
+        candidates = []
+        for new_id, new in new_by_id.items():
+            if new_id in used_new_ids:
+                continue
+            new_part, _new_title, new_anchors = _lesson_progress_identity(new)
+            if old_part == new_part and old_anchors == new_anchors:
+                candidates.append(new_id)
+        if len(candidates) == 1:
+            mapping[old_id] = candidates[0]
+            used_new_ids.add(candidates[0])
+    return mapping
+
+
 class CurriculumController:
     """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
 
@@ -47,6 +124,7 @@ class CurriculumController:
         self._progress_workers: dict[str, object] = {}
         self._curriculum_epoch = 0
         self._pending_source_refresh_count = 0
+        self._pending_source_refresh_lessons: list[dict] | None = None
 
     def reset_project_context(self) -> None:
         """Clear controller state that must never cross a project boundary."""
@@ -62,6 +140,7 @@ class CurriculumController:
         self._pending_review_lessons.clear()
         self._progress_workers.clear()
         self._pending_source_refresh_count = 0
+        self._pending_source_refresh_lessons = None
 
     def _current_project_token(self) -> tuple[int, int | None, str]:
         mw = self._mw
@@ -169,17 +248,26 @@ class CurriculumController:
                     "XP、已掌握概念和历史复盘都会保留。"
                 )
                 mw._curriculum_view.show_generating(refresh_message)
-                if not source_scan_current:
+                if (
+                    not source_scan_current
+                    and self._pending_source_refresh_lessons is None
+                ):
                     mw._status_label.setText("项目代码已更新 · 正在重新扫描并刷新课程")
                     mw._import_ctrl.import_project(mw._project_root)
                     return
-                notice = curriculum_planner.consume_curriculum_source_change(
-                    mw._project_id
-                ) or {}
-                self._pending_source_refresh_count = len(
-                    notice.get("changed_files") or []
-                )
-                mw._db.clear_learning_route_state(mw._project_id)
+                if self._pending_source_refresh_lessons is None:
+                    notice = curriculum_planner.read_curriculum_source_change(
+                        mw._project_id
+                    ) or {}
+                    self._pending_source_refresh_count = len(
+                        notice.get("changed_files") or []
+                    )
+                    rows = notice.get("route_lessons")
+                    self._pending_source_refresh_lessons = (
+                        [dict(row) for row in rows if isinstance(row, dict)]
+                        if isinstance(rows, list)
+                        else []
+                    )
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 if curriculum_planner.bind_curriculum_evidence(
                     mw._curriculum, mw._concepts or [],
@@ -224,6 +312,7 @@ class CurriculumController:
                 str(mw._project_root),
                 mw._concepts or [],
             )
+            self._reconcile_source_refresh_progress(mw._curriculum.skeleton)
             save_curriculum(mw._curriculum)
             mw._curriculum_view.set_curriculum(mw._curriculum)
             self._sync_game_states()
@@ -280,12 +369,31 @@ class CurriculumController:
         self._pending_model_skeleton = False
         from ..engine import curriculum_planner
         curriculum_planner.bind_curriculum_evidence(curr, mw._concepts or [])
+        self._reconcile_source_refresh_progress(curr.skeleton)
         curriculum_planner.save_curriculum(curr)
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()
         self._announce_source_refresh()
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
+
+    def _reconcile_source_refresh_progress(self, new_lessons: list[object]) -> None:
+        old_lessons = self._pending_source_refresh_lessons
+        if old_lessons is None:
+            return
+        mw = self._mw
+        mapping = _source_refresh_lesson_map(old_lessons, new_lessons)
+        result = mw._db.reconcile_learning_route_state(mw._project_id, mapping)
+        from ..engine import curriculum_planner
+
+        curriculum_planner.clear_curriculum_source_change(mw._project_id)
+        self._pending_source_refresh_lessons = None
+        logger.info(
+            "课程刷新后保留学习状态: lessons={} nodes={} runs={}",
+            len(mapping),
+            result.get("node_states", 0),
+            result.get("quest_runs", 0),
+        )
 
     def _announce_source_refresh(self) -> None:
         count = self._pending_source_refresh_count

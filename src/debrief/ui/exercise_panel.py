@@ -1527,6 +1527,7 @@ class ExercisePanel(QWidget):
                 stdout,
                 stderr,
                 elapsed_ms,
+                run_code=code,
             )
         )
         self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
@@ -1540,18 +1541,43 @@ class ExercisePanel(QWidget):
         stdout: str,
         stderr: str,
         elapsed_ms: int,
+        *,
+        run_code: str | None = None,
     ) -> None:
         if generation != self._run_generation:
             self._release_run_thread()
             self._run_btn.setEnabled(True)
             return
-        self._on_done(exit_code, stdout, stderr, elapsed_ms)
+        self._on_done(
+            exit_code,
+            stdout,
+            stderr,
+            elapsed_ms,
+            run_code=run_code,
+        )
 
-    def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):
-        code = self._editor.toPlainText()
+    def _on_done(
+        self,
+        exit_code: int,
+        stdout: str,
+        stderr: str,
+        elapsed_ms: int,
+        *,
+        run_code: str | None = None,
+    ):
+        current_code = self._editor.toPlainText()
+        code = current_code if run_code is None else run_code
+        stale_receipt = run_code is not None and current_code != run_code
         self._last_receipt_code = code
         self._show_output_text()
-        self._output.setPlainText(_format_run_receipt(exit_code, stdout, stderr, elapsed_ms))
+        receipt = _format_run_receipt(exit_code, stdout, stderr, elapsed_ms)
+        if stale_receipt:
+            receipt = (
+                "代码已在运行期间修改；以下回执对应修改前的代码。"
+                "请重新运行当前版本。\n\n"
+                + receipt
+            )
+        self._output.setPlainText(receipt)
         if exit_code == 0 and not stderr:
             self._sandbox_bench.set_state("passed")
             self._output_signal.set_mode("passed", f"通过 · {elapsed_ms}ms")
@@ -1580,6 +1606,13 @@ class ExercisePanel(QWidget):
             self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText(f"退出码 {exit_code}")
             self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
+        if stale_receipt:
+            self._sandbox_bench.set_state("ready")
+            self._output_signal.set_mode("idle", "代码已修改 · 请重新运行")
+            self._run_state_node.setText("需重跑")
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_MID))
+            self._output_state_node.setText("旧回执")
+            self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_DIM))
         self._run_btn.setEnabled(True)
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
         self._release_run_thread()

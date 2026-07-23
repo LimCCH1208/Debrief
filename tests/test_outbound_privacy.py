@@ -51,6 +51,8 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     groq_token = "gsk_" + "abcdefghijklmnopqrstuvwxyz123456"
     xai_token = "xai-" + "abcdefghijklmnopqrstuvwxyz123456"
     custom_token = "custom-token-value-123456"
+    framework_secret = "django-framework-secret-value"
+    webhook_secret = "webhook-signing-secret-value"
     source = (
         "Authorization: Bearer bearer-secret-token\n"
         "api_key=sk-proj-abcdefghijklmnop\n"
@@ -63,6 +65,9 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
         f"GROQ_API_KEY={groq_token}\n"
         f'XAI_API_KEY="{xai_token}"\n'
         f"CUSTOM_REPLAY_TOKEN={custom_token}\n"
+        f'SECRET_KEY="{framework_secret}"\n'
+        f"DJANGO_SECRET_KEY='{framework_secret}'\n"
+        f"PAYMENT_WEBHOOK_SECRET={webhook_secret}\n"
         "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
     )
 
@@ -80,6 +85,8 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     assert groq_token not in redacted
     assert xai_token not in redacted
     assert custom_token not in redacted
+    assert framework_secret not in redacted
+    assert webhook_secret not in redacted
     assert "/Users/alice" not in redacted
     assert "C:\\Users\\bob" not in redacted
     assert "~" in redacted

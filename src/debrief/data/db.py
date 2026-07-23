@@ -1698,6 +1698,88 @@ class DB:
                     self._conn.execute("ROLLBACK")
                 raise
 
+    def reconcile_learning_route_state(
+        self,
+        project_id: int,
+        lesson_id_map: dict[str, str],
+    ) -> dict[str, int]:
+        """Keep only route state whose old lesson still maps to the refreshed route."""
+        mapping = {
+            str(old).strip(): str(new).strip()
+            for old, new in lesson_id_map.items()
+            if str(old).strip() and str(new).strip()
+        }
+        with self._lock:
+            node_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT * FROM learning_node_state WHERE project_id = ?",
+                    (int(project_id),),
+                ).fetchall()
+            ]
+            run_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT * FROM learning_quest_run WHERE project_id = ?",
+                    (int(project_id),),
+                ).fetchall()
+            ]
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "DELETE FROM learning_node_state WHERE project_id = ?",
+                    (int(project_id),),
+                )
+                self._conn.execute(
+                    "DELETE FROM learning_quest_run WHERE project_id = ?",
+                    (int(project_id),),
+                )
+                kept_nodes = 0
+                for row in node_rows:
+                    lesson_id = mapping.get(str(row["lesson_id"]))
+                    if not lesson_id:
+                        continue
+                    self._conn.execute(
+                        "INSERT OR REPLACE INTO learning_node_state "
+                        "(project_id, lesson_id, part, state, support_level, "
+                        "checkpoint_index, micro_goal, review_due_at, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            int(project_id), lesson_id, int(row["part"]),
+                            row["state"], int(row["support_level"]),
+                            int(row["checkpoint_index"]), row["micro_goal"],
+                            row["review_due_at"], row["updated_at"],
+                        ),
+                    )
+                    kept_nodes += 1
+                kept_runs = 0
+                for row in run_rows:
+                    lesson_id = mapping.get(str(row["lesson_id"]))
+                    if not lesson_id:
+                        continue
+                    self._conn.execute(
+                        "INSERT OR REPLACE INTO learning_quest_run "
+                        "(project_id, lesson_id, beat, checkpoint_index, "
+                        "correct_chain, best_chain, mistakes, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            int(project_id), lesson_id, row["beat"],
+                            int(row["checkpoint_index"]), int(row["correct_chain"]),
+                            int(row["best_chain"]), int(row["mistakes"]),
+                            row["updated_at"],
+                        ),
+                    )
+                    kept_runs += 1
+                self._conn.execute("COMMIT")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+        return {
+            "node_states": kept_nodes,
+            "quest_runs": kept_runs,
+        }
+
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
                               stderr: str, exit_code: int, elapsed_ms: int) -> int:

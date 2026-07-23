@@ -85,9 +85,10 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "environment-secret",
         re.compile(
-            r"(?im)(\b[A-Za-z][A-Za-z0-9_]*(?:_API_KEY|_ACCESS_TOKEN|"
+            r"(?im)(\b(?:SECRET_KEY|[A-Za-z][A-Za-z0-9_]*(?:_SECRET_KEY|"
+            r"_SECRET|_API_KEY|_ACCESS_TOKEN|"
             r"_AUTH_TOKEN|_API_TOKEN|_CLIENT_SECRET|_PRIVATE_KEY|_PASSWORD|"
-            r"_TOKEN)\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
+            r"_TOKEN))\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
         ),
         r"\1\2<redacted:secret>\4",
     ),
@@ -95,7 +96,8 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "named-secret",
         re.compile(
             r"(?im)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|"
-            r"api[_-]?token|client[_-]?secret|password|passwd|private[_-]?key)"
+            r"api[_-]?token|client[_-]?secret|secret(?:[_-]?key)?|"
+            r"password|passwd|private[_-]?key)"
             r"\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
         ),
         r"\1\2<redacted:secret>\4",
