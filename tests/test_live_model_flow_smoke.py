@@ -177,6 +177,11 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["agent_project_entry_verified"] is True
     assert journey["agent_project_entry_agent"] == "codex"
     assert journey["agent_project_imported"] is True
+    assert journey["agent_return_verified"] is True
+    assert journey["project_switch_verified"] is True
+    assert journey["switched_project_name"] == "switch-lab"
+    assert journey["project_switch_isolated"] is True
+    assert journey["original_project_progress_restored"] is True
     assert journey["real_project"] is use_real_project
     if use_real_project:
         assert journey["project_path"] == str(real_project)

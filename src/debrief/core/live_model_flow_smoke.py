@@ -455,6 +455,18 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         if not widget.grab().save(str(screenshot_root / name)):
             raise RuntimeError(f"failed to capture UI quest evidence: {name}")
 
+    def visible_project_gate(agent_view, project_name: str):
+        suffix = f": {project_name}"
+        return next(
+            (
+                button
+                for button in agent_view.findChildren(QToolButton)
+                if button.accessibleName().endswith(suffix)
+                and button.isVisible()
+            ),
+            None,
+        )
+
     def submit(widget, answer: str) -> None:
         if widget._mcq_buttons:
             choice = answer.strip().upper()
@@ -502,6 +514,14 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 {"name": "async", "file": "app.py", "line": 1, "kind": "syntax"},
                 {"name": "await", "file": "app.py", "line": 2, "kind": "syntax"},
             ]
+        switch_project = ui_data_root / "fixture-project" / "switch-lab"
+        switch_project.mkdir(parents=True, exist_ok=True)
+        (switch_project / "main.py").write_text(
+            "def main():\n"
+            "    message = 'switched project'\n"
+            "    return message\n",
+            encoding="utf-8",
+        )
         config = ConfigManager(ui_data_root / "config.json", secret_store=None)
         config.update({
             "provider": "auto",
@@ -664,17 +684,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ])
             window._agent_view.open_agent("codex")
             app.processEvents()
-            course_entry = next(
-                (
-                    button
-                    for button in window._agent_view.findChildren(QToolButton)
-                    if button.accessibleName() == f"生成课程: {project.name}"
-                    and button.isVisible()
-                ),
-                None,
-            )
+            course_entry = visible_project_gate(window._agent_view, project.name)
             if course_entry is None or not course_entry.isEnabled():
                 raise RuntimeError("installed Agent project did not expose its course entry")
+            if course_entry.accessibleName() != f"生成课程: {project.name}":
+                raise RuntimeError("fresh Agent project did not expose the generate-course action")
             capture(window, "00b-agent-project-entry.png")
             course_entry.click()
             wait_until(
@@ -1282,6 +1296,116 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             )
             if resumed_second_state not in {"available", "observing", "predicting"}:
                 raise RuntimeError("next quest became unavailable after opening its mission")
+
+            original_state = reopened.get_learning_node_state(project_id, first_id) or {}
+            original_replay_days = reopened.list_active_days(project_id)
+            restart_window._agent_view.set_agents([
+                AgentInfo(
+                    id="codex",
+                    name="Codex",
+                    icon_path=None,
+                    projects=[
+                        AgentProject(
+                            path=str(project),
+                            name=project.name,
+                            last_active="2026-07-23T00:00:00",
+                            kind="folder",
+                        ),
+                        AgentProject(
+                            path=str(switch_project),
+                            name=switch_project.name,
+                            last_active="2026-07-22T00:00:00",
+                            kind="folder",
+                        ),
+                    ],
+                )
+            ])
+            restart_window._app_nav._buttons["agent"].click()
+            wait_until(
+                lambda: (
+                    restart_window._stack.currentWidget() is restart_window._agent_page
+                    and restart_window._agent_view.is_showing_overview()
+                ),
+                "course navigation did not return to the Agent project chooser",
+            )
+            capture(restart_window, "07c-agent-return.png")
+            restart_window._agent_view.open_agent("codex")
+            app.processEvents()
+            switch_entry = visible_project_gate(
+                restart_window._agent_view,
+                switch_project.name,
+            )
+            if switch_entry is None or not switch_entry.isEnabled():
+                raise RuntimeError("Agent chooser did not expose the second project")
+            if switch_entry.accessibleName() != f"生成课程: {switch_project.name}":
+                raise RuntimeError("fresh second project did not expose course generation")
+            switch_entry.click()
+            wait_until(
+                lambda: (
+                    restart_window._project_root is not None
+                    and restart_window._project_root.resolve() == switch_project
+                    and restart_window._import_worker is None
+                    and restart_window._curriculum is not None
+                    and len(restart_window._curriculum.skeleton) >= 5
+                    and restart_window._curriculum_worker is not None
+                    and not restart_window._curriculum_worker.isRunning()
+                ),
+                "Agent project switch did not import and open the second course",
+            )
+            switch_project_id = int(restart_window._project_id or 0)
+            if switch_project_id <= 0 or switch_project_id == project_id:
+                raise RuntimeError("Agent project switch reused the previous project identity")
+            switch_first_state = reopened.get_learning_node_state(
+                switch_project_id,
+                restart_window._curriculum.skeleton[0].id,
+            ) or {}
+            if (
+                str(switch_first_state.get("state") or "") == "archived"
+                or reopened.list_active_days(switch_project_id)
+                or restart_window._current_session_id is not None
+                or restart_window._current_ctx is not None
+            ):
+                raise RuntimeError("Agent project switch leaked replay progress or code context")
+            if (reopened.get_learning_node_state(project_id, first_id) or {}) != original_state:
+                raise RuntimeError("Agent project switch changed the original course progress")
+            if reopened.list_active_days(project_id) != original_replay_days:
+                raise RuntimeError("Agent project switch changed the original replay trail")
+            capture(restart_window, "07d-project-switch-course.png")
+
+            restart_window._app_nav._buttons["agent"].click()
+            wait_until(
+                lambda: restart_window._stack.currentWidget() is restart_window._agent_page,
+                "second course did not return to the Agent project chooser",
+            )
+            restart_window._agent_view.open_agent("codex")
+            app.processEvents()
+            original_entry = visible_project_gate(
+                restart_window._agent_view,
+                project.name,
+            )
+            if original_entry is None or not original_entry.isEnabled():
+                raise RuntimeError("Agent chooser lost the original project after switching")
+            original_entry.click()
+            wait_until(
+                lambda: (
+                    restart_window._project_root is not None
+                    and restart_window._project_root.resolve() == project
+                    and restart_window._project_id == project_id
+                    and restart_window._curriculum is not None
+                    and restart_window._curriculum.skeleton[0].status == "completed"
+                    and restart_window._stack.currentWidget()
+                    is restart_window._curriculum_view
+                ),
+                "returning to the original Agent project did not restore its course",
+            )
+            if (
+                (reopened.get_learning_node_state(project_id, first_id) or {})
+                != original_state
+                or reopened.list_active_days(project_id) != original_replay_days
+            ):
+                raise RuntimeError("returning to the original project lost its learning state")
+            capture(restart_window, "07e-original-project-restored.png")
+
             report_value = os.environ.get("DEBRIEF_QA_JOURNEY_REPORT", "").strip()
             if report_value:
                 report_path = Path(report_value).expanduser()
@@ -1294,7 +1418,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "project_path": str(project),
                             "real_project": bool(configured_project),
                             "project_file_count": len(project_files),
-                            "concept_count": len(concepts),
+                            "concept_count": len(reopened.list_concepts(project_id)),
                             "lesson_count": len(restart_window._curriculum.skeleton),
                             "evidence_lesson_count": len(evidence_specs),
                             "evidence_reference_count": evidence_reference_count,
@@ -1309,6 +1433,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "agent_project_entry_agent": "codex",
                             "agent_project_entry_name": project.name,
                             "agent_project_imported": True,
+                            "agent_return_verified": True,
+                            "project_switch_verified": True,
+                            "switched_project_name": switch_project.name,
+                            "project_switch_isolated": True,
+                            "original_project_progress_restored": True,
                             "first_lesson_detail_reference_count": len(
                                 detail.user_code_refs
                             ),

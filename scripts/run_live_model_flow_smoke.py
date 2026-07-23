@@ -30,6 +30,9 @@ _EXPECTED_SCREENSHOTS = {
     "03-repair-route.png",
     "04-settlement.png",
     "07b-replay-trail.png",
+    "07c-agent-return.png",
+    "07d-project-switch-course.png",
+    "07e-original-project-restored.png",
     "08-process-restarted-course-map.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
@@ -106,6 +109,14 @@ def validate_evidence(
         or report.get("agent_project_entry_agent") != "codex"
     ):
         raise RuntimeError("live model flow skipped the Agent project course entry")
+    if (
+        not report.get("agent_return_verified")
+        or not report.get("project_switch_verified")
+        or not report.get("project_switch_isolated")
+        or not report.get("original_project_progress_restored")
+        or report.get("switched_project_name") != "switch-lab"
+    ):
+        raise RuntimeError("live model flow skipped the Agent project switch round trip")
     if report.get("settlement_stage_labels") != [
         "EVIDENCE",
         "TRANSFER",
@@ -213,6 +224,14 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         or report.get("agent_project_entry_name") != project_dir.name
     ):
         raise RuntimeError("real-project UI flow skipped its Agent project entry")
+    if (
+        not report.get("agent_return_verified")
+        or not report.get("project_switch_verified")
+        or not report.get("project_switch_isolated")
+        or not report.get("original_project_progress_restored")
+        or report.get("switched_project_name") != "switch-lab"
+    ):
+        raise RuntimeError("real-project UI flow skipped its project switch round trip")
     lesson_count = int(report.get("lesson_count") or 0)
     if lesson_count < 5:
         raise RuntimeError("real-project UI flow rendered fewer than five lessons")
