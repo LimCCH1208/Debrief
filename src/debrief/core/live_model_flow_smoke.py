@@ -406,7 +406,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
+    from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QTimer, Qt
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QToolButton
 
@@ -454,6 +454,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         app.processEvents()
         if not widget.grab().save(str(screenshot_root / name)):
             raise RuntimeError(f"failed to capture UI quest evidence: {name}")
+
+    def visible_in_viewport(widget, viewport) -> bool:
+        top = widget.mapTo(viewport, QPoint(0, 0)).y()
+        return top < viewport.height() and top + widget.height() > 0
 
     def visible_project_gate(agent_view, project_name: str):
         suffix = f": {project_name}"
@@ -851,8 +855,20 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError(
                     "UI quest did not present the teaching-first lesson action"
                 )
+            teaching_scroll = lesson_page._scroll.verticalScrollBar()
+            teaching_scroll_start = teaching_scroll.value()
             lesson_page._cockpit._primary_button.click()
-            app.processEvents()
+            wait_until(
+                lambda: (
+                    window._curriculum_view._body_stack.currentIndex() == 1
+                    and teaching_scroll.value() > teaching_scroll_start
+                    and visible_in_viewport(
+                        lesson_page._paragraph_widgets[0],
+                        lesson_page._scroll.viewport(),
+                    )
+                ),
+                "UI quest did not visibly move from the lesson overview into teaching",
+            )
             capture(window, "01c-teaching-first.png")
             teaching_gate._start_button.click()
             wait_until(

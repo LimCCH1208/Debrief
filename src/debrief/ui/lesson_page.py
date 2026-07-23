@@ -4721,8 +4721,7 @@ class LessonPage(QWidget):
             target = self._archive_receipt_field or self._action_dock
         if target is None:
             return
-        self._v.activate()
-        self._scroll.ensureWidgetVisible(target, 0, 28)
+        self._scroll_to_widget(target)
         if isinstance(target, PredictOutputWidget):
             target.focus_answer()
 
@@ -4732,6 +4731,19 @@ class LessonPage(QWidget):
 
             schedule_owned_callback(target, 0, _restore_answer_focus)
             schedule_owned_callback(target, 80, _restore_answer_focus)
+
+    def _scroll_to_widget(self, target: QWidget, *, top_margin: int = 28) -> None:
+        def _scroll() -> None:
+            if not isValid(target):
+                return
+            self._v.activate()
+            target_y = target.mapTo(self._content, QPoint(0, 0)).y()
+            bar = self._scroll.verticalScrollBar()
+            bar.setValue(max(0, min(bar.maximum(), target_y - top_margin)))
+
+        _scroll()
+        schedule_owned_callback(self, 0, _scroll)
+        schedule_owned_callback(self, 80, _scroll)
 
     def _open_first_checkpoint(self) -> None:
         if self._teaching_complete:
@@ -4750,18 +4762,7 @@ class LessonPage(QWidget):
         if index is None or not (0 <= index < len(self._exercise_widgets)):
             return
         target = self._exercise_widgets[index]
-
-        def _focus() -> None:
-            if not isValid(target):
-                return
-            self._v.activate()
-            target_y = target.mapTo(self._content, QPoint(0, 0)).y()
-            bar = self._scroll.verticalScrollBar()
-            bar.setValue(max(0, min(bar.maximum(), target_y - 28)))
-
-        _focus()
-        schedule_owned_callback(self, 0, _focus)
-        schedule_owned_callback(self, 80, _focus)
+        self._scroll_to_widget(target)
 
     def show_archive_transition(
         self,
