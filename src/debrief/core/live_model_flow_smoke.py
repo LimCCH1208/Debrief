@@ -695,7 +695,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: (
                     window._project_id is not None
                     and window._project_root is not None
-                    and window._project_root.resolve() == project
+                    and window._project_root.resolve() == project.resolve()
                     and window._import_worker is None
                     and window._curriculum is not None
                     and len(window._curriculum.skeleton) >= 5
@@ -1345,7 +1345,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     restart_window._project_root is not None
-                    and restart_window._project_root.resolve() == switch_project
+                    and restart_window._project_root.resolve() == switch_project.resolve()
                     and restart_window._import_worker is None
                     and restart_window._curriculum is not None
                     and len(restart_window._curriculum.skeleton) >= 5
@@ -1393,7 +1393,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     restart_window._project_root is not None
-                    and restart_window._project_root.resolve() == project
+                    and restart_window._project_root.resolve() == project.resolve()
                     and restart_window._project_id == project_id
                     and restart_window._curriculum is not None
                     and restart_window._curriculum.skeleton[0].status == "completed"
