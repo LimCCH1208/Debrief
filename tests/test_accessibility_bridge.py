@@ -45,16 +45,17 @@ def test_evidence_sections_expose_only_the_selected_ax_chapter(monkeypatch) -> N
         assert interface.child(0).object() is primary
 
         content.set_accessible_active_tool("practice")
-        assert interface.childCount() == 2
-        assert interface.child(1).object() is practice
-        assert interface.indexOfChild(interface.child(1)) == 1
+        assert interface.childCount() == 1
+        assert interface.child(0).object() is practice
+        assert interface.indexOfChild(interface.child(0)) == 0
 
         content.set_accessible_active_tool("concepts")
-        assert interface.childCount() == 2
-        assert interface.child(1).object() is concepts
-
-        content.set_accessible_active_tool(None)
         assert interface.childCount() == 1
+        assert interface.child(0).object() is concepts
+
+        content.set_accessible_active_tool("review")
+        assert interface.childCount() == 1
+        assert interface.child(0).object() is primary
     finally:
         content.close()
 

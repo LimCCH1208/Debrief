@@ -2087,6 +2087,7 @@ class CurriculumController:
             focus_line = 1
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
+        mw._toggle_evidence_tool("review")
         mw._code_panel.open_file(full)
         mw._code_panel._code.select_line(focus_line)
         mw._status_label.setText(

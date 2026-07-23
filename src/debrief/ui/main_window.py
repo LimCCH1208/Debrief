@@ -14,9 +14,9 @@ from PySide6.QtGui import (
     QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
 )
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout,
-    QMainWindow, QScrollArea, QSplitter, QSizePolicy, QStackedWidget,
-    QToolButton, QVBoxLayout, QWidget,
+    QApplication, QButtonGroup, QFileDialog, QFrame, QGraphicsOpacityEffect,
+    QHBoxLayout, QMainWindow, QScrollArea, QSplitter, QSizePolicy,
+    QStackedLayout, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from loguru import logger
 
@@ -288,11 +288,12 @@ class _AppShellRoot(QWidget):
 
 
 class _EvidenceToolsRail(QFrame):
-    """Quiet, on-demand access to secondary code-review tools."""
+    """Quiet mode switcher for the three code-evidence workspaces."""
 
     tool_requested = Signal(str)
 
     _TOOLS = (
+        ("review", "代码复盘", "code-xml", "查看项目代码与逐行复盘"),
         ("practice", "练习验证", "code-xml", "跳到练习验证台"),
         ("concepts", "相关概念", "network", "跳到当前项目的概念索引"),
     )
@@ -312,6 +313,8 @@ class _EvidenceToolsRail(QFrame):
         layout.addStretch(1)
 
         self._syncing_active_tool = False
+        self._button_group = QButtonGroup(self)
+        self._button_group.setExclusive(True)
         self._buttons: dict[str, QToolButton] = {}
         for key, label, glyph, tooltip in self._TOOLS:
             button = QToolButton(self)
@@ -336,36 +339,41 @@ class _EvidenceToolsRail(QFrame):
             button.toggled.connect(
                 lambda checked, tool=key: self._on_tool_toggled(tool, checked)
             )
+            self._button_group.addButton(button)
             layout.addWidget(button)
             self._buttons[key] = button
+        self.set_active_tool("review")
 
-    def _on_tool_toggled(self, key: str, _checked: bool) -> None:
-        if not self._syncing_active_tool:
+    def _on_tool_toggled(self, key: str, checked: bool) -> None:
+        if checked and not self._syncing_active_tool:
             self.tool_requested.emit(key)
 
-    def set_active_tool(self, key: str | None) -> None:
+    def set_active_tool(self, key: str) -> None:
+        active_key = key if key in self._buttons else "review"
         self._syncing_active_tool = True
         try:
             for tool, button in self._buttons.items():
-                button.setChecked(tool == key)
+                button.setChecked(tool == active_key)
         finally:
             self._syncing_active_tool = False
-        state = key or "已收起"
-        self.setAccessibleDescription(f"辅助工具状态: {state}")
+        self.setAccessibleDescription(f"代码证据模式: {active_key}")
 
-    def uses_on_demand_secondary_tools(self) -> bool:
+    def uses_exclusive_workspaces(self) -> bool:
         return True
 
 
 class _EvidenceScrollContent(QWidget):
-    """Keep secondary editors mounted while pruning inactive AX chapters."""
+    """Keep all editors mounted while presenting one focused workspace."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._primary_workspace: QWidget | None = None
         self._practice_panel: QWidget | None = None
         self._concept_panel: QWidget | None = None
-        self._accessible_active_tool: str | None = None
+        self._accessible_active_tool = "review"
+        self._stack = QStackedLayout(self)
+        self._stack.setContentsMargins(0, 0, 0, 0)
+        self._stack.setStackingMode(QStackedLayout.StackingMode.StackOne)
 
     def bind_accessible_sections(
         self,
@@ -376,30 +384,46 @@ class _EvidenceScrollContent(QWidget):
         self._primary_workspace = primary_workspace
         self._practice_panel = practice_panel
         self._concept_panel = concept_panel
+        self._stack.addWidget(primary_workspace)
+        self._stack.addWidget(practice_panel)
+        self._stack.addWidget(concept_panel)
+        self._stack.setCurrentWidget(primary_workspace)
 
-    def set_accessible_active_tool(self, key: str | None) -> None:
-        next_key = key if key in {"practice", "concepts"} else None
+    def set_accessible_active_tool(self, key: str) -> None:
+        next_key = key if key in {"review", "practice", "concepts"} else "review"
         if next_key == self._accessible_active_tool:
             return
         self._accessible_active_tool = next_key
+        widgets = {
+            "review": self._primary_workspace,
+            "practice": self._practice_panel,
+            "concepts": self._concept_panel,
+        }
+        widget = widgets[next_key]
+        if widget is not None:
+            self._stack.setCurrentWidget(widget)
         labels = {
-            None: "当前仅朗读代码证据与行级复盘",
-            "practice": "当前朗读代码证据与练习验证",
-            "concepts": "当前朗读代码证据与相关概念",
+            "review": "当前显示代码证据与逐行复盘",
+            "practice": "当前显示练习验证",
+            "concepts": "当前显示相关概念",
         }
         self.setAccessibleDescription(labels[next_key])
         if QAccessible.isActive():
             QAccessible.updateAccessibility(
-                QAccessibleEvent(self, QAccessible.Event.VisibleDataChanged)
+                QAccessibleEvent(self, QAccessible.Event.PageChanged)
             )
 
     def accessible_sections(self) -> tuple[QWidget, ...]:
-        sections = [self._primary_workspace]
-        if self._accessible_active_tool == "practice":
-            sections.append(self._practice_panel)
-        elif self._accessible_active_tool == "concepts":
-            sections.append(self._concept_panel)
-        return tuple(section for section in sections if section is not None)
+        widgets = {
+            "review": self._primary_workspace,
+            "practice": self._practice_panel,
+            "concepts": self._concept_panel,
+        }
+        section = widgets[self._accessible_active_tool]
+        return (section,) if section is not None else ()
+
+    def current_workspace(self) -> QWidget | None:
+        return self._stack.currentWidget()
 
 
 class MainWindow(QMainWindow):
@@ -647,7 +671,7 @@ class MainWindow(QMainWindow):
         wrap = QWidget()
         wrap.setAccessibleName("代码证据页面")
         wrap.setAccessibleDescription(
-            "查看文件索引、代码行证据、复盘线索、练习验证和概念索引"
+            "在代码复盘、练习验证和相关概念三个模式间切换"
         )
         wrap.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         v = QVBoxLayout(wrap)
@@ -701,38 +725,20 @@ class MainWindow(QMainWindow):
         self._evidence_tools.tool_requested.connect(self._toggle_evidence_tool)
         v.addWidget(self._evidence_tools)
 
-        # Keep the complex editors mounted at stable, non-zero sizes. On macOS,
-        # collapsing them inside a splitter can invalidate an active AX tree
-        # request. The first viewport stays focused on code + replay, while the
-        # secondary tools live as full-width chapters below it.
+        # Keep all complex editors mounted, but show one workspace at a time.
+        # This avoids the long page where exercise output and concepts compete.
         evidence_content = _EvidenceScrollContent()
         evidence_content.setObjectName("EvidenceScrollContent")
-        evidence_content.setAccessibleName("代码证据工作区章节")
-        evidence_content.setAccessibleDescription("当前仅朗读代码证据与行级复盘")
-        evidence_layout = QVBoxLayout(evidence_content)
-        evidence_layout.setContentsMargins(0, 0, 0, 0)
-        evidence_layout.setSpacing(12)
-        top.setMinimumHeight(680)
-        self._exercise.setMinimumHeight(520)
-        self._concept_panel.setMinimumHeight(600)
-        evidence_layout.addWidget(top)
-        evidence_layout.addWidget(self._exercise)
-        evidence_layout.addWidget(self._concept_panel)
+        evidence_content.setAccessibleName("代码证据工作模式")
+        evidence_content.setAccessibleDescription("当前显示代码证据与逐行复盘")
         evidence_content.bind_accessible_sections(
             top,
             self._exercise,
             self._concept_panel,
         )
         self._evidence_content = evidence_content
-
-        self._evidence_scroll = QScrollArea()
-        self._evidence_scroll.setObjectName("EvidenceScrollArea")
-        self._evidence_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self._evidence_scroll.setWidgetResizable(True)
-        self._evidence_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._evidence_scroll.setWidget(evidence_content)
-        self._active_evidence_tool: str | None = None
-        v.addWidget(self._evidence_scroll, 1)
+        self._active_evidence_tool = "review"
+        v.addWidget(evidence_content, 1)
 
         # 信号连接 — 全部走 controller
         self._code_panel.line_focused.connect(self._chat_ctrl.on_line_focused)
@@ -751,24 +757,11 @@ class MainWindow(QMainWindow):
         return wrap
 
     def _toggle_evidence_tool(self, key: str) -> None:
-        panels = {
-            "practice": self._exercise,
-            "concepts": self._concept_panel,
-        }
-        panel = panels.get(key)
-        if panel is None:
-            return
-        bar = self._evidence_scroll.verticalScrollBar()
-        if self._active_evidence_tool == key and bar.value() > 0:
-            bar.setValue(0)
-            self._active_evidence_tool = None
-            self._evidence_tools.set_active_tool(None)
-            self._evidence_content.set_accessible_active_tool(None)
+        if key not in {"review", "practice", "concepts"}:
             return
         self._active_evidence_tool = key
         self._evidence_tools.set_active_tool(key)
         self._evidence_content.set_accessible_active_tool(key)
-        bar.setValue(max(0, panel.y() - 12))
 
     # ------------------ Drag & Drop ------------------
 
@@ -1583,6 +1576,7 @@ class MainWindow(QMainWindow):
     def _open_knowledge_concept_evidence(self, row: object) -> None:
         """Return to the current project's exact evidence for a ledger concept."""
         self._show_split_view()
+        self._toggle_evidence_tool("review")
         if not isinstance(row, dict) or self._project_root is None:
             self._status_label.setText("概念证据暂时无法定位。请先选择一个项目概念。")
             return

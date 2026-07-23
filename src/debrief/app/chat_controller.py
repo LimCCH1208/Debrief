@@ -395,6 +395,7 @@ class ChatController:
             if c["id"] == concept_id and c.get("file_path"):
                 full = mw._project_root / c["file_path"] if mw._project_root else None
                 if full and full.exists():
+                    mw._toggle_evidence_tool("review")
                     mw._code_panel.open_file(full)
                     if c.get("line"):
                         mw._code_panel._code.select_line(int(c["line"]))
