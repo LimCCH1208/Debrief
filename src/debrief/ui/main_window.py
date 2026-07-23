@@ -33,6 +33,7 @@ from ..core.model_catalog import model_display_name, runtime_api_base
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
+from ..engine.project_scanner import is_safe_project_file
 from ..util.async_worker import worker_is_active
 from ..util.line_context import LineContext
 from . import theme
@@ -1769,8 +1770,6 @@ class MainWindow(QMainWindow):
 
     def _open_knowledge_concept_evidence(self, row: object) -> None:
         """Return to the current project's exact evidence for a ledger concept."""
-        self._show_split_view()
-        self._toggle_evidence_tool("review")
         if not isinstance(row, dict) or self._project_root is None:
             self._status_label.setText("概念证据暂时无法定位。请先选择一个项目概念。")
             return
@@ -1782,9 +1781,11 @@ class MainWindow(QMainWindow):
         evidence_path = Path(file_value)
         if not evidence_path.is_absolute():
             evidence_path = self._project_root / evidence_path
-        if not evidence_path.is_file():
+        if not is_safe_project_file(self._project_root, evidence_path):
             self._status_label.setText(f"{concept_name} 的原始代码文件已移动或删除。")
             return
+        self._show_split_view()
+        self._toggle_evidence_tool("review")
         line = self._code_panel.open_file(
             evidence_path,
             line=row.get("line") or 1,

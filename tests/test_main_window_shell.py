@@ -2464,6 +2464,47 @@ def test_knowledge_concept_action_opens_exact_project_evidence(monkeypatch, tmp_
         db.close()
 
 
+def test_knowledge_concept_action_rejects_evidence_outside_project_before_navigation(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("secret = True\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window._project_id = project_id
+    window._project_root = project
+    window.show()
+    app.processEvents()
+    try:
+        window._show_page(window._curriculum_view, duration_ms=0)
+        previous_page = window._stack.currentWidget()
+        window._open_knowledge_concept_evidence({
+            "concept_name": "越界概念",
+            "file_path": str(outside),
+            "line": 1,
+        })
+        app.processEvents()
+        assert window._stack.currentWidget() is previous_page
+        assert window._status_label.text() == "越界概念 的原始代码文件已移动或删除。"
+    finally:
+        window.close()
+        db.close()
+
+
 def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

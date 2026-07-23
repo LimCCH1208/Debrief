@@ -15,6 +15,7 @@ from loguru import logger
 from ..core.llm_router import LLMConfig
 from ..engine import debrief_prompter
 from ..engine.agent_profiles import profile_for_agent
+from ..engine.project_scanner import is_safe_project_file
 from ..util.line_context import LineContext
 from .model_readiness import has_model_credentials
 
@@ -391,20 +392,27 @@ class ChatController:
 
     # ===================== 概念面板交互 =====================
 
-    def on_concept_clicked(self, concept_id: int, name: str) -> None:
+    def on_concept_clicked(self, concept_id: int, name: str) -> bool:
         mw = self._mw
         for c in mw._concepts:
             if c["id"] == concept_id and c.get("file_path"):
                 full = mw._project_root / c["file_path"] if mw._project_root else None
-                if full and full.exists():
-                    mw._toggle_evidence_tool("review")
-                    mw._code_panel.open_file(full, line=c.get("line") or 1)
-                break
+                if full is None or not is_safe_project_file(mw._project_root, full):
+                    return False
+                focused_line = mw._code_panel.open_file(
+                    full,
+                    line=c.get("line") or 1,
+                )
+                if focused_line is None:
+                    return False
+                mw._toggle_evidence_tool("review")
+                return True
+        return False
 
     def on_concept_ask_ai(self, concept_id: int, name: str) -> None:
         """双击概念 → 跳代码 + 让 AI 解释这个概念."""
         mw = self._mw
-        self.on_concept_clicked(concept_id, name)
-        if mw._current_ctx is None:
-            mw._chat_panel.set_current_context(f"概念: {name}", 0, name)
+        if not self.on_concept_clicked(concept_id, name):
+            mw._chat_panel.append_error(f"{name} 暂无可定位的项目代码证据。")
+            return
         mw._chat_panel._on_user_submit(f"什么是 {name}？我在这段代码里为什么用到它？")

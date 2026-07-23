@@ -26,6 +26,7 @@ from ..engine.project_scanner import (
     first_code_file,
     is_ignored_project_directory_name,
     is_programming_project_file,
+    is_safe_project_file,
 )
 from . import theme
 from .agent_discovery_view import _PixelLabel
@@ -2329,6 +2330,8 @@ class CodePanel(QWidget):
             self.open_file(path)
 
     def open_file(self, path: Path, *, line: int = 1) -> int | None:
+        if self._project_root is None or not is_safe_project_file(self._project_root, path):
+            return None
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:

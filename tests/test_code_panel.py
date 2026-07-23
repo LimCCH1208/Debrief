@@ -264,6 +264,35 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         panel.close()
 
 
+def test_code_panel_rejects_file_outside_current_project(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "app.py"
+    source.write_text("inside = True\n", encoding="utf-8")
+    outside = tmp_path / "outside.py"
+    outside.write_text("secret = True\n", encoding="utf-8")
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    focused: list[tuple[str, int, str]] = []
+    panel.line_focused.connect(
+        lambda file_rel, line, text: focused.append((file_rel, line, text))
+    )
+
+    try:
+        assert panel.open_file(outside, line=1) is None
+        assert panel.current_file_rel() == "app.py"
+        assert panel._code.toPlainText() == "inside = True\n"
+        assert focused == []
+    finally:
+        panel.close()
+
+
 def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
     monkeypatch, tmp_path
 ) -> None:

@@ -180,14 +180,64 @@ def test_concept_click_opens_its_exact_line_as_replay_context(tmp_path) -> None:
         _project_root=project,
         _toggle_evidence_tool=tools.append,
         _code_panel=SimpleNamespace(
-            open_file=lambda path, *, line=1: opened.append((path, line)),
+            open_file=lambda path, *, line=1: opened.append((path, line)) or line,
         ),
     )
 
-    ChatController(mw).on_concept_clicked(9, "异步任务")
+    opened_concept = ChatController(mw).on_concept_clicked(9, "异步任务")
 
+    assert opened_concept is True
     assert tools == ["review"]
     assert opened == [(source, 2)]
+
+
+def test_concept_actions_reject_evidence_outside_project_without_stale_submit(
+    tmp_path,
+) -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+    from debrief.util.line_context import LineContext
+
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("secret = True\n", encoding="utf-8")
+    opened: list[tuple[object, int]] = []
+    tools: list[str] = []
+    submitted: list[str] = []
+    errors: list[str] = []
+    mw = SimpleNamespace(
+        _concepts=[{
+            "id": 10,
+            "name": "越界概念",
+            "file_path": str(outside),
+            "line": 1,
+        }],
+        _project_root=project,
+        _current_ctx=LineContext(
+            file_rel="previous.py",
+            line=7,
+            line_text="previous = True",
+        ),
+        _toggle_evidence_tool=tools.append,
+        _code_panel=SimpleNamespace(
+            open_file=lambda path, *, line=1: opened.append((path, line)) or line,
+        ),
+        _chat_panel=SimpleNamespace(
+            append_error=errors.append,
+            _on_user_submit=submitted.append,
+        ),
+    )
+    controller = ChatController(mw)
+
+    assert controller.on_concept_clicked(10, "越界概念") is False
+    controller.on_concept_ask_ai(10, "越界概念")
+
+    assert tools == []
+    assert opened == []
+    assert submitted == []
+    assert errors == ["越界概念 暂无可定位的项目代码证据。"]
 
 
 def test_missing_api_key_opens_the_model_picker() -> None:
