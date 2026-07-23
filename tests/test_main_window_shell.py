@@ -1869,6 +1869,75 @@ def test_main_window_restarts_on_agent_chooser_without_selecting_a_project(
         db.close()
 
 
+def test_main_window_restart_exposes_last_course_without_auto_opening_it(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec, save_curriculum
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "resume-project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    save_curriculum(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(id="one", title="项目入口", status="completed"),
+            LessonSpec(id="two", title="状态变化", status="current"),
+            LessonSpec(id="three", title="结果验证"),
+        ],
+    ))
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="one",
+        part=1,
+        state="archived",
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="two",
+        part=1,
+        state="observing",
+        micro_goal="找到状态变化位置",
+    )
+    config = ConfigManager(tmp_path / "config.json")
+    config.update({"last_project_path": str(project), "last_view": "curriculum"})
+    window = MainWindow(config, db)
+
+    try:
+        QTest.qWait(20)
+        app.processEvents()
+        assert window._project_id is None
+        assert window._project_root is None
+        assert window._stack.currentWidget() is window._agent_page
+        assert not window._agent_view._resume_course.isHidden()
+        assert window._agent_view._resume_course._title.text() == (
+            "继续 resume-project"
+        )
+        assert window._agent_view._resume_course._state.text() == "学习中"
+        assert window._agent_view._resume_course._button.text() == (
+            "继续第 2 关  →"
+        )
+        assert config.get("last_view") == "agent"
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+        db.close()
+
+
 def test_explicit_import_launch_skips_previous_workspace_restore(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

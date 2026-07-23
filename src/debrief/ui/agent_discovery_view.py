@@ -5471,6 +5471,127 @@ class AgentSourceCell(QToolButton):
         super().keyPressEvent(ev)
 
 
+class _ResumeCourseBand(QFrame):
+    """One quiet, local-only route back into the last persisted course."""
+
+    activated = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._project_path = ""
+        self.setObjectName("ResumeCourseBand")
+        self.setAccessibleName("继续上次课程")
+        self.setMinimumHeight(92)
+        self.setMaximumHeight(108)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet(
+            "QFrame#ResumeCourseBand {"
+            " background: rgba(183,170,132,5);"
+            " border: none;"
+            " border-top: 1px solid rgba(183,170,132,30);"
+            " border-bottom: 1px solid rgba(166,170,163,20);"
+            "}"
+        )
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(20, 14, 16, 14)
+        layout.setSpacing(16)
+
+        marker = QFrame()
+        marker.setObjectName("ResumeCourseMarker")
+        marker.setFixedWidth(2)
+        marker.setStyleSheet(
+            "QFrame#ResumeCourseMarker {"
+            " background: rgba(183,170,132,112); border: none;"
+            "}"
+        )
+        layout.addWidget(marker)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(4)
+        self._eyebrow = _PixelLabel(
+            "CONTINUE",
+            scale=1,
+            color=_with_alpha(theme.ACCENT_AMBER, 188),
+        )
+        copy.addWidget(self._eyebrow)
+        self._title = QLabel()
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 17px; font-weight: 700;"
+            " background: transparent; border: none;"
+        )
+        self._title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        copy.addWidget(self._title)
+        self._detail = QLabel()
+        self._detail.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px;"
+            " background: transparent; border: none;"
+        )
+        self._detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        copy.addWidget(self._detail)
+        layout.addLayout(copy, 1)
+
+        self._state = QLabel()
+        self._state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._state.setStyleSheet(
+            f"color: {theme.ACCENT_AMBER}; font-size: 11px;"
+            " background: transparent; border: none;"
+        )
+        layout.addWidget(self._state)
+
+        self._button = QToolButton()
+        self._button.setObjectName("ResumeCourseButton")
+        self._button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._button.setFixedSize(154, 42)
+        self._button.setStyleSheet(
+            f"QToolButton#ResumeCourseButton {{ color: {theme.FG};"
+            " background: rgba(255,255,255,3);"
+            " border: 1px solid rgba(183,170,132,62);"
+            " font-size: 13px; font-weight: 700; padding: 0 12px; }"
+            "QToolButton#ResumeCourseButton:hover,"
+            " QToolButton#ResumeCourseButton:focus {"
+            " background: rgba(183,170,132,12);"
+            " border-color: rgba(183,170,132,118); }"
+            "QToolButton#ResumeCourseButton:pressed {"
+            " background: rgba(183,170,132,18); }"
+        )
+        self._button.clicked.connect(self._activate)
+        layout.addWidget(self._button)
+        self.hide()
+
+    def set_resume(self, payload: dict | None) -> None:
+        data = dict(payload or {})
+        path = str(data.get("path") or "").strip()
+        if not path:
+            self._project_path = ""
+            self.hide()
+            return
+        self._project_path = path
+        title = str(data.get("title") or Path(path).name or "上次项目")
+        action = str(data.get("action_label") or "继续课程")
+        status = str(data.get("status_label") or "课程已就绪")
+        detail = str(data.get("detail") or "恢复本地课程进度")
+        self._title.setText(f"继续 {title}")
+        self._title.setToolTip(path)
+        self._detail.setText(_clip_line(detail, 72))
+        self._state.setText(status)
+        self._button.setText(f"{action}  →")
+        self._button.setAccessibleName(f"{action}: {title}")
+        self._button.setAccessibleDescription(
+            f"恢复 {title} 的本地课程与学习进度"
+        )
+        self.setAccessibleDescription(
+            f"{title}; {status}; {detail}; {action}"
+        )
+        self.show()
+
+    def _activate(self) -> None:
+        if self._project_path:
+            self.activated.emit(self._project_path)
+
+
 class AgentDiscoveryView(QWidget):
     """空状态总页面."""
     agent_opened = Signal(str, str)  # (agent id, display name)
@@ -5831,7 +5952,12 @@ class AgentDiscoveryView(QWidget):
         hero.addWidget(self._entry_copy, 0, Qt.AlignmentFlag.AlignTop)
         hero.addStretch(1)
         overview.addLayout(hero)
-        overview.addSpacing(42)
+        overview.addSpacing(26)
+
+        self._resume_course = _ResumeCourseBand()
+        self._resume_course.activated.connect(self.project_selected.emit)
+        overview.addWidget(self._resume_course)
+        overview.addSpacing(12)
 
         self._source_scroller = QScrollArea()
         self._source_scroller.setObjectName("AgentSourceScroller")
@@ -6013,6 +6139,9 @@ class AgentDiscoveryView(QWidget):
         self._project_learning_states = dict(states)
         if self._active_id and self._active_id in self._agents:
             self._select_agent(self._active_id)
+
+    def set_resume_course(self, payload: dict | None) -> None:
+        self._resume_course.set_resume(payload)
 
     def reset_overview_scroll(self) -> None:
         if self.is_showing_overview():

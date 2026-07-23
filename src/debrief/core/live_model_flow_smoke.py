@@ -1145,16 +1145,26 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         finally:
             MainWindow._refresh_agents = original_refresh
         try:
-            restart_window._project_root = project
-            restart_window._project_id = project_id
-            restart_window._concepts = reopened.list_concepts(project_id)
-            restart_window._curriculum = None
             restart_window.resize(1280, 820)
             restart_window.show()
-            restart_window._curriculum_ctrl.show_curriculum()
             wait_until(
                 lambda: (
-                    restart_window._curriculum is not None
+                    restart_window._stack.currentWidget() is restart_window._agent_page
+                    and restart_window._agent_view.is_showing_overview()
+                    and not restart_window._agent_view._resume_course.isHidden()
+                    and restart_window._agent_view._resume_course._project_path
+                    == str(project)
+                ),
+                "restarted UI did not expose the last persisted course",
+            )
+            capture(restart_window, "05a-restart-resume-entry.png")
+            restart_window._agent_view._resume_course._button.click()
+            wait_until(
+                lambda: (
+                    restart_window._project_root is not None
+                    and restart_window._project_root.resolve() == project.resolve()
+                    and restart_window._project_id == project_id
+                    and restart_window._curriculum is not None
                     and restart_window._curriculum_view._body_stack.currentWidget()
                     is restart_window._curriculum_view._map_scroll
                     and restart_window._curriculum_view._active_lesson_id is None
@@ -1576,6 +1586,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "prefetch_suppressed": list(
                                 restart_window._curriculum.prefetch_suppressed
                             ),
+                            "restart_resume_entry_verified": True,
                             "same_process_restart_verified": True,
                             "model_key_recovery_verified": True,
                             "separate_process_restart_verified": False,

@@ -330,6 +330,7 @@ def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() ->
         '"/v1/models"',
         '"/v1/chat/completions"',
         '"runtime_evidence"',
+        '"restart_resume_entry_verified"',
         '"same_process_restart_verified"',
         '"model_key_recovery_verified"',
         '"separate_process_restart_verified"',

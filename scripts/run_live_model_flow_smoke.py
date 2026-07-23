@@ -29,6 +29,7 @@ _EXPECTED_SCREENSHOTS = {
     "02b-model-key-recovery.png",
     "03-repair-route.png",
     "04-settlement.png",
+    "05a-restart-resume-entry.png",
     "07b-replay-trail.png",
     "07c-agent-return.png",
     "07d-project-switch-course.png",
@@ -134,6 +135,8 @@ def validate_evidence(
         raise RuntimeError("live model flow did not persist verified transfer evidence")
     if not report.get("same_process_restart_verified"):
         raise RuntimeError("live model flow did not verify same-process window recovery")
+    if not report.get("restart_resume_entry_verified"):
+        raise RuntimeError("live model flow skipped the explicit restart resume entry")
     if not report.get("model_key_recovery_verified"):
         raise RuntimeError(
             "live model flow did not restore a waiting grade through the real model picker"

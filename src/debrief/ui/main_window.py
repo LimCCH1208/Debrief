@@ -1193,6 +1193,7 @@ class MainWindow(QMainWindow):
             self._cfg.update(update)
 
     def _restore_workspace_context(self) -> None:
+        self._sync_resume_course_entry()
         key = str(self._cfg.get("last_view", "agent") or "agent")
         if key != "agent":
             self._cfg.set("last_view", "agent")
@@ -1228,6 +1229,7 @@ class MainWindow(QMainWindow):
                 project_indexes=project_indexes,
                 project_learning_states=project_learning_states,
             )
+        self._sync_resume_course_entry()
         schedule_owned_callback(self, 0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
@@ -1237,38 +1239,66 @@ class MainWindow(QMainWindow):
 
     def _collect_project_learning_states(self, agents: list) -> dict[str, dict]:
         """Build local-only course status shown before a project is opened."""
+        summaries: dict[str, dict] = {}
+        for project in (item for agent in agents for item in agent.projects):
+            if project.path not in summaries:
+                summaries[project.path] = MainWindow._project_learning_state(
+                    self,
+                    project.path,
+                )
+        return summaries
+
+    def _project_learning_state(self, project_path: str) -> dict:
+        """Summarize one persisted route without selecting or uploading it."""
         from ..engine.curriculum_planner import peek_curriculum_skeleton
         from ..engine.gameful_learning import project_course_status
 
-        summaries: dict[str, dict] = {}
-        for project in (item for agent in agents for item in agent.projects):
-            if project.path in summaries:
-                continue
-            row = self._db.get_project_by_path(project.path)
-            if row is None:
-                path = Path(project.path)
-                if path.is_dir():
-                    row = self._db.get_project_by_path(str(path.resolve()))
-            if row is None:
-                summaries[project.path] = vars(project_course_status([]))
-                continue
-            project_id = int(row["id"])
-            lessons = peek_curriculum_skeleton(
-                project_id,
-                expected_project_path=project.path,
-            )
-            states = {
-                str(state.get("lesson_id") or ""): state
-                for state in self._db.list_learning_node_states(project_id)
-            }
-            runs = {
-                str(run.get("lesson_id") or ""): run
-                for run in self._db.list_learning_quest_runs(project_id)
-            }
-            summaries[project.path] = vars(
-                project_course_status(lessons, states, runs)
-            )
-        return summaries
+        row = self._db.get_project_by_path(project_path)
+        path = Path(project_path)
+        if row is None and path.is_dir():
+            row = self._db.get_project_by_path(str(path.resolve()))
+        if row is None:
+            return vars(project_course_status([]))
+        project_id = int(row["id"])
+        lessons = peek_curriculum_skeleton(
+            project_id,
+            expected_project_path=project_path,
+        )
+        states = {
+            str(state.get("lesson_id") or ""): state
+            for state in self._db.list_learning_node_states(project_id)
+        }
+        runs = {
+            str(run.get("lesson_id") or ""): run
+            for run in self._db.list_learning_quest_runs(project_id)
+        }
+        return vars(project_course_status(lessons, states, runs))
+
+    def _sync_resume_course_entry(self) -> None:
+        """Expose the last real course on the Agent homepage without auto-opening it."""
+        path_text = str(self._cfg.get("last_project_path", "") or "").strip()
+        path = Path(path_text) if path_text else None
+        row = (
+            self._db.get_project_by_path(path_text)
+            if path is not None and path.is_dir()
+            else None
+        )
+        if row is None and path is not None and path.is_dir():
+            row = self._db.get_project_by_path(str(path.resolve()))
+        if row is None:
+            self._agent_view.set_resume_course(None)
+            return
+        state = self._project_learning_state(path_text)
+        if state.get("phase") == "new":
+            self._agent_view.set_resume_course(None)
+            return
+        self._agent_view.set_resume_course({
+            "path": path_text,
+            "title": str(row.get("name") or path.name),
+            "action_label": state.get("action_label"),
+            "status_label": state.get("status_label"),
+            "detail": state.get("detail"),
+        })
 
     def _reset_agent_overview_scroll(self) -> None:
         if (
@@ -1534,6 +1564,7 @@ class MainWindow(QMainWindow):
             self._agent_view.set_project_learning_states(
                 self._collect_project_learning_states(agents)
             )
+        self._sync_resume_course_entry()
         self._agent_view.show_overview()
         self._agent_page.verticalScrollBar().setValue(0)
         self._status_label.setText("项目记忆已打开。选择一个 Agent 查看本机项目记录。")

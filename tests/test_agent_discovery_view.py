@@ -72,6 +72,48 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         view.close()
 
 
+def test_agent_discovery_resume_course_band_is_explicit_and_actionable(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "resume-project"
+    project.mkdir()
+    view = AgentDiscoveryView()
+    selected: list[str] = []
+    view.project_selected.connect(selected.append)
+    view.set_resume_course({
+        "path": str(project),
+        "title": "resume-project",
+        "action_label": "继续第 2 关",
+        "status_label": "学习中",
+        "detail": "第 2/5 关 · 找到状态变化位置",
+    })
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._resume_course.isVisible()
+        assert view._resume_course._title.text() == "继续 resume-project"
+        assert view._resume_course._state.text() == "学习中"
+        assert view._resume_course._button.text() == "继续第 2 关  →"
+        assert view._resume_course._button.accessibleName() == (
+            "继续第 2 关: resume-project"
+        )
+        view._resume_course._button.click()
+        assert selected == [str(project)]
+
+        view.set_resume_course(None)
+        app.processEvents()
+        assert not view._resume_course.isVisible()
+    finally:
+        view.close()
+
+
 def test_agent_discovery_uses_worker_indexes_without_gui_file_scan(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

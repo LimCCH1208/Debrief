@@ -182,6 +182,7 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
         {
             "_agent_view": _AgentView(),
             "_collect_project_learning_states": lambda self, agents: {},
+            "_sync_resume_course_entry": lambda self: None,
             "_reset_agent_overview_scroll": lambda self: None,
         },
     )

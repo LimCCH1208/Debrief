@@ -159,6 +159,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         "NEXT ROUTE",
     ]
     assert journey["transfer_verified"] is True
+    assert journey["restart_resume_entry_verified"] is True
     assert journey["same_process_restart_verified"] is True
     assert journey["model_key_recovery_verified"] is True
     assert journey["separate_process_restart_verified"] is True
