@@ -36,6 +36,32 @@ def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
         assert stat.S_IMODE((tmp_path / "one").stat().st_mode) == 0o700
 
 
+def test_duplicate_start_exits_before_config_credentials_or_database(
+    monkeypatch, tmp_path,
+) -> None:
+    import debrief.__main__ as app_main
+
+    monkeypatch.setattr(sys, "argv", ["debrief"])
+    monkeypatch.setattr(app_main, "_project_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_main, "_default_user_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        app_main,
+        "_acquire_single_instance_lock",
+        lambda _path: None,
+    )
+
+    def unexpected_config(*_args, **_kwargs):
+        pytest.fail("duplicate process touched config or credential storage")
+
+    def unexpected_db(*_args, **_kwargs):
+        pytest.fail("duplicate process opened the database")
+
+    monkeypatch.setattr(app_main, "ConfigManager", unexpected_config)
+    monkeypatch.setattr(app_main, "DB", unexpected_db)
+
+    assert app_main.main() == 0
+
+
 def test_hidden_real_project_screenshot_arguments_are_parsed() -> None:
     from debrief.__main__ import _parse_args
 

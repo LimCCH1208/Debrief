@@ -6,12 +6,15 @@ import json
 import subprocess
 import threading
 
+import pytest
+
 from debrief.data.config_store import (
     ConfigManager,
     MacKeychainSecretStore,
     _MacSecurityCommand,
     SystemKeyringSecretStore,
     _MacSecurityFramework,
+    _atomic_write_config,
     _default_secret_store,
 )
 
@@ -56,6 +59,85 @@ def test_remote_data_consent_scope_persists_without_being_treated_as_a_secret(tm
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["remote_data_consent_version"] == 1
     assert saved["remote_data_consent_scope"] == "relay|https://relay.example.com/v1"
+
+
+def test_config_recovers_model_route_and_project_from_backup(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    config = ConfigManager(path, secret_store=None)
+    config.update({
+        "provider": "relay",
+        "model": "openai/replay-model",
+        "api_base": "https://relay.example.com/v1",
+        "remote_data_consent_version": 1,
+        "remote_data_consent_scope": "relay|https://relay.example.com/v1",
+        "last_project_path": "/Users/learner/project",
+        "last_view": "curriculum",
+    })
+    backup = path.with_name("config.json.bak")
+    assert backup.exists()
+
+    path.write_text("{truncated", encoding="utf-8")
+    recovered = ConfigManager(path, secret_store=None)
+
+    assert recovered.get("provider") == "relay"
+    assert recovered.get("model") == "openai/replay-model"
+    assert recovered.get("api_base") == "https://relay.example.com/v1"
+    assert recovered.get("remote_data_consent_version") == 1
+    assert recovered.get("last_project_path") == "/Users/learner/project"
+    assert recovered.get("last_view") == "curriculum"
+    assert json.loads(path.read_text(encoding="utf-8"))["model"] == "openai/replay-model"
+
+
+def test_config_backup_never_preserves_a_migrated_plaintext_api_key(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(
+        '{"api_key":"sk-legacy","provider":"relay","model":"openai/replay-model"}',
+        encoding="utf-8",
+    )
+    store = _SecretStore()
+
+    ConfigManager(path, secret_store=store)
+
+    backup = json.loads(
+        path.with_name("config.json.bak").read_text(encoding="utf-8")
+    )
+    assert store.value == "sk-legacy"
+    assert "api_key" not in backup
+    assert "sk-legacy" not in path.with_name("config.json.bak").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_config_atomic_save_leaves_no_partial_temp_files(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    config = ConfigManager(path, secret_store=None)
+
+    config.set("model", "openai/replay-model")
+
+    assert json.loads(path.read_text(encoding="utf-8"))["model"] == "openai/replay-model"
+    assert json.loads(
+        path.with_name("config.json.bak").read_text(encoding="utf-8")
+    )["model"] == "openai/replay-model"
+    assert list(tmp_path.glob(".config.json.*.tmp")) == []
+    assert list(tmp_path.glob(".config.json.bak.*.tmp")) == []
+
+
+def test_config_atomic_write_keeps_previous_file_when_replace_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"model":"openai/old-model"}', encoding="utf-8")
+
+    def fail_replace(_source, _target):
+        raise OSError("injected replace failure")
+
+    monkeypatch.setattr("debrief.data.config_store.os.replace", fail_replace)
+
+    with pytest.raises(OSError, match="injected replace failure"):
+        _atomic_write_config(path, {"model": "openai/new-model"})
+
+    assert json.loads(path.read_text(encoding="utf-8"))["model"] == "openai/old-model"
+    assert list(tmp_path.glob(".config.json.*.tmp")) == []
 
 
 def test_config_removes_retired_teacher_fields_on_load(tmp_path) -> None:

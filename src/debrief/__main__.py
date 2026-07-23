@@ -251,6 +251,10 @@ def main() -> int:
     if args.runtime_budget_report:
         os.environ["DEBRIEF_RUNTIME_BUDGET_ACTIVE"] = "1"
     project_dir = _project_dir()
+    instance_lock = _acquire_single_instance_lock(_default_user_data_dir())
+    if instance_lock is None:
+        logger.warning("debrief 已经在运行，本次重复启动已退出")
+        return 0
     load_dotenv(project_dir / ".env")
     log_dir = project_dir / "temp" / "logs"
     setup_logger(log_dir)
@@ -270,10 +274,6 @@ def main() -> int:
     app.setApplicationName("debrief")
     app.setApplicationVersion(__version__)
     app.setOrganizationName("debrief")
-    instance_lock = _acquire_single_instance_lock(_default_user_data_dir())
-    if instance_lock is None:
-        logger.warning("debrief 已经在运行，本次重复启动已退出")
-        return 0
 
     db = DB(project_dir / "temp" / "debrief.db")
 

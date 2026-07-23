@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -774,6 +775,44 @@ def _coerce(value: Any, default: Any) -> Any:
     return str(value)
 
 
+def _config_backup_path(path: Path) -> Path:
+    return path.with_name(f"{path.name}.bak")
+
+
+def _read_config_mapping(path: Path) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError("config root must be a JSON object")
+    return data
+
+
+def _atomic_write_config(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    fd, raw_temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+        text=True,
+    )
+    temporary = Path(raw_temporary)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            if os.name != "nt":
+                os.fchmod(handle.fileno(), 0o600)
+        os.replace(temporary, path)
+        if os.name != "nt":
+            os.chmod(path, 0o600)
+    finally:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 class ConfigManager:
     def __init__(
         self,
@@ -806,21 +845,32 @@ class ConfigManager:
             plaintext_api_key = ""
             api_key_present_in_json = False
             retired_keys_present = False
+            recovered_from_backup = False
+            user_data: dict[str, Any] | None = None
+            backup_path = _config_backup_path(self.path)
             if self.path.exists():
                 try:
                     # utf-8-sig 兼容 Windows / PowerShell 写出的 BOM
-                    user_data = json.loads(self.path.read_text(encoding="utf-8-sig"))
-                    retired_keys_present = bool(_RETIRED_CONFIG_KEYS.intersection(user_data))
-                    api_key_present_in_json = "api_key" in user_data
-                    for key, value in user_data.items():
-                        if key in CONFIG_SCHEMA:
-                            if key == "api_key" and self._api_key_from_env:
-                                continue
-                            _, default = CONFIG_SCHEMA[key]
-                            merged[key] = _coerce(value, default)
-                    plaintext_api_key = str(user_data.get("api_key") or "").strip()
-                except (OSError, json.JSONDecodeError):
-                    logger.exception("config.json 读取失败，用默认值")
+                    user_data = _read_config_mapping(self.path)
+                except (OSError, json.JSONDecodeError, ValueError) as exc:
+                    logger.warning("config.json 读取失败，尝试恢复备份: {}", exc)
+            if user_data is None and backup_path.exists():
+                try:
+                    user_data = _read_config_mapping(backup_path)
+                    recovered_from_backup = True
+                    logger.warning("已从 config.json.bak 恢复本地配置")
+                except (OSError, json.JSONDecodeError, ValueError) as exc:
+                    logger.warning("config.json 备份也无法读取，使用默认值: {}", exc)
+            if user_data is not None:
+                retired_keys_present = bool(_RETIRED_CONFIG_KEYS.intersection(user_data))
+                api_key_present_in_json = "api_key" in user_data
+                for key, value in user_data.items():
+                    if key in CONFIG_SCHEMA:
+                        if key == "api_key" and self._api_key_from_env:
+                            continue
+                        _, default = CONFIG_SCHEMA[key]
+                        merged[key] = _coerce(value, default)
+                plaintext_api_key = str(user_data.get("api_key") or "").strip()
             if self._secret_store is not None and not self._api_key_from_env:
                 if api_key_present_in_json:
                     merged["api_key"] = plaintext_api_key
@@ -843,7 +893,7 @@ class ConfigManager:
                 # keep the key only in this process.
                 self._secret_dirty = True
                 self.save()
-            elif retired_keys_present:
+            elif retired_keys_present or recovered_from_backup:
                 self.save()
 
     def save(self) -> None:
@@ -872,13 +922,8 @@ class ConfigManager:
                 secret = str(data.pop("api_key", "") or "").strip()
                 self._secret_session_only = bool(secret)
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                self.path.write_text(
-                    json.dumps(data, indent=2, ensure_ascii=False),
-                    encoding="utf-8",
-                )
-                if os.name != "nt":
-                    os.chmod(self.path, 0o600)
+                _atomic_write_config(self.path, data)
+                _atomic_write_config(_config_backup_path(self.path), data)
                 logger.info("config.json 已保存: {}", self.path)
             except OSError as e:
                 logger.error("config.json 保存失败: {}", e)
