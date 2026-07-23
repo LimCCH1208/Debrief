@@ -1020,6 +1020,7 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.engine.curriculum_planner import LessonDetail
     from debrief.ui.curriculum_view import CurriculumView
 
     app = QApplication.instance() or QApplication([])
@@ -1046,6 +1047,14 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
         assert view._learning_cue._message == "连接模型后继续当前关卡。"
         view._lesson_page._state_action_button.click()
         assert emitted == [True]
+
+        curriculum.details[curriculum.skeleton[0].id] = LessonDetail(
+            content_md="恢复后的课程内容。",
+        )
+        view.show_lesson(curriculum.skeleton[0].id)
+        assert not view.needs_model_setup()
+        assert view._progress.format() == "1/3 关"
+        assert view._progress.state_code() == ""
     finally:
         view.close()
 

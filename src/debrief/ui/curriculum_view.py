@@ -2660,11 +2660,11 @@ class _QuestBeatOverlay(QWidget):
             field.setColorAt(1.0, _tone(primary, int(9 * fade)))
         else:
             field = QLinearGradient(panel.topLeft(), panel.topRight())
-            field.setColorAt(0.0, QColor(9, 10, 9, int(248 * fade)))
-            field.setColorAt(0.18, QColor(13, 15, 13, int(250 * fade)))
-            field.setColorAt(0.50, QColor(16, 17, 15, int(252 * fade)))
-            field.setColorAt(0.82, QColor(13, 15, 13, int(250 * fade)))
-            field.setColorAt(1.0, QColor(9, 10, 9, int(248 * fade)))
+            field.setColorAt(0.0, QColor(9, 10, 9, int(255 * fade)))
+            field.setColorAt(0.18, QColor(13, 15, 13, int(255 * fade)))
+            field.setColorAt(0.50, QColor(16, 17, 15, int(255 * fade)))
+            field.setColorAt(0.82, QColor(13, 15, 13, int(255 * fade)))
+            field.setColorAt(1.0, QColor(9, 10, 9, int(255 * fade)))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(panel)
@@ -4583,11 +4583,7 @@ class CurriculumView(QWidget):
         overlay.show()
         overlay.raise_()
 
-    def _refresh_sidebar(self) -> None:
-        self._sidebar.clear()
-        self._sidebar_state_field = None
-        self._lesson_rows.clear()
-        self._lesson_items.clear()
+    def _sync_course_progress(self) -> None:
         if not self._curriculum:
             return
         total = len(self._curriculum.skeleton)
@@ -4597,6 +4593,15 @@ class CurriculumView(QWidget):
         self._progress.setFormat(f"{done}/{total} 关")
         self._progress.set_state_code("")
         self._progress.setAccessibleDescription(f"课程闯关进度: {done} / {total} 关完成")
+
+    def _refresh_sidebar(self) -> None:
+        self._sidebar.clear()
+        self._sidebar_state_field = None
+        self._lesson_rows.clear()
+        self._lesson_items.clear()
+        if not self._curriculum:
+            return
+        self._sync_course_progress()
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
         prev_part = None
         for i, spec in enumerate(self._curriculum.skeleton):
@@ -4672,6 +4677,7 @@ class CurriculumView(QWidget):
         self._lesson_error_route = None
         self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
+        self._sync_course_progress()
         self.clear_lesson_progress(lesson_id)
         self._body_stack.setCurrentIndex(1)
         # 把当前 lesson 在 sidebar 上选中
