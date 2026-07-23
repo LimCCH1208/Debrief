@@ -1152,8 +1152,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     restart_window._stack.currentWidget() is restart_window._agent_page
                     and restart_window._agent_view.is_showing_overview()
                     and not restart_window._agent_view._resume_course.isHidden()
-                    and restart_window._agent_view._resume_course._project_path
-                    == str(project)
+                    and Path(
+                        restart_window._agent_view._resume_course._project_path
+                    ).resolve()
+                    == project.resolve()
                 ),
                 "restarted UI did not expose the last persisted course",
             )
