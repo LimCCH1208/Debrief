@@ -6,6 +6,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -126,6 +127,75 @@ def test_resilient_open_keeps_two_verified_recovery_snapshots(tmp_path) -> None:
     finally:
         current.close()
         previous.close()
+
+
+def test_recovery_snapshot_refresh_skips_unchanged_database(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB.open_resilient(path)
+    try:
+        assert database.create_recovery_snapshot_if_changed() is None
+
+        database.upsert_project("/new-progress", "new-progress")
+        refreshed = database.create_recovery_snapshot_if_changed()
+
+        assert refreshed == tmp_path / "debrief.db.recovery.bak"
+        assert database.create_recovery_snapshot_if_changed() is None
+    finally:
+        database.close()
+
+
+def test_background_recovery_snapshot_captures_recent_learning_progress(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    monkeypatch.setattr(db_module, "_RECOVERY_SNAPSHOT_INTERVAL_SECONDS", 0.05)
+    path = tmp_path / "debrief.db"
+    database = db_module.DB.open_resilient(path)
+    project_id = database.upsert_project("/recent", "recent")
+    database.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="validating",
+        checkpoint_index=2,
+        micro_goal="验证真实运行结果",
+    )
+
+    snapshot = tmp_path / "debrief.db.recovery.bak"
+    deadline = time.monotonic() + 2.0
+    captured = False
+    while time.monotonic() < deadline:
+        connection = sqlite3.connect(snapshot)
+        try:
+            row = connection.execute(
+                "SELECT state, checkpoint_index, micro_goal "
+                "FROM learning_node_state WHERE project_id = ? AND lesson_id = ?",
+                (project_id, "lesson-1"),
+            ).fetchone()
+        finally:
+            connection.close()
+        if row == ("validating", 2, "验证真实运行结果"):
+            captured = True
+            break
+        time.sleep(0.02)
+
+    database.close()
+    assert captured
+
+    path.write_bytes(b"corrupt after recent checkpoint")
+    recovered = db_module.DB.open_resilient(path)
+    try:
+        state = recovered.get_learning_node_state(project_id, "lesson-1")
+        assert state is not None
+        assert state["state"] == "validating"
+        assert state["checkpoint_index"] == 2
+        assert state["micro_goal"] == "验证真实运行结果"
+    finally:
+        recovered.close()
 
 
 def test_resilient_open_recovers_corrupt_database_without_erasing_evidence(

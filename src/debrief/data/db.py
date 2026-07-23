@@ -59,6 +59,7 @@ _CORRUPTION_ERROR_MARKERS = (
     "malformed database schema",
     "unsupported file format",
 )
+_RECOVERY_SNAPSHOT_INTERVAL_SECONDS = 15.0
 
 
 class _VerifiedSnapshotUnavailable(sqlite3.DatabaseError):
@@ -99,6 +100,11 @@ class DB:
         if os.name != "nt":
             self.path.parent.chmod(0o700)
         self._lock = threading.RLock()
+        self._recovery_snapshot_stop = threading.Event()
+        self._recovery_snapshot_thread: threading.Thread | None = None
+        self._recovery_snapshot_enabled = False
+        self._snapshot_total_changes: int | None = None
+        self._closed = False
         self._conn = sqlite3.connect(
             self.path,
             timeout=2.0,
@@ -159,6 +165,7 @@ class DB:
             database.create_recovery_snapshot()
         except (OSError, sqlite3.Error):
             logger.exception("database recovery snapshot could not be updated")
+        database._start_recovery_snapshot_loop()
         return database
 
     def _schema_is_current(self) -> bool:
@@ -228,11 +235,66 @@ class DB:
                     current_path.chmod(0o600)
                     if previous_path.exists():
                         previous_path.chmod(0o600)
+                self._snapshot_total_changes = self._conn.total_changes
             except (OSError, sqlite3.Error):
                 temporary_path.unlink(missing_ok=True)
                 raise
         logger.debug("database recovery snapshot updated: {}", current_path)
         return current_path
+
+    def create_recovery_snapshot_if_changed(self) -> Path | None:
+        """Refresh recovery evidence only when committed database state changed."""
+        with self._lock:
+            if self._closed:
+                return None
+            if (
+                self._snapshot_total_changes is not None
+                and self._conn.total_changes == self._snapshot_total_changes
+            ):
+                return None
+            return self.create_recovery_snapshot()
+
+    def _start_recovery_snapshot_loop(
+        self,
+        interval_seconds: float | None = None,
+    ) -> None:
+        """Keep a recent verified snapshot without blocking each learning write."""
+        if self._recovery_snapshot_thread is not None:
+            return
+        self._recovery_snapshot_enabled = True
+        self._recovery_snapshot_stop.clear()
+        interval = max(
+            0.05,
+            float(
+                _RECOVERY_SNAPSHOT_INTERVAL_SECONDS
+                if interval_seconds is None
+                else interval_seconds
+            ),
+        )
+
+        def checkpoint_loop() -> None:
+            while not self._recovery_snapshot_stop.wait(interval):
+                try:
+                    self.create_recovery_snapshot_if_changed()
+                except (OSError, sqlite3.Error):
+                    logger.exception(
+                        "background database recovery snapshot could not be updated"
+                    )
+
+        thread = threading.Thread(
+            target=checkpoint_loop,
+            name="debrief-db-recovery-snapshot",
+            daemon=True,
+        )
+        self._recovery_snapshot_thread = thread
+        thread.start()
+
+    def _stop_recovery_snapshot_loop(self) -> None:
+        thread = self._recovery_snapshot_thread
+        self._recovery_snapshot_stop.set()
+        if thread is not None and thread is not threading.current_thread():
+            thread.join()
+        self._recovery_snapshot_thread = None
 
     @classmethod
     def _restore_verified_snapshot(cls, path: Path) -> tuple[Path, Path]:
@@ -1667,7 +1729,18 @@ class DB:
             return [dict(row) for row in rows]
 
     def close(self) -> None:
+        self._stop_recovery_snapshot_loop()
         with self._lock:
+            if self._closed:
+                return
+            if self._recovery_snapshot_enabled:
+                try:
+                    self.create_recovery_snapshot_if_changed()
+                except (OSError, sqlite3.Error):
+                    logger.exception(
+                        "final database recovery snapshot could not be updated"
+                    )
+            self._closed = True
             try:
                 self._conn.close()
             except sqlite3.Error:
