@@ -79,6 +79,8 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert '"application_state_start"' in entrypoint
     assert '"foreground_motion_forced"' in entrypoint
     assert '"active_visual_timer_details"' in entrypoint
+    assert '"active_visual_timers_start"' in entrypoint
+    assert '"active_visual_timers_end"' in entrypoint
     assert '"cpu_percent_one_core"' in entrypoint
     assert '"--qa-data-dir" in sys.argv' in launcher
     assert 'os.environ["DEBRIEF_USE_KEYCHAIN"] = "0"' in launcher

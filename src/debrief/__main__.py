@@ -125,26 +125,15 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
     report_path = Path(args.runtime_budget_report).expanduser().resolve()
     warmup_ms = max(1000, int(args.runtime_budget_warmup_ms))
     sample_ms = max(2000, int(args.runtime_budget_sample_ms))
-    state: dict[str, float | str | int] = {}
+    state: dict[str, object] = {}
 
-    def begin_sample() -> None:
-        state["wall"] = time.monotonic()
-        state["cpu"] = time.process_time()
-        state["rss_start_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
-        state["application_state_start"] = app.applicationState().name
-        QTimer.singleShot(sample_ms, finish_sample)
-
-    def finish_sample() -> None:
-        elapsed = max(0.001, time.monotonic() - float(state["wall"]))
-        cpu_percent = (time.process_time() - float(state["cpu"])) / elapsed * 100.0
-        rss_end_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
-        active_timer_objects = [
-            timer for timer in win.findChildren(QTimer) if timer.isActive()
-        ]
-        active_timer_details = []
-        for timer in active_timer_objects:
+    def active_visual_timer_details() -> list[dict[str, object]]:
+        details: list[dict[str, object]] = []
+        for timer in win.findChildren(QTimer):
+            if not timer.isActive():
+                continue
             owner = timer.parent()
-            active_timer_details.append(
+            details.append(
                 {
                     "name": timer.objectName() or "unnamed",
                     "owner": owner.__class__.__name__ if owner is not None else "unknown",
@@ -152,6 +141,28 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
                     "single_shot": timer.isSingleShot(),
                 }
             )
+        return details
+
+    def begin_sample() -> None:
+        state["wall"] = time.monotonic()
+        state["cpu"] = time.process_time()
+        state["rss_start_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
+        state["application_state_start"] = app.applicationState().name
+        state["active_visual_timer_details_start"] = active_visual_timer_details()
+        QTimer.singleShot(sample_ms, finish_sample)
+
+    def finish_sample() -> None:
+        elapsed = max(0.001, time.monotonic() - float(state["wall"]))
+        cpu_percent = (time.process_time() - float(state["cpu"])) / elapsed * 100.0
+        rss_end_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
+        active_timer_details_start = list(
+            state.get("active_visual_timer_details_start") or []
+        )
+        active_timer_details_end = active_visual_timer_details()
+        active_timer_details = max(
+            (active_timer_details_start, active_timer_details_end),
+            key=len,
+        )
         report = {
             "schema": 1,
             "mode": "native-foreground-motion-idle",
@@ -160,8 +171,10 @@ def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
             "application_state_start": state["application_state_start"],
             "application_state_end": app.applicationState().name,
             "foreground_motion_forced": os.environ.get("DEBRIEF_RUNTIME_BUDGET_ACTIVE") == "1",
-            "active_visual_timers": len(active_timer_objects),
+            "active_visual_timers": len(active_timer_details),
             "active_visual_timer_details": active_timer_details,
+            "active_visual_timers_start": len(active_timer_details_start),
+            "active_visual_timers_end": len(active_timer_details_end),
             "cpu_percent_one_core": round(cpu_percent, 3),
             "rss_start_mb": round(float(state["rss_start_mb"]), 3),
             "rss_peak_mb": round(rss_end_mb, 3),
