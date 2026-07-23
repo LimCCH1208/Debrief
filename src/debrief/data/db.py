@@ -61,6 +61,10 @@ _CORRUPTION_ERROR_MARKERS = (
 )
 
 
+class _VerifiedSnapshotUnavailable(sqlite3.DatabaseError):
+    """Raised when a corrupt database has no verified recovery snapshot."""
+
+
 def _schema_is_current(connection: sqlite3.Connection) -> bool:
     tables = {
         str(row[0])
@@ -89,6 +93,7 @@ class DB:
         self.path = Path(db_path)
         self.recovered_from_backup: Path | None = None
         self.preserved_corrupt_database: Path | None = None
+        self.started_fresh_after_corruption = False
         self._had_existing_database = self.path.is_file() and self.path.stat().st_size > 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if os.name != "nt":
@@ -125,20 +130,31 @@ class DB:
                 database.close()
             if not _is_corruption_error(error):
                 raise
-            backup_path, preserved_path = cls._restore_verified_snapshot(path)
-            database = cls(path)
             try:
-                database._verify_integrity()
-            except BaseException:
-                database.close()
-                raise
-            database.recovered_from_backup = backup_path
-            database.preserved_corrupt_database = preserved_path
-            logger.error(
-                "database corruption recovered from {}; damaged database preserved at {}",
-                backup_path,
-                preserved_path,
-            )
+                backup_path, preserved_path = cls._restore_verified_snapshot(path)
+            except _VerifiedSnapshotUnavailable:
+                database, preserved_path = cls._start_fresh_after_corruption(path)
+                database.preserved_corrupt_database = preserved_path
+                database.started_fresh_after_corruption = True
+                logger.error(
+                    "database corruption had no verified recovery snapshot; "
+                    "damaged database preserved at {} and a fresh database was opened",
+                    preserved_path,
+                )
+            else:
+                database = cls(path)
+                try:
+                    database._verify_integrity()
+                except BaseException:
+                    database.close()
+                    raise
+                database.recovered_from_backup = backup_path
+                database.preserved_corrupt_database = preserved_path
+                logger.error(
+                    "database corruption recovered from {}; damaged database preserved at {}",
+                    backup_path,
+                    preserved_path,
+                )
         try:
             database.create_recovery_snapshot()
         except (OSError, sqlite3.Error):
@@ -230,7 +246,7 @@ class DB:
             None,
         )
         if backup_path is None:
-            raise sqlite3.DatabaseError(
+            raise _VerifiedSnapshotUnavailable(
                 "database is corrupted and no verified recovery snapshot is available"
             )
 
@@ -251,6 +267,21 @@ class DB:
             temporary_path.unlink(missing_ok=True)
             raise sqlite3.DatabaseError("restored database snapshot verification failed")
 
+        preserved_path, moved = cls._preserve_corrupt_database(path)
+        try:
+            os.replace(temporary_path, path)
+        except OSError:
+            temporary_path.unlink(missing_ok=True)
+            cls._restore_preserved_database(moved)
+            raise
+        if os.name != "nt":
+            path.chmod(0o600)
+        return backup_path, preserved_path
+
+    @staticmethod
+    def _preserve_corrupt_database(
+        path: Path,
+    ) -> tuple[Path, list[tuple[Path, Path]]]:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         preserved_path = path.with_name(f"{path.name}.corrupt-{stamp}")
         moved: list[tuple[Path, Path]] = []
@@ -266,16 +297,33 @@ class DB:
                 moved.append((original, preserved))
                 if os.name != "nt":
                     preserved.chmod(0o600)
-            os.replace(temporary_path, path)
         except OSError:
-            temporary_path.unlink(missing_ok=True)
-            for original, preserved in reversed(moved):
-                if preserved.exists() and not original.exists():
-                    os.replace(preserved, original)
+            DB._restore_preserved_database(moved)
             raise
-        if os.name != "nt":
-            path.chmod(0o600)
-        return backup_path, preserved_path
+        return preserved_path, moved
+
+    @staticmethod
+    def _restore_preserved_database(moved: list[tuple[Path, Path]]) -> None:
+        for original, preserved in reversed(moved):
+            if preserved.exists() and not original.exists():
+                os.replace(preserved, original)
+
+    @classmethod
+    def _start_fresh_after_corruption(cls, path: Path) -> tuple[DB, Path]:
+        """Quarantine an unrecoverable database without keeping the app offline."""
+        preserved_path, moved = cls._preserve_corrupt_database(path)
+        database: DB | None = None
+        try:
+            database = cls(path)
+            database._verify_integrity()
+        except BaseException:
+            if database is not None:
+                database.close()
+            for suffix in ("", "-wal", "-shm"):
+                Path(f"{path}{suffix}").unlink(missing_ok=True)
+            cls._restore_preserved_database(moved)
+            raise
+        return database, preserved_path
 
     def _user_knowledge_columns(self) -> set[str]:
         return {

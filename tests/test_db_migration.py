@@ -175,17 +175,52 @@ def test_resilient_open_falls_back_to_previous_verified_snapshot(tmp_path) -> No
         recovered.close()
 
 
-def test_resilient_open_without_snapshot_preserves_corrupt_primary(tmp_path) -> None:
+def test_resilient_open_without_snapshot_starts_fresh_and_preserves_corrupt_primary(
+    tmp_path,
+) -> None:
     from debrief.data.db import DB
 
     path = tmp_path / "debrief.db"
     damaged = b"not recoverable"
     path.write_bytes(damaged)
 
-    with pytest.raises(sqlite3.DatabaseError, match="no verified recovery snapshot"):
-        DB.open_resilient(path)
+    database = DB.open_resilient(path)
+    try:
+        assert database.started_fresh_after_corruption
+        assert database.recovered_from_backup is None
+        assert database.preserved_corrupt_database is not None
+        assert database.preserved_corrupt_database.read_bytes() == damaged
+        assert database.list_projects() == []
+        assert tuple(database._conn.execute("PRAGMA quick_check").fetchone()) == ("ok",)
+    finally:
+        database.close()
 
-    assert path.read_bytes() == damaged
+
+def test_failed_fresh_start_restores_unrecoverable_primary(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    path = tmp_path / "debrief.db"
+    original = db_module.DB(path)
+    original.upsert_project("/keep", "keep")
+    original.close()
+    original_bytes = path.read_bytes()
+    checks = 0
+
+    def fail_integrity(_self) -> None:
+        nonlocal checks
+        checks += 1
+        raise sqlite3.DatabaseError("database disk image is malformed")
+
+    monkeypatch.setattr(db_module.DB, "_verify_integrity", fail_integrity)
+
+    with pytest.raises(sqlite3.DatabaseError, match="malformed"):
+        db_module.DB.open_resilient(path)
+
+    assert checks == 2
+    assert path.read_bytes() == original_bytes
     assert not list(tmp_path.glob("debrief.db.corrupt-*"))
 
 

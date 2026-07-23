@@ -288,17 +288,35 @@ class _AppShellRoot(QWidget):
 
 
 class _DatabaseRecoveryNotice(QFrame):
-    """Non-blocking feedback shown only after verified database recovery."""
+    """Non-blocking feedback after recovery or safe corruption isolation."""
 
     dismissed = Signal()
 
-    def __init__(self, preserved_path: Path, parent: QWidget | None = None):
+    def __init__(
+        self,
+        preserved_path: Path,
+        *,
+        restored: bool,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("DatabaseRecoveryNotice")
-        self.setAccessibleName("学习记录恢复通知")
-        self.setAccessibleDescription(
-            "学习记录已从最近可用恢复点恢复，原损坏数据库已安全保留在本地数据目录"
-        )
+        if restored:
+            title_text = "学习记录已恢复"
+            detail_text = "已回到最近可用进度，原损坏数据库已安全保留。"
+            accessible_name = "学习记录恢复通知"
+            accessible_description = (
+                "学习记录已从最近可用恢复点恢复，原损坏数据库已安全保留在本地数据目录"
+            )
+        else:
+            title_text = "旧学习记录暂未恢复"
+            detail_text = "没有找到可用恢复点；原数据库已安全隔离，debrief 可以继续使用。"
+            accessible_name = "学习记录隔离通知"
+            accessible_description = (
+                "损坏数据库没有可用恢复点，原文件已安全保留，应用已使用干净数据库启动"
+            )
+        self.setAccessibleName(accessible_name)
+        self.setAccessibleDescription(accessible_description)
         self.setMinimumHeight(52)
         self.setMaximumHeight(58)
         self.setStyleSheet(
@@ -312,14 +330,14 @@ class _DatabaseRecoveryNotice(QFrame):
         layout.setContentsMargins(26, 8, 18, 8)
         layout.setSpacing(18)
 
-        title = QLabel("学习记录已恢复", self)
+        title = QLabel(title_text, self)
         title.setObjectName("DatabaseRecoveryTitle")
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 13px; font-weight: 650; background: transparent;"
         )
         layout.addWidget(title, 0)
 
-        detail = QLabel("已回到最近可用进度，原损坏数据库已安全保留。", self)
+        detail = QLabel(detail_text, self)
         detail.setObjectName("DatabaseRecoveryDetail")
         detail.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
@@ -547,11 +565,19 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._shell_commands)
 
         preserved_database = getattr(db, "preserved_corrupt_database", None)
+        restored_database = isinstance(
+            getattr(db, "recovered_from_backup", None),
+            Path,
+        )
+        self._database_started_fresh = bool(
+            getattr(db, "started_fresh_after_corruption", False)
+        )
         self._database_recovery_notice: _DatabaseRecoveryNotice | None = None
         if isinstance(preserved_database, Path):
             self._database_recovery_notice = _DatabaseRecoveryNotice(
                 preserved_database,
-                self._shell_root,
+                restored=restored_database,
+                parent=self._shell_root,
             )
             shell_layout.addWidget(self._database_recovery_notice)
 
@@ -650,11 +676,12 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._shell_floor)
         self._shell_status = ShellStatusRail()
         self._shell_floor.mount_status(self._shell_status)
-        initial_status = (
-            "学习记录已从最近恢复点恢复 · 原损坏数据库已安全保留"
-            if self._database_recovery_notice is not None
-            else "准备就绪。选你的 agent，或直接拖项目文件夹。"
-        )
+        if self._database_started_fresh:
+            initial_status = "旧学习记录暂未恢复 · 原损坏数据库已安全隔离"
+        elif self._database_recovery_notice is not None:
+            initial_status = "学习记录已从最近恢复点恢复 · 原损坏数据库已安全保留"
+        else:
+            initial_status = "准备就绪。选你的 agent，或直接拖项目文件夹。"
         self._status_label = StatusTextMirror(initial_status, self)
         self._status_label.hide()
         self._status_label.text_changed.connect(self._shell_status.set_status)

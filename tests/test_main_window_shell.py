@@ -1367,6 +1367,39 @@ def test_main_window_reports_verified_database_recovery_without_blocking(
         window.close()
 
 
+def test_main_window_reports_unrecoverable_database_isolation_without_blocking(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    db.started_fresh_after_corruption = True
+    db.preserved_corrupt_database = tmp_path / "debrief.db.corrupt-20260723"
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window.show()
+    app.processEvents()
+
+    try:
+        notice = window._database_recovery_notice
+        assert notice is not None
+        assert notice.isVisible()
+        assert notice._title.text() == "旧学习记录暂未恢复"
+        assert "没有找到可用恢复点" in notice._detail.text()
+        assert "安全隔离" in window._status_label.text()
+        assert window._stack.currentWidget() is window._agent_page
+    finally:
+        window.close()
+
+
 def test_main_window_uses_custom_shell_footer_instead_of_native_statusbar() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
 
