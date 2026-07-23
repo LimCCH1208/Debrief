@@ -249,7 +249,7 @@ def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
         view.close()
 
 
-def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
+def test_course_map_uses_compact_state_bound_route(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
     from PySide6.QtWidgets import QApplication
@@ -287,12 +287,16 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert view._quest_map._daily_pulse.uses_one_shot_completion_animation()
         assert not view._quest_map._daily_pulse.uses_continuous_animation()
         assert view._quest_map.minimumWidth() >= 860
-        assert view._quest_map._launch_dock.height() == 116
+        assert view._quest_map._launch_dock.height() == 128
         available = view._quest_map._nodes["l2"]
         locked = view._quest_map._nodes["l3"]
         assert available.uses_chapter_world_palette()
         assert available.uses_state_bound_beacon()
-        assert available.width() >= 430 and available.height() >= 132
+        assert available.width() >= 430 and available.height() == 112
+        assert available.x() == locked.x() == 54
+        assert locked.y() - available.y() == 124
+        assert view._quest_map._launch_dock.x() > available.geometry().right()
+        assert view._quest_map._daily_pulse.x() == view._quest_map._launch_dock.x()
         assert available.isEnabled()
         assert not locked.isEnabled()
         action_style = view._quest_map._launch_dock._start_button.styleSheet()
