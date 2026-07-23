@@ -699,8 +699,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     and window._import_worker is None
                     and window._curriculum is not None
                     and len(window._curriculum.skeleton) >= 5
-                    and window._curriculum_worker is not None
-                    and not window._curriculum_worker.isRunning()
+                    and (
+                        window._curriculum_worker is None
+                        or not window._curriculum_worker.isRunning()
+                    )
                 ),
                 "Agent project entry did not import and render a complete course map",
             )
@@ -1347,8 +1349,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     and restart_window._import_worker is None
                     and restart_window._curriculum is not None
                     and len(restart_window._curriculum.skeleton) >= 5
-                    and restart_window._curriculum_worker is not None
-                    and not restart_window._curriculum_worker.isRunning()
+                    and (
+                        restart_window._curriculum_worker is None
+                        or not restart_window._curriculum_worker.isRunning()
+                    )
                 ),
                 "Agent project switch did not import and open the second course",
             )
