@@ -319,6 +319,53 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     assert not curriculum_source_change_pending(16)
 
 
+def test_loaded_course_rechecks_referenced_source_when_reopened(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    curriculum = Curriculum(
+        project_id=17,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="entry",
+                title="程序从哪里开始运行",
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    )
+    save_curriculum(curriculum)
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 17
+    mw._project_root = project
+    mw._curriculum = curriculum
+    imported: list[Path] = []
+    mw._import_ctrl = SimpleNamespace(import_project=imported.append)
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    CurriculumController(mw).show_curriculum()
+
+    assert mw._curriculum is None
+    assert imported == [project]
+    assert curriculum_source_change_pending(17)
+    assert "重新扫描项目并重建路线" in mw._curriculum_view.generating_messages[-1]
+
+
 def test_course_map_upgrades_cached_route_with_verified_entry_evidence(
     monkeypatch, tmp_path,
 ) -> None:
@@ -530,6 +577,59 @@ def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None
     assert attempts == []
 
 
+def test_runtime_receipt_from_previous_course_route_is_discarded(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 1
+    mw._project_id = 1
+    mw._project_root = Path("/tmp/project")
+    old_exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path=str(mw._project_root),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="旧路线")],
+        details={"lesson-1": LessonDetail(exercises=[old_exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    attempts = []
+    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    controller = CurriculumController(mw)
+    controller.on_exercise_runtime_started("lesson-1#0", "old-route-run")
+
+    controller._curriculum_epoch += 1
+    new_exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path=str(mw._project_root),
+        generated_at="2026-07-23T00:01:00",
+        skeleton=[LessonSpec(id="lesson-1", title="新路线")],
+        details={"lesson-1": LessonDetail(exercises=[new_exercise])},
+    )
+
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0",
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        "old-route-run",
+    )
+
+    assert new_exercise.runtime_status == ""
+    assert attempts == []
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
 def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
     monkeypatch,
 ) -> None:
@@ -663,6 +763,94 @@ def test_correct_grade_waits_for_runtime_before_mastery_and_verified_state(
 
     assert mastery == ["lesson-1#0"]
     assert states == ["validating", "verified"]
+
+
+def test_correct_python_grade_awards_progress_only_after_runtime_pass(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project = tmp_path / "project"
+    project.mkdir()
+    project_id = db.upsert_project(str(project), "project")
+    exercise = Exercise(
+        type="predict_output",
+        language="Python",
+        code="print(4)",
+        expected_output="4",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    try:
+        controller.on_exercise_runtime_started("lesson-1#0", "failed-run")
+        controller.on_grade_ok("lesson-1#0", "correct", "预测正确")
+
+        assert db.list_learning_events() == []
+        assert mw._total_xp == 0
+        assert mw._curriculum_view.awards == []
+        assert mw._curriculum_view.daily_quests == []
+        assert "本地代码验证通过后" in mw._status_label.text
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert run is None or run["beat"] != "checkpoint_clear"
+
+        controller.on_exercise_runtime_recorded(
+            "lesson-1#0",
+            "print(4)",
+            "",
+            "timeout",
+            -1,
+            5000,
+            "failed-run",
+        )
+        controller._reconcile_cached_grade_progress()
+
+        assert db.list_learning_events() == []
+        assert mw._total_xp == 0
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert run is None or run["beat"] != "checkpoint_clear"
+
+        controller.on_exercise_runtime_started("lesson-1#0", "passed-run")
+        controller.on_exercise_runtime_recorded(
+            "lesson-1#0",
+            "print(4)",
+            "4\n",
+            "",
+            0,
+            9,
+            "passed-run",
+        )
+
+        assert len(db.list_learning_events()) == 1
+        assert mw._total_xp == 10
+        assert mw._curriculum_view.awards[-1][1]["xp"] == 10
+        assert mw._curriculum_view.daily_quests[-1][0]["done"] is True
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert run is not None
+        assert run["beat"] == "checkpoint_clear"
+        assert run["correct_chain"] == 1
+    finally:
+        db.close()
 
 
 def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) -> None:

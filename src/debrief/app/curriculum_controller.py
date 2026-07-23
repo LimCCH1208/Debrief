@@ -41,7 +41,7 @@ class CurriculumController:
         self._pending_runtime_retry_keys: set[str] = set()
         self._runtime_project_tokens: dict[
             str,
-            tuple[str, tuple[int, int | None, str]],
+            tuple[str, tuple[int, int | None, str], int],
         ] = {}
         self._pending_review_lessons: set[str] = set()
         self._progress_workers: dict[str, object] = {}
@@ -123,6 +123,13 @@ class CurriculumController:
             mw._curriculum_view.set_project_context(mw._project_root)
             mw._show_page(mw._curriculum_view)
             from ..engine import curriculum_planner
+            if (
+                mw._curriculum is not None
+                and curriculum_planner.invalidate_curriculum_if_source_changed(
+                    mw._curriculum
+                )
+            ):
+                mw._curriculum = None
             if mw._curriculum is None:
                 mw._curriculum = curriculum_planner.load_curriculum(
                     mw._project_id,
@@ -830,6 +837,7 @@ class CurriculumController:
         self._runtime_project_tokens[lesson_key] = (
             str(runtime_token or "legacy"),
             self._current_project_token(),
+            self._curriculum_epoch,
         )
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
@@ -858,6 +866,9 @@ class CurriculumController:
         if active[1] != self._current_project_token():
             logger.info("丢弃已切换项目的关卡运行证据: {}", lesson_key)
             return
+        if active[2] != self._curriculum_epoch:
+            logger.info("丢弃已重新编排课程的关卡运行证据: {}", lesson_key)
+            return
         exercise = self._exercise_for_key(lesson_key)
         if exercise is None or str(exercise.code or "") != str(code or ""):
             logger.warning("忽略无法关联的关卡运行证据: {}", lesson_key)
@@ -878,9 +889,14 @@ class CurriculumController:
             from ..engine.gameful_learning import checkpoint_runtime_verified
 
             if checkpoint_runtime_verified(exercise):
-                if not self._is_review_checkpoint(lesson_key):
-                    self._advance_lesson_mastery(lesson_key, completed=False)
-                self._persist_game_state(lesson_key, "verified")
+                self._record_grade_progress(
+                    lesson_key,
+                    "correct",
+                    str(getattr(exercise, "feedback", "") or ""),
+                    exercise=exercise,
+                    interactive=True,
+                    recovered=False,
+                )
             else:
                 self._persist_game_state(lesson_key, "validating")
         was_waiting = lesson_key in self._pending_runtime_retry_keys
@@ -1248,6 +1264,11 @@ class CurriculumController:
                 grade = str(getattr(exercise, "grade", "") or "").strip().lower()
                 if grade not in {"correct", "partial", "wrong"}:
                     continue
+                if grade == "correct":
+                    from ..engine.gameful_learning import checkpoint_runtime_verified
+
+                    if not checkpoint_runtime_verified(exercise):
+                        continue
                 lesson_key = f"{spec.id}#{index}"
                 try:
                     persisted = mw._db.has_lesson_learning_event(
@@ -1280,6 +1301,40 @@ class CurriculumController:
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
 
+        from ..engine.gameful_learning import checkpoint_runtime_verified
+
+        if (
+            grade == "correct"
+            and exercise is not None
+            and not checkpoint_runtime_verified(exercise)
+        ):
+            self._persist_game_state(lesson_id, "validating")
+            mw._status_label.setText(
+                "模型判断已保存 · 本地代码验证通过后再计入学习进度"
+            )
+            self._sync_shell_learning_state()
+            return
+        self._record_grade_progress(
+            lesson_id,
+            grade,
+            feedback,
+            exercise=exercise,
+            interactive=True,
+            recovered=False,
+        )
+
+    def _record_grade_progress(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        *,
+        exercise,
+        interactive: bool,
+        recovered: bool,
+    ) -> None:
+        """Commit durable rewards only after all checkpoint evidence is true."""
+        mw = self._mw
         if mw._db is not None and mw._project_id is not None:
             try:
                 from ..engine import learning_progress
@@ -1326,8 +1381,8 @@ class CurriculumController:
                 grade,
                 feedback,
                 award=award,
-                interactive=True,
-                recovered=False,
+                interactive=interactive,
+                recovered=recovered,
             )
             return
 
@@ -1340,8 +1395,8 @@ class CurriculumController:
             grade,
             feedback,
             award=None,
-            interactive=True,
-            recovered=False,
+            interactive=interactive,
+            recovered=recovered,
             fallback_xp=xp_gained,
         )
 
@@ -1398,7 +1453,6 @@ class CurriculumController:
         if (
             grade == "correct"
             and not is_review
-            and award is not None
             and runtime_verified
         ):
             if not self._advance_lesson_mastery(lesson_id, completed=False):

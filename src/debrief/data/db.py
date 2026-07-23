@@ -1418,6 +1418,25 @@ class DB:
             )
             return int(cur.lastrowid)
 
+    def list_exercise_attempts_for_project(
+        self,
+        project_id: int,
+        *,
+        limit: int = 100,
+    ) -> list[dict]:
+        """Return runtime receipts that are durably owned by one project."""
+        safe_limit = max(1, min(500, int(limit or 100)))
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT ea.*, s.project_id, s.file_path, s.line "
+                "FROM exercise_attempt ea "
+                "JOIN session s ON s.id = ea.session_id "
+                "WHERE s.project_id = ? "
+                "ORDER BY ea.ts DESC, ea.id DESC LIMIT ?",
+                (int(project_id), safe_limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     def close(self) -> None:
         with self._lock:
             try:

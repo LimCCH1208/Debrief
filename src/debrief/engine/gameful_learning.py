@@ -725,7 +725,8 @@ def checkpoint_resolved(
 
 def checkpoint_runtime_required(exercise: object) -> bool:
     return bool(
-        str(getattr(exercise, "type", "") or "").lower() == "predict_output"
+        not getattr(exercise, "review", False)
+        and str(getattr(exercise, "type", "") or "").lower() == "predict_output"
         and str(getattr(exercise, "language", "Python") or "Python").lower()
         == "python"
         and str(getattr(exercise, "code", "") or "").strip()

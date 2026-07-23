@@ -1683,6 +1683,24 @@ class MainWindow(QMainWindow):
         elapsed_ms: int,
     ) -> None:
         try:
+            if session_id is None and self._project_id is not None:
+                context = self._current_ctx
+                file_path = (
+                    str(getattr(context, "file_rel", "") or "") or None
+                    if context is not None
+                    else None
+                )
+                line = (
+                    int(getattr(context, "line", 0) or 0) or None
+                    if context is not None
+                    else None
+                )
+                session_id = self._db.create_session(
+                    self._project_id,
+                    file_path,
+                    line,
+                )
+                self._current_session_id = session_id
             self._db.add_exercise_attempt(
                 session_id,
                 code,

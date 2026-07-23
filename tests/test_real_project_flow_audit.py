@@ -194,6 +194,8 @@ def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path
             "evidence_lesson_count": 5,
             "evidence_reference_count": 5,
             "first_lesson_detail_reference_count": 1,
+            "project_runtime_attempts_verified": True,
+            "project_runtime_attempt_count": 1,
             "replay_file": "app.py",
             "replay_line": 1,
         }),

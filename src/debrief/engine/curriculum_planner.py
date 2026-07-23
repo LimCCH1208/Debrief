@@ -1108,12 +1108,13 @@ def _ensure_curriculum_source_revision(curriculum: Curriculum) -> None:
     }
 
 
-def _source_revision_changes(data: dict) -> list[str]:
-    revision = data.get("source_revision")
+def _source_revision_changes_for(
+    project_root: Path,
+    revision: object,
+    current_paths: set[str],
+) -> list[str]:
     if not isinstance(revision, dict) or not revision:
         return []
-    project_root = Path(str(data.get("project_path") or ""))
-    current_paths = _payload_source_paths(data)
     changed: list[str] = []
     for relative in sorted(set(revision).union(current_paths)):
         baseline = revision.get(relative)
@@ -1136,6 +1137,26 @@ def _source_revision_changes(data: dict) -> list[str]:
             continue
         if str(current.get("sha256") or "") != str(baseline.get("sha256") or ""):
             changed.append(relative)
+    return changed
+
+
+def _source_revision_changes(data: dict) -> list[str]:
+    return _source_revision_changes_for(
+        Path(str(data.get("project_path") or "")),
+        data.get("source_revision"),
+        _payload_source_paths(data),
+    )
+
+
+def invalidate_curriculum_if_source_changed(curriculum: Curriculum) -> list[str]:
+    """Retire an in-memory route when its referenced project evidence changed."""
+    changed = _source_revision_changes_for(
+        Path(curriculum.project_path),
+        curriculum.source_revision,
+        _curriculum_source_paths(curriculum),
+    )
+    if changed:
+        _archive_source_changed_curriculum_cache(curriculum.project_id, changed)
     return changed
 
 

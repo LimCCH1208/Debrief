@@ -197,7 +197,12 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
     app = QApplication.instance() or QApplication([])
     db = DB(tmp_path / "debrief.sqlite3")
     saved: list[tuple] = []
-    monkeypatch.setattr(db, "add_exercise_attempt", lambda *args: saved.append(args) or 1)
+    add_exercise_attempt = db.add_exercise_attempt
+    monkeypatch.setattr(
+        db,
+        "add_exercise_attempt",
+        lambda *args: saved.append(args) or add_exercise_attempt(*args),
+    )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
 
@@ -221,7 +226,21 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
         window._curriculum_ctrl.on_exercise_runtime_recorded(
             "lesson-1#0", "print(4)", "4\n", "", 0, 12
         )
-        assert saved == [(None, "print(4)", "4\n", "", 0, 12)]
+        assert len(saved) == 1
+        session_id = saved[0][0]
+        assert isinstance(session_id, int)
+        assert saved[0][1:] == ("print(4)", "4\n", "", 0, 12)
+        session = db._conn.execute(
+            "SELECT project_id FROM session WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        assert session is not None
+        assert int(session["project_id"]) == window._project_id
+        assert window._current_session_id == session_id
+        attempts = db.list_exercise_attempts_for_project(window._project_id)
+        assert len(attempts) == 1
+        assert attempts[0]["session_id"] == session_id
+        assert attempts[0]["code"] == "print(4)"
     finally:
         window.close()
 

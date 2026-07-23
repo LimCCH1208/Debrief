@@ -343,6 +343,105 @@ def test_agent_project_selection_imports_a_new_project(tmp_path) -> None:
     assert imported == [project]
 
 
+def test_existing_project_selection_supersedes_an_active_import(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+
+    scanning = tmp_path / "scanning"
+    existing_path = tmp_path / "existing"
+    for root in (scanning, existing_path):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+    existing = {"id": 42, "name": existing_path.name, "path": str(existing_path)}
+
+    mw = _MainWindow()
+    mw._db = _ProjectDB(existing)
+    controller = ImportController(mw)
+    loaded: list[tuple[dict, bool]] = []
+    completed = []
+    controller.load_project_from_db = (
+        lambda row, *, show_course=False: loaded.append((row, show_course))
+    )
+    controller.on_import_done = lambda *args: completed.append(args)
+
+    controller.import_project(scanning)
+    active = _ImportWorker.instances[0]
+    # QThread.start() may return just before isRunning() turns true.
+    active.running = False
+    controller.on_agent_project_selected(str(existing_path))
+
+    assert active.stop_requested is True
+    assert controller._queued_import_root is None
+    assert controller._queued_existing_project == (existing_path, existing)
+    assert "正在切换" in mw._status_label.text
+
+    active.finished_ok.emit(1, {"files": 1})
+    active.running = False
+    active.finished.emit()
+    app.processEvents()
+
+    assert completed == []
+    assert loaded == [(existing, True)]
+    assert len(_ImportWorker.instances) == 1
+    assert controller._active_import_worker is None
+    assert controller._pending_import_root is None
+    assert controller._queued_existing_project is None
+    assert "继续课程闯关" in mw._status_label.text
+
+
+def test_latest_new_import_replaces_a_queued_existing_project(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+
+    scanning = tmp_path / "scanning"
+    existing_path = tmp_path / "existing"
+    latest = tmp_path / "latest"
+    for root in (scanning, existing_path, latest):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+    existing = {"id": 42, "name": existing_path.name, "path": str(existing_path)}
+
+    mw = _MainWindow()
+    mw._db = _ProjectDB(existing)
+    controller = ImportController(mw)
+    loaded = []
+    controller.load_project_from_db = lambda *args, **kwargs: loaded.append(args)
+
+    controller.import_project(scanning)
+    active = _ImportWorker.instances[0]
+    controller.on_agent_project_selected(str(existing_path))
+    controller.import_project(latest)
+
+    assert controller._queued_existing_project is None
+    assert controller._queued_import_root == latest
+
+    active.running = False
+    active.finished.emit()
+    app.processEvents()
+
+    assert loaded == []
+    assert len(_ImportWorker.instances) == 2
+    assert _ImportWorker.instances[1].root == latest
+
+
 def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path) -> None:
     from debrief.app.import_controller import ImportController
 

@@ -1507,6 +1507,15 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or reopened.list_active_days(project_id) != original_replay_days
             ):
                 raise RuntimeError("returning to the original project lost its learning state")
+            runtime_attempts = reopened.list_exercise_attempts_for_project(project_id)
+            if not runtime_attempts or not all(
+                int(attempt.get("project_id") or 0) == project_id
+                and int(attempt.get("session_id") or 0) > 0
+                for attempt in runtime_attempts
+            ):
+                raise RuntimeError(
+                    "course runtime receipts were not attached to the active project"
+                )
             capture(restart_window, "07e-original-project-restored.png")
 
             report_value = os.environ.get("DEBRIEF_QA_JOURNEY_REPORT", "").strip()
@@ -1562,6 +1571,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_trail_verified": True,
                             "replay_trail_day": replay_day_value,
                             "replay_trail_messages": len(day_evidence),
+                            "project_runtime_attempts_verified": True,
+                            "project_runtime_attempt_count": len(runtime_attempts),
                             "prefetch_suppressed": list(
                                 restart_window._curriculum.prefetch_suppressed
                             ),

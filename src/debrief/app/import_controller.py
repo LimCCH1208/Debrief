@@ -14,6 +14,7 @@ from loguru import logger
 from ..engine import project_scanner
 from ..ui.import_issue_dialog import ProjectImportIssueDialog
 from ..ui.qt_lifecycle import schedule_owned_callback
+from ..util.async_worker import worker_is_active
 from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ class ImportController:
         self._active_import_worker = None
         self._active_import_root: Path | None = None
         self._queued_import_root: Path | None = None
+        self._queued_existing_project: tuple[Path, dict] | None = None
         self._pending_import_result: tuple[Path, int, dict] | None = None
         self._pending_import_error: str | None = None
         self._last_agent_selection: tuple[str, float] | None = None
@@ -155,7 +157,10 @@ class ImportController:
             )
             return
         active = self._active_import_worker
-        if active is not None and active.isRunning():
+        if worker_is_active(active):
+            # A direct import request supersedes any indexed project that was
+            # queued while this worker was winding down.
+            self._queued_existing_project = None
             if root == self._active_import_root:
                 if self._queued_import_root is None:
                     mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
@@ -192,6 +197,7 @@ class ImportController:
         self._pending_import_result = None
         self._pending_import_error = None
         mw._import_worker = worker
+        setattr(worker, "_debrief_request_pending", True)
         worker.progress.connect(
             lambda message, worker=worker: self._on_import_worker_progress(worker, message)
         )
@@ -209,7 +215,11 @@ class ImportController:
         worker.start()
 
     def _on_import_worker_progress(self, worker, message: str) -> None:
-        if worker is not self._active_import_worker or self._queued_import_root is not None:
+        if (
+            worker is not self._active_import_worker
+            or self._queued_import_root is not None
+            or self._queued_existing_project is not None
+        ):
             return
         self._mw._status_label.setText(message)
 
@@ -233,6 +243,7 @@ class ImportController:
 
     def _on_import_worker_finished(self, worker) -> None:
         """Release a QThread only after Qt confirms its native run has ended."""
+        setattr(worker, "_debrief_request_pending", False)
         if worker is not self._active_import_worker:
             return
         result = self._pending_import_result
@@ -244,23 +255,53 @@ class ImportController:
         if self._mw._import_worker is worker:
             self._mw._import_worker = None
         queued = self._queued_import_root
+        queued_existing = self._queued_existing_project
         self._queued_import_root = None
+        self._queued_existing_project = None
         try:
             # A queued root means the learner changed their mind while this
             # worker was running. Keep any atomic index it completed, but never
             # publish the superseded project into the current UI.
-            if queued is None:
+            if queued is None and queued_existing is None:
                 if result is not None:
                     self.on_import_done(*result)
                 elif error is not None:
                     self.on_import_err(error)
         finally:
-            if queued is not None:
+            if queued_existing is not None:
+                self._pending_import_root = None
+                root, project = queued_existing
+                schedule_owned_callback(
+                    self._mw,
+                    0,
+                    lambda root=root, project=project:
+                    self._activate_queued_existing_project(root, project),
+                )
+            elif queued is not None:
                 schedule_owned_callback(
                     self._mw,
                     0,
                     lambda root=queued: self.import_project(root),
                 )
+
+    def _activate_queued_existing_project(self, root: Path, project: dict) -> None:
+        """Publish the last indexed-project selection after an old scan exits."""
+        if not root.is_dir():
+            self._show_project_issue(
+                "项目线索已失效",
+                f"找不到: {root}",
+                path_text=str(root),
+                recovery="项目可能已经移动或删除。可以拖入新的项目文件夹重新建立复盘路径。",
+                failed_step=0,
+            )
+            return
+        self.load_project_from_db(project, show_course=True)
+        transition = getattr(self._mw, "_project_transition", None)
+        if transition is not None:
+            transition.finish("已恢复本地课程路线")
+        self._mw._status_label.setText(
+            f"已从本地索引恢复 {root.name} · 继续课程闯关"
+        )
 
     def on_import_done(self, root: Path, project_id: int, summary: dict) -> None:
         mw = self._mw
@@ -456,6 +497,25 @@ class ImportController:
         if existing is None and resolved != str(p):
             existing = self._mw._db.get_project_by_path(str(p))
         if existing is not None:
+            active = self._active_import_worker
+            if worker_is_active(active):
+                self._queued_import_root = None
+                self._queued_existing_project = (Path(resolved), existing)
+                request_stop = getattr(active, "request_stop", None)
+                if callable(request_stop):
+                    request_stop()
+                else:
+                    active.requestInterruption()
+                transition = getattr(self._mw, "_project_transition", None)
+                if transition is not None:
+                    transition.begin(
+                        Path(resolved),
+                        previous_path=self._mw._project_root,
+                    )
+                self._mw._status_label.setText(
+                    f"正在切换到 {p.name} · 正在结束当前项目扫描"
+                )
+                return
             self.load_project_from_db(existing, show_course=True)
             self._mw._status_label.setText(
                 f"已从本地索引恢复 {p.name} · 需要更新时再使用重新扫描"
