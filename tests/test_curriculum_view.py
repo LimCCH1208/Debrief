@@ -1803,7 +1803,7 @@ def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> 
     assert overlay.uses_tone_bound_feedback_world()
     assert overlay.uses_compact_route_pulse()
     panel = overlay._panel_rect()
-    assert panel.width() >= 900 and panel.height() == 128
+    assert panel.width() >= 1000 and panel.height() == 128
     image = overlay.grab().toImage()
     panel_edge = image.pixelColor(int(panel.left() + 3), int(panel.center().y()))
     assert max(panel_edge.red(), panel_edge.green(), panel_edge.blue()) < 40

@@ -2625,7 +2625,7 @@ class _QuestBeatOverlay(QWidget):
             width = min(1040.0, max(620.0, self.width() - 140.0))
             height = min(430.0, max(330.0, self.height() * 0.56))
             return QRectF((self.width() - width) / 2, self.height() * 0.17, width, height)
-        width = min(1040.0, max(720.0, self.width() - 96.0))
+        width = max(720.0, self.width() - 64.0)
         return QRectF((self.width() - width) / 2, self.height() - 168.0, width, 128.0)
 
     def _layout_continue_button(self) -> None:
