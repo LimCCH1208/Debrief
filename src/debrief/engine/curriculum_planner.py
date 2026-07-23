@@ -290,6 +290,33 @@ def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
     return changed
 
 
+def _backfill_cached_exercise_concept_refs(
+    detail: LessonDetail,
+    spec: LessonSpec,
+) -> bool:
+    """Bind legacy cached checks to their lesson without changing learner evidence."""
+    lesson_concepts = [
+        str(concept).strip()
+        for concept in spec.concept_refs
+        if str(concept).strip()
+    ]
+    if not lesson_concepts:
+        return False
+
+    changed = False
+    seen: set[int] = set()
+    exercises = [detail.exercise, *detail.exercises]
+    for exercise in exercises:
+        if exercise is None or id(exercise) in seen:
+            continue
+        seen.add(id(exercise))
+        if exercise.concept_refs:
+            continue
+        exercise.concept_refs = list(lesson_concepts)
+        changed = True
+    return changed
+
+
 def _core_lesson_exercises(detail: LessonDetail) -> list[Exercise]:
     """Return authored checkpoints, excluding runtime repair and review rows."""
     exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
@@ -1365,6 +1392,8 @@ def load_curriculum(
             spec = specs_by_id.get(lesson_id)
             if spec is None:
                 continue
+            if _backfill_cached_exercise_concept_refs(detail, spec):
+                cache_repaired = True
             if _ground_cached_lesson_detail(detail, spec):
                 cache_repaired = True
             if _repair_unanswered_reused_transfer(

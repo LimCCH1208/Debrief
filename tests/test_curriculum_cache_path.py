@@ -640,6 +640,7 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
             id="lesson-1",
             title="入口顺序",
             status="current",
+            concept_refs=["entry_point"],
             user_code_refs=[CodeRef(
                 file="main.py",
                 lines=[14],
@@ -676,9 +677,11 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     assert loaded is not None
     detail = loaded.details["lesson-1"]
     assert detail.exercises[0].user_answer == "程序从入口开始"
+    assert detail.exercises[0].concept_refs == ["entry_point"]
     assert len(detail.exercises) == 2
     assert detail.exercises[-1].checkpoint_role == "transfer"
     assert detail.exercises[-1].type == "describe_state"
+    assert detail.exercises[-1].concept_refs == ["entry_point"]
     assert "`main.py` 第 14 行" in detail.exercises[-1].intro
     assert "if __name__ == '__main__':" in detail.exercises[-1].code
     assert detail.exercises[-1].user_answer == ""
@@ -692,6 +695,9 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     repaired = json.loads(cache_path(25).read_text(encoding="utf-8"))
     assert repaired["detail_prompt_version"] == curriculum.detail_prompt_version
     assert repaired["details"]["lesson-1"]["exercises"][0]["user_answer"] == "程序从入口开始"
+    assert repaired["details"]["lesson-1"]["exercises"][0]["concept_refs"] == [
+        "entry_point"
+    ]
 
 
 def test_cache_never_replaces_an_answered_transfer_checkpoint(
