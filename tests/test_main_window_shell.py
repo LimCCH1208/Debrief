@@ -1326,6 +1326,47 @@ def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_p
         window.close()
 
 
+def test_main_window_reports_verified_database_recovery_without_blocking(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    db.recovered_from_backup = tmp_path / "debrief.db.recovery.bak"
+    db.preserved_corrupt_database = tmp_path / "debrief.db.corrupt-20260723"
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window.show()
+    app.processEvents()
+
+    try:
+        notice = window._database_recovery_notice
+        assert notice is not None
+        assert notice.isVisible()
+        assert notice.uses_nonblocking_recovery_feedback()
+        assert notice._title.text() == "学习记录已恢复"
+        assert "原损坏数据库已安全保留" in notice._detail.text()
+        assert "最近恢复点恢复" in window._status_label.text()
+        assert "debrief.db.corrupt-20260723" in notice._detail.toolTip()
+
+        QTest.mouseClick(notice._dismiss_button, Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert notice.isHidden()
+        assert window._stack.currentWidget() is window._agent_page
+    finally:
+        window.close()
+
+
 def test_main_window_uses_custom_shell_footer_instead_of_native_statusbar() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
 

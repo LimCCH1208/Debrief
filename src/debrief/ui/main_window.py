@@ -15,7 +15,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFileDialog, QFrame, QGraphicsOpacityEffect,
-    QHBoxLayout, QMainWindow, QScrollArea, QSplitter, QSizePolicy,
+    QHBoxLayout, QLabel, QMainWindow, QScrollArea, QSplitter, QSizePolicy,
     QStackedLayout, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from loguru import logger
@@ -287,6 +287,73 @@ class _AppShellRoot(QWidget):
             painter.drawLine(QPointF(tick_x + 10.0, y - 4.0), QPointF(rect.right() - 42.0, y - 4.0))
 
 
+class _DatabaseRecoveryNotice(QFrame):
+    """Non-blocking feedback shown only after verified database recovery."""
+
+    dismissed = Signal()
+
+    def __init__(self, preserved_path: Path, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("DatabaseRecoveryNotice")
+        self.setAccessibleName("学习记录恢复通知")
+        self.setAccessibleDescription(
+            "学习记录已从最近可用恢复点恢复，原损坏数据库已安全保留在本地数据目录"
+        )
+        self.setMinimumHeight(52)
+        self.setMaximumHeight(58)
+        self.setStyleSheet(
+            "QFrame#DatabaseRecoveryNotice {"
+            "background: #101211;"
+            "border: none;"
+            "}"
+        )
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(26, 8, 18, 8)
+        layout.setSpacing(18)
+
+        title = QLabel("学习记录已恢复", self)
+        title.setObjectName("DatabaseRecoveryTitle")
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; font-weight: 650; background: transparent;"
+        )
+        layout.addWidget(title, 0)
+
+        detail = QLabel("已回到最近可用进度，原损坏数据库已安全保留。", self)
+        detail.setObjectName("DatabaseRecoveryDetail")
+        detail.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
+        )
+        detail.setToolTip(f"保留文件：{preserved_path.name}")
+        layout.addWidget(detail, 1)
+
+        close_button = QToolButton(self)
+        close_button.setObjectName("DatabaseRecoveryDismiss")
+        close_button.setIcon(load_icon("x", 16, theme.FG_DIM))
+        close_button.setIconSize(QSize(16, 16))
+        close_button.setToolTip("关闭恢复通知")
+        close_button.setAccessibleName("关闭学习记录恢复通知")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.setFixedSize(32, 32)
+        close_button.setStyleSheet(
+            "QToolButton { background: transparent; border: none; padding: 6px; }"
+            f"QToolButton:hover {{ color: {theme.FG}; background: {theme.BG_HOVER}; }}"
+            f"QToolButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        close_button.clicked.connect(self._dismiss)
+        layout.addWidget(close_button, 0)
+        self._title = title
+        self._detail = detail
+        self._dismiss_button = close_button
+
+    def _dismiss(self) -> None:
+        self.hide()
+        self.dismissed.emit()
+
+    def uses_nonblocking_recovery_feedback(self) -> bool:
+        return True
+
+
 class _EvidenceToolsRail(QFrame):
     """Quiet mode switcher for the three code-evidence workspaces."""
 
@@ -479,6 +546,15 @@ class MainWindow(QMainWindow):
         self._shell_commands.reimport_requested.connect(self._import_ctrl.reimport_current)
         shell_layout.addWidget(self._shell_commands)
 
+        preserved_database = getattr(db, "preserved_corrupt_database", None)
+        self._database_recovery_notice: _DatabaseRecoveryNotice | None = None
+        if isinstance(preserved_database, Path):
+            self._database_recovery_notice = _DatabaseRecoveryNotice(
+                preserved_database,
+                self._shell_root,
+            )
+            shell_layout.addWidget(self._database_recovery_notice)
+
         self._stack = QStackedWidget()
         self._stack.setMinimumSize(0, 0)
         self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
@@ -574,7 +650,12 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._shell_floor)
         self._shell_status = ShellStatusRail()
         self._shell_floor.mount_status(self._shell_status)
-        self._status_label = StatusTextMirror("准备就绪。选你的 agent，或直接拖项目文件夹。", self)
+        initial_status = (
+            "学习记录已从最近恢复点恢复 · 原损坏数据库已安全保留"
+            if self._database_recovery_notice is not None
+            else "准备就绪。选你的 agent，或直接拖项目文件夹。"
+        )
+        self._status_label = StatusTextMirror(initial_status, self)
         self._status_label.hide()
         self._status_label.text_changed.connect(self._shell_status.set_status)
         self._shell_status.set_status(self._status_label.text())
