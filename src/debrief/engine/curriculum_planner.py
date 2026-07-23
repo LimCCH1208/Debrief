@@ -263,7 +263,7 @@ _CHECKPOINT_ROLES = {"understanding", "practice", "transfer", "repair", "review"
 
 
 def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
-    """Give old cached exercises explicit roles without losing learner state."""
+    """Repair cached checkpoint topology without losing learner state."""
     changed = False
     roots = [
         index for index, exercise in enumerate(exercises)
@@ -276,7 +276,7 @@ def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
             role = "review"
         elif exercise.repair_for is not None:
             role = "repair"
-        elif role not in _CHECKPOINT_ROLES:
+        elif len(roots) >= 2:
             order = root_order.get(index, 0)
             if order == 0:
                 role = "understanding"
@@ -284,6 +284,8 @@ def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
                 role = "transfer"
             else:
                 role = "practice"
+        elif role not in _CHECKPOINT_ROLES:
+            role = "understanding"
         if exercise.checkpoint_role != role:
             exercise.checkpoint_role = role
             changed = True
@@ -1594,9 +1596,11 @@ def load_curriculum(
                 if isinstance(e, dict)
             ]
             if exercises:
-                _normalize_checkpoint_roles(exercises)
+                if _normalize_checkpoint_roles(exercises):
+                    cache_repaired = True
             elif ex is not None:
-                _normalize_checkpoint_roles([ex])
+                if _normalize_checkpoint_roles([ex]):
+                    cache_repaired = True
             details[lid] = LessonDetail(
                 content_md=d.get("content_md", ""),
                 user_code_refs=[CodeRef(**r) for r in d.get("user_code_refs", [])],

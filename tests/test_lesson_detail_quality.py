@@ -367,6 +367,32 @@ def test_role_migration_corrects_legacy_runtime_checkpoint_roles() -> None:
     assert exercises[3].user_answer == "复习答案"
 
 
+def test_role_migration_repairs_valid_but_unfinishable_root_roles() -> None:
+    from debrief.engine.curriculum_planner import Exercise, _normalize_checkpoint_roles
+
+    exercises = [
+        Exercise(
+            checkpoint_role="practice",
+            user_answer="入口先运行",
+            grade="correct",
+        ),
+        Exercise(
+            checkpoint_role="understanding",
+            user_answer="换到新场景仍从入口开始",
+            grade="correct",
+        ),
+    ]
+
+    assert _normalize_checkpoint_roles(exercises)
+    assert [exercise.checkpoint_role for exercise in exercises] == [
+        "understanding", "transfer",
+    ]
+    assert [exercise.user_answer for exercise in exercises] == [
+        "入口先运行", "换到新场景仍从入口开始",
+    ]
+    assert [exercise.grade for exercise in exercises] == ["correct", "correct"]
+
+
 def test_quality_gate_rejects_transfer_that_reuses_worked_example() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

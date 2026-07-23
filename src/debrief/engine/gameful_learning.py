@@ -32,6 +32,7 @@ class CheckpointProgress:
     resolved: int
     transfer_required: bool = False
     transfer_verified: bool = False
+    transfer_missing: bool = False
     runtime_pending: int = 0
     runtime_failed: int = 0
 
@@ -775,6 +776,7 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
     resolved = 0
     transfer_required = False
     transfer_verified = False
+    transfer_present = False
     runtime_pending = 0
     runtime_failed = 0
     explicit_roles = {
@@ -818,6 +820,7 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
         if is_resolved:
             resolved += 1
         if role == "transfer":
+            transfer_present = True
             transfer_required = True
             transfer_verified = is_resolved
     # Role-aware lessons with multiple checkpoints must include a transfer gate.
@@ -829,6 +832,7 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
         resolved=resolved,
         transfer_required=transfer_required,
         transfer_verified=transfer_verified,
+        transfer_missing=transfer_required and not transfer_present,
         runtime_pending=runtime_pending,
         runtime_failed=runtime_failed,
     )
@@ -842,6 +846,8 @@ def checkpoint_block_message(progress: CheckpointProgress) -> str:
         return "模型判断已保存，但本地代码验证未通过。重新运行验证后再归档。"
     if progress.runtime_pending:
         return "模型判断已保存，本地代码验证尚未完成。验证完成后再归档。"
+    if progress.transfer_missing:
+        return "当前关卡缺少迁移检查。请重新生成当前关卡；已有答案会保留。"
     if progress.transfer_required and not progress.transfer_verified:
         return "最后一道迁移检查还未通过。先在新场景里验证一次，再解锁下一关。"
     return f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"

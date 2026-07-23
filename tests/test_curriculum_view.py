@@ -628,7 +628,9 @@ def test_curriculum_requires_transfer_gate_for_role_aware_lesson(monkeypatch) ->
 
     assert completed == []
     assert curriculum.skeleton[1].status == "current"
-    assert blocked == ["最后一道迁移检查还未通过。先在新场景里验证一次，再解锁下一关。"]
+    assert blocked == [
+        "当前关卡缺少迁移检查。请重新生成当前关卡；已有答案会保留。"
+    ]
     view.close()
     app.processEvents()
 

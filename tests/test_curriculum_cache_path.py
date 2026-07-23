@@ -673,6 +673,65 @@ def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
     ] == ["understanding", "transfer"]
 
 
+def test_current_cache_repairs_unfinishable_roles_without_losing_answers(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=230,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口顺序",
+            status="current",
+        )],
+        details={"lesson-1": LessonDetail(
+            content_md="旧课程正文仍保留用户已经完成的学习证据。",
+            exercises=[
+                Exercise(
+                    checkpoint_role="practice",
+                    user_answer="入口先运行",
+                    grade="correct",
+                ),
+                Exercise(
+                    checkpoint_role="understanding",
+                    user_answer="新场景仍从入口开始",
+                    grade="correct",
+                ),
+            ],
+        )},
+    )
+    save_curriculum(curriculum)
+
+    loaded = load_curriculum(230)
+
+    assert loaded is not None
+    exercises = loaded.details["lesson-1"].exercises
+    assert [exercise.checkpoint_role for exercise in exercises] == [
+        "understanding", "transfer",
+    ]
+    assert [exercise.user_answer for exercise in exercises] == [
+        "入口先运行", "新场景仍从入口开始",
+    ]
+    assert [exercise.grade for exercise in exercises] == ["correct", "correct"]
+    persisted = json.loads(cache_path(230).read_text(encoding="utf-8"))
+    assert [
+        exercise["checkpoint_role"]
+        for exercise in persisted["details"]["lesson-1"]["exercises"]
+    ] == ["understanding", "transfer"]
+
+
 def test_cache_drops_invalid_unstarted_detail_for_on_demand_regeneration(
     monkeypatch, tmp_path,
 ) -> None:

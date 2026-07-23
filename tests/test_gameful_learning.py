@@ -265,11 +265,16 @@ def test_role_aware_checkpoint_progress_requires_verified_transfer() -> None:
 
     assert progress.resolved == 2
     assert progress.transfer_required
+    assert progress.transfer_missing
     assert not progress.transfer_verified
     assert not progress.complete
+    assert checkpoint_block_message(progress) == (
+        "当前关卡缺少迁移检查。请重新生成当前关卡；已有答案会保留。"
+    )
 
     malformed[-1].checkpoint_role = "transfer"
     progress = checkpoint_progress(malformed)
+    assert not progress.transfer_missing
     assert progress.transfer_verified
     assert progress.complete
 
