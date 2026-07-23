@@ -1260,6 +1260,25 @@ class DB:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def clear_learning_route_state(self, project_id: int) -> None:
+        """Clear curriculum-local state without erasing durable learning history."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "DELETE FROM learning_quest_run WHERE project_id = ?",
+                    (int(project_id),),
+                )
+                self._conn.execute(
+                    "DELETE FROM learning_node_state WHERE project_id = ?",
+                    (int(project_id),),
+                )
+                self._conn.execute("COMMIT")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
                               stderr: str, exit_code: int, elapsed_ms: int) -> int:

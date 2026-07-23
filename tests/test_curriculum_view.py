@@ -1801,6 +1801,40 @@ def test_transient_quest_feedback_keeps_course_content_available(monkeypatch) ->
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+def test_repair_quest_feedback_waits_for_visible_repair_action(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.resize(1100, 720)
+    view.show()
+    view.show_quest_feedback("wrong")
+    view._beat_overlay._animation.setCurrentTime(
+        view._beat_overlay._animation.duration()
+    )
+    app.processEvents()
+
+    assert view._top_wrap.isHidden()
+    assert view._body_stack.isHidden()
+    assert view._beat_overlay.is_blocking_beat()
+    assert view._beat_overlay._continue_button.isVisible()
+    assert view._beat_overlay._continue_button.text() == "开始修复"
+    assert view._beat_overlay._continue_button.hasFocus()
+
+    view._beat_overlay.dismiss()
+    app.processEvents()
+    assert not view._top_wrap.isHidden()
+    assert not view._body_stack.isHidden()
+    view.close()
+    view.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt

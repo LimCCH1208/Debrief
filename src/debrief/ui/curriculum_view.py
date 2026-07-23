@@ -2369,7 +2369,11 @@ class _QuestBeatOverlay(QWidget):
 
     def play(self, beat) -> None:
         self._beat = beat
-        self._blocking = beat.kind in {"story_intro", "lesson_complete"}
+        self._blocking = beat.kind in {
+            "story_intro",
+            "repair_open",
+            "lesson_complete",
+        }
         primary, _secondary, _highlight = _quest_beat_palette(beat.tone)
         self._continue_button.setStyleSheet(
             f"QPushButton {{ color: {theme.FG}; background-color: {theme.BG_ELEVATED}; "

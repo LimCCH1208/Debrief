@@ -233,6 +233,45 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
         reopened.close()
 
 
+def test_clear_learning_route_state_preserves_learning_history_and_other_projects(
+    tmp_path,
+) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        first_project = _create_project(db, tmp_path, "first")
+        second_project = _create_project(db, tmp_path, "second")
+        for project_id in (first_project, second_project):
+            db.upsert_learning_node_state(
+                project_id=project_id,
+                lesson_id="lesson-1",
+                part=1,
+                state="archived",
+            )
+            db.upsert_learning_quest_run(
+                project_id=project_id,
+                lesson_id="lesson-1",
+                beat="lesson_complete",
+            )
+        record_grade(
+            db,
+            project_id=first_project,
+            lesson_key="lesson-1#0",
+            grade="correct",
+            occurred_at="2026-07-09T10:00:00",
+        )
+
+        db.clear_learning_route_state(first_project)
+
+        assert db.list_learning_node_states(first_project) == []
+        assert db.list_learning_quest_runs(first_project) == []
+        assert len(db.list_learning_node_states(second_project)) == 1
+        assert len(db.list_learning_quest_runs(second_project)) == 1
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert len(db.list_learning_events()) == 1
+    finally:
+        db.close()
+
+
 def test_daily_quest_counts_meaningful_progress_without_penalizing_miss(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:

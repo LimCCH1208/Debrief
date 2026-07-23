@@ -269,6 +269,7 @@ class CurriculumController:
         self._pending_runtime_retry_keys.clear()
         self._pending_review_lessons.clear()
         curriculum_planner.discard_curriculum_cache(mw._project_id)
+        mw._db.clear_learning_route_state(mw._project_id)
         mw._curriculum = None
         mw._current_lesson_id = None
         self.kick_off_skeleton_worker()

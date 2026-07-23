@@ -1700,6 +1700,7 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
 ) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
     from debrief.engine.curriculum_planner import (
         Curriculum,
         LessonSpec,
@@ -1723,7 +1724,9 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
     project = tmp_path / "project"
     project.mkdir()
     mw = _DummyMainWindow(home_widget=None)
-    mw._project_id = 91
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw._db = db
+    mw._project_id = db.upsert_project(str(project), project.name)
     mw._project_root = project
     mw._project_epoch = 1
     mw._model_epoch = 1
@@ -1731,10 +1734,21 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
     worker = _RunningWorker()
     mw._lesson_workers = {"lesson-1": worker}
     curriculum = Curriculum(
-        project_id=91,
+        project_id=mw._project_id,
         project_path=str(project),
         generated_at="2026-07-23T00:00:00",
         skeleton=[LessonSpec(id="lesson-1", title="旧路线")],
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="archived",
+    )
+    db.upsert_learning_quest_run(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        beat="lesson_complete",
     )
     mw._curriculum = curriculum
     save_curriculum(curriculum)
@@ -1750,10 +1764,13 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
     assert mw._curriculum is None
     assert mw._current_lesson_id is None
     assert started == [True]
-    assert not cache_path(91).exists()
-    assert not cache_backup_path(91).exists()
-    assert cache_discard_path(91).exists()
-    assert load_curriculum(91, expected_project_path=project) is None
+    assert db.list_learning_node_states(mw._project_id) == []
+    assert db.list_learning_quest_runs(mw._project_id) == []
+    assert not cache_path(mw._project_id).exists()
+    assert not cache_backup_path(mw._project_id).exists()
+    assert cache_discard_path(mw._project_id).exists()
+    assert load_curriculum(mw._project_id, expected_project_path=project) is None
+    db.close()
 
 
 def test_current_lesson_failure_cancels_background_prefetch(monkeypatch, tmp_path) -> None:
