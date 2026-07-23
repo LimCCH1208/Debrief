@@ -707,7 +707,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "Agent project entry did not import and render a complete course map",
             )
             project_id = int(window._project_id)
-            if db.get_project_by_path(str(project)) is None:
+            if db.get_project_by_path(str(project.resolve())) is None:
                 raise RuntimeError("Agent project entry did not persist its local index")
             if window._stack.currentWidget() is not window._curriculum_view:
                 raise RuntimeError("Agent project entry did not open the course map")
