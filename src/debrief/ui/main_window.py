@@ -1272,7 +1272,31 @@ class MainWindow(QMainWindow):
             str(run.get("lesson_id") or ""): run
             for run in self._db.list_learning_quest_runs(project_id)
         }
-        return vars(project_course_status(lessons, states, runs))
+        return MainWindow._course_status_with_model_recovery(
+            self,
+            vars(project_course_status(lessons, states, runs)),
+        )
+
+    def _course_status_with_model_recovery(self, status: dict) -> dict:
+        """避免把凭据恢复状态误报成模型仍在判分。"""
+        presented = dict(status)
+        if presented.get("phase") != "waiting_model":
+            return presented
+        recovery_reader = getattr(
+            getattr(self, "_cfg", None),
+            "api_key_recovery_message",
+            None,
+        )
+        if not callable(recovery_reader) or not str(recovery_reader() or "").strip():
+            return presented
+        position = max(1, int(presented.get("position") or 1))
+        total = max(position, int(presented.get("total") or position))
+        presented.update({
+            "status_label": "API Key 待验证",
+            "detail": f"第 {position}/{total} 关 · 答案已保存，不会丢失",
+            "model_recovery_required": True,
+        })
+        return presented
 
     def _sync_resume_course_entry(self) -> None:
         """Expose the last real course on the Agent homepage without auto-opening it."""

@@ -113,6 +113,35 @@ def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path
         db.close()
 
 
+def test_project_memory_names_api_key_recovery_instead_of_waiting_model() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    owner = SimpleNamespace(
+        _cfg=SimpleNamespace(
+            api_key_recovery_message=lambda: (
+                "旧版安全槽位无法由当前版本读取，请重新验证 API Key。"
+            )
+        )
+    )
+    status = MainWindow._course_status_with_model_recovery(
+        owner,
+        {
+            "phase": "waiting_model",
+            "action_label": "继续第 1 关",
+            "status_label": "等待模型",
+            "detail": "第 1/5 关 · 答案已保存",
+            "position": 1,
+            "total": 5,
+        },
+    )
+
+    assert status["phase"] == "waiting_model"
+    assert status["action_label"] == "继续第 1 关"
+    assert status["status_label"] == "API Key 待验证"
+    assert status["detail"] == "第 1/5 关 · 答案已保存，不会丢失"
+    assert status["model_recovery_required"] is True
+
+
 def test_project_memory_ignores_course_cache_owned_by_reused_project_id(
     monkeypatch, tmp_path,
 ) -> None:
