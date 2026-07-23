@@ -1,3 +1,7 @@
+import sqlite3
+
+import pytest
+
 from debrief.data.db import DB
 from debrief.engine.learning_progress import record_grade, record_lesson_completed
 
@@ -169,6 +173,70 @@ def test_lesson_completion_award_is_deduplicated(tmp_path) -> None:
         assert first.xp == 30
         assert duplicate.xp == 0
         assert db.get_learning_progress()["total_xp"] == 30
+    finally:
+        db.close()
+
+
+def test_mastery_evidence_batch_rolls_back_and_retries_once(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        project_id = _create_project(db, tmp_path)
+        for concept in ("await", "event_loop"):
+            db.upsert_user_concept_v3(
+                concept,
+                0,
+                source_project_id=project_id,
+            )
+        db._conn.executescript(
+            """
+            CREATE TRIGGER fail_event_loop_mastery
+            BEFORE UPDATE OF mastery_level ON user_knowledge
+            WHEN OLD.concept_name = 'event_loop'
+            BEGIN
+                SELECT RAISE(ABORT, 'injected mastery failure');
+            END;
+            """
+        )
+
+        with pytest.raises(sqlite3.IntegrityError, match="injected mastery failure"):
+            db.apply_mastery_evidence_batch(
+                project_id=project_id,
+                lesson_id="lesson-1#0",
+                concepts=["await", "event_loop"],
+                outcome="grade_correct",
+                occurred_at="2026-07-23T10:00:00",
+            )
+
+        assert db.get_mastery_level("await") == 0
+        assert db.get_mastery_level("event_loop") == 0
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM mastery_evidence"
+        ).fetchone()[0] == 0
+
+        db._conn.execute("DROP TRIGGER fail_event_loop_mastery")
+        first = db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="lesson-1#0",
+            concepts=["await", "event_loop"],
+            outcome="grade_correct",
+            occurred_at="2026-07-23T10:01:00",
+        )
+        duplicate = db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="lesson-1#0",
+            concepts=["await", "event_loop"],
+            outcome="grade_correct",
+            occurred_at="2026-07-23T10:02:00",
+        )
+
+        assert first["inserted"] == ["await", "event_loop"]
+        assert duplicate["inserted"] == []
+        assert db.get_mastery_level("await") == 1
+        assert db.get_mastery_level("event_loop") == 1
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM mastery_evidence"
+        ).fetchone()[0] == 2
+        assert db.list_learning_events() == []
     finally:
         db.close()
 

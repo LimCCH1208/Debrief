@@ -34,6 +34,7 @@ SCHEMA_FILE = _resolve_schema_path()
 _CURRENT_SCHEMA_TABLES = {
     "learning_event",
     "learning_progress",
+    "mastery_evidence",
     "learning_node_state",
     "learning_quest_run",
 }
@@ -935,6 +936,133 @@ class DB:
                 (practiced_iso, due_iso, _now(), name),
             )
         return due_iso
+
+    def apply_mastery_evidence_batch(
+        self,
+        *,
+        project_id: int,
+        lesson_id: str,
+        concepts: list[str],
+        outcome: str,
+        occurred_at: str | None = None,
+    ) -> dict:
+        """Atomically apply one idempotent mastery step to all concepts."""
+        lesson = (lesson_id or "").strip()
+        kind = (outcome or "").strip()
+        if not lesson:
+            raise ValueError("lesson_id is required")
+        if kind not in {"grade_correct", "lesson_completed", "review_pass"}:
+            raise ValueError(f"unsupported mastery outcome: {outcome}")
+        names = list(dict.fromkeys(
+            str(concept or "").strip()
+            for concept in concepts
+            if str(concept or "").strip()
+        ))
+        if not names:
+            return {"inserted": [], "levels": {}}
+
+        from ..engine.gameful_learning import review_interval_days
+        from ..engine.mastery_ladder import (
+            LEVEL_TO_STATUS,
+            apply_grade,
+            apply_lesson_completed,
+            apply_review_pass,
+        )
+
+        timestamp = (occurred_at or _now()).strip()
+        practiced = datetime.fromisoformat(timestamp)
+        now = _now()
+        levels: dict[str, int] = {}
+        inserted: list[str] = []
+
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                for name in names:
+                    evidence_key = (
+                        f"project:{int(project_id)}:lesson:{lesson}:"
+                        f"mastery:{kind}:{name}"
+                    )
+                    existing = self._conn.execute(
+                        "SELECT new_level FROM mastery_evidence WHERE evidence_key = ?",
+                        (evidence_key,),
+                    ).fetchone()
+                    if existing is not None:
+                        levels[name] = int(existing["new_level"] or 0)
+                        continue
+
+                    row = self._conn.execute(
+                        "SELECT source_projects, mastery_level FROM user_knowledge "
+                        "WHERE concept_name = ?",
+                        (name,),
+                    ).fetchone()
+                    if row is None:
+                        source_projects = [int(project_id)]
+                        current = 0
+                        self._conn.execute(
+                            "INSERT INTO user_knowledge "
+                            "(concept_name, mastery, category, first_seen, last_updated, "
+                            "source_projects, sessions_count, parent_concept, domain, "
+                            "subdomain, mastery_level, xp, prerequisites) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (
+                                name, LEVEL_TO_STATUS[current], None, now, now,
+                                json.dumps(source_projects, ensure_ascii=False), 1,
+                                None, None, None, current, 0, "[]",
+                            ),
+                        )
+                    else:
+                        current = max(0, min(3, int(row["mastery_level"] or 0)))
+                        try:
+                            source_projects = json.loads(row["source_projects"] or "[]")
+                            if not isinstance(source_projects, list):
+                                source_projects = []
+                        except (json.JSONDecodeError, TypeError):
+                            source_projects = []
+                        if int(project_id) not in source_projects:
+                            source_projects.append(int(project_id))
+
+                    if kind == "grade_correct":
+                        new_level = apply_grade(current, "correct")
+                    elif kind == "lesson_completed":
+                        new_level = apply_lesson_completed(current)
+                    else:
+                        new_level = apply_review_pass(current)
+                    due = practiced + timedelta(days=review_interval_days(new_level))
+
+                    self._conn.execute(
+                        "INSERT INTO mastery_evidence "
+                        "(evidence_key, project_id, lesson_id, concept_name, outcome, "
+                        "previous_level, new_level, occurred_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            evidence_key, int(project_id), lesson, name, kind,
+                            current, new_level, timestamp,
+                        ),
+                    )
+                    self._conn.execute(
+                        "UPDATE user_knowledge SET mastery_level = ?, mastery = ?, "
+                        "source_projects = ?, last_practiced_at = ?, "
+                        "next_review_due_at = ?, last_updated = ? "
+                        "WHERE concept_name = ?",
+                        (
+                            new_level,
+                            LEVEL_TO_STATUS.get(new_level, "learning"),
+                            json.dumps(source_projects, ensure_ascii=False),
+                            practiced.isoformat(timespec="seconds"),
+                            due.isoformat(timespec="seconds"),
+                            now,
+                            name,
+                        ),
+                    )
+                    inserted.append(name)
+                    levels[name] = new_level
+                self._conn.execute("COMMIT")
+            except BaseException:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+        return {"inserted": inserted, "levels": levels}
 
     def get_due_reviews(self, now_iso: str) -> list[dict]:
         """SELECT next_review_due_at <= now 且 mastery_level < 3 的概念, 供复习队列."""

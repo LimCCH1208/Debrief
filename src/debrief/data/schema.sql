@@ -116,6 +116,21 @@ ON learning_event(occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_learning_event_lesson
 ON learning_event(project_id, lesson_id, occurred_at DESC);
 
+CREATE TABLE IF NOT EXISTS mastery_evidence (
+    evidence_key    TEXT PRIMARY KEY,
+    project_id      INTEGER NOT NULL,
+    lesson_id       TEXT NOT NULL,
+    concept_name    TEXT NOT NULL,
+    outcome         TEXT NOT NULL,
+    previous_level  INTEGER NOT NULL,
+    new_level       INTEGER NOT NULL,
+    occurred_at     TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mastery_evidence_lesson
+ON mastery_evidence(project_id, lesson_id, occurred_at DESC);
+
 CREATE TABLE IF NOT EXISTS learning_node_state (
     project_id          INTEGER NOT NULL,
     lesson_id           TEXT NOT NULL,

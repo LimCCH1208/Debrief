@@ -1070,7 +1070,7 @@ def test_lesson_completion_advances_only_verified_concept_coverage(
     try:
         CurriculumController(mw).on_lesson_completed("lesson-1")
 
-        assert db.get_mastery_level("await") == 1
+        assert db.get_mastery_level("await") == 2
         assert db.get_mastery_level("event_loop") == 0
     finally:
         db.close()
@@ -1229,7 +1229,147 @@ def test_lesson_completion_rejects_settlement_when_route_state_write_fails(
         ]
         run = db.get_learning_quest_run(mw._project_id, "lesson-1") or {}
         assert run.get("beat") == "lesson_complete"
-        assert db.get_mastery_level("程序入口") == 1
+        assert db.get_mastery_level("程序入口") == 2
+    finally:
+        db.close()
+
+
+def test_lesson_completion_retries_mastery_without_duplicate_progress(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口",
+            concept_refs=["程序入口"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            grade="correct",
+            concept_refs=["程序入口"],
+        )])},
+    )
+    original = db.apply_mastery_evidence_batch
+    attempts = 0
+
+    def fail_once(**kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise sqlite3.OperationalError("disk I/O error")
+        return original(**kwargs)
+
+    monkeypatch.setattr(db, "apply_mastery_evidence_batch", fail_once)
+    try:
+        controller = CurriculumController(mw)
+        controller.on_lesson_completed("lesson-1")
+
+        assert db.get_mastery_level("程序入口") == 0
+        assert db.get_learning_node_state(mw._project_id, "lesson-1") is None
+        assert mw._curriculum_view.completion_rejections[-1] == (
+            "lesson-1",
+            "学习成果已保留，但概念进度保存失败。请重试完成本关。",
+        )
+
+        controller.on_lesson_completed("lesson-1")
+
+        assert attempts == 3
+        assert db.get_mastery_level("程序入口") == 2
+        assert len(db.list_learning_events()) == 1
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM mastery_evidence"
+        ).fetchone()[0] == 2
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None and node["state"] == "archived"
+        assert mw._curriculum.skeleton[0].status == "completed"
+    finally:
+        db.close()
+
+
+def test_review_mastery_failure_keeps_review_due_until_retry(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="异步复习",
+            status="completed",
+            concept_refs=["await"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            review=True,
+            checkpoint_role="review",
+            concept_refs=["await"],
+        )])},
+    )
+    db.upsert_user_concept_v3("await", 2, source_project_id=mw._project_id)
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="review_due",
+        micro_goal="确认记忆仍然有效",
+    )
+    original = db.apply_mastery_evidence_batch
+    attempts = 0
+
+    def fail_once(**kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise sqlite3.OperationalError("disk I/O error")
+        return original(**kwargs)
+
+    monkeypatch.setattr(db, "apply_mastery_evidence_batch", fail_once)
+    try:
+        controller = CurriculumController(mw)
+        controller._pending_review_lessons.add("lesson-1")
+        controller.on_grade_ok("lesson-1#0", "correct", "记忆仍然有效")
+
+        assert db.get_mastery_level("await") == 2
+        assert db.get_learning_node_state(
+            mw._project_id,
+            "lesson-1",
+        )["state"] == "review_due"
+        assert "lesson-1" in controller._pending_review_lessons
+        assert mw._curriculum_view.retry_capped[-1] == (
+            "lesson-1",
+            "复习答案已保留，但掌握度保存失败。请重试完成本次复习。",
+        )
+
+        controller.on_grade_ok("lesson-1#0", "correct", "记忆仍然有效")
+
+        assert attempts == 2
+        assert db.get_mastery_level("await") == 3
+        assert len(db.list_learning_events()) == 1
+        assert db.get_learning_node_state(
+            mw._project_id,
+            "lesson-1",
+        )["state"] == "archived"
+        assert "lesson-1" not in controller._pending_review_lessons
     finally:
         db.close()
 
@@ -1343,7 +1483,7 @@ def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, t
         assert widget._xp_label.text() == "30 XP"
         assert len(db.list_learning_events()) == 1
         assert db.list_learning_events()[0]["event_type"] == "lesson_completed"
-        assert db.get_mastery_level("异步任务") == 1
+        assert db.get_mastery_level("异步任务") == 2
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None and node["state"] == "archived"
     finally:

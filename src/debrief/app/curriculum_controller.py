@@ -1341,8 +1341,11 @@ class CurriculumController:
                 animate=bool(interactive and award is not None and award.inserted)
             )
 
-        if grade == "correct" and not is_review and award is not None and award.inserted:
-            self._advance_lesson_mastery(lesson_id, completed=False)
+        if grade == "correct" and not is_review and award is not None:
+            if not self._advance_lesson_mastery(lesson_id, completed=False):
+                mw._status_label.setText(
+                    "判分已保存 · 概念进度将在完成本关时自动补写"
+                )
         reward = None
         if interactive and xp_gained > 0:
             title = "修复完成" if award and award.repaired else {
@@ -1363,12 +1366,13 @@ class CurriculumController:
             checkpoint_index = int(lesson_id.split("#", 1)[1]) + 1 if "#" in lesson_id else 1
         except ValueError:
             checkpoint_index = 1
-        self._persist_game_state(
-            lesson_id,
-            "archived" if grade == "correct" and is_review else state_for_grade(grade),
-            support_level=support_level,
-            checkpoint_index=checkpoint_index,
-        )
+        if not (grade == "correct" and is_review):
+            self._persist_game_state(
+                lesson_id,
+                state_for_grade(grade),
+                support_level=support_level,
+                checkpoint_index=checkpoint_index,
+            )
         learning_event = (
             "repair_completed" if grade == "correct" and self._retry_count.get(lesson_base, 0) > 0
             else f"answer_{grade}"
@@ -1427,7 +1431,7 @@ class CurriculumController:
             except Exception:
                 logger.exception("关卡反馈状态更新失败, 保留判分结果")
 
-        if grade == "correct" and is_review and (award is None or award.inserted or recovered):
+        if grade == "correct" and is_review:
             self._complete_lesson_review(lesson_id)
 
         if interactive and grade in ("wrong", "partial"):
@@ -1711,10 +1715,10 @@ class CurriculumController:
             and getattr(exercises[root_index], "review", False)
         )
 
-    def _complete_lesson_review(self, lesson_key: str) -> None:
+    def _complete_lesson_review(self, lesson_key: str) -> bool:
         mw = self._mw
         if mw._db is None or not mw._curriculum:
-            return
+            return False
         lesson_id = lesson_key.split("#", 1)[0]
         spec = next(
             (item for item in mw._curriculum.skeleton if item.id == lesson_id),
@@ -1722,20 +1726,23 @@ class CurriculumController:
         )
         if spec is None:
             return False
-        try:
-            from ..engine import mastery_ladder
-
-            for concept in self._checkpoint_concept_refs(lesson_key):
-                current = mw._db.get_mastery_level(concept)
-                new_level = mastery_ladder.apply_review_pass(current)
-                if new_level != current:
-                    mw._db.update_mastery_level(concept, new_level)
-                mw._db.schedule_concept_review(concept, new_level)
-            self._pending_review_lessons.discard(lesson_id)
-            self._persist_game_state(lesson_id, "archived")
-            self._sync_game_states()
-        except Exception:
-            logger.exception("间隔复习掌握度写回失败, 保留复习状态")
+        if not self._advance_lesson_mastery(
+            lesson_key,
+            completed=False,
+            review=True,
+        ):
+            message = "复习答案已保留，但掌握度保存失败。请重试完成本次复习。"
+            mw._status_label.setText(message)
+            mw._curriculum_view.show_retry_capped(lesson_id, message)
+            return False
+        if not self._persist_game_state(lesson_id, "archived"):
+            message = "复习成果已保留，但课程路线保存失败。请重试完成本次复习。"
+            mw._status_label.setText(message)
+            mw._curriculum_view.show_retry_capped(lesson_id, message)
+            return False
+        self._pending_review_lessons.discard(lesson_id)
+        self._sync_game_states()
+        return True
 
     def on_lesson_completed(self, lesson_id: str) -> None:
         from ..engine import curriculum_planner
@@ -1775,13 +1782,20 @@ class CurriculumController:
                 lesson_id=lesson_id,
             )
             mw._total_xp = int(award.progress.get("total_xp", 0))
-            if award.inserted:
-                self._advance_lesson_mastery(lesson_id, completed=True)
         except Exception:
             logger.exception("课程完成进度写入失败, 保留当前关卡")
             self._reject_lesson_completion(
                 lesson_base,
                 "学习记录保存失败，当前关卡尚未归档。请重试完成本关。",
+            )
+            return
+        if (
+            not self._ensure_lesson_checkpoint_mastery(lesson_base)
+            or not self._advance_lesson_mastery(lesson_base, completed=True)
+        ):
+            self._reject_lesson_completion(
+                lesson_base,
+                "学习成果已保留，但概念进度保存失败。请重试完成本关。",
             )
             return
         try:
@@ -2113,36 +2127,64 @@ class CurriculumController:
                     verified.append(concept)
         return verified if tagged_roots else list(spec.concept_refs)
 
-    def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
+    def _ensure_lesson_checkpoint_mastery(self, lesson_id: str) -> bool:
+        """Recover any correct checkpoint mastery writes before settlement."""
+        mw = self._mw
+        if not mw._curriculum:
+            return False
+        detail = mw._curriculum.details.get(lesson_id.split("#", 1)[0])
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        for index, exercise in enumerate(exercises):
+            if getattr(exercise, "review", False):
+                continue
+            if str(getattr(exercise, "grade", "") or "").lower() != "correct":
+                continue
+            if not self._advance_lesson_mastery(
+                f"{lesson_id.split('#', 1)[0]}#{index}",
+                completed=False,
+            ):
+                return False
+        return True
+
+    def _advance_lesson_mastery(
+        self,
+        lesson_id: str,
+        *,
+        completed: bool,
+        review: bool = False,
+    ) -> bool:
         """Advance only concepts backed by the persisted learning event."""
         mw = self._mw
         if mw._db is None or not mw._curriculum:
-            return
+            return False
         try:
-            from ..engine import mastery_ladder
-
             refs = (
                 self._verified_lesson_concept_refs(lesson_id)
                 if completed
                 else self._checkpoint_concept_refs(lesson_id)
             )
-            for concept in refs:
-                current = mw._db.get_mastery_level(concept)
-                mw._db.upsert_user_concept_v3(
-                    concept,
-                    current,
-                    source_project_id=mw._project_id,
-                )
-                new_level = (
-                    mastery_ladder.apply_lesson_completed(current)
-                    if completed
-                    else mastery_ladder.apply_grade(current, "correct")
-                )
-                if new_level != current:
-                    mw._db.update_mastery_level(concept, new_level)
-                mw._db.schedule_concept_review(concept, new_level)
+            if not refs:
+                return True
+            outcome = (
+                "review_pass"
+                if review
+                else "lesson_completed"
+                if completed
+                else "grade_correct"
+            )
+            mw._db.apply_mastery_evidence_batch(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                concepts=refs,
+                outcome=outcome,
+            )
+            return True
         except Exception:
-            logger.exception("学习证据推进掌握度失败, 忽略")
+            logger.exception("学习证据推进掌握度失败, 保留可重试状态")
+            return False
 
     # ===================== 课程页 → 分屏切换 =====================
 
