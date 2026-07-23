@@ -95,6 +95,148 @@ def test_database_enables_wal_timeout_and_foreign_keys(tmp_path) -> None:
     assert foreign_keys == 1
 
 
+def test_resilient_open_keeps_two_verified_recovery_snapshots(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB.open_resilient(path)
+    project_id = database.upsert_project("/one", "one")
+    database.create_recovery_snapshot()
+    database.upsert_project("/two", "two")
+    database.create_recovery_snapshot()
+    database.close()
+
+    current_path = tmp_path / "debrief.db.recovery.bak"
+    previous_path = tmp_path / "debrief.db.recovery.prev.bak"
+    assert current_path.is_file()
+    assert previous_path.is_file()
+
+    current = sqlite3.connect(current_path)
+    previous = sqlite3.connect(previous_path)
+    try:
+        assert current.execute("PRAGMA quick_check").fetchone() == ("ok",)
+        assert previous.execute("PRAGMA quick_check").fetchone() == ("ok",)
+        assert current.execute("SELECT COUNT(*) FROM project").fetchone() == (2,)
+        assert previous.execute(
+            "SELECT id FROM project WHERE id = ?", (project_id,)
+        ).fetchone() == (project_id,)
+        assert previous.execute(
+            "SELECT COUNT(*) FROM project WHERE path = '/two'"
+        ).fetchone() == (0,)
+    finally:
+        current.close()
+        previous.close()
+
+
+def test_resilient_open_recovers_corrupt_database_without_erasing_evidence(
+    tmp_path,
+) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB.open_resilient(path)
+    database.upsert_project("/kept", "kept")
+    database.create_recovery_snapshot()
+    database.close()
+    path.write_bytes(b"not a sqlite database")
+
+    recovered = DB.open_resilient(path)
+    try:
+        assert [row["path"] for row in recovered.list_projects()] == ["/kept"]
+        assert recovered.recovered_from_backup is not None
+        assert recovered.preserved_corrupt_database is not None
+        assert recovered.preserved_corrupt_database.read_bytes() == b"not a sqlite database"
+        assert tuple(recovered._conn.execute("PRAGMA quick_check").fetchone()) == ("ok",)
+    finally:
+        recovered.close()
+
+
+def test_resilient_open_falls_back_to_previous_verified_snapshot(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB.open_resilient(path)
+    database.upsert_project("/first", "first")
+    database.create_recovery_snapshot()
+    database.upsert_project("/newer", "newer")
+    database.create_recovery_snapshot()
+    database.close()
+
+    path.write_bytes(b"broken primary")
+    (tmp_path / "debrief.db.recovery.bak").write_bytes(b"broken recovery")
+
+    recovered = DB.open_resilient(path)
+    try:
+        assert [row["path"] for row in recovered.list_projects()] == ["/first"]
+        assert recovered.recovered_from_backup == (
+            tmp_path / "debrief.db.recovery.prev.bak"
+        )
+    finally:
+        recovered.close()
+
+
+def test_resilient_open_without_snapshot_preserves_corrupt_primary(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    damaged = b"not recoverable"
+    path.write_bytes(damaged)
+
+    with pytest.raises(sqlite3.DatabaseError, match="no verified recovery snapshot"):
+        DB.open_resilient(path)
+
+    assert path.read_bytes() == damaged
+    assert not list(tmp_path.glob("debrief.db.corrupt-*"))
+
+
+def test_failed_recovery_publish_restores_corrupt_primary(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    path = tmp_path / "debrief.db"
+    database = db_module.DB.open_resilient(path)
+    database.upsert_project("/recoverable", "recoverable")
+    database.create_recovery_snapshot()
+    database.close()
+    damaged = b"preserve me when publish fails"
+    path.write_bytes(damaged)
+
+    real_replace = db_module.os.replace
+
+    def fail_restore_publish(source, destination):
+        if str(source).endswith(".restore.tmp") and Path(destination) == path:
+            raise OSError("injected publish failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(db_module.os, "replace", fail_restore_publish)
+
+    with pytest.raises(OSError, match="injected publish failure"):
+        db_module.DB.open_resilient(path)
+
+    assert path.read_bytes() == damaged
+    assert not list(tmp_path.glob("debrief.db.corrupt-*"))
+
+
+def test_resilient_open_does_not_treat_schema_code_error_as_corruption(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    path = tmp_path / "debrief.db"
+    _create_legacy_database(path)
+    broken_schema = tmp_path / "broken-schema.sql"
+    broken_schema.write_text("THIS IS NOT SQL;", encoding="utf-8")
+    monkeypatch.setattr(db_module, "SCHEMA_FILE", broken_schema)
+
+    with pytest.raises(sqlite3.Error, match="syntax error"):
+        db_module.DB.open_resilient(path)
+
+    assert not list(tmp_path.glob("debrief.db.corrupt-*"))
+
+
 def test_database_rejects_rows_for_unknown_projects(tmp_path) -> None:
     from debrief.data.db import DB
 

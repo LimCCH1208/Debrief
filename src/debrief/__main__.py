@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import platform
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -275,7 +276,11 @@ def main() -> int:
     app.setApplicationVersion(__version__)
     app.setOrganizationName("debrief")
 
-    db = DB(project_dir / "temp" / "debrief.db")
+    try:
+        db = DB.open_resilient(project_dir / "temp" / "debrief.db")
+    except BaseException:
+        instance_lock.unlock()
+        raise
 
     bundled_font_families = _register_bundled_fonts(QFontDatabase)
     system = platform.system().lower()
@@ -333,6 +338,10 @@ def main() -> int:
     finally:
         # shutdown_startup_workers has already confirmed that no worker can
         # still access this connection before the event loop is allowed to end.
+        try:
+            db.create_recovery_snapshot()
+        except (OSError, sqlite3.Error):
+            logger.exception("数据库恢复点写入失败；主数据库保持不变")
         db.close()
         instance_lock.unlock()
 

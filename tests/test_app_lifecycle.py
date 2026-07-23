@@ -131,6 +131,7 @@ def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert (data_dir / "temp" / "debrief.db").is_file()
+    assert (data_dir / "temp" / "debrief.db.recovery.bak").is_file()
 
 
 def test_smoke_exit_is_rearmed_while_startup_workers_are_draining() -> None:

@@ -7,6 +7,7 @@ import sqlite3
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any
 
 from loguru import logger
@@ -51,6 +52,34 @@ _USER_KNOWLEDGE_V3_COLUMNS = {
     "tree_y": "REAL",
 }
 _CURRENT_USER_KNOWLEDGE_COLUMNS = set(_USER_KNOWLEDGE_V3_COLUMNS)
+_CORRUPTION_ERROR_MARKERS = (
+    "database disk image is malformed",
+    "database integrity check failed",
+    "file is not a database",
+    "malformed database schema",
+    "unsupported file format",
+)
+
+
+def _schema_is_current(connection: sqlite3.Connection) -> bool:
+    tables = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    if not _CURRENT_SCHEMA_TABLES.issubset(tables) or "user_knowledge" not in tables:
+        return False
+    columns = {
+        str(row[1])
+        for row in connection.execute("PRAGMA table_info(user_knowledge)").fetchall()
+    }
+    return _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(columns)
+
+
+def _is_corruption_error(error: BaseException) -> bool:
+    message = str(error).lower()
+    return any(marker in message for marker in _CORRUPTION_ERROR_MARKERS)
 
 
 class DB:
@@ -58,6 +87,8 @@ class DB:
 
     def __init__(self, db_path: Path):
         self.path = Path(db_path)
+        self.recovered_from_backup: Path | None = None
+        self.preserved_corrupt_database: Path | None = None
         self._had_existing_database = self.path.is_file() and self.path.stat().st_size > 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if os.name != "nt":
@@ -69,32 +100,182 @@ class DB:
             check_same_thread=False,
             isolation_level=None,
         )
-        if os.name != "nt":
-            self.path.chmod(0o600)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA busy_timeout = 2000")
-        self._conn.execute("PRAGMA journal_mode = WAL")
-        self._conn.execute("PRAGMA foreign_keys = ON")
         try:
+            if os.name != "nt":
+                self.path.chmod(0o600)
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA busy_timeout = 2000")
+            self._conn.execute("PRAGMA journal_mode = WAL")
+            self._conn.execute("PRAGMA foreign_keys = ON")
             self._init_schema()
         except BaseException:
             self._conn.close()
             raise
 
+    @classmethod
+    def open_resilient(cls, db_path: Path) -> DB:
+        """Open a database and recover only from verified snapshots on corruption."""
+        path = Path(db_path)
+        database: DB | None = None
+        try:
+            database = cls(path)
+            database._verify_integrity()
+        except sqlite3.DatabaseError as error:
+            if database is not None:
+                database.close()
+            if not _is_corruption_error(error):
+                raise
+            backup_path, preserved_path = cls._restore_verified_snapshot(path)
+            database = cls(path)
+            try:
+                database._verify_integrity()
+            except BaseException:
+                database.close()
+                raise
+            database.recovered_from_backup = backup_path
+            database.preserved_corrupt_database = preserved_path
+            logger.error(
+                "database corruption recovered from {}; damaged database preserved at {}",
+                backup_path,
+                preserved_path,
+            )
+        try:
+            database.create_recovery_snapshot()
+        except (OSError, sqlite3.Error):
+            logger.exception("database recovery snapshot could not be updated")
+        return database
+
     def _schema_is_current(self) -> bool:
-        tables = {
-            str(row[0])
-            for row in self._conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
-        }
-        if not _CURRENT_SCHEMA_TABLES.issubset(tables) or "user_knowledge" not in tables:
+        return _schema_is_current(self._conn)
+
+    def _verify_integrity(self) -> None:
+        with self._lock:
+            rows = [
+                str(row[0])
+                for row in self._conn.execute("PRAGMA quick_check").fetchall()
+            ]
+        if rows != ["ok"]:
+            detail = "; ".join(rows[:3]) or "no result"
+            raise sqlite3.DatabaseError(f"database integrity check failed: {detail}")
+
+    @staticmethod
+    def _snapshot_paths(path: Path) -> tuple[Path, Path]:
+        return (
+            path.with_name(f"{path.name}.recovery.bak"),
+            path.with_name(f"{path.name}.recovery.prev.bak"),
+        )
+
+    @staticmethod
+    def _snapshot_is_valid(path: Path) -> bool:
+        if not path.is_file() or path.stat().st_size <= 0:
             return False
-        columns = {
-            str(row[1])
-            for row in self._conn.execute("PRAGMA table_info(user_knowledge)").fetchall()
-        }
-        return _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(columns)
+        uri = f"file:{quote(path.resolve().as_posix(), safe='/')}?mode=ro&immutable=1"
+        try:
+            connection = sqlite3.connect(uri, uri=True)
+        except sqlite3.DatabaseError:
+            return False
+        try:
+            rows = [
+                str(row[0])
+                for row in connection.execute("PRAGMA quick_check").fetchall()
+            ]
+            return rows == ["ok"] and _schema_is_current(connection)
+        except sqlite3.DatabaseError:
+            return False
+        finally:
+            connection.close()
+
+    def create_recovery_snapshot(self) -> Path:
+        """Atomically retain the latest two verified, committed database snapshots."""
+        current_path, previous_path = self._snapshot_paths(self.path)
+        temporary_path = self.path.with_name(f"{self.path.name}.recovery.tmp")
+        with self._lock:
+            temporary_path.unlink(missing_ok=True)
+            try:
+                backup = sqlite3.connect(temporary_path)
+                try:
+                    self._conn.backup(backup)
+                finally:
+                    backup.close()
+                if os.name != "nt":
+                    temporary_path.chmod(0o600)
+                if not self._snapshot_is_valid(temporary_path):
+                    raise sqlite3.DatabaseError(
+                        "database recovery snapshot verification failed"
+                    )
+                if self._snapshot_is_valid(current_path):
+                    os.replace(current_path, previous_path)
+                else:
+                    current_path.unlink(missing_ok=True)
+                os.replace(temporary_path, current_path)
+                if os.name != "nt":
+                    current_path.chmod(0o600)
+                    if previous_path.exists():
+                        previous_path.chmod(0o600)
+            except (OSError, sqlite3.Error):
+                temporary_path.unlink(missing_ok=True)
+                raise
+        logger.debug("database recovery snapshot updated: {}", current_path)
+        return current_path
+
+    @classmethod
+    def _restore_verified_snapshot(cls, path: Path) -> tuple[Path, Path]:
+        current_path, previous_path = cls._snapshot_paths(path)
+        backup_path = next(
+            (
+                candidate
+                for candidate in (current_path, previous_path)
+                if cls._snapshot_is_valid(candidate)
+            ),
+            None,
+        )
+        if backup_path is None:
+            raise sqlite3.DatabaseError(
+                "database is corrupted and no verified recovery snapshot is available"
+            )
+
+        temporary_path = path.with_name(f"{path.name}.restore.tmp")
+        temporary_path.unlink(missing_ok=True)
+        source_uri = (
+            f"file:{quote(backup_path.resolve().as_posix(), safe='/')}"
+            "?mode=ro&immutable=1"
+        )
+        source = sqlite3.connect(source_uri, uri=True)
+        restored = sqlite3.connect(temporary_path)
+        try:
+            source.backup(restored)
+        finally:
+            restored.close()
+            source.close()
+        if not cls._snapshot_is_valid(temporary_path):
+            temporary_path.unlink(missing_ok=True)
+            raise sqlite3.DatabaseError("restored database snapshot verification failed")
+
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        preserved_path = path.with_name(f"{path.name}.corrupt-{stamp}")
+        moved: list[tuple[Path, Path]] = []
+        try:
+            for suffix in ("", "-wal", "-shm"):
+                original = Path(f"{path}{suffix}")
+                if not original.exists():
+                    continue
+                preserved = (
+                    preserved_path if not suffix else Path(f"{preserved_path}{suffix}")
+                )
+                os.replace(original, preserved)
+                moved.append((original, preserved))
+                if os.name != "nt":
+                    preserved.chmod(0o600)
+            os.replace(temporary_path, path)
+        except OSError:
+            temporary_path.unlink(missing_ok=True)
+            for original, preserved in reversed(moved):
+                if preserved.exists() and not original.exists():
+                    os.replace(preserved, original)
+            raise
+        if os.name != "nt":
+            path.chmod(0o600)
+        return backup_path, preserved_path
 
     def _user_knowledge_columns(self) -> set[str]:
         return {
