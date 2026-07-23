@@ -66,6 +66,7 @@ class Exercise:
     user_answer: str = ""
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
+    graded_at: str = ""
     checkpoint_role: str = ""  # understanding / practice / transfer / repair / review
     concept_refs: list[str] = field(default_factory=list)
     repair_for: int | None = None

@@ -1030,6 +1030,7 @@ class DB:
         lesson_id: str | None = None,
         grade: str | None = None,
         occurred_at: str | None = None,
+        busy_timeout_ms: int | None = None,
     ) -> dict:
         """Insert one evidence-backed event and update aggregate progress once."""
         kind = (event_type or "").strip()
@@ -1041,69 +1042,88 @@ class DB:
         event_day = date.fromisoformat(timestamp[:10])
 
         with self._lock:
-            self._conn.execute("BEGIN IMMEDIATE")
-            try:
-                cur = self._conn.execute(
-                    "INSERT OR IGNORE INTO learning_event "
-                    "(event_type, evidence_key, project_id, lesson_id, grade, xp, meaningful, occurred_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        kind,
-                        key,
-                        project_id,
-                        lesson_id,
-                        grade,
-                        awarded_xp,
-                        1 if meaningful else 0,
-                        timestamp,
-                    ),
+            previous_busy_timeout = None
+            if busy_timeout_ms is not None:
+                previous_busy_timeout = int(
+                    self._conn.execute("PRAGMA busy_timeout").fetchone()[0]
                 )
-                inserted = bool(cur.rowcount)
-                if inserted:
-                    row = self._conn.execute(
-                        "SELECT total_xp, current_streak, longest_streak, last_learning_date "
-                        "FROM learning_progress WHERE id = 1"
-                    ).fetchone()
-                    total_xp = int(row["total_xp"] or 0) if row else 0
-                    current_streak = int(row["current_streak"] or 0) if row else 0
-                    longest_streak = int(row["longest_streak"] or 0) if row else 0
-                    last_day_raw = str(row["last_learning_date"] or "") if row else ""
-
-                    total_xp += awarded_xp
-                    last_learning_date = last_day_raw or None
-                    if meaningful:
-                        last_day = date.fromisoformat(last_day_raw) if last_day_raw else None
-                        if last_day is None or event_day > last_day + timedelta(days=1):
-                            current_streak = 1
-                        elif event_day == last_day + timedelta(days=1):
-                            current_streak += 1
-                        elif event_day < last_day:
-                            current_streak = max(1, current_streak)
-                        last_learning_date = max(last_day, event_day).isoformat() if last_day else event_day.isoformat()
-                        longest_streak = max(longest_streak, current_streak)
-
-                    self._conn.execute(
-                        "INSERT INTO learning_progress "
-                        "(id, total_xp, current_streak, longest_streak, last_learning_date, updated_at) "
-                        "VALUES (1, ?, ?, ?, ?, ?) "
-                        "ON CONFLICT(id) DO UPDATE SET "
-                        "total_xp = excluded.total_xp, "
-                        "current_streak = excluded.current_streak, "
-                        "longest_streak = excluded.longest_streak, "
-                        "last_learning_date = excluded.last_learning_date, "
-                        "updated_at = excluded.updated_at",
+                self._conn.execute(
+                    f"PRAGMA busy_timeout = {max(0, int(busy_timeout_ms))}"
+                )
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                try:
+                    cur = self._conn.execute(
+                        "INSERT OR IGNORE INTO learning_event "
+                        "(event_type, evidence_key, project_id, lesson_id, grade, xp, meaningful, occurred_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (
-                            total_xp,
-                            current_streak,
-                            longest_streak,
-                            last_learning_date,
+                            kind,
+                            key,
+                            project_id,
+                            lesson_id,
+                            grade,
+                            awarded_xp,
+                            1 if meaningful else 0,
                             timestamp,
                         ),
                     )
-                self._conn.execute("COMMIT")
-            except Exception:
-                self._conn.execute("ROLLBACK")
-                raise
+                    inserted = bool(cur.rowcount)
+                    if inserted:
+                        row = self._conn.execute(
+                            "SELECT total_xp, current_streak, longest_streak, last_learning_date "
+                            "FROM learning_progress WHERE id = 1"
+                        ).fetchone()
+                        total_xp = int(row["total_xp"] or 0) if row else 0
+                        current_streak = int(row["current_streak"] or 0) if row else 0
+                        longest_streak = int(row["longest_streak"] or 0) if row else 0
+                        last_day_raw = str(row["last_learning_date"] or "") if row else ""
+
+                        total_xp += awarded_xp
+                        last_learning_date = last_day_raw or None
+                        if meaningful:
+                            last_day = date.fromisoformat(last_day_raw) if last_day_raw else None
+                            if last_day is None or event_day > last_day + timedelta(days=1):
+                                current_streak = 1
+                            elif event_day == last_day + timedelta(days=1):
+                                current_streak += 1
+                            elif event_day < last_day:
+                                current_streak = max(1, current_streak)
+                            last_learning_date = (
+                                max(last_day, event_day).isoformat()
+                                if last_day
+                                else event_day.isoformat()
+                            )
+                            longest_streak = max(longest_streak, current_streak)
+
+                        self._conn.execute(
+                            "INSERT INTO learning_progress "
+                            "(id, total_xp, current_streak, longest_streak, last_learning_date, updated_at) "
+                            "VALUES (1, ?, ?, ?, ?, ?) "
+                            "ON CONFLICT(id) DO UPDATE SET "
+                            "total_xp = excluded.total_xp, "
+                            "current_streak = excluded.current_streak, "
+                            "longest_streak = excluded.longest_streak, "
+                            "last_learning_date = excluded.last_learning_date, "
+                            "updated_at = excluded.updated_at",
+                            (
+                                total_xp,
+                                current_streak,
+                                longest_streak,
+                                last_learning_date,
+                                timestamp,
+                            ),
+                        )
+                    self._conn.execute("COMMIT")
+                except Exception:
+                    if self._conn.in_transaction:
+                        self._conn.execute("ROLLBACK")
+                    raise
+            finally:
+                if previous_busy_timeout is not None:
+                    self._conn.execute(
+                        f"PRAGMA busy_timeout = {previous_busy_timeout}"
+                    )
 
         progress = self.get_learning_progress(as_of=event_day)
         return {

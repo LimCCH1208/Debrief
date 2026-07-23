@@ -1292,6 +1292,7 @@ class MainWindow(QMainWindow):
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
+            *getattr(self._curriculum_ctrl, "_progress_workers", {}).values(),
             getattr(self, "_chat_panel", None),
             getattr(self, "_exercise", None),
             getattr(self, "_curriculum_view", None),
@@ -1328,6 +1329,7 @@ class MainWindow(QMainWindow):
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
+            *getattr(self._curriculum_ctrl, "_progress_workers", {}).values(),
         ]
         for worker in dict.fromkeys(item for item in workers if item is not None):
             if not worker_is_active(worker):
@@ -1361,6 +1363,7 @@ class MainWindow(QMainWindow):
         self._lesson_workers.clear()
         self._grade_workers.clear()
         self._curriculum_ctrl._retry_workers.clear()
+        getattr(self._curriculum_ctrl, "_progress_workers", {}).clear()
         self._curriculum_ctrl.reset_project_context()
         self._chat_ctrl.reset_project_context()
         reset_curriculum_view = getattr(self._curriculum_view, "reset_project_context", None)

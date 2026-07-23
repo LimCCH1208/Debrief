@@ -41,6 +41,7 @@ class CurriculumController:
         self._pending_runtime_retry_keys: set[str] = set()
         self._runtime_project_tokens: dict[str, tuple[int, int | None, str]] = {}
         self._pending_review_lessons: set[str] = set()
+        self._progress_workers: dict[str, object] = {}
         self._curriculum_epoch = 0
 
     def reset_project_context(self) -> None:
@@ -55,6 +56,7 @@ class CurriculumController:
         self._pending_runtime_retry_keys.clear()
         self._runtime_project_tokens.clear()
         self._pending_review_lessons.clear()
+        self._progress_workers.clear()
 
     def _current_project_token(self) -> tuple[int, int | None, str]:
         mw = self._mw
@@ -128,6 +130,7 @@ class CurriculumController:
                     curriculum_planner.save_curriculum(mw._curriculum)
                 mw._curriculum_view.set_curriculum(mw._curriculum)
                 self._sync_game_states()
+                self._reconcile_cached_grade_progress()
                 pending_submission = self._find_persisted_model_submission()
                 if pending_submission is not None:
                     self.on_lesson_open_requested(
@@ -234,6 +237,7 @@ class CurriculumController:
             *mw._lesson_workers.values(),
             *mw._grade_workers.values(),
             *self._retry_workers.values(),
+            *self._progress_workers.values(),
         ]
         retired = getattr(mw, "_retired_project_workers", None)
         prune = getattr(mw, "_prune_retired_project_workers", None)
@@ -257,6 +261,7 @@ class CurriculumController:
         mw._lesson_workers.clear()
         mw._grade_workers.clear()
         self._retry_workers.clear()
+        self._progress_workers.clear()
         self._pending_model_lesson_id = None
         self._pending_model_submission = None
         self._pending_model_retry_key = None
@@ -965,63 +970,322 @@ class CurriculumController:
         if self._visible_generation_status_key == key:
             self._visible_generation_status_key = None
 
+    @staticmethod
+    def _grade_progress_worker_key(lesson_id: str, grade: str) -> str:
+        return f"{lesson_id}:{grade}"
+
+    @staticmethod
+    def _is_transient_progress_error(error: str) -> bool:
+        text = str(error or "").lower()
+        return any(
+            marker in text
+            for marker in (
+                "database is locked",
+                "database table is locked",
+                "database is busy",
+            )
+        )
+
+    def _start_grade_progress_worker(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        *,
+        occurred_at: str | None,
+        attempt: int,
+    ) -> bool:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None:
+            return False
+        worker_key = self._grade_progress_worker_key(lesson_id, grade)
+        if worker_is_active(self._progress_workers.get(worker_key)):
+            return False
+        from .workers import GradeProgressWorker
+
+        worker = GradeProgressWorker(
+            mw._db,
+            project_id=mw._project_id,
+            lesson_key=lesson_id,
+            grade=grade,
+            feedback=feedback,
+            occurred_at=occurred_at,
+        )
+        setattr(worker, "_debrief_progress_key", worker_key)
+        setattr(worker, "_debrief_progress_attempt", max(0, int(attempt)))
+        self._stamp_project_worker(worker)
+        worker.finished_ok.connect(
+            lambda finished_lesson_id, finished_grade, finished_feedback, award, worker=worker:
+            self._dispatch_grade_progress_worker(
+                worker,
+                self._on_grade_progress_saved,
+                finished_lesson_id,
+                finished_grade,
+                finished_feedback,
+                award,
+            )
+        )
+        worker.finished_err.connect(
+            lambda failed_lesson_id, failed_grade, failed_feedback, error, worker=worker:
+            self._dispatch_grade_progress_worker(
+                worker,
+                self._on_grade_progress_retry_error,
+                failed_lesson_id,
+                failed_grade,
+                failed_feedback,
+                error,
+                int(getattr(worker, "_debrief_progress_attempt", 0)),
+            )
+        )
+        self._progress_workers[worker_key] = worker
+        worker.start()
+        return True
+
+    def _dispatch_grade_progress_worker(self, worker, callback, *args) -> None:
+        key = str(getattr(worker, "_debrief_progress_key", "") or "")
+        if key and self._progress_workers.get(key) is worker:
+            self._progress_workers.pop(key, None)
+        if not self._project_worker_is_current(worker):
+            logger.info("丢弃已切换项目的学习进度补写结果")
+            return
+        callback(*args)
+
+    def _schedule_grade_progress_retry(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        *,
+        occurred_at: str | None,
+        attempt: int,
+    ) -> None:
+        delays = (350, 1200, 3200)
+        if attempt >= len(delays):
+            return
+        from PySide6.QtCore import QTimer
+
+        token = self._current_project_token()
+        delay = delays[attempt]
+
+        def retry() -> None:
+            if token != self._current_project_token():
+                return
+            self._start_grade_progress_worker(
+                lesson_id,
+                grade,
+                feedback,
+                occurred_at=occurred_at,
+                attempt=attempt + 1,
+            )
+
+        QTimer.singleShot(delay, retry)
+
+    def _on_grade_progress_retry_error(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        error: str,
+        attempt: int,
+    ) -> None:
+        logger.warning("学习进度后台补写失败 for {}: {}", lesson_id, error)
+        exercise = self._exercise_for_key(lesson_id)
+        occurred_at = str(getattr(exercise, "graded_at", "") or "") or None
+        if self._is_transient_progress_error(error) and attempt < 3:
+            self._mw._status_label.setText("判分已保存 · 学习进度正在后台补写")
+            self._schedule_grade_progress_retry(
+                lesson_id,
+                grade,
+                feedback,
+                occurred_at=occurred_at,
+                attempt=attempt,
+            )
+            return
+        self._mw._status_label.setText(
+            "判分已保存到本地 · 重新进入课程后会自动补写学习进度"
+        )
+
+    def _on_grade_progress_saved(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        award,
+    ) -> None:
+        self._finish_grade_progress(
+            lesson_id,
+            grade,
+            feedback,
+            award=award,
+            interactive=False,
+            recovered=True,
+        )
+        self._mw._status_label.setText("学习进度已补写 · 当前关卡已恢复")
+        self._reconcile_cached_grade_progress()
+
+    def _reconcile_cached_grade_progress(self) -> None:
+        mw = self._mw
+        if (
+            mw._db is None
+            or mw._project_id is None
+            or mw._curriculum is None
+            or any(worker_is_active(worker) for worker in self._progress_workers.values())
+        ):
+            return
+        for spec in mw._curriculum.skeleton:
+            detail = mw._curriculum.details.get(spec.id)
+            if detail is None:
+                continue
+            exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+            for index, exercise in enumerate(exercises):
+                grade = str(getattr(exercise, "grade", "") or "").strip().lower()
+                if grade not in {"correct", "partial", "wrong"}:
+                    continue
+                lesson_key = f"{spec.id}#{index}"
+                try:
+                    persisted = mw._db.has_lesson_learning_event(
+                        project_id=mw._project_id,
+                        lesson_id=lesson_key,
+                        grades=(grade,),
+                    )
+                except Exception:
+                    persisted = False
+                if persisted:
+                    continue
+                if self._start_grade_progress_worker(
+                    lesson_key,
+                    grade,
+                    str(getattr(exercise, "feedback", "") or ""),
+                    occurred_at=str(getattr(exercise, "graded_at", "") or "") or None,
+                    attempt=0,
+                ):
+                    return
+
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
-        is_review = self._is_review_checkpoint(lesson_id)
         mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
+        exercise = self._exercise_for_key(lesson_id)
+        if exercise is not None:
+            exercise.grade = grade
+            exercise.feedback = feedback
+            exercise.graded_at = datetime.now().astimezone().isoformat(timespec="seconds")
         from ..engine import curriculum_planner
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
-        # Evidence-backed progression: deduplicated in SQLite, with an in-memory
-        # fallback only for lightweight test/legacy hosts that do not expose a DB.
-        award = None
-        xp_gained = 0
-        try:
-            from ..engine import learning_progress, xp_calculator
 
-            if mw._db is not None and mw._project_id is not None:
+        if mw._db is not None and mw._project_id is not None:
+            try:
+                from ..engine import learning_progress
+
                 award = learning_progress.record_grade(
                     mw._db,
                     project_id=mw._project_id,
                     lesson_key=lesson_id,
                     grade=grade,
+                    occurred_at=str(getattr(exercise, "graded_at", "") or "") or None,
+                    busy_timeout_ms=120,
                 )
-                mw._total_xp = int(award.progress.get("total_xp", 0))
-                xp_gained = award.xp
-            else:
-                xp_gained = xp_calculator.xp_for_grade(grade)
-                mw._total_xp = (mw._total_xp or 0) + xp_gained
+            except Exception as exc:
+                logger.exception("学习进度写入失败, 已保留课程缓存并转后台补写")
+                self._mw._status_label.setText("判分已保存 · 学习进度正在后台补写")
+                lesson_base = lesson_id.split("#", 1)[0]
+                support_level = (
+                    self._retry_count.get(lesson_base, 0) + 1
+                    if grade in {"wrong", "partial"}
+                    else 0
+                )
+                learning_event = (
+                    "repair_completed"
+                    if grade == "correct" and self._retry_count.get(lesson_base, 0) > 0
+                    else f"answer_{grade}"
+                )
+                self._show_learning_event(
+                    learning_event,
+                    support_level=support_level,
+                )
+                if grade in {"wrong", "partial"}:
+                    self._maybe_kick_retry(lesson_id)
+                if self._is_transient_progress_error(str(exc)):
+                    self._schedule_grade_progress_retry(
+                        lesson_id,
+                        grade,
+                        feedback,
+                        occurred_at=str(getattr(exercise, "graded_at", "") or "") or None,
+                        attempt=0,
+                    )
+                return
+            self._finish_grade_progress(
+                lesson_id,
+                grade,
+                feedback,
+                award=award,
+                interactive=True,
+                recovered=False,
+            )
+            return
 
-            if hasattr(mw._curriculum_view, "show_progress_award"):
-                if award is not None:
-                    payload = {
-                        "event_type": award.event_type,
-                        "xp": award.xp,
-                        "progress": award.progress,
-                        "support_level": (
-                            self._retry_count.get(lesson_id.split("#", 1)[0], 0) + 1
-                            if grade in {"wrong", "partial"}
-                            else 0
-                        ),
-                    }
-                else:
-                    payload = {
-                        "event_type": f"exercise_{grade}",
-                        "xp": xp_gained,
-                        "progress": {
-                            "total_xp": mw._total_xp,
-                            "current_streak": 0,
-                        },
-                    }
-                mw._curriculum_view.show_progress_award(lesson_id, payload)
-                self._sync_daily_quest(animate=bool(award is not None and award.inserted))
-        except Exception:
-            logger.exception("学习进度写入失败, 忽略")
+        from ..engine import xp_calculator
+
+        xp_gained = xp_calculator.xp_for_grade(grade)
+        mw._total_xp = (mw._total_xp or 0) + xp_gained
+        self._finish_grade_progress(
+            lesson_id,
+            grade,
+            feedback,
+            award=None,
+            interactive=True,
+            recovered=False,
+            fallback_xp=xp_gained,
+        )
+
+    def _finish_grade_progress(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        *,
+        award,
+        interactive: bool,
+        recovered: bool,
+        fallback_xp: int = 0,
+    ) -> None:
+        mw = self._mw
+        is_review = self._is_review_checkpoint(lesson_id)
+        xp_gained = int(award.xp) if award is not None else int(fallback_xp)
+        if award is not None:
+            mw._total_xp = int(award.progress.get("total_xp", 0))
+
+        if hasattr(mw._curriculum_view, "show_progress_award"):
+            payload = (
+                {
+                    "event_type": award.event_type,
+                    "xp": award.xp,
+                    "progress": award.progress,
+                    "support_level": (
+                        self._retry_count.get(lesson_id.split("#", 1)[0], 0) + 1
+                        if grade in {"wrong", "partial"}
+                        else 0
+                    ),
+                }
+                if award is not None
+                else {
+                    "event_type": f"exercise_{grade}",
+                    "xp": xp_gained,
+                    "progress": {
+                        "total_xp": mw._total_xp,
+                        "current_streak": 0,
+                    },
+                }
+            )
+            mw._curriculum_view.show_progress_award(lesson_id, payload)
+            self._sync_daily_quest(
+                animate=bool(interactive and award is not None and award.inserted)
+            )
 
         if grade == "correct" and not is_review and award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=False)
         reward = None
-        if xp_gained > 0:
+        if interactive and xp_gained > 0:
             title = "修复完成" if award and award.repaired else {
                 "correct": "验证通过",
                 "partial": "接近掌握",
@@ -1062,15 +1326,16 @@ class CurriculumController:
                 )
             )
         )
-        self._show_learning_event(
-            learning_event,
-            support_level=support_level,
-            surprise=surprise,
-        )
+        if interactive:
+            self._show_learning_event(
+                learning_event,
+                support_level=support_level,
+                surprise=surprise,
+            )
 
-        if award is None or award.inserted:
+        if award is None or award.inserted or recovered:
             correct_chain = 0
-            repaired = learning_event == "repair_completed"
+            repaired = bool(award and award.repaired) or learning_event == "repair_completed"
             try:
                 if mw._db is not None and mw._project_id is not None:
                     current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_base) or {}
@@ -1093,7 +1358,7 @@ class CurriculumController:
                         best_chain=max(previous_best, correct_chain),
                         mistakes=mistakes,
                     )
-                if hasattr(mw._curriculum_view, "show_quest_feedback"):
+                if interactive and hasattr(mw._curriculum_view, "show_quest_feedback"):
                     mw._curriculum_view.show_quest_feedback(
                         grade,
                         correct_chain=correct_chain,
@@ -1103,12 +1368,10 @@ class CurriculumController:
             except Exception:
                 logger.exception("关卡反馈状态更新失败, 保留判分结果")
 
-        if grade == "correct" and is_review and (award is None or award.inserted):
+        if grade == "correct" and is_review and (award is None or award.inserted or recovered):
             self._complete_lesson_review(lesson_id)
 
-        # 答错 + 部分对都触发同型新题；支持强度封顶，练习次数不封顶。
-        # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
-        if grade in ("wrong", "partial"):
+        if interactive and grade in ("wrong", "partial"):
             self._maybe_kick_retry(lesson_id)
 
     def _maybe_kick_retry(self, lesson_key: str) -> None:

@@ -48,6 +48,7 @@ def record_grade(
     lesson_key: str,
     grade: str,
     occurred_at: str | None = None,
+    busy_timeout_ms: int | None = None,
 ) -> ProgressAward:
     normalized = (grade or "").strip().lower()
     if normalized not in GRADE_XP:
@@ -69,15 +70,20 @@ def record_grade(
     repaired = normalized == "correct" and had_miss and not repair_already_awarded
     xp = GRADE_XP[normalized] + (REPAIR_BONUS_XP if repaired else 0)
     event_type = "exercise_repaired" if repaired else f"exercise_{normalized}"
+    event_kwargs = {
+        "event_type": event_type,
+        "evidence_key": _grade_key(project_id, lesson, normalized),
+        "project_id": project_id,
+        "lesson_id": lesson,
+        "grade": normalized,
+        "xp": xp,
+        "meaningful": normalized in {"correct", "partial"},
+        "occurred_at": occurred_at,
+    }
+    if busy_timeout_ms is not None:
+        event_kwargs["busy_timeout_ms"] = max(0, int(busy_timeout_ms))
     result = db.record_learning_event(
-        event_type=event_type,
-        evidence_key=_grade_key(project_id, lesson, normalized),
-        project_id=project_id,
-        lesson_id=lesson,
-        grade=normalized,
-        xp=xp,
-        meaningful=normalized in {"correct", "partial"},
-        occurred_at=occurred_at,
+        **event_kwargs,
     )
     return ProgressAward(
         event_type=event_type,

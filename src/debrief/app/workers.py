@@ -297,6 +297,70 @@ class GradeWorker(AsyncWorker):
         self.finished_err.emit(self._lesson_id, str(e))
 
 
+class GradeProgressWorker(QThread):
+    """Persist one graded checkpoint without blocking the Qt event loop."""
+
+    finished_ok = Signal(str, str, str, object)
+    finished_err = Signal(str, str, str, str)
+
+    def __init__(
+        self,
+        db: "DB",
+        *,
+        project_id: int,
+        lesson_key: str,
+        grade: str,
+        feedback: str,
+        occurred_at: str | None = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._db_path = Path(db.path)
+        self._project_id = int(project_id)
+        self._lesson_key = lesson_key
+        self._grade = grade
+        self._feedback = feedback
+        self._occurred_at = occurred_at
+
+    def request_stop(self) -> None:
+        self.requestInterruption()
+
+    def run(self) -> None:
+        if self.isInterruptionRequested():
+            return
+        db = None
+        try:
+            from ..data.db import DB
+            from ..engine import learning_progress
+
+            db = DB(self._db_path)
+            award = learning_progress.record_grade(
+                db,
+                project_id=self._project_id,
+                lesson_key=self._lesson_key,
+                grade=self._grade,
+                occurred_at=self._occurred_at,
+            )
+            if not self.isInterruptionRequested():
+                self.finished_ok.emit(
+                    self._lesson_key,
+                    self._grade,
+                    self._feedback,
+                    award,
+                )
+        except Exception as exc:
+            if not self.isInterruptionRequested():
+                self.finished_err.emit(
+                    self._lesson_key,
+                    self._grade,
+                    self._feedback,
+                    str(exc),
+                )
+        finally:
+            if db is not None:
+                db.close()
+
+
 class ExerciseRetryWorker(AsyncWorker):
     """Task C: 用户答错时, 后台让 LLM 出一道同 type 不同考点的新题."""
     progress = Signal(object)

@@ -581,8 +581,9 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
             return True
 
     class _Controller:
-        def __init__(self, retry) -> None:
+        def __init__(self, retry, progress) -> None:
             self._retry_workers = {"lesson-1#0": retry}
+            self._progress_workers = {"lesson-1#0:correct": progress}
             self.reset = False
 
         def reset_project_context(self) -> None:
@@ -600,11 +601,12 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     lesson = _Task()
     grade = _Task()
     retry = _Task()
+    progress = _Task()
     daily = _Task()
     chat = _ChatTask()
     exercise = _Task()
     curriculum_view = _Task()
-    curriculum_controller = _Controller(retry)
+    curriculum_controller = _Controller(retry, progress)
     chat_controller = _ChatController()
     window = type(
         "Window",
@@ -630,7 +632,10 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     MainWindow._retire_project_tasks(window)
 
     assert window._project_epoch == 4
-    assert all(task.stop_requested for task in (skeleton, debt, daily, lesson, grade, retry))
+    assert all(
+        task.stop_requested
+        for task in (skeleton, debt, daily, lesson, grade, retry, progress)
+    )
     assert chat.retired_for_project and not chat.stop_requested
     assert exercise.stop_requested and curriculum_view.stop_requested
     assert curriculum_view.project_reset
@@ -640,10 +645,19 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert curriculum_controller._retry_workers == {}
+    assert curriculum_controller._progress_workers == {}
     assert curriculum_controller.reset
     assert chat_controller.reset
     assert window._current_lesson_id is None
-    assert set(window._retired_project_workers) == {skeleton, debt, daily, lesson, grade, retry}
+    assert set(window._retired_project_workers) == {
+        skeleton,
+        debt,
+        daily,
+        lesson,
+        grade,
+        retry,
+        progress,
+    }
 
 
 def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> None:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sqlite3
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -749,6 +751,173 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         widget.close()
         db.close()
         app.processEvents()
+
+
+def test_locked_grade_progress_is_retried_from_the_persisted_course_receipt(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+    )
+
+    app = QApplication.instance() or QApplication([])
+    db_path = tmp_path / "debrief.sqlite3"
+    db = DB(db_path)
+    db._conn.execute("PRAGMA busy_timeout = 20")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="入口",
+                status="current",
+                concept_refs=["异步任务"],
+            )
+        ],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[
+                    Exercise(
+                        user_answer="先等待结果",
+                        concept_refs=["异步任务"],
+                    )
+                ]
+            )
+        },
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    locker = sqlite3.connect(db_path, timeout=0.1, isolation_level=None)
+    locker.execute("PRAGMA journal_mode = WAL")
+    locker.execute("BEGIN IMMEDIATE")
+    try:
+        started = time.monotonic()
+        controller.on_grade_ok("lesson-1#0", "correct", "证据成立")
+        elapsed = time.monotonic() - started
+
+        assert db.list_learning_events() == []
+        assert elapsed < 0.5
+        assert db._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 20
+        assert mw._total_xp == 0
+        assert "后台补写" in mw._status_label.text
+        cached = load_curriculum(
+            mw._project_id,
+            expected_project_path=mw._curriculum.project_path,
+        )
+        assert cached is not None
+        receipt = cached.details["lesson-1"].exercises[0]
+        assert receipt.grade == "correct"
+        assert receipt.feedback == "证据成立"
+        assert receipt.graded_at
+
+        locker.execute("ROLLBACK")
+        deadline = time.monotonic() + 4.0
+        while not db.list_learning_events() and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        app.processEvents()
+
+        assert len(db.list_learning_events()) == 1
+        assert mw._total_xp == 10
+        assert db.get_mastery_level("异步任务") == 1
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None
+        assert node["state"] == "verified"
+        assert mw._status_label.text == "学习进度已补写 · 当前关卡已恢复"
+    finally:
+        if locker.in_transaction:
+            locker.execute("ROLLBACK")
+        locker.close()
+        deadline = time.monotonic() + 3.0
+        while controller._progress_workers and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        db.close()
+
+
+def test_course_open_reconciles_a_cached_grade_missing_from_sqlite(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        save_curriculum,
+    )
+
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_path = str(tmp_path / "project")
+    project_id = db.upsert_project(project_path, "project")
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="入口", status="current")
+        ],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[
+                    Exercise(
+                        grade="correct",
+                        feedback="已在上次进程完成判分",
+                        graded_at="2026-07-23T09:30:00+08:00",
+                    )
+                ]
+            )
+        },
+    )
+    save_curriculum(curriculum)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = Path(project_path)
+    mw._curriculum = None
+    controller = CurriculumController(mw)
+    try:
+        controller.show_curriculum()
+        deadline = time.monotonic() + 3.0
+        while not db.list_learning_events() and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        app.processEvents()
+
+        events = db.list_learning_events()
+        assert len(events) == 1
+        assert events[0]["lesson_id"] == "lesson-1#0"
+        assert events[0]["occurred_at"] == "2026-07-23T09:30:00+08:00"
+        assert mw._total_xp == 10
+    finally:
+        deadline = time.monotonic() + 3.0
+        while controller._progress_workers and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        db.close()
 
 
 def test_grade_advances_only_the_checkpoint_bound_concepts(monkeypatch, tmp_path) -> None:
