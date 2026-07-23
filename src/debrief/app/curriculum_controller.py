@@ -41,9 +41,11 @@ class CurriculumController:
         self._pending_runtime_retry_keys: set[str] = set()
         self._runtime_project_tokens: dict[str, tuple[int, int | None, str]] = {}
         self._pending_review_lessons: set[str] = set()
+        self._curriculum_epoch = 0
 
     def reset_project_context(self) -> None:
         """Clear controller state that must never cross a project boundary."""
+        self._curriculum_epoch += 1
         self._pending_model_lesson_id = None
         self._visible_generation_status_key = None
         self._pending_model_submission = None
@@ -68,6 +70,7 @@ class CurriculumController:
         setattr(worker, "_debrief_model_epoch", int(getattr(mw, "_model_epoch", 0)))
         setattr(worker, "_debrief_project_id", getattr(mw, "_project_id", None))
         setattr(worker, "_debrief_project_root", str(getattr(mw, "_project_root", "") or ""))
+        setattr(worker, "_debrief_curriculum_epoch", self._curriculum_epoch)
 
     def _project_worker_is_current(self, worker) -> bool:
         mw = self._mw
@@ -79,6 +82,8 @@ class CurriculumController:
             and getattr(worker, "_debrief_project_id", None) == getattr(mw, "_project_id", None)
             and str(getattr(worker, "_debrief_project_root", ""))
             == str(getattr(mw, "_project_root", "") or "")
+            and int(getattr(worker, "_debrief_curriculum_epoch", -1))
+            == self._curriculum_epoch
         )
 
     def _dispatch_project_worker(self, worker, callback, *args) -> None:
@@ -222,13 +227,45 @@ class CurriculumController:
         if mw._project_id is None:
             return
         from ..engine import curriculum_planner
-        p = curriculum_planner.cache_path(mw._project_id)
-        try:
-            if p.exists():
-                p.unlink()
-        except OSError:
-            pass
+
+        self._curriculum_epoch += 1
+        workers = [
+            mw._curriculum_worker,
+            *mw._lesson_workers.values(),
+            *mw._grade_workers.values(),
+            *self._retry_workers.values(),
+        ]
+        retired = getattr(mw, "_retired_project_workers", None)
+        prune = getattr(mw, "_prune_retired_project_workers", None)
+        for worker in dict.fromkeys(item for item in workers if item is not None):
+            if not worker_is_active(worker):
+                continue
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+            else:
+                worker.requestInterruption()
+            if isinstance(retired, list) and worker not in retired:
+                retired.append(worker)
+                finished = getattr(worker, "finished", None)
+                if finished is not None and callable(prune):
+                    finished.connect(prune)
+        request_stop = getattr(mw._curriculum_view, "request_stop", None)
+        if callable(request_stop):
+            request_stop()
+        mw._curriculum_worker = None
+        mw._lesson_workers.clear()
+        mw._grade_workers.clear()
+        self._retry_workers.clear()
+        self._pending_model_lesson_id = None
+        self._pending_model_submission = None
+        self._pending_model_retry_key = None
+        self._pending_model_skeleton = False
+        self._pending_runtime_retry_keys.clear()
+        self._pending_review_lessons.clear()
+        curriculum_planner.discard_curriculum_cache(mw._project_id)
         mw._curriculum = None
+        mw._current_lesson_id = None
         self.kick_off_skeleton_worker()
 
     # ===================== Lesson 详情 (懒加载 + 预生成) =====================

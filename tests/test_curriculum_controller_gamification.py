@@ -1499,6 +1499,94 @@ def test_project_worker_result_is_discarded_after_model_epoch_changes(tmp_path) 
     assert delivered == []
 
 
+def test_project_worker_result_is_discarded_after_curriculum_epoch_changes(
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 4
+    mw._model_epoch = 2
+    mw._project_id = 1
+    mw._project_root = project
+    controller = CurriculumController(mw)
+
+    class _Worker:
+        pass
+
+    worker = _Worker()
+    controller._stamp_project_worker(worker)
+    delivered: list[str] = []
+
+    controller._curriculum_epoch += 1
+    controller._dispatch_project_worker(worker, delivered.append, "stale")
+
+    assert delivered == []
+
+
+def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cache(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_discard_path,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    class _RunningWorker:
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 91
+    mw._project_root = project
+    mw._project_epoch = 1
+    mw._model_epoch = 1
+    mw._retired_project_workers = []
+    worker = _RunningWorker()
+    mw._lesson_workers = {"lesson-1": worker}
+    curriculum = Curriculum(
+        project_id=91,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="旧路线")],
+    )
+    mw._curriculum = curriculum
+    save_curriculum(curriculum)
+    controller = CurriculumController(mw)
+    started: list[bool] = []
+    controller.kick_off_skeleton_worker = lambda: started.append(True)
+
+    controller.regenerate_curriculum()
+
+    assert worker.stop_requested is True
+    assert worker in mw._retired_project_workers
+    assert mw._lesson_workers == {}
+    assert mw._curriculum is None
+    assert mw._current_lesson_id is None
+    assert started == [True]
+    assert not cache_path(91).exists()
+    assert not cache_backup_path(91).exists()
+    assert cache_discard_path(91).exists()
+    assert load_curriculum(91, expected_project_path=project) is None
+
+
 def test_current_lesson_failure_cancels_background_prefetch(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine import curriculum_planner

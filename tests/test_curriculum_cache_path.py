@@ -6,13 +6,62 @@ from pathlib import Path
 
 
 def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None:
-    from debrief.engine.curriculum_planner import cache_backup_path, cache_path
+    from debrief.engine.curriculum_planner import (
+        cache_backup_path,
+        cache_discard_path,
+        cache_path,
+    )
 
     data_dir = tmp_path / "isolated-debrief"
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
 
     assert cache_path(7) == data_dir / "curriculum" / "curriculum_7.json"
     assert cache_backup_path(7) == data_dir / "curriculum" / "curriculum_7.json.bak"
+    assert cache_discard_path(7) == data_dir / "curriculum" / "curriculum_7.json.discarded"
+
+
+def test_intentional_curriculum_discard_does_not_restore_the_backup(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_discard_path,
+        cache_path,
+        discard_curriculum_cache,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=501,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="old", title="旧课程")],
+    )
+    save_curriculum(curriculum)
+
+    discard_curriculum_cache(curriculum.project_id)
+
+    assert not cache_path(curriculum.project_id).exists()
+    assert not cache_backup_path(curriculum.project_id).exists()
+    assert cache_discard_path(curriculum.project_id).exists()
+    assert load_curriculum(
+        curriculum.project_id,
+        expected_project_path=curriculum.project_path,
+    ) is None
+
+    curriculum.skeleton = [LessonSpec(id="new", title="新课程")]
+    save_curriculum(curriculum)
+    restored = load_curriculum(
+        curriculum.project_id,
+        expected_project_path=curriculum.project_path,
+    )
+    assert restored is not None
+    assert [lesson.id for lesson in restored.skeleton] == ["new"]
+    assert not cache_discard_path(curriculum.project_id).exists()
 
 
 def test_curriculum_preview_ignores_reused_project_id_without_mutating_cache(

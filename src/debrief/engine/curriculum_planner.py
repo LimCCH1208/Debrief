@@ -814,6 +814,34 @@ def cache_backup_path(project_id: int) -> Path:
     return cache_path(project_id).with_suffix(".json.bak")
 
 
+def cache_discard_path(project_id: int) -> Path:
+    return cache_path(project_id).with_suffix(".json.discarded")
+
+
+def discard_curriculum_cache(project_id: int) -> None:
+    """Invalidate both recovery copies before an intentional regeneration."""
+    marker = cache_discard_path(project_id)
+    _atomic_write_text(
+        marker,
+        json.dumps(
+            {
+                "project_id": int(project_id),
+                "discarded_at": datetime.now().astimezone().isoformat(),
+            },
+            ensure_ascii=False,
+        ),
+    )
+    for candidate in (cache_path(project_id), cache_backup_path(project_id)):
+        try:
+            candidate.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning(
+                "discard curriculum cache failed for {}: {}",
+                candidate.name,
+                exc,
+            )
+
+
 def _project_path_identity(value: str | Path) -> str:
     raw = str(value or "").strip()
     if not raw:
@@ -883,6 +911,8 @@ def _read_curriculum_payload(
     *,
     expected_project_path: str | Path | None = None,
 ) -> tuple[dict, Path] | None:
+    if cache_discard_path(project_id).exists():
+        return None
     primary = cache_path(project_id)
     candidates = [primary, cache_backup_path(project_id)]
     existing: list[tuple[int, Path]] = []
@@ -1320,6 +1350,11 @@ def save_curriculum(c: Curriculum) -> None:
         _atomic_write_text(primary, payload)
     except OSError as e:
         logger.warning("save curriculum primary failed: {}", e)
+        return
+    try:
+        cache_discard_path(c.project_id).unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning("clear curriculum discard marker failed: {}", e)
 
 
 # =============== 项目元信息收集 ===============
