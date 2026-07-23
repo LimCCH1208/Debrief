@@ -318,6 +318,55 @@ def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None
     assert "sk-abcdefghijklmnop" in messages[0]["content"][0]["text"]
 
 
+def test_llm_router_redacts_provider_and_environment_tokens_before_remote_call(
+    monkeypatch,
+) -> None:
+    captured: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _Stream([])
+
+    endpoint = "https://relay.example.com/v1"
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(
+        model="openai/custom",
+        api_key="router-secret",
+        provider="relay",
+        api_base=endpoint,
+        data_endpoint=endpoint,
+        remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_consent_scope=remote_data_scope("relay", endpoint),
+    ))
+    groq_token = "gsk_" + "abcdefghijklmnopqrstuvwxyz123456"
+    xai_token = "xai-" + "abcdefghijklmnopqrstuvwxyz123456"
+    custom_token = "custom-token-value-123456"
+    messages = [{
+        "role": "user",
+        "content": (
+            f"GROQ_API_KEY={groq_token}\n"
+            f"XAI_API_KEY={xai_token}\n"
+            f"CUSTOM_REPLAY_TOKEN={custom_token}"
+        ),
+    }]
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(messages):
+            pass
+
+    asyncio.run(consume())
+
+    sent_text = captured["messages"][0]["content"]
+    assert groq_token not in sent_text
+    assert xai_token not in sent_text
+    assert custom_token not in sent_text
+    assert sent_text.count("<redacted:secret>") == 3
+    assert groq_token in messages[0]["content"]
+
+
 @pytest.mark.parametrize(
     ("status_code", "failure_kind"),
     [(429, "rate_limit"), (503, "service_unavailable")],

@@ -48,6 +48,9 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     )
     jwt = "eyJheaderheader.payloadpayload.signaturevalue"
     stripe_token = "sk_" + "live_abcdefghijklmnopqrstuvwx"
+    groq_token = "gsk_" + "abcdefghijklmnopqrstuvwxyz123456"
+    xai_token = "xai-" + "abcdefghijklmnopqrstuvwxyz123456"
+    custom_token = "custom-token-value-123456"
     source = (
         "Authorization: Bearer bearer-secret-token\n"
         "api_key=sk-proj-abcdefghijklmnop\n"
@@ -57,12 +60,15 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
         "DATABASE_URL=postgresql://db-user:db-password@db.example.com/app\n"
         f"session={jwt}\n"
         f"stripe={stripe_token}\n"
+        f"GROQ_API_KEY={groq_token}\n"
+        f'XAI_API_KEY="{xai_token}"\n'
+        f"CUSTOM_REPLAY_TOKEN={custom_token}\n"
         "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
     )
 
     redacted, report = redact_model_text(source)
 
-    assert report.total >= 9
+    assert report.total >= 12
     assert "bearer-secret-token" not in redacted
     assert "sk-proj-abcdefghijklmnop" not in redacted
     assert "correct-horse-battery" not in redacted
@@ -71,6 +77,9 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     assert "db.example.com/app" in redacted
     assert jwt not in redacted
     assert stripe_token not in redacted
+    assert groq_token not in redacted
+    assert xai_token not in redacted
+    assert custom_token not in redacted
     assert "/Users/alice" not in redacted
     assert "C:\\Users\\bob" not in redacted
     assert "~" in redacted

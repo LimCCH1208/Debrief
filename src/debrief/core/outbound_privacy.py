@@ -65,6 +65,11 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "<redacted:service-token>",
     ),
     (
+        "model-token",
+        re.compile(r"\b(?:gsk_[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9_-]{20,})\b"),
+        "<redacted:model-token>",
+    ),
+    (
         "jwt",
         re.compile(
             r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\."
@@ -76,6 +81,15 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "credential-url",
         re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@"),
         r"\1<redacted:credentials>@",
+    ),
+    (
+        "environment-secret",
+        re.compile(
+            r"(?im)(\b[A-Za-z][A-Za-z0-9_]*(?:_API_KEY|_ACCESS_TOKEN|"
+            r"_AUTH_TOKEN|_API_TOKEN|_CLIENT_SECRET|_PRIVATE_KEY|_PASSWORD|"
+            r"_TOKEN)\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
+        ),
+        r"\1\2<redacted:secret>\4",
     ),
     (
         "named-secret",
