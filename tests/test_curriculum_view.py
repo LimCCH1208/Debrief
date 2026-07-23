@@ -1794,7 +1794,10 @@ def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> 
     assert overlay.uses_tone_bound_feedback_world()
     assert overlay.uses_compact_route_pulse()
     panel = overlay._panel_rect()
-    assert panel.width() <= 700 and panel.height() == 120
+    assert panel.width() >= 900 and panel.height() == 128
+    image = overlay.grab().toImage()
+    panel_edge = image.pixelColor(int(panel.left() + 3), int(panel.center().y()))
+    assert max(panel_edge.red(), panel_edge.green(), panel_edge.blue()) < 40
     assert not overlay.is_blocking_beat()
     assert not overlay._continue_button.isVisible()
     assert overlay.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

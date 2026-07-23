@@ -2625,8 +2625,8 @@ class _QuestBeatOverlay(QWidget):
             width = min(1040.0, max(620.0, self.width() - 140.0))
             height = min(430.0, max(330.0, self.height() * 0.56))
             return QRectF((self.width() - width) / 2, self.height() * 0.17, width, height)
-        width = min(700.0, max(480.0, self.width() - 180.0))
-        return QRectF((self.width() - width) / 2, self.height() - 160.0, width, 120.0)
+        width = min(1040.0, max(720.0, self.width() - 96.0))
+        return QRectF((self.width() - width) / 2, self.height() - 168.0, width, 128.0)
 
     def _layout_continue_button(self) -> None:
         panel = self._panel_rect()
@@ -2660,11 +2660,11 @@ class _QuestBeatOverlay(QWidget):
             field.setColorAt(1.0, _tone(primary, int(9 * fade)))
         else:
             field = QLinearGradient(panel.topLeft(), panel.topRight())
-            field.setColorAt(0.0, QColor(8, 9, 8, 0))
-            field.setColorAt(0.10, QColor(13, 15, 13, int(230 * fade)))
-            field.setColorAt(0.50, QColor(16, 17, 15, int(240 * fade)))
-            field.setColorAt(0.90, QColor(13, 15, 13, int(230 * fade)))
-            field.setColorAt(1.0, QColor(8, 9, 8, 0))
+            field.setColorAt(0.0, QColor(9, 10, 9, int(248 * fade)))
+            field.setColorAt(0.18, QColor(13, 15, 13, int(250 * fade)))
+            field.setColorAt(0.50, QColor(16, 17, 15, int(252 * fade)))
+            field.setColorAt(0.82, QColor(13, 15, 13, int(250 * fade)))
+            field.setColorAt(1.0, QColor(9, 10, 9, int(248 * fade)))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(panel)
