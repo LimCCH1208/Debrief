@@ -19,7 +19,7 @@ from PySide6.QtGui import (
     QPen, QRadialGradient,
 )
 from PySide6.QtWidgets import (
-    QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
     QWidget,
 )
@@ -639,6 +639,8 @@ class _MiddleElideLabel(QLabel):
 class _ParagraphReviewCommandButton(QPushButton):
     """Small cold-black review node for asking about one lesson paragraph."""
 
+    focus_changed = Signal()
+
     def __init__(self, text: str = "问这一段", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -651,6 +653,14 @@ class _ParagraphReviewCommandButton(QPushButton):
 
     def uses_unboxed_command_glyph(self) -> bool:
         return True
+
+    def focusInEvent(self, event):  # noqa: N802 - Qt override
+        super().focusInEvent(event)
+        self.focus_changed.emit()
+
+    def focusOutEvent(self, event):  # noqa: N802 - Qt override
+        super().focusOutEvent(event)
+        self.focus_changed.emit()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -799,6 +809,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         self._md = paragraph_md
         self._review_widget: InlineReviewWidget | None = None
         self._pointer_seen = False
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet(
             "_ParagraphWidget { background: transparent; border: none; }"
             "_ParagraphWidget:hover { background: transparent; border: none; }"
@@ -813,6 +824,8 @@ class _ParagraphWidget(_SourceFieldFrame):
         if lines and lines[0].startswith("## "):
             heading = lines[0].lstrip("#").strip()
             body_md = "\n".join(lines[1:]).strip()
+        self.setAccessibleName(f"课程讲解片段: {heading}" if heading else "课程讲解片段")
+        self.setAccessibleDescription("按 Enter 或空格复盘这一段内容")
 
         if heading:
             title = QLabel(heading)
@@ -834,6 +847,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         self._review_btn = _ParagraphReviewCommandButton("复盘这一段")
         self._review_btn.setAccessibleName("复盘这一段内容")
         self._review_btn.clicked.connect(self._on_review_clicked)
+        self._review_btn.focus_changed.connect(self._schedule_review_command_sync)
         btn_row.addWidget(self._review_btn)
         self._v.addLayout(btn_row)
         self._review_btn.setVisible(False)
@@ -849,7 +863,16 @@ class _ParagraphWidget(_SourceFieldFrame):
         if self._review_widget is not None:
             self._review_btn.hide()
             return
-        self._review_btn.setVisible((self._hovered and self._pointer_seen) or self.hasFocus())
+        self._review_btn.setVisible(
+            (self._hovered and self._pointer_seen) or self._has_focus_within()
+        )
+
+    def _has_focus_within(self) -> bool:
+        focused = QApplication.focusWidget()
+        return focused is self or (focused is not None and self.isAncestorOf(focused))
+
+    def _schedule_review_command_sync(self) -> None:
+        schedule_owned_callback(self, 0, self._sync_review_command)
 
     def enterEvent(self, event):  # noqa: N802 - Qt override
         super().enterEvent(event)
@@ -871,7 +894,14 @@ class _ParagraphWidget(_SourceFieldFrame):
 
     def focusOutEvent(self, event):  # noqa: N802 - Qt override
         super().focusOutEvent(event)
-        self._sync_review_command()
+        self._schedule_review_command_sync()
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() in _ACTIVATION_KEYS and self._review_widget is None:
+            event.accept()
+            self._on_review_clicked()
+            return
+        super().keyPressEvent(event)
 
     def _on_review_clicked(self) -> None:
         self.review_requested.emit(self._md)
@@ -906,7 +936,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        engaged = self._hovered or self._review_widget is not None or self.hasFocus()
+        engaged = self._hovered or self._review_widget is not None or self._has_focus_within()
 
         if engaged:
             base = QColor(3, 4, 6, 82 if self._review_widget is not None else 52)

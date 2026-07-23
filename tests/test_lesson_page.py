@@ -725,26 +725,55 @@ def test_lesson_page_restores_persisted_runtime_receipt(monkeypatch) -> None:
 
 def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
 
     from debrief.ui.lesson_page import _ParagraphReviewCommandButton, _ParagraphWidget
 
     app = QApplication.instance() or QApplication([])
     paragraph = "## 看复盘\n\n把项目入口和调用路径连起来。"
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    focus_sink = QPushButton("下一项")
     widget = _ParagraphWidget(paragraph)
+    layout.addWidget(focus_sink)
+    layout.addWidget(widget)
     emitted: list[str] = []
     widget.review_requested.connect(emitted.append)
     widget.resize(520, 150)
-    widget.show()
+    host.resize(520, 220)
+    host.show()
+    focus_sink.setFocus(Qt.FocusReason.TabFocusReason)
     app.processEvents()
 
     try:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
         assert widget._review_btn.text() == "复盘这一段"
         assert widget._review_btn.accessibleName() == "复盘这一段内容"
+        assert widget.accessibleName() == "课程讲解片段: 看复盘"
+        assert widget.accessibleDescription() == "按 Enter 或空格复盘这一段内容"
+        assert widget.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert not widget._review_btn.uses_source_port()
         assert widget._review_btn.uses_unboxed_command_glyph()
         assert widget.uses_hover_reveal_review_command()
+        assert not widget._review_btn.isVisible()
+
+        widget.setFocus(Qt.FocusReason.TabFocusReason)
+        app.processEvents()
+        assert widget._review_btn.isVisible()
+        QTest.keyClick(widget, Qt.Key.Key_Return)
+        assert emitted == [paragraph]
+
+        widget._review_btn.setFocus(Qt.FocusReason.TabFocusReason)
+        app.processEvents()
+        widget._sync_review_command()
+        assert widget._review_btn.isVisible()
+
+        widget._pointer_seen = False
+        widget._hovered = False
+        focus_sink.setFocus(Qt.FocusReason.TabFocusReason)
+        app.processEvents()
         assert not widget._review_btn.isVisible()
         widget._pointer_seen = True
         widget._hovered = True
@@ -755,9 +784,10 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         assert "#2A2E34" not in widget._review_btn.styleSheet()
 
         widget._review_btn.click()
-        assert emitted == [paragraph]
+        assert emitted == [paragraph, paragraph]
     finally:
-        widget.close()
+        host.close()
+        app.processEvents()
 
 
 def test_lesson_hint_command_uses_unboxed_glyph(monkeypatch) -> None:
