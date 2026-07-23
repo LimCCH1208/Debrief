@@ -157,6 +157,67 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     app.processEvents()
 
 
+def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    first = _sample_curriculum()
+    view.set_curriculum(first)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "observing"},
+    ])
+    view._show_course_brief()
+
+    view.reset_project_context()
+    second = Curriculum(
+        project_id=8,
+        project_path="/tmp/fresh-project",
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="找到新项目入口",
+                part=1,
+                concept_refs=["entry"],
+                estimated_minutes=5,
+                status="current",
+            ),
+            LessonSpec(
+                id="l2",
+                title="理解新项目状态",
+                part=1,
+                concept_refs=["state"],
+                estimated_minutes=5,
+                status="pending",
+            ),
+        ],
+        details={},
+    )
+    view.set_curriculum(second)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "available"},
+        {"lesson_id": "l2", "state": "locked-risk"},
+    ])
+    view._show_course_brief()
+    app.processEvents()
+
+    try:
+        brief = view._lesson_page._empty_path_field._quest
+        assert view._active_lesson_id == "l1"
+        assert brief.lesson_id == "l1"
+        assert brief.position == 1
+        assert brief.title == "找到新项目入口"
+        assert view._game_states["l1"]["state"] == "available"
+    finally:
+        view.close()
+
+
 def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

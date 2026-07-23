@@ -181,6 +181,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["project_switch_verified"] is True
     assert journey["switched_project_name"] == "switch-lab"
     assert journey["project_switch_isolated"] is True
+    assert journey["switched_project_first_lesson_verified"] is True
     assert journey["original_project_progress_restored"] is True
     assert journey["real_project"] is use_real_project
     if use_real_project:

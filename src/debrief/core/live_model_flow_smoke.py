@@ -1363,6 +1363,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 switch_project_id,
                 restart_window._curriculum.skeleton[0].id,
             ) or {}
+            switch_first_lesson_id = restart_window._curriculum.skeleton[0].id
+            switch_brief = getattr(
+                restart_window._curriculum_view._lesson_page._empty_path_field,
+                "_quest",
+                None,
+            )
             if (
                 str(switch_first_state.get("state") or "") == "archived"
                 or reopened.list_active_days(switch_project_id)
@@ -1370,6 +1376,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or restart_window._current_ctx is not None
             ):
                 raise RuntimeError("Agent project switch leaked replay progress or code context")
+            if (
+                restart_window._curriculum_view._active_lesson_id != switch_first_lesson_id
+                or (
+                    switch_brief is not None
+                    and (
+                        switch_brief.lesson_id != switch_first_lesson_id
+                        or switch_brief.position != 1
+                    )
+                )
+            ):
+                raise RuntimeError("fresh Agent project retained the previous course position")
             if (reopened.get_learning_node_state(project_id, first_id) or {}) != original_state:
                 raise RuntimeError("Agent project switch changed the original course progress")
             if reopened.list_active_days(project_id) != original_replay_days:
@@ -1441,6 +1458,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "project_switch_verified": True,
                             "switched_project_name": switch_project.name,
                             "project_switch_isolated": True,
+                            "switched_project_first_lesson_verified": True,
                             "original_project_progress_restored": True,
                             "first_lesson_detail_reference_count": len(
                                 detail.user_code_refs

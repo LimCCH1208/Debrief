@@ -1363,6 +1363,9 @@ class MainWindow(QMainWindow):
         self._curriculum_ctrl._retry_workers.clear()
         self._curriculum_ctrl.reset_project_context()
         self._chat_ctrl.reset_project_context()
+        reset_curriculum_view = getattr(self._curriculum_view, "reset_project_context", None)
+        if callable(reset_curriculum_view):
+            reset_curriculum_view()
         self._current_lesson_id = None
 
     def _retire_course_tasks_for_model_change(self) -> bool:

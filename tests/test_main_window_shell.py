@@ -559,6 +559,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     class _Task:
         def __init__(self) -> None:
             self.stop_requested = False
+            self.project_reset = False
             self.finished = _Signal()
 
         def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
@@ -566,6 +567,9 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
 
         def request_stop(self) -> None:
             self.stop_requested = True
+
+        def reset_project_context(self) -> None:
+            self.project_reset = True
 
     class _ChatTask(_Task):
         def __init__(self) -> None:
@@ -629,6 +633,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert all(task.stop_requested for task in (skeleton, debt, daily, lesson, grade, retry))
     assert chat.retired_for_project and not chat.stop_requested
     assert exercise.stop_requested and curriculum_view.stop_requested
+    assert curriculum_view.project_reset
     assert window._curriculum_worker is None
     assert window._debt_worker is None
     assert window._last_daily_worker is None

@@ -187,6 +187,7 @@ def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path
             "project_switch_verified": True,
             "switched_project_name": "switch-lab",
             "project_switch_isolated": True,
+            "switched_project_first_lesson_verified": True,
             "original_project_progress_restored": True,
             "lesson_count": 5,
             "evidence_lesson_count": 5,

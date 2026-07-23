@@ -4035,6 +4035,29 @@ class CurriculumView(QWidget):
 
     # ---------- 状态管理 ----------
 
+    def reset_project_context(self) -> None:
+        """Clear view state that belongs to the project being left."""
+        self._curriculum = None
+        self._game_states.clear()
+        self._active_lesson_id = None
+        self._lesson_error_route = None
+        self._celebrated_parts.clear()
+        self._pending_map_return = False
+        self._pending_unlock_lesson_id = ""
+        self._pending_model_route_name = ""
+        self._applying_model_route_name = ""
+        self._quest_map.set_active_lesson(None)
+        self._quest_map.set_states({})
+        self._quest_map.set_lessons([])
+        self._set_sidebar_state(
+            "等待项目接入",
+            "导入项目后，这里会生成按顺序解锁的课程地图。",
+            status="未接入",
+        )
+        self._lesson_page.show_loading(
+            "正在切换项目。debrief 会先整理当前项目证据，再生成新的课程地图。"
+        )
+
     def set_project_context(
         self,
         current_path: Path | str | None,

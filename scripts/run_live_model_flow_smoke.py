@@ -113,6 +113,7 @@ def validate_evidence(
         not report.get("agent_return_verified")
         or not report.get("project_switch_verified")
         or not report.get("project_switch_isolated")
+        or not report.get("switched_project_first_lesson_verified")
         or not report.get("original_project_progress_restored")
         or report.get("switched_project_name") != "switch-lab"
     ):
@@ -228,6 +229,7 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         not report.get("agent_return_verified")
         or not report.get("project_switch_verified")
         or not report.get("project_switch_isolated")
+        or not report.get("switched_project_first_lesson_verified")
         or not report.get("original_project_progress_restored")
         or report.get("switched_project_name") != "switch-lab"
     ):
