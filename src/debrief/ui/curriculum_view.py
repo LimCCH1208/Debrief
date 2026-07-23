@@ -148,6 +148,7 @@ class _LearningGuideCue(QFrame):
         "model_applied": "confirm",
         "model_apply_error": "reframe",
         "model_waiting": "observe",
+        "source_refreshed": "confirm",
     }
 
     _EVENT_EXPRESSION = {
@@ -164,6 +165,7 @@ class _LearningGuideCue(QFrame):
         "model_applied": "proud",
         "model_apply_error": "steady",
         "model_waiting": "calm",
+        "source_refreshed": "proud",
     }
 
     def __init__(self, parent=None):
@@ -224,6 +226,7 @@ class _LearningGuideCue(QFrame):
             "model_applied": "新模型已经完成课程编排，接下来从当前可用关卡继续。",
             "model_apply_error": "新模型暂时没有完成编排。课程仍然保留，可以直接重试。",
             "model_waiting": "当前进度已经保存。选择复盘模型后，会从这里继续。",
+            "source_refreshed": "项目代码已经更新，课程路线已按最新证据重新编排。",
         }.get(event, "沿当前证据继续，下一步只做一件事。")
 
     def _set_progress(self, value) -> None:
@@ -4298,15 +4301,7 @@ class CurriculumView(QWidget):
         self._quest_map.set_lessons(curr.skeleton)
         self._quest_map.set_states(self._game_states)
         if replacing_course or not self._active_lesson_id:
-            first_unfinished = next(
-                (spec for spec in curr.skeleton if spec.status != "completed"),
-                curr.skeleton[0] if curr.skeleton else None,
-            )
-            if first_unfinished is not None:
-                self._open_lesson(first_unfinished.id, play_story=False)
-            else:
-                self._show_lesson_workspace()
-                self._show_course_brief()
+            self.show_course_map()
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
@@ -4475,17 +4470,17 @@ class CurriculumView(QWidget):
         self._sync_ambient_timer()
         self._publish_accessible_sections_changed()
 
+    def show_source_refreshed(self, changed_file_count: int) -> None:
+        count = max(1, int(changed_file_count or 0))
+        self._learning_cue.play_event(
+            "source_refreshed",
+            f"检测到 {count} 个课程证据文件发生变化。"
+            "路线已按最新代码重建，XP、已掌握概念和历史复盘保持不变。",
+        )
+
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
-            unlock_lesson_id = self._pending_unlock_lesson_id
-            self._pending_unlock_lesson_id = ""
-            self._pending_map_return = False
-            if unlock_lesson_id:
-                self._open_lesson(unlock_lesson_id, play_story=False)
-            else:
-                self._show_lesson_workspace()
-                self._set_active_lesson(None)
-                self._show_course_brief()
+            self.show_course_map()
 
     def _show_lesson_workspace(self) -> None:
         self._body_stack.setCurrentIndex(1)
@@ -4504,18 +4499,17 @@ class CurriculumView(QWidget):
             {
                 "title": "沿复盘路线回看项目",
                 "desc": (
-                    "左侧按项目生成复盘节点。每个节点都显示状态、概念数量和代码证据，"
-                    "从第一个待复盘节点开始即可。"
+                    "课程地图先展示完整学习顺序、当前进度和锁定关系。"
+                    "不用猜要学什么，从唯一可开始的节点进入即可。"
                 ),
-                "target_fn": lambda: self._sidebar,
+                "target_fn": lambda: self._quest_map,
             },
             {
-                "title": "在同一页理解并验证",
+                "title": "一次只推进一个检查点",
                 "desc": (
-                    "右侧把节点说明、代码证据、段落复盘线索和练习串在同一条复盘流里。"
-                    "遇到不懂的段落，可以直接在原处添加复盘线索。"
+                    "地图只推荐下一关。进入后会先讲清概念，再回到真实代码预测和验证。"
                 ),
-                "target_fn": lambda: self._lesson_page,
+                "target_fn": lambda: self._quest_map._launch_dock,
             },
             {
                 "title": "需要时重新编排路线",

@@ -275,7 +275,7 @@ class ImportController:
             if hasattr(mw, "_repair_ribbon"):
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
             # 导入完成后直接进入项目复盘路线。
-            mw._curriculum_ctrl.show_curriculum()
+            mw._curriculum_ctrl.show_curriculum(source_scan_current=True)
             mw._remember_workspace_view("curriculum")
             history_sources = int(summary.get("history_sources") or 0)
             source_text = f" · {history_sources} 个来源" if history_sources else ""

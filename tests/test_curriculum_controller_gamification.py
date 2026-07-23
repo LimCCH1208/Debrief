@@ -35,12 +35,16 @@ class _DummyCurriculumView:
         self.cleared_lesson_progress: list[str] = []
         self.daily_quests: list[tuple[dict, bool]] = []
         self.project_context = None
+        self.generating_messages: list[str | None] = []
 
     def set_project_context(self, project) -> None:
         self.project_context = project
 
     def set_curriculum(self, curriculum) -> None:
         self.curriculum = curriculum
+
+    def show_generating(self, message: str | None = None) -> None:
+        self.generating_messages.append(message)
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -250,6 +254,65 @@ def test_local_course_map_stays_stable_when_project_index_changes(
     assert restarted._curriculum.outline_source == "local"
     assert restarted._curriculum.generated_at == original_generated_at
     assert [item.title for item in restarted._curriculum.skeleton] == original_titles
+
+
+def test_changed_course_evidence_rescans_before_rebuilding_route(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    save_curriculum(Curriculum(
+        project_id=16,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="entry",
+                title="程序从哪里开始运行",
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    ))
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 16
+    mw._project_root = project
+    imported: list[Path] = []
+    mw._import_ctrl = SimpleNamespace(import_project=imported.append)
+    cleared: list[int] = []
+    mw._db = SimpleNamespace(
+        clear_learning_route_state=cleared.append,
+    )
+    controller = CurriculumController(mw)
+
+    controller.show_curriculum()
+
+    assert imported == [project]
+    assert cleared == []
+    assert curriculum_source_change_pending(16)
+    assert "重新扫描项目并重建路线" in mw._curriculum_view.generating_messages[-1]
+
+    started: list[bool] = []
+    controller.kick_off_skeleton_worker = lambda: started.append(True)
+    controller.show_curriculum(source_scan_current=True)
+
+    assert cleared == [16]
+    assert started == [True]
+    assert controller._pending_source_refresh_count == 1
+    assert not curriculum_source_change_pending(16)
 
 
 def test_course_map_upgrades_cached_route_with_verified_entry_evidence(

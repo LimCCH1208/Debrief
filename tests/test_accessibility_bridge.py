@@ -98,6 +98,15 @@ def test_curriculum_sections_follow_the_visible_course_state(monkeypatch) -> Non
     try:
         assert interface is not None
         assert interface.role() == QAccessible.Role.Section
+        map_sections = view.accessible_sections()
+        assert view._sidebar not in map_sections
+        assert view._lesson_page not in map_sections
+        assert view._quest_map._launch_dock._start_button in map_sections
+        assert interface.childCount() == len(map_sections)
+        assert interface.child(1).object() is view._quest_map._launch_dock._start_button
+
+        view._open_lesson("l1", play_story=False)
+        app.processEvents()
         lesson_sections = view.accessible_sections()
         assert view._sidebar in lesson_sections
         assert view._lesson_page in lesson_sections

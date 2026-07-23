@@ -549,11 +549,21 @@ def run_packaged_product_flow_smoke() -> int:
                     )
                 if (
                     window._curriculum_view._body_stack.currentWidget()
+                    is not window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("course entry did not present the complete route first")
+                if window._curriculum_view._active_lesson_id is not None:
+                    raise RuntimeError("course entry opened a lesson without an explicit user action")
+
+                quest_nodes[first_lesson_id].click()
+                app.processEvents()
+                if window._curriculum_view._active_lesson_id != first_lesson_id:
+                    raise RuntimeError("course map did not open the selected first quest")
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
                     is window._curriculum_view._map_scroll
                 ):
-                    raise RuntimeError("course route obscured the current lesson behind a separate map")
-                if window._curriculum_view._active_lesson_id != first_lesson_id:
-                    raise RuntimeError("course route did not open the current lesson directly")
+                    raise RuntimeError("selected first quest remained hidden behind the course map")
 
                 locked_lesson_id = window._curriculum.skeleton[1].id
                 window._curriculum_view._open_lesson(locked_lesson_id)

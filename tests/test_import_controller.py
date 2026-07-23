@@ -100,7 +100,7 @@ class _Transition:
 
 
 class _FailingCurriculumController:
-    def show_curriculum(self) -> None:
+    def show_curriculum(self, **_options) -> None:
         raise RuntimeError("curriculum unavailable")
 
 

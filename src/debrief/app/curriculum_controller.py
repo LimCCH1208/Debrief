@@ -43,6 +43,7 @@ class CurriculumController:
         self._pending_review_lessons: set[str] = set()
         self._progress_workers: dict[str, object] = {}
         self._curriculum_epoch = 0
+        self._pending_source_refresh_count = 0
 
     def reset_project_context(self) -> None:
         """Clear controller state that must never cross a project boundary."""
@@ -57,6 +58,7 @@ class CurriculumController:
         self._runtime_project_tokens.clear()
         self._pending_review_lessons.clear()
         self._progress_workers.clear()
+        self._pending_source_refresh_count = 0
 
     def _current_project_token(self) -> tuple[int, int | None, str]:
         mw = self._mw
@@ -104,7 +106,7 @@ class CurriculumController:
 
     # ===================== 入口: 展示复盘路线 =====================
 
-    def show_curriculum(self) -> None:
+    def show_curriculum(self, *, source_scan_current: bool = False) -> None:
         mw = self._mw
         logger.info(
             "show_curriculum 触发: project_id={}, project_root={}",
@@ -123,6 +125,28 @@ class CurriculumController:
                     mw._project_id,
                     expected_project_path=mw._project_root,
                 )
+            if (
+                mw._curriculum is None
+                and curriculum_planner.curriculum_source_change_pending(
+                    mw._project_id
+                )
+            ):
+                refresh_message = (
+                    "检测到课程引用的项目代码已更新。debrief 正在重新扫描项目并重建路线；"
+                    "XP、已掌握概念和历史复盘都会保留。"
+                )
+                mw._curriculum_view.show_generating(refresh_message)
+                if not source_scan_current:
+                    mw._status_label.setText("项目代码已更新 · 正在重新扫描并刷新课程")
+                    mw._import_ctrl.import_project(mw._project_root)
+                    return
+                notice = curriculum_planner.consume_curriculum_source_change(
+                    mw._project_id
+                ) or {}
+                self._pending_source_refresh_count = len(
+                    notice.get("changed_files") or []
+                )
+                mw._db.clear_learning_route_state(mw._project_id)
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 if curriculum_planner.bind_curriculum_evidence(
                     mw._curriculum, mw._concepts or [],
@@ -170,8 +194,16 @@ class CurriculumController:
             save_curriculum(mw._curriculum)
             mw._curriculum_view.set_curriculum(mw._curriculum)
             self._sync_game_states()
+            self._announce_source_refresh()
             return
-        mw._curriculum_view.show_generating()
+        mw._curriculum_view.show_generating(
+            (
+                "项目代码已重新扫描，正在按最新证据编排课程。"
+                "XP、已掌握概念和历史复盘保持不变。"
+            )
+            if self._pending_source_refresh_count
+            else None
+        )
         profile = mw._chat_ctrl.build_user_profile()
         # 跨项目知识 — 看用户在其它项目里已掌握/在学的概念
         cross_mastered: list[str] = []
@@ -216,7 +248,21 @@ class CurriculumController:
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()
+        self._announce_source_refresh()
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
+
+    def _announce_source_refresh(self) -> None:
+        count = self._pending_source_refresh_count
+        if count <= 0:
+            return
+        self._pending_source_refresh_count = 0
+        view = self._mw._curriculum_view
+        announce = getattr(view, "show_source_refreshed", None)
+        if callable(announce):
+            announce(count)
+        self._mw._status_label.setText(
+            f"课程已按最新项目代码刷新 · {count} 个证据文件发生变化"
+        )
 
     def on_skeleton_err(self, err: str) -> None:
         self._pending_model_skeleton = True

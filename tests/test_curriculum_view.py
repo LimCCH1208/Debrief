@@ -104,7 +104,7 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
     app.processEvents()
 
 
-def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_start(monkeypatch) -> None:
+def test_course_map_is_shown_before_current_lesson_and_locked_quest_cannot_start(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
@@ -123,10 +123,10 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
         {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
     ])
 
-    assert opened == ["l2"]
-    assert view._active_lesson_id == "l2"
-    assert view._body_stack.currentIndex() == 1
-    assert not view._map_btn.isHidden()
+    assert opened == []
+    assert view._active_lesson_id is None
+    assert view._body_stack.currentIndex() == 0
+    assert view._map_btn.isHidden()
     assert set(view._quest_map._nodes) == {"l1", "l2", "l3"}
     locked = view._quest_map._nodes["l3"]
     assert locked._state == "locked-risk"
@@ -137,7 +137,7 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     assert "已锁定" in locked.accessibleName()
     assert "完成前一关后解锁" in locked.accessibleDescription()
     locked.click()
-    assert opened == ["l2"]
+    assert opened == []
     locked_row = view._lesson_rows["l3"]
     locked_item = view._lesson_items["l3"]
     assert not locked_row.isEnabled()
@@ -150,7 +150,7 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     current_body = view._body_stack.currentWidget()
     current_lesson = view._active_lesson_id
     locked_row.clicked.emit("l3")
-    assert opened == ["l2"]
+    assert opened == []
     assert view._active_lesson_id == current_lesson
     assert view._body_stack.currentWidget() is current_body
     view._open_lesson("l3")
@@ -171,7 +171,7 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     assert bool(locked_item.flags() & Qt.ItemFlag.ItemIsSelectable)
 
     view._open_lesson("l2")
-    assert opened == ["l2", "l2"]
+    assert opened == ["l2"]
     assert view._body_stack.currentIndex() == 1
     view._map_btn.click()
     assert view._body_stack.currentWidget() is view._map_scroll
@@ -242,7 +242,8 @@ def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
 
     try:
         brief = view._lesson_page._empty_path_field._quest
-        assert view._active_lesson_id == "l1"
+        assert view._active_lesson_id is None
+        assert view._body_stack.currentWidget() is view._map_scroll
         assert brief.lesson_id == "l1"
         assert brief.position == 1
         assert brief.title == "找到新项目入口"
@@ -389,8 +390,8 @@ def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch)
     app.processEvents()
     assert view._pending_unlock_lesson_id == ""
     assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
-    assert view._body_stack.currentIndex() == 1
-    assert view._active_lesson_id == "l3"
+    assert view._body_stack.currentIndex() == 0
+    assert view._active_lesson_id is None
     view.close()
 
 
@@ -504,7 +505,7 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     assert "范围已经缩小" in launch.accessibleDescription()
 
     launch._start_button.click()
-    assert opened == ["l2", "l2"]
+    assert opened == ["l2"]
     assert view._active_lesson_id == "l2"
     view.close()
     app.processEvents()
@@ -1606,9 +1607,8 @@ def test_curriculum_view_does_not_expose_internal_route_jargon() -> None:
     assert "沿着修复路径上课" not in source
     assert '("FIX",' not in source
     assert '("LESSON",' not in source
-    assert "段落复盘线索" in source
+    assert "一次只推进一个检查点" in source
     assert "段落复盘提问" not in source
-    assert "复盘线索" in source
 
 
 def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:

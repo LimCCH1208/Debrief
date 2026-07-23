@@ -10,6 +10,7 @@ def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None
         cache_backup_path,
         cache_discard_path,
         cache_path,
+        cache_source_change_path,
     )
 
     data_dir = tmp_path / "isolated-debrief"
@@ -18,6 +19,103 @@ def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None
     assert cache_path(7) == data_dir / "curriculum" / "curriculum_7.json"
     assert cache_backup_path(7) == data_dir / "curriculum" / "curriculum_7.json.bak"
     assert cache_discard_path(7) == data_dir / "curriculum" / "curriculum_7.json.discarded"
+    assert (
+        cache_source_change_path(7)
+        == data_dir / "curriculum" / "curriculum_7.json.source-changed"
+    )
+
+
+def test_curriculum_source_change_invalidates_route_without_erasing_history(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        consume_curriculum_source_change,
+        curriculum_source_change_pending,
+        load_curriculum,
+        peek_curriculum_skeleton,
+        save_curriculum,
+    )
+
+    data_dir = tmp_path / "data"
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    curriculum = Curriculum(
+        project_id=502,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="entry",
+                title="程序从哪里开始运行",
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    )
+    save_curriculum(curriculum)
+    payload = json.loads(cache_path(502).read_text(encoding="utf-8"))
+    assert payload["source_revision"]["main.py"]["sha256"]
+    assert load_curriculum(502, expected_project_path=project) is not None
+
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    assert peek_curriculum_skeleton(502, expected_project_path=project) == []
+    assert cache_path(502).exists()
+    assert load_curriculum(502, expected_project_path=project) is None
+    assert not cache_path(502).exists()
+    assert not cache_backup_path(502).exists()
+    assert curriculum_source_change_pending(502)
+    archived = sorted((data_dir / "curriculum" / "outdated").iterdir())
+    assert len(archived) == 2
+    notice = consume_curriculum_source_change(502)
+    assert notice is not None
+    assert notice["changed_files"] == ["main.py"]
+    assert not curriculum_source_change_pending(502)
+
+
+def test_curriculum_source_revision_ignores_touch_and_unreferenced_edits(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "worker.py"
+    source.write_text("def work():\n    return 1\n", encoding="utf-8")
+    notes = project / "notes.txt"
+    notes.write_text("first\n", encoding="utf-8")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    save_curriculum(Curriculum(
+        project_id=503,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="work",
+                title="理解函数调用",
+                user_code_refs=[CodeRef(file="worker.py", lines=[1])],
+            )
+        ],
+    ))
+
+    stat = source.stat()
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+    notes.write_text("second\n", encoding="utf-8")
+
+    assert load_curriculum(503, expected_project_path=project) is not None
 
 
 def test_intentional_curriculum_discard_does_not_restore_the_backup(

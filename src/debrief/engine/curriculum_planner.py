@@ -914,6 +914,7 @@ class Curriculum:
     skeleton: list[LessonSpec] = field(default_factory=list)
     details: dict[str, LessonDetail] = field(default_factory=dict)
     prefetch_suppressed: list[str] = field(default_factory=list)
+    source_revision: dict[str, dict[str, int | str]] = field(default_factory=dict)
 
 
 # =============== 缓存路径 ===============
@@ -933,6 +934,10 @@ def cache_backup_path(project_id: int) -> Path:
 
 def cache_discard_path(project_id: int) -> Path:
     return cache_path(project_id).with_suffix(".json.discarded")
+
+
+def cache_source_change_path(project_id: int) -> Path:
+    return cache_path(project_id).with_suffix(".json.source-changed")
 
 
 def discard_curriculum_cache(project_id: int) -> None:
@@ -957,6 +962,10 @@ def discard_curriculum_cache(project_id: int) -> None:
                 candidate.name,
                 exc,
             )
+    try:
+        cache_source_change_path(project_id).unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("clear curriculum source-change marker failed: {}", exc)
 
 
 def _project_path_identity(value: str | Path) -> str:
@@ -999,6 +1008,180 @@ def _archive_mismatched_curriculum_cache(
         except OSError as exc:
             logger.warning("archive mismatched curriculum cache failed: {}", exc)
     return archived
+
+
+def _safe_source_relative_path(project_root: Path, value: str) -> str:
+    raw = str(value or "").strip().replace("\\", "/")
+    if not raw or Path(raw).is_absolute():
+        return ""
+    candidate = project_root / raw
+    try:
+        resolved_root = project_root.resolve()
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(resolved_root)
+    except (OSError, RuntimeError, ValueError):
+        return ""
+    if candidate.is_symlink():
+        return ""
+    return Path(raw).as_posix()
+
+
+def _payload_source_paths(data: dict) -> set[str]:
+    project_root = Path(str(data.get("project_path") or ""))
+    paths: set[str] = set()
+    for lesson in data.get("skeleton", []):
+        if not isinstance(lesson, dict):
+            continue
+        for ref in lesson.get("user_code_refs", []):
+            if not isinstance(ref, dict):
+                continue
+            relative = _safe_source_relative_path(
+                project_root,
+                str(ref.get("file") or ""),
+            )
+            if relative:
+                paths.add(relative)
+    for detail in data.get("details", {}).values():
+        if not isinstance(detail, dict):
+            continue
+        for ref in detail.get("user_code_refs", []):
+            if not isinstance(ref, dict):
+                continue
+            relative = _safe_source_relative_path(
+                project_root,
+                str(ref.get("file") or ""),
+            )
+            if relative:
+                paths.add(relative)
+    entry = first_entry_file(project_root) if project_root.is_dir() else None
+    if entry is not None:
+        try:
+            paths.add(entry.relative_to(project_root).as_posix())
+        except ValueError:
+            pass
+    return paths
+
+
+def _curriculum_source_paths(curriculum: Curriculum) -> set[str]:
+    return _payload_source_paths(
+        {
+            "project_path": curriculum.project_path,
+            "skeleton": [asdict(spec) for spec in curriculum.skeleton],
+            "details": {
+                lesson_id: asdict(detail)
+                for lesson_id, detail in curriculum.details.items()
+            },
+        }
+    )
+
+
+def _source_file_revision(project_root: Path, relative: str) -> dict[str, int | str]:
+    candidate = project_root / relative
+    safe_relative = _safe_source_relative_path(project_root, relative)
+    if not safe_relative or not candidate.is_file():
+        return {"missing": 1}
+    try:
+        stat = candidate.stat()
+        digest = hashlib.sha256()
+        with candidate.open("rb") as source:
+            for chunk in iter(lambda: source.read(256 * 1024), b""):
+                digest.update(chunk)
+        return {
+            "size": int(stat.st_size),
+            "mtime_ns": int(stat.st_mtime_ns),
+            "sha256": digest.hexdigest(),
+        }
+    except OSError:
+        return {"missing": 1}
+
+
+def _ensure_curriculum_source_revision(curriculum: Curriculum) -> None:
+    project_root = Path(curriculum.project_path)
+    previous = dict(curriculum.source_revision or {})
+    curriculum.source_revision = {
+        relative: (
+            dict(previous[relative])
+            if isinstance(previous.get(relative), dict)
+            else _source_file_revision(project_root, relative)
+        )
+        for relative in sorted(_curriculum_source_paths(curriculum))
+    }
+
+
+def _source_revision_changes(data: dict) -> list[str]:
+    revision = data.get("source_revision")
+    if not isinstance(revision, dict) or not revision:
+        return []
+    project_root = Path(str(data.get("project_path") or ""))
+    current_paths = _payload_source_paths(data)
+    changed: list[str] = []
+    for relative in sorted(set(revision).union(current_paths)):
+        baseline = revision.get(relative)
+        if not isinstance(baseline, dict):
+            changed.append(relative)
+            continue
+        current = _source_file_revision(project_root, relative)
+        if current.get("missing"):
+            if not baseline.get("missing"):
+                changed.append(relative)
+            continue
+        if baseline.get("missing"):
+            changed.append(relative)
+            continue
+        if (
+            int(current.get("size") or -1) == int(baseline.get("size") or -2)
+            and int(current.get("mtime_ns") or -1)
+            == int(baseline.get("mtime_ns") or -2)
+        ):
+            continue
+        if str(current.get("sha256") or "") != str(baseline.get("sha256") or ""):
+            changed.append(relative)
+    return changed
+
+
+def _archive_source_changed_curriculum_cache(
+    project_id: int,
+    changed_files: list[str],
+) -> None:
+    archive_dir = ensure_private_directory(_appdata() / "outdated")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    for source in (cache_path(project_id), cache_backup_path(project_id)):
+        if not source.exists():
+            continue
+        target = archive_dir / f"{source.name}.{stamp}-source-changed"
+        try:
+            os.replace(source, target)
+        except OSError as exc:
+            logger.warning("archive source-changed curriculum cache failed: {}", exc)
+    _atomic_write_text(
+        cache_source_change_path(project_id),
+        json.dumps(
+            {
+                "project_id": int(project_id),
+                "detected_at": datetime.now().astimezone().isoformat(),
+                "changed_files": changed_files,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+    )
+
+
+def consume_curriculum_source_change(project_id: int) -> dict | None:
+    marker = cache_source_change_path(project_id)
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        return None
+    try:
+        marker.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("clear curriculum source-change marker failed: {}", exc)
+    return data if isinstance(data, dict) else None
+
+
+def curriculum_source_change_pending(project_id: int) -> bool:
+    return cache_source_change_path(project_id).is_file()
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -1088,6 +1271,8 @@ def peek_curriculum_skeleton(
             expected_project_path is not None
             and not _curriculum_matches_project_path(data, expected_project_path)
         ):
+            return []
+        if _source_revision_changes(data):
             return []
         cached_version = int(data.get("prompt_version", 0))
         if cached_version < CURRICULUM_PROMPT_VERSION and not (
@@ -1312,6 +1497,15 @@ def load_curriculum(
                 len(archived),
             )
             return None
+        changed_files = _source_revision_changes(data)
+        if changed_files:
+            _archive_source_changed_curriculum_cache(project_id, changed_files)
+            logger.info(
+                "curriculum source changed for project {}: {}",
+                project_id,
+                ", ".join(changed_files),
+            )
+            return None
         # prompt 版本不匹配 → 自动作废, 强制 regenerate
         cached_ver = int(data.get("prompt_version", 0))
         cached_language = _cached_language(data)
@@ -1353,6 +1547,7 @@ def load_curriculum(
         cache_repaired = (
             recovered_from_backup
             or not cache_backup_path(project_id).exists()
+            or not isinstance(data.get("source_revision"), dict)
         )
         migrating_detail_roles = cached_detail_ver == 8 or (
             migrating_python_v7 and cached_detail_ver == 7
@@ -1436,6 +1631,11 @@ def load_curriculum(
             skeleton=skeleton,
             details=details,
             prefetch_suppressed=prefetch_suppressed,
+            source_revision={
+                str(relative): dict(revision)
+                for relative, revision in (data.get("source_revision") or {}).items()
+                if isinstance(revision, dict)
+            },
         )
         if migrating_detail_roles or cache_repaired:
             save_curriculum(curriculum)
@@ -1446,6 +1646,7 @@ def load_curriculum(
 
 
 def save_curriculum(c: Curriculum) -> None:
+    _ensure_curriculum_source_revision(c)
     data = {
         "project_id": c.project_id,
         "project_path": c.project_path,
@@ -1457,6 +1658,7 @@ def save_curriculum(c: Curriculum) -> None:
         "skeleton": [asdict(s) for s in c.skeleton],
         "details": {lid: asdict(d) for lid, d in c.details.items()},
         "prefetch_suppressed": sorted(set(c.prefetch_suppressed)),
+        "source_revision": c.source_revision,
     }
     payload = json.dumps(data, ensure_ascii=False, indent=2)
     backup = cache_backup_path(c.project_id)

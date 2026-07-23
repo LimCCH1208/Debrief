@@ -1081,10 +1081,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     window._curriculum_view._body_stack.currentWidget()
-                    is not window._curriculum_view._map_scroll
-                    and window._curriculum_view._active_lesson_id == second_id
+                    is window._curriculum_view._map_scroll
+                    and window._curriculum_view._active_lesson_id is None
                 ),
-                "UI quest settlement did not open the next lesson in the course route",
+                "UI quest settlement did not return to the updated course map",
             )
             route = current_quest_brief(window._curriculum.skeleton, states)
             if route is None or route.lesson_id != second_id:
@@ -1134,10 +1134,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: (
                     restart_window._curriculum is not None
                     and restart_window._curriculum_view._body_stack.currentWidget()
-                    is not restart_window._curriculum_view._map_scroll
-                    and restart_window._curriculum_view._active_lesson_id == second_id
+                    is restart_window._curriculum_view._map_scroll
+                    and restart_window._curriculum_view._active_lesson_id is None
                 ),
-                "restarted UI did not restore the current lesson route",
+                "restarted UI did not restore the complete course map",
             )
             restored = curriculum_planner.load_curriculum(project_id)
             restored_states = {
@@ -1173,6 +1173,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("restarted UI did not recommend the next available quest")
             capture(restart_window, "05-restarted-course-map.png")
 
+            rows[second_id].clicked.emit(second_id)
+            wait_until(
+                lambda: restart_window._curriculum_view._active_lesson_id == second_id,
+                "restarted course map did not open the selected next quest",
+            )
             restart_window._show_split_view(prefer_curriculum_evidence=True)
             wait_until(
                 lambda: (
@@ -1309,7 +1314,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     is not restart_window._curriculum_view._map_scroll
                     and restart_window._curriculum_view._active_lesson_id == second_id
                 ),
-                "code replay could not return to the restored current lesson",
+                "code replay could not return to the active lesson",
             )
             rows[second_id].clicked.emit(second_id)
             wait_until(
@@ -1429,7 +1434,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             capture(restart_window, "07d-project-switch-course.png")
             switch_brief = restart_window._curriculum_view._quest_map._launch_dock._brief
             if (
-                restart_window._curriculum_view._active_lesson_id != switch_first_lesson_id
+                restart_window._curriculum_view._active_lesson_id is not None
+                or (
+                    restart_window._curriculum_view._body_stack.currentWidget()
+                    is not restart_window._curriculum_view._map_scroll
+                )
                 or restart_window._curriculum_view._beat_overlay.isVisible()
                 or switch_brief is None
                 or switch_brief.lesson_id != switch_first_lesson_id
@@ -1647,10 +1656,10 @@ def run_packaged_live_model_resume_smoke() -> int:
                 lambda: (
                     window._curriculum is not None
                     and window._curriculum_view._body_stack.currentWidget()
-                    is not window._curriculum_view._map_scroll
-                    and window._curriculum_view._active_lesson_id == second_id
+                    is window._curriculum_view._map_scroll
+                    and window._curriculum_view._active_lesson_id is None
                 ),
-                "separate process did not restore the current lesson route",
+                "separate process did not restore the complete course map",
             )
             restored = curriculum_planner.load_curriculum(project_id)
             states = {
