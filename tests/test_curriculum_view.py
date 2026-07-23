@@ -395,6 +395,38 @@ def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch)
     view.close()
 
 
+def test_completion_persistence_rejection_keeps_lesson_open(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(exercises=[Exercise(grade="correct")])
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    blocked: list[str] = []
+    view._lesson_page.show_retry_capped = blocked.append
+    view.lesson_completed.connect(
+        lambda lesson_id: view.reject_lesson_completion(
+            lesson_id,
+            "学习记录保存失败，当前关卡尚未归档。请重试完成本关。",
+        )
+    )
+
+    view._on_lesson_completed("l2")
+    app.processEvents()
+
+    assert curriculum.skeleton[1].status != "completed"
+    assert view._pending_map_return is False
+    assert view._pending_unlock_lesson_id == ""
+    assert not view._beat_overlay.isVisible()
+    assert blocked == ["学习记录保存失败，当前关卡尚未归档。请重试完成本关。"]
+    view.close()
+
+
 def test_daily_quest_pulse_responds_only_to_real_progress(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

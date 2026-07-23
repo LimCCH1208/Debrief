@@ -36,6 +36,7 @@ class _DummyCurriculumView:
         self.daily_quests: list[tuple[dict, bool]] = []
         self.project_context = None
         self.generating_messages: list[str | None] = []
+        self.completion_rejections: list[tuple[str, str]] = []
 
     def set_project_context(self, project) -> None:
         self.project_context = project
@@ -121,6 +122,9 @@ class _DummyCurriculumView:
 
     def refresh_lesson(self, lesson_id: str) -> None:
         pass
+
+    def reject_lesson_completion(self, lesson_id: str, message: str) -> None:
+        self.completion_rejections.append((lesson_id, message))
 
 
 class _DummyStatusLabel:
@@ -1138,6 +1142,98 @@ def test_lesson_completion_backend_rejects_unverified_checkpoint(monkeypatch, tm
         db.close()
 
 
+def test_lesson_completion_rejects_settlement_when_progress_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
+    )
+
+    def fail_progress_write(*args, **kwargs):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(
+        learning_progress,
+        "record_lesson_completed",
+        fail_progress_write,
+    )
+    try:
+        CurriculumController(mw).on_lesson_completed("lesson-1")
+
+        assert db.list_learning_events() == []
+        assert db.get_learning_node_state(mw._project_id, "lesson-1") is None
+        assert mw._curriculum_view.completion_rejections == [
+            (
+                "lesson-1",
+                "学习记录保存失败，当前关卡尚未归档。请重试完成本关。",
+            )
+        ]
+        assert mw._status_label.text == (
+            "学习记录保存失败，当前关卡尚未归档。请重试完成本关。"
+        )
+    finally:
+        db.close()
+
+
+def test_lesson_completion_rejects_settlement_when_route_state_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口",
+            concept_refs=["程序入口"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
+    )
+
+    def fail_route_write(**kwargs):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(db, "upsert_learning_node_state", fail_route_write)
+    try:
+        CurriculumController(mw).on_lesson_completed("lesson-1")
+
+        assert len(db.list_learning_events()) == 1
+        assert mw._curriculum_view.completion_rejections == [
+            (
+                "lesson-1",
+                "学习成果已保留，但课程路线保存失败。请重试完成本关。",
+            )
+        ]
+        run = db.get_learning_quest_run(mw._project_id, "lesson-1") or {}
+        assert run.get("beat") == "lesson_complete"
+        assert db.get_mastery_level("程序入口") == 1
+    finally:
+        db.close()
+
+
 def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
@@ -1833,6 +1929,123 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
     assert not cache_backup_path(mw._project_id).exists()
     assert cache_discard_path(mw._project_id).exists()
     assert load_curriculum(mw._project_id, expected_project_path=project) is None
+    db.close()
+
+
+def test_regenerate_waits_for_inflight_progress_write_before_clearing_route(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    events: list[str] = []
+
+    class _ProgressWorker:
+        def __init__(self) -> None:
+            self.running = True
+            self.stop_requested = False
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self.running
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+        def wait(self, timeout_ms: int) -> bool:
+            assert timeout_ms == 5000
+            events.append("progress_write_finished")
+            self.running = False
+            return True
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(project), project.name)
+    mw._project_root = project
+    mw._project_epoch = 1
+    mw._model_epoch = 1
+    mw._retired_project_workers = []
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="旧路线")],
+    )
+    controller = CurriculumController(mw)
+    progress = _ProgressWorker()
+    controller._progress_workers["lesson-1:correct"] = progress
+    original_clear = db.clear_learning_route_state
+
+    def clear_route(project_id: int) -> None:
+        events.append("route_cleared")
+        original_clear(project_id)
+
+    db.clear_learning_route_state = clear_route
+    controller.kick_off_skeleton_worker = lambda: events.append("new_route_started")
+
+    controller.regenerate_curriculum()
+
+    assert progress.stop_requested is True
+    assert events == [
+        "progress_write_finished",
+        "route_cleared",
+        "new_route_started",
+    ]
+    db.close()
+
+
+def test_regenerate_keeps_current_route_when_progress_write_does_not_stop(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    class _StuckProgressWorker:
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            pass
+
+        def wait(self, timeout_ms: int) -> bool:
+            assert timeout_ms == 5000
+            return False
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(project), project.name)
+    mw._project_root = project
+    mw._project_epoch = 1
+    mw._model_epoch = 1
+    mw._retired_project_workers = []
+    curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="当前路线")],
+    )
+    mw._curriculum = curriculum
+    controller = CurriculumController(mw)
+    controller._progress_workers["lesson-1:correct"] = _StuckProgressWorker()
+    started: list[bool] = []
+    controller.kick_off_skeleton_worker = lambda: started.append(True)
+
+    controller.regenerate_curriculum()
+
+    assert mw._curriculum is curriculum
+    assert started == []
+    assert mw._status_label.text == (
+        "当前学习记录仍在保存 · 保存完成后再重新编排路线"
+    )
     db.close()
 
 

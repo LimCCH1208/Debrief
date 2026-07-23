@@ -3657,6 +3657,7 @@ class CurriculumView(QWidget):
         self._celebrated_parts: set[int] = set()
         self._pending_map_return = False
         self._pending_unlock_lesson_id = ""
+        self._completion_rejection: tuple[str, str] | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(_CURRICULUM_AMBIENT_INTERVAL_MS)
@@ -4791,6 +4792,14 @@ class CurriculumView(QWidget):
             progress = checkpoint_progress(exercises)
             self._lesson_page.show_retry_capped(checkpoint_block_message(progress))
             return
+        self._completion_rejection = None
+        self.lesson_completed.emit(lesson_id)
+        if (
+            self._completion_rejection is not None
+            and self._completion_rejection[0] == lesson_id
+        ):
+            self._lesson_page.show_retry_capped(self._completion_rejection[1])
+            return
         next_spec = self._find_next_lesson(lesson_id)
         self._pending_unlock_lesson_id = next_spec.id if next_spec is not None else ""
         self.mark_completed(lesson_id)
@@ -4808,7 +4817,6 @@ class CurriculumView(QWidget):
             course_complete=course_complete,
             has_next=next_spec is not None,
         )
-        self.lesson_completed.emit(lesson_id)
         part = completed_spec.part
         part_lessons = [spec for spec in self._curriculum.skeleton if spec.part == part]
         if (
@@ -4829,6 +4837,12 @@ class CurriculumView(QWidget):
                 course_complete=course_complete,
                 next_title=next_spec.title if next_spec is not None else "",
             ),
+        )
+
+    def reject_lesson_completion(self, lesson_id: str, message: str) -> None:
+        self._completion_rejection = (
+            lesson_id.split("#", 1)[0],
+            message.strip() or "学习记录尚未保存，请重试完成本关。",
         )
 
     def _find_spec(self, lesson_id: str) -> LessonSpec | None:
