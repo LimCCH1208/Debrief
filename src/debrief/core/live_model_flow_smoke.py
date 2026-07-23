@@ -408,10 +408,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
 
     from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
     from PySide6.QtGui import QFont
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QToolButton
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
     from debrief.engine import concept_extractor, curriculum_planner, project_scanner
     from debrief.engine.gameful_learning import (
         checkpoint_progress,
@@ -513,13 +514,6 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             "temperature": 0.0,
         })
         db = DB(ui_data_root / "temp" / "debrief.db")
-        if configured_project:
-            project_id, _added, _history = db.import_project_snapshot(
-                str(project), project.name, concepts, {},
-            )
-        else:
-            project_id = db.upsert_project(str(project), project.name)
-            db.add_concepts(project_id, concepts)
 
         original_refresh = MainWindow._refresh_agents
         MainWindow._refresh_agents = lambda self: None
@@ -532,10 +526,6 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         finally:
             MainWindow._refresh_agents = original_refresh
         try:
-            window._project_root = project
-            window._project_id = project_id
-            window._concepts = db.list_concepts(project_id)
-            window._curriculum = None
             window.resize(1280, 820)
             window.show()
 
@@ -635,16 +625,76 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ):
                 raise RuntimeError("initial model picker did not refresh the live model router")
 
-            window._curriculum_ctrl.show_curriculum()
+            window._agent_view.set_agents([
+                AgentInfo(
+                    id="gemini_cli",
+                    name="Gemini CLI",
+                    icon_path=None,
+                    projects=[],
+                )
+            ])
+            window._agent_view.open_agent("gemini_cli")
+            app.processEvents()
+            empty_state = window._agent_view._empty_state
+            if empty_state._title.text() != "未发现 Gemini CLI 项目记忆":
+                raise RuntimeError("installed Agent entry did not expose its empty state")
+            if (
+                "配置、会话记录和工作区数据" not in empty_state._body.text()
+                or empty_state._detail.text()
+                != "本机未发现开发记录 · 0 个项目 · 可直接选择文件夹"
+            ):
+                raise RuntimeError("installed Agent empty state did not explain its scan result")
+            if "未发现本地开发记录" not in window._status_label.text():
+                raise RuntimeError("installed Agent empty state was not announced in the shell")
+            capture(window, "00a-agent-empty-state.png")
+
+            project_record = AgentProject(
+                path=str(project),
+                name=project.name,
+                last_active="2026-07-23T00:00:00",
+                kind="folder",
+            )
+            window._agent_view.set_agents([
+                AgentInfo(
+                    id="codex",
+                    name="Codex",
+                    icon_path=None,
+                    projects=[project_record],
+                )
+            ])
+            window._agent_view.open_agent("codex")
+            app.processEvents()
+            course_entry = next(
+                (
+                    button
+                    for button in window._agent_view.findChildren(QToolButton)
+                    if button.accessibleName() == f"生成课程: {project.name}"
+                    and button.isVisible()
+                ),
+                None,
+            )
+            if course_entry is None or not course_entry.isEnabled():
+                raise RuntimeError("installed Agent project did not expose its course entry")
+            capture(window, "00b-agent-project-entry.png")
+            course_entry.click()
             wait_until(
                 lambda: (
-                    window._curriculum is not None
+                    window._project_id is not None
+                    and window._project_root is not None
+                    and window._project_root.resolve() == project
+                    and window._import_worker is None
+                    and window._curriculum is not None
                     and len(window._curriculum.skeleton) >= 5
                     and window._curriculum_worker is not None
                     and not window._curriculum_worker.isRunning()
                 ),
-                "UI quest did not generate and render a complete course map",
+                "Agent project entry did not import and render a complete course map",
             )
+            project_id = int(window._project_id)
+            if db.get_project_by_path(str(project)) is None:
+                raise RuntimeError("Agent project entry did not persist its local index")
+            if window._stack.currentWidget() is not window._curriculum_view:
+                raise RuntimeError("Agent project entry did not open the course map")
             onboarding = [
                 overlay
                 for overlay in window._curriculum_view.findChildren(OnboardingOverlay)
@@ -1074,9 +1124,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             replay_line = int(replay_context.line)
             replay_expected_concept = next(
                 (
-                    candidate
-                    for candidate in ("async", "await")
-                    if candidate in str(replay_context.line_text)
+                    str(row.get("name") or "")
+                    for row in restart_window._concepts
+                    if str(row.get("file_path") or "") == replay_file
+                    and int(row.get("line") or 0) == replay_line
+                    and str(row.get("name") or "")
                 ),
                 None,
             )
@@ -1252,6 +1304,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "initial_model_provider": str(config.get("provider") or ""),
                             "initial_model": str(config.get("model") or ""),
+                            "empty_agent_state_verified": True,
+                            "agent_project_entry_verified": True,
+                            "agent_project_entry_agent": "codex",
+                            "agent_project_entry_name": project.name,
+                            "agent_project_imported": True,
                             "first_lesson_detail_reference_count": len(
                                 detail.user_code_refs
                             ),

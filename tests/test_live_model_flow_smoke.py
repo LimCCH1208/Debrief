@@ -40,7 +40,7 @@ def test_qa_relay_keeps_compound_async_function_symbol() -> None:
         }],
     })
 
-    assert "🎯 你在第 2 行用了 async def" in response
+    assert "🎯 你在第 2 行用了 async def build_route" in response
 
 
 def test_qa_relay_prefers_await_over_assignment_target() -> None:
@@ -173,6 +173,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["initial_model_catalog_count"] >= 1
     assert journey["initial_model_provider"] == "relay"
     assert journey["initial_model"] == "openai/debrief-qa-learning"
+    assert journey["empty_agent_state_verified"] is True
+    assert journey["agent_project_entry_verified"] is True
+    assert journey["agent_project_entry_agent"] == "codex"
+    assert journey["agent_project_imported"] is True
     assert journey["real_project"] is use_real_project
     if use_real_project:
         assert journey["project_path"] == str(real_project)

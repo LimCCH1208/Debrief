@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 _API_KEY = "sk-debrief-local-qa"
 _EXPECTED_SCREENSHOTS = {
     "00-model-picker-ready.png",
+    "00a-agent-empty-state.png",
+    "00b-agent-project-entry.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",
@@ -96,6 +98,14 @@ def validate_evidence(
         or report.get("initial_model") != "openai/debrief-qa-learning"
     ):
         raise RuntimeError("live model flow picker did not preserve its selected route")
+    if not report.get("empty_agent_state_verified"):
+        raise RuntimeError("live model flow skipped the installed Agent empty state")
+    if (
+        not report.get("agent_project_entry_verified")
+        or not report.get("agent_project_imported")
+        or report.get("agent_project_entry_agent") != "codex"
+    ):
+        raise RuntimeError("live model flow skipped the Agent project course entry")
     if report.get("settlement_stage_labels") != [
         "EVIDENCE",
         "TRANSFER",
@@ -194,6 +204,15 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         or report.get("initial_model") != "openai/debrief-qa-learning"
     ):
         raise RuntimeError("real-project UI flow changed the model selected in the picker")
+    if not report.get("empty_agent_state_verified"):
+        raise RuntimeError("real-project UI flow skipped the Agent empty state")
+    if (
+        not report.get("agent_project_entry_verified")
+        or not report.get("agent_project_imported")
+        or report.get("agent_project_entry_agent") != "codex"
+        or report.get("agent_project_entry_name") != project_dir.name
+    ):
+        raise RuntimeError("real-project UI flow skipped its Agent project entry")
     lesson_count = int(report.get("lesson_count") or 0)
     if lesson_count < 5:
         raise RuntimeError("real-project UI flow rendered fewer than five lessons")

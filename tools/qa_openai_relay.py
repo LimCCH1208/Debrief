@@ -447,8 +447,12 @@ def _anchor_replay_response(prompt: str) -> str:
     line = line_match.group(1) if line_match else "1"
     selected_match = re.search(r"- 选中行内容: `([^`\n]*)`", prompt)
     selected = selected_match.group(1).strip() if selected_match else ""
-    if re.search(r"\basync\s+def\b", selected):
-        symbol = "async def"
+    definition_match = re.search(
+        r"\b(async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)",
+        selected,
+    )
+    if definition_match:
+        symbol = f"{definition_match.group(1)} {definition_match.group(2)}"
     else:
         keyword = next(
             (
