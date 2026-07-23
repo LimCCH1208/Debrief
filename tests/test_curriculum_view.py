@@ -126,7 +126,7 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     assert opened == ["l2"]
     assert view._active_lesson_id == "l2"
     assert view._body_stack.currentIndex() == 1
-    assert view._map_btn.isHidden()
+    assert not view._map_btn.isHidden()
     assert set(view._quest_map._nodes) == {"l1", "l2", "l3"}
     locked = view._quest_map._nodes["l3"]
     assert locked._state == "locked-risk"
@@ -173,8 +173,10 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     view._open_lesson("l2")
     assert opened == ["l2", "l2"]
     assert view._body_stack.currentIndex() == 1
-    view.show_course_map()
+    view._map_btn.click()
     assert view._body_stack.currentWidget() is view._map_scroll
+    assert view._active_lesson_id is None
+    assert view._map_btn.isHidden()
     view.close()
     app.processEvents()
 

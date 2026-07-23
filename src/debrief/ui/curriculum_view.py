@@ -3981,6 +3981,7 @@ class CurriculumView(QWidget):
     def reset_project_context(self) -> None:
         """Clear view state that belongs to the project being left."""
         self._curriculum = None
+        self._map_btn.hide()
         self._game_states.clear()
         self._active_lesson_id = None
         self._lesson_error_route = None
@@ -4021,6 +4022,7 @@ class CurriculumView(QWidget):
         self._handoff_rail.set_paths(current, previous)
 
     def show_generating(self, msg: str | None = None) -> None:
+        self._map_btn.hide()
         if self._pending_model_route_name:
             self._applying_model_route_name = self._pending_model_route_name
             self._pending_model_route_name = ""
@@ -4059,7 +4061,7 @@ class CurriculumView(QWidget):
             row = self._lesson_rows.get(lesson_id)
             if row is not None:
                 row.set_progress("正在连接复盘模型", "准备重新生成当前节点")
-            self._body_stack.setCurrentIndex(1)
+            self._show_lesson_workspace()
             # 若已有 lesson worker 在跑 (prefetch 提前起的, 或用户切回), 拿它的 start_ts
             start_ts = self._lesson_worker_start_ts(lesson_id)
             self._lesson_page.show_loading(
@@ -4138,6 +4140,7 @@ class CurriculumView(QWidget):
 
     def show_no_project(self) -> None:
         self._model_setup_required = False
+        self._map_btn.hide()
         self._sync_ambient_timer()
         self._progress.set_state_code("PROJECT / WAIT")
         self._progress.setFormat("等待项目")
@@ -4154,6 +4157,7 @@ class CurriculumView(QWidget):
     def show_error(self, msg: str) -> None:
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
         self._model_setup_required = False
+        self._map_btn.hide()
         self._sync_ambient_timer()
         self._progress.set_state_code("ROUTE / ERROR")
         self._progress.setFormat("需处理")
@@ -4176,6 +4180,7 @@ class CurriculumView(QWidget):
     def show_model_required(self, msg: str, *, retry_enabled: bool = False) -> None:
         """Show a direct recovery command when no review model is configured."""
         self._model_setup_required = True
+        self._map_btn.hide()
         self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat("等待模型")
@@ -4212,7 +4217,7 @@ class CurriculumView(QWidget):
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat(progress_text)
         self._set_active_lesson(lesson_id)
-        self._body_stack.setCurrentIndex(1)
+        self._show_lesson_workspace()
         self._lesson_page.show_error(
             msg,
             title=title,
@@ -4234,7 +4239,7 @@ class CurriculumView(QWidget):
         row = self._lesson_rows.get(lesson_id)
         if row is not None:
             row.set_generation_failed(msg)
-        self._body_stack.setCurrentIndex(1)
+        self._show_lesson_workspace()
         self._lesson_error_route = None
         self._lesson_page._clear()
         v = self._lesson_page._v
@@ -4296,7 +4301,7 @@ class CurriculumView(QWidget):
             if first_unfinished is not None:
                 self._open_lesson(first_unfinished.id, play_story=False)
             else:
-                self._body_stack.setCurrentIndex(1)
+                self._show_lesson_workspace()
                 self._show_course_brief()
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
@@ -4458,6 +4463,7 @@ class CurriculumView(QWidget):
     def show_course_map(self) -> None:
         self._pending_map_return = False
         self._pending_unlock_lesson_id = ""
+        self._map_btn.hide()
         self._body_stack.setCurrentWidget(self._map_scroll)
         self._active_lesson_id = None
         self._quest_map.set_active_lesson(None)
@@ -4473,9 +4479,13 @@ class CurriculumView(QWidget):
             if unlock_lesson_id:
                 self._open_lesson(unlock_lesson_id, play_story=False)
             else:
-                self._body_stack.setCurrentIndex(1)
+                self._show_lesson_workspace()
                 self._set_active_lesson(None)
                 self._show_course_brief()
+
+    def _show_lesson_workspace(self) -> None:
+        self._body_stack.setCurrentIndex(1)
+        self._map_btn.setVisible(self._curriculum is not None)
 
     def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
         self._quest_map.set_daily_quest(progress, animate=animate)
@@ -4611,7 +4621,7 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
         self._sync_course_progress()
         self.clear_lesson_progress(lesson_id)
-        self._body_stack.setCurrentIndex(1)
+        self._show_lesson_workspace()
         # 把当前 lesson 在 sidebar 上选中
         for i in range(self._sidebar.count()):
             item = self._sidebar.item(i)
@@ -4726,7 +4736,7 @@ class CurriculumView(QWidget):
             self.show_learning_event("lesson_opened", message)
             return
         self._set_active_lesson(lesson_id)
-        self._body_stack.setCurrentIndex(1)
+        self._show_lesson_workspace()
         position = next(
             (index + 1 for index, item in enumerate(self._curriculum.skeleton) if item.id == lesson_id),
             1,

@@ -692,10 +692,27 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("course return rebuilt and lost the active lesson surface")
                 if window._repair_ribbon.has_course_return():
                     raise RuntimeError("course return action remained visible after returning")
-                if not window._curriculum_view._map_btn.isHidden():
-                    raise RuntimeError("legacy map action remained visible in the classic course route")
+                if window._curriculum_view._map_btn.isHidden():
+                    raise RuntimeError("active quest did not expose a route back to the course map")
                 if window._curriculum_view._body_stack.currentWidget() is window._curriculum_view._map_scroll:
-                    raise RuntimeError("course return hid the active lesson behind the legacy map")
+                    raise RuntimeError("course return hid the active lesson behind the course map")
+                window._curriculum_view._map_btn.click()
+                app.processEvents()
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is not window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("lesson return action did not open the course map")
+                if window._curriculum_view._active_lesson_id is not None:
+                    raise RuntimeError("course map kept a stale active lesson")
+                if not window._curriculum_view._map_btn.isHidden():
+                    raise RuntimeError("course map kept its own return action visible")
+                window._curriculum_view._open_lesson(first_lesson_id, play_story=False)
+                app.processEvents()
+                if window._curriculum_view._active_lesson_id != first_lesson_id:
+                    raise RuntimeError("course map did not reopen the selected quest")
+                if window._curriculum_view._map_btn.isHidden():
+                    raise RuntimeError("reopened quest lost its route back to the course map")
 
                 config.set("api_key", "")
                 if window._router.config.api_key:
