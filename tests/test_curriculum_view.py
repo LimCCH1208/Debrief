@@ -138,15 +138,37 @@ def test_current_lesson_is_shown_before_optional_map_and_locked_quest_cannot_sta
     assert "完成前一关后解锁" in locked.accessibleDescription()
     locked.click()
     assert opened == ["l2"]
+    locked_row = view._lesson_rows["l3"]
+    locked_item = view._lesson_items["l3"]
+    assert not locked_row.isEnabled()
+    assert locked_row.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert locked_row.cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert "完成前一关后解锁" in locked_row.toolTip()
+    assert "已锁定" in locked_row.accessibleName()
+    assert not bool(locked_item.flags() & Qt.ItemFlag.ItemIsEnabled)
+    assert not bool(locked_item.flags() & Qt.ItemFlag.ItemIsSelectable)
+    current_body = view._body_stack.currentWidget()
+    current_lesson = view._active_lesson_id
+    locked_row.clicked.emit("l3")
+    assert opened == ["l2"]
+    assert view._active_lesson_id == current_lesson
+    assert view._body_stack.currentWidget() is current_body
     view._open_lesson("l3")
-    assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
     assert "前一关完成后解锁" in view._learning_cue._message
+    assert view._active_lesson_id == current_lesson
+    assert view._body_stack.currentWidget() is current_body
 
     locked.set_game_state("available")
     assert locked.isEnabled()
     assert locked.focusPolicy() == Qt.FocusPolicy.StrongFocus
     assert locked.cursor().shape() == Qt.CursorShape.PointingHandCursor
     assert "已锁定" not in locked.accessibleName()
+    locked_row.set_game_state("available")
+    locked_item.set_game_state("available")
+    assert locked_row.isEnabled()
+    assert locked_row.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert bool(locked_item.flags() & Qt.ItemFlag.ItemIsEnabled)
+    assert bool(locked_item.flags() & Qt.ItemFlag.ItemIsSelectable)
 
     view._open_lesson("l2")
     assert opened == ["l2", "l2"]

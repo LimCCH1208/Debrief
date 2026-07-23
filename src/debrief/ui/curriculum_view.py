@@ -1034,7 +1034,11 @@ class _LessonNodeGlyph(QFrame):
         self._active = False
         self._hover = False
         self._phase = 0.0
-        self._game_state = "archived" if spec.status == "completed" else "available"
+        self._game_state = (
+            "archived" if spec.status == "completed"
+            else "available" if spec.status == "current"
+            else "locked-risk"
+        )
         self._signature_code, self._signature_label = _lesson_signature(spec)
         self.setFixedSize(54, 60)
         self.setAccessibleName(f"复盘节点 {index + 1:02d}")
@@ -1340,7 +1344,11 @@ class _LessonRouteRow(QFrame):
         self._active = False
         self._hover = False
         self._phase = 0.0
-        self._game_state = "archived" if spec.status == "completed" else "available"
+        self._game_state = (
+            "archived" if spec.status == "completed"
+            else "available" if spec.status == "current"
+            else "locked-risk"
+        )
         self._micro_goal = micro_goal_for(self._game_state).label
         self.setObjectName("LessonRouteRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
@@ -1403,6 +1411,7 @@ class _LessonRouteRow(QFrame):
         root.addLayout(body_wrap, 1)
 
         self._refresh_style()
+        self._sync_interaction()
 
     def set_active(self, active: bool) -> None:
         if self._active != active:
@@ -1487,7 +1496,29 @@ class _LessonRouteRow(QFrame):
         self.setAccessibleDescription(
             f"{_NODE_STATE_STYLE[self._game_state][0]}; 下一步 {self._micro_goal}; {_lesson_meta(self.spec)}"
         )
+        self._sync_interaction()
         self._refresh_style()
+
+    def _sync_interaction(self) -> None:
+        locked = self._game_state == "locked-risk"
+        self.setEnabled(not locked)
+        self.setFocusPolicy(
+            Qt.FocusPolicy.NoFocus if locked else Qt.FocusPolicy.StrongFocus
+        )
+        self.setCursor(
+            Qt.CursorShape.ArrowCursor
+            if locked
+            else Qt.CursorShape.PointingHandCursor
+        )
+        self.setAccessibleName(
+            f"复盘节点: {self._index + 1}. {self.spec.title}"
+            f"{'，已锁定' if locked else ''}"
+        )
+        self.setToolTip(
+            f"{self.spec.title}\n完成前一关后解锁"
+            if locked
+            else self._tooltip_text()
+        )
 
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
@@ -2845,10 +2876,15 @@ class _LessonListItem(QListWidgetItem):
         super().__init__()
         self.spec = spec
         self._index = index
+        self._interactive_flags = self.flags()
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
         self.setSizeHint(QSize(0, 154))
-        initial_state = "archived" if spec.status == "completed" else "available"
+        initial_state = (
+            "archived" if spec.status == "completed"
+            else "available" if spec.status == "current"
+            else "locked-risk"
+        )
         self.set_game_state(initial_state)
 
     def set_game_state(
@@ -2860,9 +2896,23 @@ class _LessonListItem(QListWidgetItem):
         goal = micro_goal_for(state, support_level=support_level)
         next_step = (micro_goal or goal.label).strip()
         status_label = _NODE_STATE_STYLE[goal.state][0]
+        locked = goal.state == "locked-risk"
+        self.setFlags(
+            self._interactive_flags
+            if not locked
+            else self._interactive_flags
+            & ~Qt.ItemFlag.ItemIsEnabled
+            & ~Qt.ItemFlag.ItemIsSelectable
+        )
+        self.setToolTip(
+            f"{self._index + 1}. {self.spec.title} · 完成前一关后解锁"
+            if locked
+            else f"{self._index + 1}. {self.spec.title}"
+        )
         self.setData(
             Qt.ItemDataRole.AccessibleTextRole,
-            f"第 {self._index + 1} 关: {self.spec.title}",
+            f"第 {self._index + 1} 关: {self.spec.title}"
+            f"{'，已锁定' if locked else ''}",
         )
         self.setData(
             Qt.ItemDataRole.AccessibleDescriptionRole,
@@ -4791,7 +4841,6 @@ class CurriculumView(QWidget):
         game_state = str(self._game_states.get(lesson_id, {}).get("state") or "available")
         if game_state == "locked-risk":
             message = f"「{spec.title}」将在前一关完成后解锁。先完成当前高亮关卡。"
-            self._show_course_brief(message)
             self.show_learning_event("lesson_opened", message)
             return
         self._set_active_lesson(lesson_id)
@@ -4822,9 +4871,13 @@ class CurriculumView(QWidget):
     def _on_sidebar_clicked(self, item: QListWidgetItem) -> None:
         if not isinstance(item, _LessonListItem):
             return
+        if str(self._game_states.get(item.spec.id, {}).get("state") or "") == "locked-risk":
+            return
         self._open_lesson(item.spec.id)
 
     def _on_lesson_row_clicked(self, lesson_id: str) -> None:
+        if str(self._game_states.get(lesson_id, {}).get("state") or "") == "locked-risk":
+            return
         for i in range(self._sidebar.count()):
             item = self._sidebar.item(i)
             if isinstance(item, _LessonListItem) and item.spec.id == lesson_id:
