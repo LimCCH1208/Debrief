@@ -2328,7 +2328,7 @@ class CodePanel(QWidget):
         if path is not None and index.data(_TREE_KIND_ROLE) == "file":
             self.open_file(path)
 
-    def open_file(self, path: Path) -> None:
+    def open_file(self, path: Path, *, line: int = 1) -> int | None:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -2339,7 +2339,7 @@ class CodePanel(QWidget):
                 evidence="读取被系统拒绝",
                 next_step="选择另一份代码文件",
             )
-            return
+            return None
         self._current_file = path
         self._select_tree_path(path)
         self._header_evidence.show()
@@ -2347,12 +2347,22 @@ class CodePanel(QWidget):
         self._splitter.setMaximumHeight(16777215)
         self._splitter.show()
         self._code.set_source(text, path.name)
-        self._code.select_line(1)
+        try:
+            requested_line = max(1, int(line or 1))
+        except (TypeError, ValueError):
+            requested_line = 1
+        focused_line = min(requested_line, max(1, self._code.blockCount()))
+        self._code.select_line(focused_line)
         rel = self._rel(path)
         self._update_file_context(rel, text)
-        self._update_focus_context(1)
-        self.file_opened.emit(rel, 1)
-        self.line_focused.emit(rel, 1, self._code.get_line_text(1))
+        self._update_focus_context(focused_line)
+        self.file_opened.emit(rel, focused_line)
+        self.line_focused.emit(
+            rel,
+            focused_line,
+            self._code.get_line_text(focused_line),
+        )
+        return focused_line
 
     def _select_tree_path(self, path: Path) -> None:
         if self._tree_model is None:

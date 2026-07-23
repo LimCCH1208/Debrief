@@ -1212,6 +1212,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: restart_window._curriculum_view._active_lesson_id == second_id,
                 "restarted course map did not open the selected next quest",
             )
+            second_spec = restored.skeleton[1]
+            second_refs = list(second_spec.user_code_refs or [])
+            if not second_refs:
+                raise RuntimeError("next quest did not retain project evidence")
+            expected_replay_file = str(second_refs[0].file or "")
+            expected_replay_lines = list(second_refs[0].lines or [])
+            expected_replay_line = max(
+                1,
+                int(expected_replay_lines[0] if expected_replay_lines else 1),
+            )
             restart_window._show_split_view(prefer_curriculum_evidence=True)
             wait_until(
                 lambda: (
@@ -1226,6 +1236,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("restarted UI lost its replay evidence context")
             replay_file = str(replay_context.file_rel)
             replay_line = int(replay_context.line)
+            if (
+                replay_file != expected_replay_file
+                or replay_line != expected_replay_line
+            ):
+                raise RuntimeError(
+                    "course evidence cursor and replay context selected different lines"
+                )
             replay_expected_concept = next(
                 (
                     str(row.get("name") or "")
@@ -1244,6 +1261,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ).splitlines()
             if replay_line < 1 or replay_line > len(replay_lines):
                 raise RuntimeError("restarted UI selected an invalid replay line")
+            if str(replay_context.line_text) != replay_lines[replay_line - 1]:
+                raise RuntimeError(
+                    "course evidence replay context did not retain the selected line text"
+                )
             replay_panel = restart_window._chat_panel
             _arm_qa_relay_failures(api_base, count=3)
             replay_panel._quick_btn.click()
@@ -1571,6 +1592,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "replay_file": replay_file,
                             "replay_line": replay_line,
+                            "course_evidence_context_verified": True,
                             "first_lesson_id": first_id,
                             "second_lesson_id": second_id,
                             "first_lesson_state": "archived",

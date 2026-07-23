@@ -159,6 +159,37 @@ def test_line_change_starts_a_new_replay_session() -> None:
     assert contexts == [("app.py", 2, "second")]
 
 
+def test_concept_click_opens_its_exact_line_as_replay_context(tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "worker.py"
+    source.write_text("first = 1\nsecond = 2\n", encoding="utf-8")
+    opened: list[tuple[object, int]] = []
+    tools: list[str] = []
+    mw = SimpleNamespace(
+        _concepts=[{
+            "id": 9,
+            "name": "异步任务",
+            "file_path": "worker.py",
+            "line": 2,
+        }],
+        _project_root=project,
+        _toggle_evidence_tool=tools.append,
+        _code_panel=SimpleNamespace(
+            open_file=lambda path, *, line=1: opened.append((path, line)),
+        ),
+    )
+
+    ChatController(mw).on_concept_clicked(9, "异步任务")
+
+    assert tools == ["review"]
+    assert opened == [(source, 2)]
+
+
 def test_missing_api_key_opens_the_model_picker() -> None:
     from debrief.app.chat_controller import ChatController
 

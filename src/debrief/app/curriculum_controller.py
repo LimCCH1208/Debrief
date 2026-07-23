@@ -2504,10 +2504,11 @@ class CurriculumController:
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
         mw._toggle_evidence_tool("review")
-        mw._code_panel.open_file(full)
-        mw._code_panel._code.select_line(focus_line)
+        focused_line = mw._code_panel.open_file(full, line=focus_line)
+        if focused_line is None:
+            return False
         mw._status_label.setText(
-            f"已定位本关证据：{full.name} 第 {focus_line} 行"
+            f"已定位本关证据：{full.name} 第 {focused_line} 行"
         )
         return True
 

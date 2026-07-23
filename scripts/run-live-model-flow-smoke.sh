@@ -121,6 +121,8 @@ if not report.get("separate_process_restart_verified"):
     raise SystemExit("live model flow did not verify a separate-process restart")
 if not report.get("next_quest_entered"):
     raise SystemExit("live model flow did not enter the unlocked next quest")
+if not report.get("course_evidence_context_verified"):
+    raise SystemExit("live model flow did not bind the visible course evidence to replay context")
 if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
     raise SystemExit("unlocked next quest did not preserve its checkpoint contract")
 if report.get("prefetch_suppressed") != [] or not report.get("failed_prefetch_not_repeated"):

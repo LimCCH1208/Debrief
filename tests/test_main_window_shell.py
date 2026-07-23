@@ -2297,6 +2297,12 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
             ".codex-temp/crypto-factor-lab/adaptive_parameter_lab.mjs"
         )
         assert window._code_panel._code.current_line_number() == 4
+        assert window._current_ctx is not None
+        assert window._current_ctx.file_rel == (
+            ".codex-temp/crypto-factor-lab/adaptive_parameter_lab.mjs"
+        )
+        assert window._current_ctx.line == 4
+        assert window._current_ctx.line_text == "console.log(value);"
         assert window._repair_ribbon.has_course_return()
         assert window._status_label.text() == (
             "已定位本关证据：adaptive_parameter_lab.mjs 第 4 行"
@@ -2448,6 +2454,10 @@ def test_knowledge_concept_action_opens_exact_project_evidence(monkeypatch, tmp_
         assert window._stack.currentWidget() is window._split_view
         assert window._code_panel.current_file_rel() == "worker.py"
         assert window._code_panel._code.current_line_number() == 2
+        assert window._current_ctx is not None
+        assert window._current_ctx.file_rel == "worker.py"
+        assert window._current_ctx.line == 2
+        assert window._current_ctx.line_text == "second = 2"
         assert window._status_label.text() == "已定位 异步任务 · worker.py 第 2 行"
     finally:
         window.close()

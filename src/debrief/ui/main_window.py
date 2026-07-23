@@ -1785,9 +1785,13 @@ class MainWindow(QMainWindow):
         if not evidence_path.is_file():
             self._status_label.setText(f"{concept_name} 的原始代码文件已移动或删除。")
             return
-        self._code_panel.open_file(evidence_path)
-        line = max(1, int(row.get("line") or 1))
-        self._code_panel._code.select_line(line)
+        line = self._code_panel.open_file(
+            evidence_path,
+            line=row.get("line") or 1,
+        )
+        if line is None:
+            self._status_label.setText(f"{concept_name} 的原始代码文件暂时无法读取。")
+            return
         self._status_label.setText(
             f"已定位 {concept_name} · {evidence_path.name} 第 {line} 行"
         )

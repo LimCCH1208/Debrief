@@ -145,6 +145,10 @@ def validate_evidence(
         raise RuntimeError("live model flow did not verify a separate-process restart")
     if not report.get("next_quest_entered"):
         raise RuntimeError("live model flow did not enter the unlocked next quest")
+    if not report.get("course_evidence_context_verified"):
+        raise RuntimeError(
+            "live model flow did not bind the visible course evidence to replay context"
+        )
     if not report.get("replay_trail_verified"):
         raise RuntimeError("live model flow did not verify the persisted replay trail")
     if int(report.get("replay_trail_messages") or 0) != 2:
