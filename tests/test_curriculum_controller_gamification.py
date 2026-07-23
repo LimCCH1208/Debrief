@@ -1332,6 +1332,95 @@ def test_course_open_reconciles_a_cached_grade_missing_from_sqlite(
         db.close()
 
 
+def test_course_open_repairs_grade_derivatives_after_process_interruption(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        save_curriculum,
+    )
+
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_path = str(tmp_path / "project")
+    project_id = db.upsert_project(project_path, "project")
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="异步入口",
+                status="current",
+                concept_refs=["异步任务"],
+            )
+        ],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[
+                    Exercise(
+                        grade="correct",
+                        feedback="验证成立",
+                        graded_at="2026-07-23T09:30:00+08:00",
+                        concept_refs=["异步任务"],
+                    )
+                ]
+            )
+        },
+    )
+    save_curriculum(curriculum)
+    learning_progress.record_grade(
+        db,
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        occurred_at="2026-07-23T09:30:00+08:00",
+    )
+    assert db.get_mastery_level("异步任务") == 0
+    assert db.get_learning_node_state(project_id, "lesson-1") is None
+    assert db.get_learning_quest_run(project_id, "lesson-1") is None
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = Path(project_path)
+    mw._curriculum = None
+    controller = CurriculumController(mw)
+    try:
+        controller.show_curriculum()
+        app.processEvents()
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_mastery_level("异步任务") == 1
+        node = db.get_learning_node_state(project_id, "lesson-1")
+        assert node is not None
+        assert node["state"] == "verified"
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert run is not None
+        assert run["beat"] == "checkpoint_clear"
+        assert run["correct_chain"] == 1
+
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_mastery_level("异步任务") == 1
+        assert db.get_learning_quest_run(project_id, "lesson-1")["correct_chain"] == 1
+    finally:
+        db.close()
+
+
 def test_grade_advances_only_the_checkpoint_bound_concepts(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController

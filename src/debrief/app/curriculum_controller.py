@@ -1325,6 +1325,16 @@ class CurriculumController:
                 except Exception:
                     persisted = False
                 if persisted:
+                    try:
+                        self._reconcile_persisted_grade_derivatives(
+                            lesson_key,
+                            grade,
+                            exercise=exercise,
+                        )
+                    except Exception:
+                        logger.exception(
+                            "已落盘判分的派生进度恢复失败, 下次进入课程时重试"
+                        )
                     continue
                 if self._start_grade_progress_worker(
                     lesson_key,
@@ -1334,6 +1344,107 @@ class CurriculumController:
                     attempt=0,
                 ):
                     return
+
+    def _reconcile_persisted_grade_derivatives(
+        self,
+        lesson_key: str,
+        grade: str,
+        *,
+        exercise,
+    ) -> None:
+        """Repair derived route state after a process exits just after grade commit."""
+        mw = self._mw
+        if (
+            mw._db is None
+            or mw._project_id is None
+            or mw._curriculum is None
+            or self._is_review_checkpoint(lesson_key)
+        ):
+            return
+        from ..engine.gameful_learning import checkpoint_runtime_verified, state_for_grade
+
+        runtime_verified = grade != "correct" or checkpoint_runtime_verified(exercise)
+        if grade == "correct" and runtime_verified:
+            self._advance_lesson_mastery(lesson_key, completed=False)
+
+        lesson_id = lesson_key.split("#", 1)[0]
+        try:
+            checkpoint_index = int(lesson_key.split("#", 1)[1]) + 1
+        except (IndexError, ValueError):
+            checkpoint_index = 1
+
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        state = (
+            "archived"
+            if spec is not None and spec.status == "completed"
+            else "validating"
+            if grade == "correct" and not runtime_verified
+            else state_for_grade(grade)
+        )
+        current_node = mw._db.get_learning_node_state(mw._project_id, lesson_id)
+        current_node_index = int(
+            (current_node or {}).get("checkpoint_index") or 0
+        )
+        if (
+            current_node is None
+            or (
+                str(current_node.get("state") or "") != "archived"
+                and checkpoint_index >= current_node_index
+                and str(current_node.get("state") or "") != state
+            )
+        ):
+            self._persist_game_state(
+                lesson_key,
+                state,
+                checkpoint_index=checkpoint_index,
+            )
+
+        repaired = (
+            grade == "correct"
+            and mw._db.has_lesson_learning_event(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                grades=("wrong", "partial"),
+            )
+        )
+        beat = (
+            "repair_complete"
+            if repaired
+            else "checkpoint_clear"
+            if grade == "correct"
+            else "repair_open"
+        )
+        current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_id)
+        current_run_index = int(
+            (current_run or {}).get("checkpoint_index") or 0
+        )
+        if (
+            current_run is not None
+            and (
+                current_run_index > checkpoint_index
+                or (
+                    current_run_index == checkpoint_index
+                    and str(current_run.get("beat") or "") == beat
+                )
+            )
+        ):
+            return
+        previous_chain = int((current_run or {}).get("correct_chain") or 0)
+        previous_best = int((current_run or {}).get("best_chain") or 0)
+        previous_mistakes = int((current_run or {}).get("mistakes") or 0)
+        correct_chain = previous_chain + 1 if grade == "correct" else 0
+        mw._db.upsert_learning_quest_run(
+            project_id=mw._project_id,
+            lesson_id=lesson_id,
+            beat=beat,
+            checkpoint_index=checkpoint_index,
+            correct_chain=correct_chain,
+            best_chain=max(previous_best, correct_chain),
+            mistakes=previous_mistakes + (1 if grade in {"wrong", "partial"} else 0),
+        )
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
