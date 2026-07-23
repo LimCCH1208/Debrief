@@ -298,6 +298,62 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
         panel.close()
 
 
+def test_project_reset_discards_stale_freeform_runtime_result(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_panel import ExercisePanel
+
+    class _Worker:
+        def __init__(self) -> None:
+            self.stop_requested = False
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+    class _Thread:
+        def __init__(self) -> None:
+            self.interrupted = False
+            self.quit_called = False
+
+        def requestInterruption(self) -> None:  # noqa: N802
+            self.interrupted = True
+
+        def quit(self) -> None:
+            self.quit_called = True
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+        def deleteLater(self) -> None:  # noqa: N802
+            pass
+
+    app = QApplication.instance() or QApplication([])
+    panel = ExercisePanel()
+    worker = _Worker()
+    thread = _Thread()
+    panel._worker = worker
+    panel._thread = thread
+    panel._run_generation = 3
+    emitted: list[tuple] = []
+    panel.attempt_finished.connect(lambda *args: emitted.append(args))
+
+    panel.reset_project_context()
+    panel._on_done_for_generation(3, 0, "old output\n", "", 9)
+    app.processEvents()
+
+    assert worker.stop_requested
+    assert thread.interrupted
+    assert thread.quit_called
+    assert emitted == []
+    assert panel._editor.toPlainText() == ""
+    assert panel._output_stack.currentWidget() is panel._output_empty
+    assert panel._output_signal._mode == "empty"
+    assert "old output" not in panel._output.toPlainText()
+    assert panel._run_btn.isEnabled()
+    panel.close()
+
+
 def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/exercise_panel.py").read_text(encoding="utf-8")
 

@@ -535,6 +535,9 @@ class MainWindow(QMainWindow):
         self._curriculum_view.exercise_runtime_recorded.connect(
             self._curriculum_ctrl.on_exercise_runtime_recorded
         )
+        self._curriculum_view.exercise_runtime_invalidated.connect(
+            self._curriculum_ctrl.on_exercise_runtime_invalidated
+        )
         self._curriculum_view.repair_retry_requested.connect(
             self._curriculum_ctrl.retry_repair_exercise
         )
@@ -1309,6 +1312,17 @@ class MainWindow(QMainWindow):
 
     def shutdown_startup_workers(self, wait_ms: int = 5000) -> bool:
         """Cancel active workers within one bounded shutdown window."""
+        chat_controller = getattr(self, "_chat_ctrl", None)
+        stop_inline_threads = getattr(
+            chat_controller,
+            "_stop_inline_threads",
+            None,
+        )
+        inline_threads = (
+            stop_inline_threads()
+            if callable(stop_inline_threads)
+            else ()
+        )
         workers = [
             self._agent_scan_worker,
             self._tagline_worker,
@@ -1324,6 +1338,7 @@ class MainWindow(QMainWindow):
             getattr(self, "_exercise", None),
             getattr(self, "_curriculum_view", None),
             *getattr(self, "_retired_project_workers", []),
+            *inline_threads,
         ]
         workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:
@@ -1378,12 +1393,15 @@ class MainWindow(QMainWindow):
                 retire_chat()
             else:
                 chat_panel.request_stop()
-        for task in (
-            getattr(self, "_exercise", None),
-            getattr(self, "_curriculum_view", None),
-        ):
-            if task is not None and task.isRunning():
-                task.request_stop()
+        exercise = getattr(self, "_exercise", None)
+        reset_exercise = getattr(exercise, "reset_project_context", None)
+        if callable(reset_exercise):
+            reset_exercise()
+        if exercise is not None:
+            exercise.request_stop()
+        curriculum_view = getattr(self, "_curriculum_view", None)
+        if curriculum_view is not None:
+            curriculum_view.request_stop()
         self._curriculum_worker = None
         self._debt_worker = None
         self._last_daily_worker = None

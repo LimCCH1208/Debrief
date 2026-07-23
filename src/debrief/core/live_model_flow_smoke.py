@@ -204,6 +204,17 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         detail.exercises[0].user_answer = detail.exercises[0].expected_output
         detail.exercises[0].grade = first_grade
         detail.exercises[0].feedback = first_feedback
+        first_runtime = run_exercise_code(detail.exercises[0].code, timeout=5.0)
+        record_runtime_evidence(
+            detail.exercises[0],
+            stdout=first_runtime.stdout,
+            stderr=first_runtime.stderr,
+            exit_code=first_runtime.exit_code,
+            elapsed_ms=first_runtime.elapsed_ms,
+        )
+        if detail.exercises[0].runtime_status != "passed":
+            db.close()
+            raise RuntimeError("live model flow did not validate the first checkpoint")
 
         missed = detail.exercises[1]
         wrong_answer = "__debrief_deliberately_wrong_answer__"
@@ -260,6 +271,17 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         repair.user_answer = repair.expected_output.casefold()
         repair.grade = repair_grade
         repair.feedback = repair_feedback
+        repair_runtime = run_exercise_code(repair.code, timeout=5.0)
+        record_runtime_evidence(
+            repair,
+            stdout=repair_runtime.stdout,
+            stderr=repair_runtime.stderr,
+            exit_code=repair_runtime.exit_code,
+            elapsed_ms=repair_runtime.elapsed_ms,
+        )
+        if repair.runtime_status != "passed":
+            db.close()
+            raise RuntimeError("live model flow did not validate the repair checkpoint")
         post_repair_issues = lesson_detail_quality_issues(detail, first)
         if post_repair_issues:
             db.close()

@@ -522,6 +522,12 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
     chat = _Task()
     exercise = _Task()
     curriculum_view = _Task()
+    inline = _Task()
+    chat_controller = type(
+        "ChatController",
+        (),
+        {"_stop_inline_threads": lambda self: (inline,)},
+    )()
     window = type(
         "Window",
         (),
@@ -534,6 +540,7 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
             "_lesson_workers": {},
             "_grade_workers": {},
             "_curriculum_ctrl": type("Controller", (), {"_retry_workers": {}})(),
+            "_chat_ctrl": chat_controller,
             "_chat_panel": chat,
             "_exercise": exercise,
             "_curriculum_view": curriculum_view,
@@ -543,8 +550,10 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
     assert MainWindow.shutdown_startup_workers(window, wait_ms=100)
     assert chat.stop_requested
     assert exercise.stop_requested
+    assert inline.stop_requested
     assert chat.wait_calls
     assert exercise.wait_calls
+    assert inline.wait_calls
 
 
 def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> None:

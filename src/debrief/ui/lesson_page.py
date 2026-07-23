@@ -5,6 +5,7 @@ import html
 import math
 import time
 from threading import Event
+from uuid import uuid4
 
 from PySide6.QtCore import (
     Property, QEasingCurve, QObject, QPoint, QPointF, QPropertyAnimation, QRectF, QSize,
@@ -4253,8 +4254,9 @@ class LessonPage(QWidget):
     code_ref_clicked = Signal(str, int)  # file, line
     exercise_submitted = Signal(str, str)  # lesson_id, user_answer
     exercise_executed = Signal(str, str, str, int, int)
-    exercise_runtime_started = Signal(str)
-    exercise_runtime_recorded = Signal(str, str, str, str, int, int)
+    exercise_runtime_started = Signal(str, str)
+    exercise_runtime_recorded = Signal(str, str, str, str, int, int, str)
+    exercise_runtime_invalidated = Signal(str, str)
     repair_retry_requested = Signal(str)
     lesson_completed = Signal(str)        # lesson_id
     ask_chat = Signal(str)                # lesson_id
@@ -4352,6 +4354,11 @@ class LessonPage(QWidget):
             anim.stop()
         self._entry_anims = []
         current_exercises = tuple(self._exercise_widgets)
+        for widget in current_exercises:
+            lesson_key = str(getattr(widget, "_runtime_lesson_key", "") or "")
+            runtime_token = str(getattr(widget, "_runtime_token", "") or "")
+            if lesson_key and runtime_token:
+                self.exercise_runtime_invalidated.emit(lesson_key, runtime_token)
         self.request_stop()
         for widget in current_exercises:
             if widget.isRunning() or widget.has_pending_runtime():
@@ -4674,9 +4681,9 @@ class LessonPage(QWidget):
                 lambda j=idx: self._advance_from_checkpoint(j)
             )
             w.runtime_finished.connect(
-                lambda code, stdout, stderr, exit_code, elapsed_ms, lid=spec.id, j=idx:
+                lambda code, stdout, stderr, exit_code, elapsed_ms, lid=spec.id, j=idx, widget=w:
                 self._on_checkpoint_runtime(
-                    lid, j, code, stdout, stderr, exit_code, elapsed_ms
+                    lid, j, widget, code, stdout, stderr, exit_code, elapsed_ms
                 )
             )
             w.repair_retry_requested.connect(
@@ -4828,13 +4835,16 @@ class LessonPage(QWidget):
     ) -> None:
         lesson_key = f"{lesson_id}#{ex_idx}"
         if widget._runtime_eligible:
-            self.exercise_runtime_started.emit(lesson_key)
+            widget._runtime_lesson_key = lesson_key
+            widget._runtime_token = uuid4().hex
+            self.exercise_runtime_started.emit(lesson_key, widget._runtime_token)
         self._on_user_submit(lesson_id, ex_idx, answer)
 
     def _on_checkpoint_runtime(
         self,
         lesson_id: str,
         ex_idx: int,
+        widget: PredictOutputWidget,
         code: str,
         stdout: str,
         stderr: str,
@@ -4844,8 +4854,16 @@ class LessonPage(QWidget):
         lesson_key = f"{lesson_id}#{ex_idx}"
         self.exercise_executed.emit(code, stdout, stderr, exit_code, elapsed_ms)
         self.exercise_runtime_recorded.emit(
-            lesson_key, code, stdout, stderr, exit_code, elapsed_ms
+            lesson_key,
+            code,
+            stdout,
+            stderr,
+            exit_code,
+            elapsed_ms,
+            str(getattr(widget, "_runtime_token", "") or ""),
         )
+        self._update_completion_gate()
+        self._sync_checkpoint_surface()
 
     def apply_grade(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """main_window 拿到判分后调 (老接口, 兼容单题)."""
@@ -4864,6 +4882,8 @@ class LessonPage(QWidget):
             exercises[idx].feedback = feedback
         if 0 <= idx < len(self._exercise_widgets):
             w = self._exercise_widgets[idx]
+            if w._runtime_receipt is None and 0 <= idx < len(exercises):
+                w._runtime_receipt = _restored_runtime_receipt(exercises[idx])
             w.show_feedback(grade, feedback, expected, explanation)
             self._play_feedback_animation(w, grade)
         self._update_completion_gate()
@@ -4942,6 +4962,21 @@ class LessonPage(QWidget):
             return
         widget = self._exercise_widgets[index] if 0 <= index < len(self._exercise_widgets) else None
         if widget is None or widget._grade != "correct":
+            return
+        if (
+            widget._runtime_eligible
+            and (
+                widget._runtime_receipt is None
+                or widget._runtime_receipt.status != "passed"
+            )
+        ):
+            lesson_key = f"{self._lesson_id}#{index}"
+            widget._runtime_lesson_key = lesson_key
+            widget._runtime_token = uuid4().hex
+            widget._runtime_receipt = None
+            widget.set_continue_label("代码验证中")
+            self.exercise_runtime_started.emit(lesson_key, widget._runtime_token)
+            widget._start_runtime_validation()
             return
         self._sync_checkpoint_surface()
         target = (

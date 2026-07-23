@@ -2,6 +2,7 @@ from debrief.engine.gameful_learning import (
     active_checkpoint_index,
     build_execution_trace,
     build_runtime_receipt,
+    checkpoint_block_message,
     checkpoint_progress,
     current_quest_brief,
     daily_quest_signal,
@@ -225,6 +226,34 @@ def test_checkpoint_progress_requires_each_root_or_its_repair() -> None:
     assert progress.pending == 0
     assert progress.complete
     assert not checkpoint_progress([]).complete
+
+
+def test_python_checkpoint_requires_successful_runtime_evidence() -> None:
+    exercise = Exercise(
+        type="predict_output",
+        language="Python",
+        code="print(4)",
+        grade="correct",
+        runtime_status="running",
+    )
+
+    progress = checkpoint_progress([exercise])
+    assert not progress.complete
+    assert progress.runtime_pending == 1
+    assert "尚未完成" in checkpoint_block_message(progress)
+
+    for status in ("failed", "timeout", "blocked", "cancelled", "interrupted"):
+        exercise.runtime_status = status
+        progress = checkpoint_progress([exercise])
+        assert not progress.complete
+        assert progress.runtime_failed == 1
+        assert "未通过" in checkpoint_block_message(progress)
+
+    exercise.runtime_status = "passed"
+    progress = checkpoint_progress([exercise])
+    assert progress.complete
+    assert progress.runtime_pending == 0
+    assert progress.runtime_failed == 0
 
 
 def test_role_aware_checkpoint_progress_requires_verified_transfer() -> None:

@@ -369,6 +369,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
                 intro="入口函数是什么？",
                 code="main()",
                 expected_output="main",
+                runtime_status="passed",
             )
         ],
     )
@@ -565,10 +566,12 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
     attempts: list[tuple[str, str, str, int, int]] = []
-    started: list[str] = []
+    started: list[tuple[str, str]] = []
     recorded: list[tuple] = []
     page.exercise_executed.connect(lambda *args: attempts.append(args))
-    page.exercise_runtime_started.connect(started.append)
+    page.exercise_runtime_started.connect(
+        lambda lesson_key, runtime_token: started.append((lesson_key, runtime_token))
+    )
     page.exercise_runtime_recorded.connect(lambda *args: recorded.append(args))
     page.show_lesson(
         LessonSpec(id="runtime", title="观察输出"),
@@ -589,9 +592,13 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     page._on_checkpoint_submit("runtime", 0, widget, "3")
     widget._on_runtime_done(0, "4\n", "", 12)
 
-    assert started == ["runtime#0"]
+    assert len(started) == 1
+    assert started[0][0] == "runtime#0"
+    assert started[0][1]
     assert attempts == [("print(4)", "4\n", "", 0, 12)]
-    assert recorded == [("runtime#0", "print(4)", "4\n", "", 0, 12)]
+    assert recorded == [
+        ("runtime#0", "print(4)", "4\n", "", 0, 12, started[0][1])
+    ]
     page.close()
     app.processEvents()
 
@@ -669,7 +676,11 @@ def test_lesson_switch_cancels_and_settles_real_checkpoint_worker(monkeypatch) -
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
     recorded: list[tuple] = []
+    invalidated: list[tuple[str, str]] = []
     page.exercise_runtime_recorded.connect(lambda *args: recorded.append(args))
+    page.exercise_runtime_invalidated.connect(
+        lambda *args: invalidated.append(args)
+    )
     page.show_lesson(
         LessonSpec(id="old", title="旧关卡"),
         LessonDetail(exercises=[Exercise(
@@ -680,6 +691,8 @@ def test_lesson_switch_cancels_and_settles_real_checkpoint_worker(monkeypatch) -
         )]),
     )
     previous = page._exercise_widgets[0]
+    page._on_checkpoint_submit("old", 0, previous, "3")
+    runtime_token = previous._runtime_token
     previous._start_runtime_validation()
     assert entered.wait(1.0)
 
@@ -695,7 +708,10 @@ def test_lesson_switch_cancels_and_settles_real_checkpoint_worker(monkeypatch) -
 
     assert previous not in page._retired_exercise_widgets
     assert previous.parent() is None
-    assert recorded == [("old#0", "print(4)", "", "练习已取消", 130, 20)]
+    assert invalidated == [("old#0", runtime_token)]
+    assert recorded == [
+        ("old#0", "print(4)", "", "练习已取消", 130, 20, runtime_token)
+    ]
     assert not page.isRunning()
     assert page.wait(0)
     page.close()

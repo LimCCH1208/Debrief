@@ -32,6 +32,8 @@ class CheckpointProgress:
     resolved: int
     transfer_required: bool = False
     transfer_verified: bool = False
+    runtime_pending: int = 0
+    runtime_failed: int = 0
 
     @property
     def pending(self) -> int:
@@ -703,17 +705,37 @@ def project_course_status(
     )
 
 
-def _checkpoint_resolved(
+def checkpoint_resolved(
     index: int,
     exercise: object,
     items: list[object],
 ) -> bool:
-    if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+    if (
+        str(getattr(exercise, "grade", "") or "").lower() == "correct"
+        and checkpoint_runtime_verified(exercise)
+    ):
         return True
     return any(
         getattr(candidate, "repair_for", None) == index
         and str(getattr(candidate, "grade", "") or "").lower() == "correct"
+        and checkpoint_runtime_verified(candidate)
         for candidate in items
+    )
+
+
+def checkpoint_runtime_required(exercise: object) -> bool:
+    return bool(
+        str(getattr(exercise, "type", "") or "").lower() == "predict_output"
+        and str(getattr(exercise, "language", "Python") or "Python").lower()
+        == "python"
+        and str(getattr(exercise, "code", "") or "").strip()
+    )
+
+
+def checkpoint_runtime_verified(exercise: object) -> bool:
+    return (
+        not checkpoint_runtime_required(exercise)
+        or str(getattr(exercise, "runtime_status", "") or "").lower() == "passed"
     )
 
 
@@ -736,7 +758,7 @@ def transfer_checkpoint_evidence(
         if getattr(exercise, "repair_for", None) is not None:
             continue
         role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
-        if role == "transfer" and _checkpoint_resolved(index, exercise, items):
+        if role == "transfer" and checkpoint_resolved(index, exercise, items):
             return _compact_checkpoint_cue(exercise) or "新的代码场景"
     return ""
 
@@ -752,13 +774,46 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
     resolved = 0
     transfer_required = False
     transfer_verified = False
+    runtime_pending = 0
+    runtime_failed = 0
     explicit_roles = {
         str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
         for _, exercise in roots
     } - {""}
     for index, exercise in roots:
         role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
-        is_resolved = _checkpoint_resolved(index, exercise, items)
+        is_resolved = checkpoint_resolved(index, exercise, items)
+        candidates = [
+            exercise,
+            *[
+                candidate
+                for candidate in items
+                if getattr(candidate, "repair_for", None) == index
+            ],
+        ]
+        correct_runtime_candidates = [
+            candidate
+            for candidate in candidates
+            if str(getattr(candidate, "grade", "") or "").lower() == "correct"
+            and checkpoint_runtime_required(candidate)
+            and not checkpoint_runtime_verified(candidate)
+        ]
+        if not is_resolved and correct_runtime_candidates:
+            failed_statuses = {
+                "failed",
+                "timeout",
+                "blocked",
+                "cancelled",
+                "interrupted",
+            }
+            if any(
+                str(getattr(candidate, "runtime_status", "") or "").lower()
+                in failed_statuses
+                for candidate in correct_runtime_candidates
+            ):
+                runtime_failed += 1
+            else:
+                runtime_pending += 1
         if is_resolved:
             resolved += 1
         if role == "transfer":
@@ -773,6 +828,8 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
         resolved=resolved,
         transfer_required=transfer_required,
         transfer_verified=transfer_verified,
+        runtime_pending=runtime_pending,
+        runtime_failed=runtime_failed,
     )
 
 
@@ -780,6 +837,10 @@ def checkpoint_block_message(progress: CheckpointProgress) -> str:
     """Explain the single reason a lesson cannot be archived yet."""
     if progress.total <= 0:
         return "当前关卡缺少可验证练习。请重新生成当前关卡后再归档。"
+    if progress.runtime_failed:
+        return "模型判断已保存，但本地代码验证未通过。重新运行验证后再归档。"
+    if progress.runtime_pending:
+        return "模型判断已保存，本地代码验证尚未完成。验证完成后再归档。"
     if progress.transfer_required and not progress.transfer_verified:
         return "最后一道迁移检查还未通过。先在新场景里验证一次，再解锁下一关。"
     return f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
@@ -800,10 +861,7 @@ def active_checkpoint_index(exercises: list[object] | tuple[object, ...]) -> int
             for index, candidate in enumerate(items)
             if getattr(candidate, "repair_for", None) == root_index
         ]
-        if root_grade == "correct" or any(
-            str(getattr(candidate, "grade", "") or "").lower() == "correct"
-            for _, candidate in repairs
-        ):
+        if checkpoint_resolved(root_index, root, items):
             continue
         for index, candidate in repairs:
             if not str(getattr(candidate, "grade", "") or "").strip():

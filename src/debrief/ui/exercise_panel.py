@@ -1290,6 +1290,7 @@ class ExercisePanel(QWidget):
 
         self._thread: QThread | None = None
         self._worker: _RunWorker | None = None
+        self._run_generation = 0
         self._last_receipt_code: str | None = None
 
     def uses_practice_black_field(self) -> bool:
@@ -1513,13 +1514,38 @@ class ExercisePanel(QWidget):
 
         self._thread = QThread()
         self._worker = _RunWorker(code, timeout=5.0)
+        self._run_generation += 1
+        run_generation = self._run_generation
         self._worker.moveToThread(self._thread)
         self._thread.finished.connect(self._worker.deleteLater)
         self._thread.started.connect(self._worker.run)
-        self._worker.finished.connect(self._on_done)
+        self._worker.finished.connect(
+            lambda exit_code, stdout, stderr, elapsed_ms, generation=run_generation:
+            self._on_done_for_generation(
+                generation,
+                exit_code,
+                stdout,
+                stderr,
+                elapsed_ms,
+            )
+        )
         self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self.attempt_started.emit(code)
         self._thread.start()
+
+    def _on_done_for_generation(
+        self,
+        generation: int,
+        exit_code: int,
+        stdout: str,
+        stderr: str,
+        elapsed_ms: int,
+    ) -> None:
+        if generation != self._run_generation:
+            self._release_run_thread()
+            self._run_btn.setEnabled(True)
+            return
+        self._on_done(exit_code, stdout, stderr, elapsed_ms)
 
     def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):
         code = self._editor.toPlainText()
@@ -1556,11 +1582,15 @@ class ExercisePanel(QWidget):
             self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
         self._run_btn.setEnabled(True)
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
+        self._release_run_thread()
+
+    def _release_run_thread(self) -> None:
         try:
             thread = self._thread
-            thread.quit()
-            thread.wait(2000)
-            thread.deleteLater()
+            if thread is not None:
+                thread.quit()
+                thread.wait(2000)
+                thread.deleteLater()
         except Exception:
             pass
         self._thread = None
@@ -1575,6 +1605,23 @@ class ExercisePanel(QWidget):
         if self._thread is not None:
             self._thread.requestInterruption()
             self._thread.quit()
+
+    def reset_project_context(self) -> None:
+        """Retire old-project output without letting its callback repaint this panel."""
+        self._run_generation += 1
+        self.request_stop()
+        self.set_code("")
+        self._last_receipt_code = None
+        self._sandbox_bench.set_state("empty")
+        self._run_state_node.setText("待输入")
+        self._run_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
+        self._output_state_node.setText("无代码")
+        self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
+        self._output_signal.set_mode("empty", "等待代码")
+        self._show_output_empty("empty")
+        self._status_bar.clear()
+        self._status_bar.hide()
+        self._run_btn.setEnabled(self._thread is None)
 
     def wait(self, wait_ms: int) -> bool:
         return self._thread is None or self._thread.wait(wait_ms)

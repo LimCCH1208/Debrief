@@ -37,13 +37,15 @@ class ChatController:
         self._active_project_id: int | None = None
         self._active_model_epoch: int | None = None
 
-    def _stop_inline_threads(self) -> None:
-        for thread, worker in list(getattr(self, "_inline_threads", [])):
+    def _stop_inline_threads(self) -> tuple:
+        entries = tuple(getattr(self, "_inline_threads", ()))
+        for thread, worker in entries:
             request_stop = getattr(worker, "request_stop", None)
             if callable(request_stop):
                 request_stop()
             thread.requestInterruption()
             thread.quit()
+        return tuple(thread for thread, _worker in entries)
 
     def reset_project_context(self) -> None:
         """Cancel project-bound chat work and prevent late concept updates."""

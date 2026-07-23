@@ -530,6 +530,141 @@ def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None
     assert attempts == []
 
 
+def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    attempts: list[tuple] = []
+    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "old-run")
+    controller.on_exercise_runtime_started("lesson-1#0", "current-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "old\n", "", 0, 7, "old-run"
+    )
+
+    assert exercise.runtime_status == "running"
+    assert attempts == []
+    assert controller._runtime_project_tokens["lesson-1#0"][0] == "current-run"
+
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9, "current-run"
+    )
+
+    assert exercise.runtime_status == "passed"
+    assert exercise.runtime_stdout == "4"
+    assert attempts == [("print(4)", "4\n", "", 0, 9)]
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
+def test_invalidated_runtime_instance_is_discarded(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    attempts: list[tuple] = []
+    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "retired-run")
+    controller.on_exercise_runtime_invalidated("lesson-1#0", "retired-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9, "retired-run"
+    )
+
+    assert exercise.runtime_status == ""
+    assert attempts == []
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
+def test_correct_grade_waits_for_runtime_before_mastery_and_verified_state(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        grade="correct",
+        runtime_status="running",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    controller = CurriculumController(mw)
+    mastery: list[str] = []
+    states: list[str] = []
+    controller._advance_lesson_mastery = (
+        lambda lesson_key, **_kwargs: mastery.append(lesson_key) or True
+    )
+    controller._persist_game_state = (
+        lambda _lesson_key, state, **_kwargs: states.append(state) or True
+    )
+
+    controller.on_exercise_runtime_started("lesson-1#0", "failed-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "", "timeout", -1, 5000, "failed-run"
+    )
+
+    assert mastery == []
+    assert states == ["validating"]
+
+    controller.on_exercise_runtime_started("lesson-1#0", "passed-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9, "passed-run"
+    )
+
+    assert mastery == ["lesson-1#0"]
+    assert states == ["validating", "verified"]
+
+
 def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
@@ -1992,6 +2127,45 @@ def test_project_worker_result_is_discarded_after_curriculum_epoch_changes(
     controller._dispatch_project_worker(worker, delivered.append, "stale")
 
     assert delivered == []
+
+
+def test_delayed_progress_retry_is_discarded_after_route_regeneration(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from PySide6.QtCore import QTimer
+
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 4
+    mw._project_id = 1
+    mw._project_root = project
+    controller = CurriculumController(mw)
+    callbacks: list[object] = []
+    started: list[tuple] = []
+    monkeypatch.setattr(
+        QTimer,
+        "singleShot",
+        lambda _delay, callback: callbacks.append(callback),
+    )
+    controller._start_grade_progress_worker = (
+        lambda *args, **kwargs: started.append((args, kwargs)) or True
+    )
+
+    controller._schedule_grade_progress_retry(
+        "lesson-1#0",
+        "correct",
+        "ok",
+        occurred_at="2026-07-23T18:00:00",
+        attempt=0,
+    )
+    controller._curriculum_epoch += 1
+    callbacks[0]()
+
+    assert started == []
 
 
 def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cache(

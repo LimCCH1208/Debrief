@@ -39,7 +39,10 @@ class CurriculumController:
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
         self._retry_workers: dict[str, object] = {}
         self._pending_runtime_retry_keys: set[str] = set()
-        self._runtime_project_tokens: dict[str, tuple[int, int | None, str]] = {}
+        self._runtime_project_tokens: dict[
+            str,
+            tuple[str, tuple[int, int | None, str]],
+        ] = {}
         self._pending_review_lessons: set[str] = set()
         self._progress_workers: dict[str, object] = {}
         self._curriculum_epoch = 0
@@ -816,11 +819,18 @@ class CurriculumController:
         exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
         return exercises[index] if 0 <= index < len(exercises) else None
 
-    def on_exercise_runtime_started(self, lesson_key: str) -> None:
+    def on_exercise_runtime_started(
+        self,
+        lesson_key: str,
+        runtime_token: str = "",
+    ) -> None:
         exercise = self._exercise_for_key(lesson_key)
         if exercise is None:
             return
-        self._runtime_project_tokens[lesson_key] = self._current_project_token()
+        self._runtime_project_tokens[lesson_key] = (
+            str(runtime_token or "legacy"),
+            self._current_project_token(),
+        )
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
         exercise.runtime_error = ""
@@ -837,9 +847,15 @@ class CurriculumController:
         stderr: str,
         exit_code: int,
         elapsed_ms: int,
+        runtime_token: str = "",
     ) -> None:
-        project_token = self._runtime_project_tokens.pop(lesson_key, None)
-        if project_token is None or project_token != self._current_project_token():
+        active = self._runtime_project_tokens.get(lesson_key)
+        expected_runtime_token = str(runtime_token or "legacy")
+        if active is None or active[0] != expected_runtime_token:
+            logger.info("丢弃已失效的关卡运行证据: {}", lesson_key)
+            return
+        self._runtime_project_tokens.pop(lesson_key, None)
+        if active[1] != self._current_project_token():
             logger.info("丢弃已切换项目的关卡运行证据: {}", lesson_key)
             return
         exercise = self._exercise_for_key(lesson_key)
@@ -858,10 +874,38 @@ class CurriculumController:
         persist_attempt = getattr(self._mw, "_on_exercise_finished", None)
         if callable(persist_attempt):
             persist_attempt(code, stdout, stderr, exit_code, elapsed_ms)
+        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+            from ..engine.gameful_learning import checkpoint_runtime_verified
+
+            if checkpoint_runtime_verified(exercise):
+                if not self._is_review_checkpoint(lesson_key):
+                    self._advance_lesson_mastery(lesson_key, completed=False)
+                self._persist_game_state(lesson_key, "verified")
+            else:
+                self._persist_game_state(lesson_key, "validating")
         was_waiting = lesson_key in self._pending_runtime_retry_keys
         self._pending_runtime_retry_keys.discard(lesson_key)
         if was_waiting and exercise.grade in {"wrong", "partial"}:
             self._maybe_kick_retry(lesson_key)
+
+    def on_exercise_runtime_invalidated(
+        self,
+        lesson_key: str,
+        runtime_token: str,
+    ) -> None:
+        active = self._runtime_project_tokens.get(lesson_key)
+        if active is not None and active[0] == str(runtime_token or "legacy"):
+            self._runtime_project_tokens.pop(lesson_key, None)
+            exercise = self._exercise_for_key(lesson_key)
+            if exercise is not None and exercise.runtime_status == "running":
+                exercise.runtime_status = ""
+                exercise.runtime_stdout = ""
+                exercise.runtime_error = ""
+                exercise.runtime_exit_code = None
+                exercise.runtime_elapsed_ms = 0
+                from ..engine import curriculum_planner
+
+                curriculum_planner.save_curriculum(self._mw._curriculum)
 
     def on_exercise_submitted(self, lesson_key: str, user_answer: str) -> None:
         """lesson_key 形如 'lesson_05#0' (lesson_id#exercise_index)."""
@@ -1124,10 +1168,14 @@ class CurriculumController:
         from PySide6.QtCore import QTimer
 
         token = self._current_project_token()
+        curriculum_epoch = self._curriculum_epoch
         delay = delays[attempt]
 
         def retry() -> None:
-            if token != self._current_project_token():
+            if (
+                token != self._current_project_token()
+                or curriculum_epoch != self._curriculum_epoch
+            ):
                 return
             self._start_grade_progress_worker(
                 lesson_id,
@@ -1310,6 +1358,12 @@ class CurriculumController:
     ) -> None:
         mw = self._mw
         is_review = self._is_review_checkpoint(lesson_id)
+        exercise = self._exercise_for_key(lesson_id)
+        from ..engine.gameful_learning import checkpoint_runtime_verified
+
+        runtime_verified = (
+            exercise is None or checkpoint_runtime_verified(exercise)
+        )
         xp_gained = int(award.xp) if award is not None else int(fallback_xp)
         if award is not None:
             mw._total_xp = int(award.progress.get("total_xp", 0))
@@ -1341,7 +1395,12 @@ class CurriculumController:
                 animate=bool(interactive and award is not None and award.inserted)
             )
 
-        if grade == "correct" and not is_review and award is not None:
+        if (
+            grade == "correct"
+            and not is_review
+            and award is not None
+            and runtime_verified
+        ):
             if not self._advance_lesson_mastery(lesson_id, completed=False):
                 mw._status_label.setText(
                     "判分已保存 · 概念进度将在完成本关时自动补写"
@@ -1369,7 +1428,11 @@ class CurriculumController:
         if not (grade == "correct" and is_review):
             self._persist_game_state(
                 lesson_id,
-                state_for_grade(grade),
+                (
+                    "validating"
+                    if grade == "correct" and not runtime_verified
+                    else state_for_grade(grade)
+                ),
                 support_level=support_level,
                 checkpoint_index=checkpoint_index,
             )
@@ -1680,6 +1743,11 @@ class CurriculumController:
             user_answer="",
             grade="",
             feedback="",
+            runtime_status="",
+            runtime_stdout="",
+            runtime_error="",
+            runtime_exit_code=None,
+            runtime_elapsed_ms=0,
             checkpoint_role="review",
             repair_for=None,
             review=True,
@@ -2085,6 +2153,7 @@ class CurriculumController:
         if not mw._curriculum:
             return []
         from ..engine.curriculum_planner import canonical_concept_refs
+        from ..engine.gameful_learning import checkpoint_resolved
 
         lesson_base = lesson_id.split("#", 1)[0]
         spec = next(
@@ -2110,14 +2179,7 @@ class CurriculumController:
         )
         verified: list[str] = []
         for index, exercise in roots:
-            resolved = str(getattr(exercise, "grade", "") or "").lower() == "correct"
-            if not resolved:
-                resolved = any(
-                    getattr(candidate, "repair_for", None) == index
-                    and str(getattr(candidate, "grade", "") or "").lower() == "correct"
-                    for candidate in exercises
-                )
-            if not resolved:
+            if not checkpoint_resolved(index, exercise, exercises):
                 continue
             for concept in canonical_concept_refs(
                 list(getattr(exercise, "concept_refs", None) or []),
@@ -2141,6 +2203,10 @@ class CurriculumController:
             if getattr(exercise, "review", False):
                 continue
             if str(getattr(exercise, "grade", "") or "").lower() != "correct":
+                continue
+            from ..engine.gameful_learning import checkpoint_runtime_verified
+
+            if not checkpoint_runtime_verified(exercise):
                 continue
             if not self._advance_lesson_mastery(
                 f"{lesson_id.split('#', 1)[0]}#{index}",
