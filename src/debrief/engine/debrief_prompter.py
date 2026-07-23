@@ -807,7 +807,7 @@ CURRICULUM_GRADE_PROMPT = """你是【debrief 练习校准伙伴】, 根据题�
 
 # Step 2l (Task C): 答错重出同型题 — 用户答错时, 用同一节课内容针对薄弱点出新题.
 # 不重复 old_exercise 考点, 同 type, 严格只用 taught_so_far + 本课已新教概念.
-CURRICULUM_EXERCISE_RETRY_PROMPT = """你是【debrief 复盘伙伴】. 用户在【{lesson_title}】这节课的一道例题上答错了, 你要**重出一道同型不同考点**的新题, 让用户在同一个 lesson 范围内换个角度再练一次.
+CURRICULUM_EXERCISE_RETRY_PROMPT = """你是【debrief 复盘伙伴】. 用户在【{lesson_title}】这节课的一道例题上答错了, 你要围绕**同一个知识目标，换一份代码证据或生活情境**重出新题.
 
 【这节课的课程复盘内容 (用户已看过)】
 {lesson_content_md}
@@ -835,11 +835,16 @@ type = "{ex_type}" (新题必须**同 type**, 不准换题型)
 【截止本课, 用户已经学过的概念 token (`taught_so_far`)】
 {taught_so_far_block}
 
+【本次修复题必须继续验证的本关概念 token】
+{lesson_concepts_block}
+
 【出题铁律 — 违反一条全废, 必须重写】
 
-1. **同 type, 不同考点**: 新题 type 必须是 `{ex_type}`. 但**考点必须换一个** — 不要重复 old_exercise 已经考过的具体写法.
-   - 反例: 原题只考输出一段文字，新题只换了文字内容 — 考点没变，**禁止**.
-   - 正例: 原题考字符串输出，新题改考多次输出的先后顺序或换行行为.
+1. **同 type、同知识目标、不同证据**: 新题 type 必须是 `{ex_type}`，`concept_refs` 必须逐字选择上方“本次修复题必须继续验证”的 token.
+   - 反例: 原题在验证 `await`，新题却只考 `print(2)`；即使能运行也与原目标无关，**禁止**.
+   - 反例: 只改数字、变量名或文字内容，代码行为没有变化，**禁止**.
+   - 正例: 仍然验证 `await` 的等待顺序，但换成新的任务名、数据流或生活情境.
+   - intro、code 或 explanation 中必须出现能核对 `concept_refs` 的原始 token 或代码语法，不能只给无关题贴概念标签.
 
 2. **严格只用 `taught_so_far` + 本课已新教的概念 token**, 不准超纲一步.
    - 反例: 变量课用户答错变量赋值, 新题写了 `result = x + y` — `+` 不在 taught_so_far 里, **禁止**.
@@ -868,11 +873,13 @@ type = "{ex_type}" (新题必须**同 type**, 不准换题型)
   "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
   "expected_output": "正确答案 (mcq 时是 A/B/C/D 字母)",
   "hint": "提示, 给方向不给答案",
-  "explanation": "一步步推 + 用户可能错在哪"
+  "explanation": "一步步推 + 用户可能错在哪",
+  "concept_refs": ["从本次修复题必须继续验证的本关概念 token 中逐字选择"]
 }}
 
 【最后再提醒】
-- 不要重复 old_exercise 的考点, 针对运行证据暴露的第一处分歧出新题
+- 保持原知识目标，只更换证据；针对运行证据暴露的第一处分歧出新题
+- concept_refs 非空，只能逐字选择本次修复题的本关概念，并在题面、代码或解释里留下可核对证据
 - 严格只用 taught_so_far 里的 token, 不准超纲
 - type 必须是 `{ex_type}`, options 字段非 mcq 时可以是空数组 []
 - 输出第一字符 `{{`, 最后 `}}`, 严格 JSON

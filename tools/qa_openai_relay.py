@@ -384,6 +384,15 @@ def _grade_response(prompt: str) -> str:
 def _retry_response(prompt: str) -> str:
     type_match = re.search(r'type = "([a-z_]+)"', prompt)
     exercise_type = type_match.group(1) if type_match else "predict_output"
+    concept_match = re.search(
+        r"【本次修复题必须继续验证的本关概念 token】\s*\n([^\n]+)",
+        prompt,
+    )
+    concept_refs = [
+        value.strip()
+        for value in re.split(r"[,，]", concept_match.group(1))
+        if value.strip() and not value.strip().startswith("(")
+    ] if concept_match else []
     fixtures = {
         "mcq": {
             "type": "mcq",
@@ -439,7 +448,31 @@ def _retry_response(prompt: str) -> str:
             ),
         },
     }
-    return json.dumps(fixtures.get(exercise_type, fixtures["predict_output"]), ensure_ascii=False)
+    response = dict(fixtures.get(exercise_type, fixtures["predict_output"]))
+    response["concept_refs"] = concept_refs[:1] or ["entry_point"]
+    concept = response["concept_refs"][0]
+    concept_key = re.sub(r"[\s_-]+", "", concept.casefold())
+    if exercise_type == "predict_output" and concept_key == "entrypoint":
+        response.update(
+            {
+                "intro": "只观察 main 这个程序入口被调用后输出的文字。",
+                "code": "def main():\n    print('ready')\nmain()",
+                "expected_output": "ready",
+                "hint": "先找到 main() 这次入口调用，再进入函数体。",
+                "explanation": (
+                    "先执行 main() 这次入口调用，再进入 main 函数运行 print；"
+                    "所以标准输出是 ready，不能跳过入口直接猜结果。"
+                ),
+            }
+        )
+    visible = " ".join(
+        str(response.get(key) or "")
+        for key in ("intro", "code", "explanation")
+    ).replace("_", "").replace("-", "").replace(" ", "").casefold()
+    signal = concept.replace("_", "").replace("-", "").replace(" ", "").casefold()
+    if signal and signal not in visible:
+        response["intro"] = f"{response['intro']} 本题继续验证 {concept}。"
+    return json.dumps(response, ensure_ascii=False)
 
 
 def _anchor_replay_response(prompt: str) -> str:
@@ -480,7 +513,7 @@ def _response_for_payload(payload: dict[str, Any]) -> str:
         return _anchor_replay_response(prompt)
     if "debrief 练习校准伙伴" in prompt:
         return _grade_response(prompt)
-    if "重出一道同型不同考点" in prompt or "【低挫败支持档位" in prompt:
+    if "同一个知识目标" in prompt or "【低挫败支持档位" in prompt:
         return _retry_response(prompt)
     if (
         "debrief 复盘路线规划器" in prompt
@@ -599,7 +632,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         messages = payload.get("messages") if isinstance(payload, dict) else []
         prompt = _message_text(payload) if isinstance(payload, dict) else ""
         retry_request = (
-            "重出一道同型不同考点" in prompt
+            "同一个知识目标" in prompt
             or "【低挫败支持档位" in prompt
         )
         with self.server.failure_lock:

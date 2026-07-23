@@ -362,7 +362,7 @@ class GradeProgressWorker(QThread):
 
 
 class ExerciseRetryWorker(AsyncWorker):
-    """Task C: 用户答错时, 后台让 LLM 出一道同 type 不同考点的新题."""
+    """Task C: 用户答错时, 后台让 LLM 出一道同 type、同目标的新证据题."""
     progress = Signal(object)
     finished_ok = Signal(str, object)   # lesson_key, new_exercise
     finished_err = Signal(str, str)     # lesson_key, error_msg

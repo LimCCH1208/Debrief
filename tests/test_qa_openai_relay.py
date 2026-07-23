@@ -64,7 +64,7 @@ def test_qa_relay_follows_current_grading_and_repair_contracts() -> None:
                 "content": (
                     "你是【debrief 复盘伙伴】\n"
                     "【低挫败支持档位 1】第一次再练。\n"
-                    "你要重出一道同型不同考点的新题。\n"
+                    "你要围绕同一个知识目标换一份代码证据。\n"
                     'type = "mcq"'
                 ),
             }]

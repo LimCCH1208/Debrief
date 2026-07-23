@@ -10,6 +10,7 @@ def _payload(**overrides) -> dict:
         "hint": "先找括号里的字面量",
         "explanation": "先找到括号里的数字 2，再执行 print，所以屏幕会显示 2。",
         "options": [],
+        "concept_refs": ["print"],
     }
     payload.update(overrides)
     return payload
@@ -23,6 +24,7 @@ def test_retry_quality_gate_accepts_a_smaller_evidence_based_question() -> None:
         Exercise(type="predict_output", intro="输出什么？", code="value = 1\nprint(value)"),
         expected_type="predict_output",
         retry_level=2,
+        lesson_concepts=["print"],
     )
 
     assert issues == []
@@ -65,3 +67,47 @@ def test_retry_quality_gate_enforces_two_option_micro_mcq() -> None:
     )
 
     assert "当前支持档位的选择题必须有 2 个选项" in issues
+
+
+def test_retry_quality_gate_rejects_an_unrelated_question_for_the_lesson() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    issues = retry_exercise_quality_issues(
+        _payload(concept_refs=["print"]),
+        Exercise(
+            type="predict_output",
+            intro="await 后哪一行先继续？",
+            code="result = await task",
+            concept_refs=["await"],
+        ),
+        expected_type="predict_output",
+        retry_level=2,
+        lesson_concepts=["await"],
+    )
+
+    assert "修复题绑定了本关之外的概念: print" in issues
+
+
+def test_retry_quality_gate_rejects_a_false_concept_label_without_evidence() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    issues = retry_exercise_quality_issues(
+        _payload(
+            concept_refs=["await"],
+            explanation=(
+                "先把这道题标成 await，再看 print 括号里的数字，"
+                "所以屏幕仍然只会显示 2。"
+            ),
+        ),
+        Exercise(
+            type="predict_output",
+            intro="await 后哪一行先继续？",
+            code="result = await task",
+            concept_refs=["await"],
+        ),
+        expected_type="predict_output",
+        retry_level=2,
+        lesson_concepts=["await"],
+    )
+
+    assert "修复题代码没有体现所标注的本关概念" in issues

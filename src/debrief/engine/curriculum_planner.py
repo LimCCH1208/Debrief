@@ -530,6 +530,38 @@ def _detail_has_learning_activity(detail: LessonDetail) -> bool:
 
 _SUPPORTED_EXERCISE_TYPES = {"predict_output", "cloze", "mcq", "describe_state"}
 _REASONING_MARKERS = ("先", "再", "然后", "因为", "所以", "这意味着")
+_RETRY_CODE_CONCEPT_PATTERNS: dict[str, tuple[str, ...]] = {
+    "await": (r"\bawait\b",),
+    "async": (r"\basync\b",),
+    "异步任务": (r"\bawait\b", r"\basync\b"),
+    "entrypoint": (r"\bmain\s*\(", r"__name__", r"程序入口", r"入口\s*[-=]*>"),
+    "variable": (
+        r"\b(?:var|let|const)\s+[A-Za-z_]",
+        r"\b[A-Za-z_][A-Za-z0-9_]*\s*=(?!=)",
+    ),
+    "assignment": (r"(?<![=!<>])=(?!=)",),
+    "function": (r"\b(?:def|function|fn)\s+[A-Za-z_]",),
+    "call": (r"\b[A-Za-z_][A-Za-z0-9_.]*\s*\(",),
+    "return": (r"\breturn\b",),
+    "import": (r"\b(?:import|from|require)\b",),
+    "print": (r"\bprint\s*\(",),
+}
+
+
+def _retry_code_concept_patterns(concepts: list[str]) -> tuple[str, ...]:
+    patterns: list[str] = []
+    for concept in concepts:
+        keys = {
+            _concept_binding_key(concept),
+            *(
+                _concept_binding_key(part)
+                for part in re.split(r"[\s_./-]+", concept)
+                if _concept_binding_key(part)
+            ),
+        }
+        for key in keys:
+            patterns.extend(_RETRY_CODE_CONCEPT_PATTERNS.get(key, ()))
+    return tuple(dict.fromkeys(patterns))
 
 
 def retry_exercise_quality_issues(
@@ -538,6 +570,7 @@ def retry_exercise_quality_issues(
     *,
     expected_type: str,
     retry_level: int,
+    lesson_concepts: list[str] | tuple[str, ...] = (),
 ) -> list[str]:
     """Reject parseable repair exercises that would not actually teach."""
     issues: list[str] = []
@@ -551,6 +584,12 @@ def retry_exercise_quality_issues(
     options_raw = payload.get("options") or []
     options = [str(option).strip() for option in options_raw if str(option).strip()] \
         if isinstance(options_raw, list) else []
+    concept_refs_raw = payload.get("concept_refs") or []
+    concept_refs = [
+        str(concept).strip()
+        for concept in concept_refs_raw
+        if str(concept).strip()
+    ] if isinstance(concept_refs_raw, list) else []
 
     if exercise_type not in _SUPPORTED_EXERCISE_TYPES:
         issues.append("修复题使用了不支持的题型")
@@ -597,6 +636,56 @@ def retry_exercise_quality_issues(
         or sum(marker in explanation for marker in _REASONING_MARKERS) < 2
     ):
         issues.append("修复题解释没有给出可复现的推理步骤")
+
+    allowed_concepts = [
+        str(concept).strip()
+        for concept in lesson_concepts
+        if str(concept).strip()
+    ]
+    if allowed_concepts:
+        allowed_keys = {
+            _concept_binding_key(concept): concept
+            for concept in allowed_concepts
+            if _concept_binding_key(concept)
+        }
+        if not concept_refs:
+            issues.append("修复题没有标明正在继续验证的本关概念")
+        else:
+            outside = [
+                concept
+                for concept in concept_refs
+                if _concept_binding_key(concept) not in allowed_keys
+            ]
+            if outside:
+                issues.append("修复题绑定了本关之外的概念: " + ", ".join(outside))
+            bound = canonical_concept_refs(concept_refs, allowed_concepts)
+            semantic_text = _normalized_scenario_text(
+                "\n".join((intro, code, explanation))
+            )
+            concept_signals = {
+                token
+                for concept in bound
+                for token in (
+                    _concept_binding_key(concept),
+                    *(
+                        _normalized_scenario_text(part)
+                        for part in re.split(r"[\s_./-]+", concept)
+                    ),
+                )
+                if len(token) >= 2
+            }
+            if bound and concept_signals and not any(
+                signal in semantic_text for signal in concept_signals
+            ):
+                issues.append(
+                    "修复题虽然标注了本关概念，但题面、代码和解释没有出现可核对的概念证据"
+                )
+            code_patterns = _retry_code_concept_patterns(bound)
+            if code_patterns and not any(
+                re.search(pattern, code, flags=re.IGNORECASE)
+                for pattern in code_patterns
+            ):
+                issues.append("修复题代码没有体现所标注的本关概念")
 
     if level >= 2:
         if not any(marker in intro for marker in ("只看", "只观察", "先找", "只需要")):
@@ -2657,7 +2746,7 @@ async def _try_retry_one(
     return data, raw
 
 
-# Task C: 答错时, 用 lesson 上下文重出同型不同考点的新题
+# Task C: 答错时, 用 lesson 上下文重出同目标不同证据的新题
 # 提供 5 题/lesson 上限的"出题"环节; 上限本身在 controller 强制.
 async def generate_retry_exercise(
     router: LLMRouter,
@@ -2669,7 +2758,7 @@ async def generate_retry_exercise(
     progress: ProgressCallback | None = None,
     retry_level: int = 1,
 ) -> Exercise | None:
-    """根据 lesson 内容 + 错题 + 用户答案, 出一道同 type 不同考点的新题.
+    """根据 lesson 内容 + 错题 + 用户答案, 出一道同目标不同证据的新题.
 
     返回 None 表示 LLM 两次都没出合法 JSON, 上层 (controller) 自己降级.
     """
@@ -2693,6 +2782,11 @@ async def generate_retry_exercise(
 
     taught_so_far = _compute_taught_so_far(curriculum, lesson_id)
     taught_so_far_block = ", ".join(taught_so_far[:30]) or "(空, 这是第一课新教内容)"
+    lesson_concepts = canonical_concept_refs(
+        old_exercise.concept_refs,
+        spec.concept_refs,
+    ) or list(spec.concept_refs)
+    lesson_concepts_block = ", ".join(lesson_concepts) or "(本关未声明概念)"
 
     # old_exercise 序列化为 JSON 喂给 LLM
     old_ex_dict = {
@@ -2702,6 +2796,7 @@ async def generate_retry_exercise(
         "options": list(old_exercise.options or []),
         "expected_output": old_exercise.expected_output,
         "explanation": old_exercise.explanation,
+        "concept_refs": list(old_exercise.concept_refs or []),
     }
     old_exercise_json = json.dumps(old_ex_dict, ensure_ascii=False, indent=2)
     ex_type = old_exercise.type or "predict_output"
@@ -2716,6 +2811,7 @@ async def generate_retry_exercise(
         runtime_evidence_block=runtime_evidence_block(old_exercise, user_answer),
         ex_type=ex_type,
         taught_so_far_block=taught_so_far_block,
+        lesson_concepts_block=lesson_concepts_block,
         language_name=language.name,
         language_syntax_note=language.syntax_note,
     )
@@ -2732,7 +2828,7 @@ async def generate_retry_exercise(
             "在 intro 明确只需要观察哪一个行为。不要泄露答案，难度不得提高。"
         )
     else:
-        support = "这是第一次再练。保持同型同难度，只更换考点和代码证据。"
+        support = "这是第一次再练。保持同型同难度和同一知识目标，只更换代码证据。"
     prompt = (
         teaching_voice_block(surface="错题再练")
         + f"\n\n【低挫败支持档位 {level}】{support}\n\n"
@@ -2745,13 +2841,17 @@ async def generate_retry_exercise(
         data,
         model=str(primary_model or router.config.model or ""),
         stage="retry",
-        required_keys=("type", "intro", "code", "expected_output", "hint", "explanation"),
+        required_keys=(
+            "type", "intro", "code", "expected_output", "hint",
+            "explanation", "concept_refs",
+        ),
         semantic_issues=(
             retry_exercise_quality_issues(
                 data,
                 old_exercise,
                 expected_type=ex_type,
                 retry_level=level,
+                lesson_concepts=lesson_concepts,
             ) if data else ()
         ),
     )
@@ -2774,13 +2874,17 @@ async def generate_retry_exercise(
             data,
             model=str(router.config.model or ""),
             stage="retry",
-            required_keys=("type", "intro", "code", "expected_output", "hint", "explanation"),
+            required_keys=(
+                "type", "intro", "code", "expected_output", "hint",
+                "explanation", "concept_refs",
+            ),
             semantic_issues=(
                 retry_exercise_quality_issues(
                     data,
                     old_exercise,
                     expected_type=ex_type,
                     retry_level=level,
+                    lesson_concepts=lesson_concepts,
                 ) if data else ()
             ),
         )
@@ -2802,7 +2906,7 @@ async def generate_retry_exercise(
             explanation=str(data.get("explanation", "")),
             options=options,
             concept_refs=canonical_concept_refs(
-                old_exercise.concept_refs,
+                data.get("concept_refs", []),
                 spec.concept_refs,
             ),
             language=old_exercise.language,

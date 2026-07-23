@@ -131,7 +131,7 @@ class _ScriptedTeachingRouter:
                 "grade": "wrong",
                 "feedback": "先看 await 右侧，再沿等号确认返回值交给谁。",
             }
-        elif "重出一道同型不同考点" in prompt:
+        elif "同一个知识目标" in prompt:
             payload = {
                 "type": "predict_output",
                 "intro": "这次换一个等待对象，结果会交给哪个变量？",
@@ -140,6 +140,7 @@ class _ScriptedTeachingRouter:
                 "expected_output": "memory",
                 "hint": "先看等号左侧，不要先猜函数名。",
                 "explanation": "先等待右侧调用返回，再执行赋值，所以结果会交给左侧 memory。",
+                "concept_refs": ["await"],
             }
         else:
             raise RuntimeError("scripted teaching route received an unknown prompt")

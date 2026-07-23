@@ -232,14 +232,27 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
         generate_retry_exercise,
     )
 
-    router = _StreamingRouter(
-        [
+    responses = [
             '{"type":"predict_output","intro":"只观察 print 括号里的这一项",'
             '"code":"print(2)","expected_output":"2","hint":"逐行读",'
-            '"explanation":"先找到 print 括号里的数字，再按原样输出，所以结果是数字 2。","options":[]}'
-        ],
-        model="anthropic/claude-opus-4-6",
-    )
+            '"explanation":"先找到 print 括号里的数字，再按原样输出，所以结果是数字 2。",'
+            '"options":[],"concept_refs":["print"]}',
+            '{"type":"predict_output","intro":"只观察 await 返回的数字。",'
+            '"code":"value = await load_value()\\nprint(value)",'
+            '"expected_output":"2","hint":"先看 await 等到的返回值",'
+            '"explanation":"先等待 await 完成并取得数字 2，再把 value 交给 print，'
+            '所以最终输出是 2。","options":[],"concept_refs":["await"]}',
+    ]
+
+    class _RetryRouter(_StreamingRouter):
+        async def ask_with_messages(self, *args, **kwargs):
+            call = dict(kwargs)
+            if args:
+                call["messages"] = args[0]
+            self.calls.append(call)
+            yield responses.pop(0)
+
+    router = _RetryRouter([], model="anthropic/claude-opus-4-6")
     lesson = LessonSpec(id="async-route", title="异步等待", concept_refs=["await"])
     curriculum = Curriculum(
         project_id=44,
@@ -251,7 +264,12 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     events: list[dict] = []
 
     source_exercise = Exercise(
-        code="print(1)",
+        code=(
+            "async def main():\n"
+            "    value = await load_value()\n"
+            "    print(value)\n"
+            "await main()"
+        ),
         expected_output="1",
         concept_refs=["await"],
         user_answer="2",
@@ -274,14 +292,20 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     )
 
     assert exercise is not None
-    assert exercise.code == "print(2)"
+    assert exercise.code == "value = await load_value()\nprint(value)"
     assert exercise.concept_refs == ["await"]
-    assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
+    assert [call.get("model") for call in router.calls] == [
+        "anthropic/claude-opus-4-6",
+        None,
+    ]
     assert all("deepseek" not in str(event).lower() for event in events)
     assert "错题修复练习生成引擎" in router.calls[0]["messages"][0]["content"]
     prompt = router.calls[0]["messages"][1]["content"]
     assert "低挫败支持档位 3" in prompt
     assert "缩短代码和问题范围" in prompt
+    assert "同一个知识目标" in prompt
+    assert "本次修复题必须继续验证的本关概念 token" in prompt
+    assert "await" in prompt
     assert "来源：debrief 本地安全沙箱（事实优先于课程预设答案）" in prompt
     assert "真实 stdout：1" in prompt
     assert "第 1 行第 1 个字符开始不同" in prompt
@@ -340,6 +364,7 @@ def test_retry_harness_repairs_parseable_but_unteachable_question(
             "hint": "1",
             "explanation": "答案是 1",
             "options": [],
+            "concept_refs": ["print"],
         },
         {
             "type": "predict_output",
@@ -349,6 +374,7 @@ def test_retry_harness_repairs_parseable_but_unteachable_question(
             "hint": "先找括号里的字面量",
             "explanation": "先找到 print 接收的数字 2，再按 print 的规则输出，所以结果是 2。",
             "options": [],
+            "concept_refs": ["print"],
         },
     ]
 
