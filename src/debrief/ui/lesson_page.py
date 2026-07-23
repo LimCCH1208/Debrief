@@ -4734,7 +4734,11 @@ class LessonPage(QWidget):
 
     def _scroll_to_widget(self, target: QWidget, *, top_margin: int = 28) -> None:
         def _scroll() -> None:
-            if not isValid(target):
+            if (
+                not isValid(target)
+                or not isValid(self._content)
+                or not self._content.isAncestorOf(target)
+            ):
                 return
             self._v.activate()
             target_y = target.mapTo(self._content, QPoint(0, 0)).y()
