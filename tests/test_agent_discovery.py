@@ -351,6 +351,33 @@ def test_discover_hermes_reads_posix_session_roots(monkeypatch, tmp_path) -> Non
     assert agent_discovery.find_hermes_session_files(project, max_sessions=10) == [sessions / "session.json"]
 
 
+def test_discover_hermes_keeps_scanning_when_cache_is_unavailable(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "hermes-lab"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    sessions = home / ".hermes" / "sessions"
+    sessions.mkdir(parents=True)
+    (sessions / "session.json").write_text(
+        json.dumps({"messages": [{"content": f"inspect {project / 'app.py'}"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(
+        agent_discovery,
+        "_hermes_cache_path",
+        lambda: (_ for _ in ()).throw(PermissionError("cache unavailable")),
+    )
+
+    info = agent_discovery.discover_hermes(max_sessions=10)
+
+    assert info.has_local_records
+    assert [Path(item.path).resolve() for item in info.projects] == [project.resolve()]
+
+
 def test_hermes_checks_root_level_session_dirs_on_any_windows_drive() -> None:
     roots = agent_discovery._windows_drive_hermes_session_dirs("win32")
 

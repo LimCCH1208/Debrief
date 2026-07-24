@@ -1062,7 +1062,10 @@ def _hermes_cache_path() -> Path:
 
 
 def _hermes_load_cache() -> dict[str, str]:
-    p = _hermes_cache_path()
+    try:
+        p = _hermes_cache_path()
+    except OSError:
+        return {}
     if not p.exists():
         return {}
     try:
