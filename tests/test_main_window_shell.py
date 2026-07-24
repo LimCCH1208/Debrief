@@ -2268,6 +2268,8 @@ def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path)
 def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.data.config_store import ConfigManager
@@ -2282,6 +2284,17 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
     from debrief.ui.main_window import MainWindow
 
     monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+
+    class PaintProbe(QObject):
+        def __init__(self):
+            super().__init__()
+            self.count = 0
+
+        def eventFilter(self, watched, event):  # noqa: N802 - Qt override
+            if event.type() == QEvent.Type.Paint:
+                self.count += 1
+            return super().eventFilter(watched, event)
+
     app = QApplication.instance() or QApplication([])
     project = tmp_path / "project"
     project.mkdir()
@@ -2312,15 +2325,23 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
     window._project_root = project
     window._curriculum = curriculum
     window._curriculum_view.set_curriculum(curriculum)
-    window._curriculum_view.show_lesson(spec.id)
     window._current_lesson_id = spec.id
     window._repair_ribbon.set_project(project, 1)
     window._show_page(window._curriculum_view, duration_ms=0)
     window.show()
     app.processEvents()
+    command_paint = PaintProbe()
+    nav_paint = PaintProbe()
+    window._shell_commands.installEventFilter(command_paint)
+    window._app_nav.installEventFilter(nav_paint)
+    window._curriculum_view.show_lesson(spec.id)
+    app.processEvents()
+    QTest.qWait(120)
     lesson_surface = window._curriculum_view._lesson_page
 
     try:
+        assert command_paint.count >= 2
+        assert nav_paint.count >= 2
         window._curriculum_ctrl.on_curriculum_code_ref("main.py", 1)
         app.processEvents()
         assert window._stack.currentWidget() is window._split_view

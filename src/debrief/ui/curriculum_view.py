@@ -4679,6 +4679,10 @@ class CurriculumView(QWidget):
         self._lesson_page.show_lesson(spec, detail)
         bump_explicit_font_sizes(self, 2)
         self._publish_accessible_sections_changed()
+        repaint_shell = self._find_attr_on_mw("_repaint_shell_chrome")
+        if callable(repaint_shell):
+            QTimer.singleShot(0, repaint_shell)
+            QTimer.singleShot(80, repaint_shell)
 
     def refresh_lesson(self, lesson_id: str) -> None:
         """Task C: 答错重出新题后, 刷新当前 lesson 页 (重建 widget 列表, 把新题渲染出来).
