@@ -8,6 +8,7 @@ import pytest
 from debrief.data.db import DB
 from scripts.audit_real_project_flow import fingerprint_project, inspect_import_state
 from scripts.run_live_model_flow_smoke import (
+    _validate_repair_runtime_evidence,
     validate_real_project_backend,
     validate_real_project_ui,
 )
@@ -300,6 +301,22 @@ def test_real_project_ui_report_accepts_honest_non_python_runtime_boundary(
     report = validate_real_project_ui(report_path, project.resolve())
 
     assert report["project_runtime_not_applicable_verified"] is True
+
+
+def test_repair_evidence_requires_runtime_receipt_for_python() -> None:
+    with pytest.raises(RuntimeError, match="did not carry sandbox runtime evidence"):
+        _validate_repair_runtime_evidence(
+            [{"retry_request": True, "runtime_evidence": False}],
+            runtime_expected=True,
+        )
+
+
+def test_repair_evidence_rejects_false_runtime_receipt_for_non_python() -> None:
+    with pytest.raises(RuntimeError, match="carried false sandbox runtime evidence"):
+        _validate_repair_runtime_evidence(
+            [{"retry_request": True, "runtime_evidence": True}],
+            runtime_expected=False,
+        )
 
 
 def test_real_project_ui_report_rejects_skipped_initial_model_picker(

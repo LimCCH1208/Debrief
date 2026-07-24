@@ -40,6 +40,24 @@ _EXPECTED_SCREENSHOTS = {
 }
 
 
+def _validate_repair_runtime_evidence(
+    successful_repairs: list[dict],
+    *,
+    runtime_expected: bool,
+) -> None:
+    has_runtime_evidence = any(
+        row.get("runtime_evidence") for row in successful_repairs
+    )
+    if runtime_expected and not has_runtime_evidence:
+        raise RuntimeError(
+            "adaptive repair request did not carry sandbox runtime evidence"
+        )
+    if not runtime_expected and has_runtime_evidence:
+        raise RuntimeError(
+            "adaptive repair request carried false sandbox runtime evidence"
+        )
+
+
 def validate_evidence(
     request_log: Path,
     journey_report: Path,
@@ -91,12 +109,14 @@ def validate_evidence(
     ]
     if not successful_repairs:
         raise RuntimeError("live model flow did not request an adaptive repair exercise")
-    if not any(row.get("runtime_evidence") for row in successful_repairs):
-        raise RuntimeError("adaptive repair request did not carry sandbox runtime evidence")
 
     if not journey_report.is_file():
         raise RuntimeError("live model flow did not write a quest journey report")
     report = json.loads(journey_report.read_text(encoding="utf-8"))
+    _validate_repair_runtime_evidence(
+        successful_repairs,
+        runtime_expected=bool(report.get("project_runtime_expected")),
+    )
     if not report.get("initial_model_picker_verified"):
         raise RuntimeError("live model flow skipped the initial visible model picker")
     if int(report.get("initial_model_catalog_count") or 0) < 1:
