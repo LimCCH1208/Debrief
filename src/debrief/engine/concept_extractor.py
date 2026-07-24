@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 from bisect import bisect_right
+from collections.abc import Callable
 from pathlib import Path
 
 from loguru import logger
@@ -269,9 +270,16 @@ def extract_from_file(path: Path, project_root: Path) -> list[dict]:
     return extract_from_source(source, rel)
 
 
-def extract_all(files: list[Path], project_root: Path) -> list[dict]:
+def extract_all(
+    files: list[Path],
+    project_root: Path,
+    *,
+    stop_requested: Callable[[], bool] | None = None,
+) -> list[dict]:
     out: list[dict] = []
     for f in files:
+        if stop_requested is not None and stop_requested():
+            break
         out.extend(extract_from_file(f, project_root))
     return out
 

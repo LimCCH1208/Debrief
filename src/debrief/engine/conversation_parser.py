@@ -19,6 +19,8 @@ from loguru import logger
 _VALID_TYPES = {"user", "assistant"}
 _MAX_CONTENT_CHARS = 12_000
 _MAX_CODEX_ROWS_PER_SESSION = 800
+_MAX_CODEX_SESSION_BYTES = 4_000_000
+_MAX_PROJECT_SESSIONS_PER_SOURCE = 24
 _ROLE_ALIASES = {
     "user": "user",
     "human": "user",
@@ -111,8 +113,14 @@ def parse_codex_session_file(path: Path) -> list[dict]:
     rows: list[dict] = []
     session_uuid = path.stem
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
+        with path.open("rb") as fh:
+            size = path.stat().st_size
+            offset = max(0, size - _MAX_CODEX_SESSION_BYTES)
+            fh.seek(offset)
+            if offset:
+                fh.readline()
+            for raw_line in fh:
+                line = raw_line.decode("utf-8", errors="replace")
                 try:
                     obj = json.loads(line)
                 except json.JSONDecodeError:
@@ -243,7 +251,7 @@ def parse_project_agent_history(
     session_count = 0
     for source, files in traces.items():
         items: list[dict] = []
-        for file_path in files:
+        for file_path in files[:_MAX_PROJECT_SESSIONS_PER_SOURCE]:
             session_count += 1
             items.extend(parse_agent_session_file(file_path, source))
         if items:

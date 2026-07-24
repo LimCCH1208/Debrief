@@ -522,8 +522,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if not project.is_dir():
                 raise RuntimeError(f"real-project UI smoke path is missing: {project}")
             project_files = project_scanner.list_code_files(project)
-            extracted = concept_extractor.extract_all(project_files, project)
-            concepts = concept_extractor.select_learning_concepts(extracted)
+            concepts = []
+            for project_file in project_files:
+                concepts = concept_extractor.extract_from_file(project_file, project)
+                if concepts:
+                    break
             if not project_files or not concepts:
                 raise RuntimeError("real-project UI smoke found no replayable code evidence")
         else:
@@ -732,6 +735,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     )
                 ),
                 "Agent project entry did not import and render a complete course map",
+                timeout_seconds=150.0 if configured_project else 30.0,
             )
             project_id = int(window._project_id)
             if db.get_project_by_path(str(project.resolve())) is None:

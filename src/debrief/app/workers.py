@@ -100,7 +100,11 @@ class ImportWorker(QThread):
             name = project_scanner.project_display_name(self._root)
 
             self.progress.emit(f"提取代码概念 ({len(files)} 个文件)… 大项目可能 10-60 秒")
-            extracted_concepts = concept_extractor.extract_all(files, self._root)
+            extracted_concepts = concept_extractor.extract_all(
+                files,
+                self._root,
+                stop_requested=self.isInterruptionRequested,
+            )
             if self.isInterruptionRequested():
                 return
             concepts = concept_extractor.select_learning_concepts(extracted_concepts)

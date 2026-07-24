@@ -212,7 +212,9 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
     monkeypatch.setattr(
         workers.concept_extractor,
         "extract_all",
-        lambda files, root: [{"name": "value", "file": str(files[0]), "line": 1}],
+        lambda files, root, **_kwargs: [
+            {"name": "value", "file": str(files[0]), "line": 1}
+        ],
     )
     monkeypatch.setattr(workers.concept_extractor, "select_learning_concepts", lambda rows: rows)
     monkeypatch.setattr(

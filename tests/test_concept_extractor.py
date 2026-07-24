@@ -86,3 +86,21 @@ def test_learning_concepts_reserve_evidence_for_each_available_kind() -> None:
 
     assert len(selected) == 8
     assert any(item["kind"] == "variable" for item in selected)
+
+
+def test_extract_all_stops_between_files_when_cancelled(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    first = project / "first.py"
+    second = project / "second.py"
+    first.write_text("def first():\n    return 1\n", encoding="utf-8")
+    second.write_text("def second():\n    return 2\n", encoding="utf-8")
+    checks = iter((False, True))
+
+    concepts = concept_extractor.extract_all(
+        [first, second],
+        project,
+        stop_requested=lambda: next(checks),
+    )
+
+    assert {item["name"] for item in concepts} == {"first"}

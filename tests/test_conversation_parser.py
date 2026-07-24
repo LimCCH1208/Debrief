@@ -35,6 +35,41 @@ def test_parse_codex_rollout_keeps_user_and_final_messages(tmp_path) -> None:
     assert rows[1]["content"] == "app.py 已验证"
 
 
+def test_parse_codex_rollout_reads_only_the_bounded_tail(monkeypatch, tmp_path) -> None:
+    rollout = tmp_path / "rollout.jsonl"
+    old = {
+        "type": "response_item",
+        "payload": {
+            "type": "message",
+            "role": "user",
+            "content": [{"type": "input_text", "text": "旧消息"}],
+        },
+    }
+    recent = {
+        "type": "response_item",
+        "payload": {
+            "type": "message",
+            "role": "assistant",
+            "phase": "final_answer",
+            "content": [{"type": "output_text", "text": "最近消息"}],
+        },
+    }
+    rollout.write_text(
+        json.dumps(old, ensure_ascii=False)
+        + "\n"
+        + ("x" * 200)
+        + "\n"
+        + json.dumps(recent, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(conversation_parser, "_MAX_CODEX_SESSION_BYTES", 180)
+
+    rows = conversation_parser.parse_codex_session_file(rollout)
+
+    assert [row["content"] for row in rows] == ["最近消息"]
+
+
 def test_parse_generic_hermes_session_inherits_session_metadata(tmp_path) -> None:
     session = tmp_path / "session.json"
     session.write_text(
@@ -87,3 +122,32 @@ def test_parse_project_history_keeps_sources_separate(monkeypatch, tmp_path) -> 
     assert set(histories) == {"claude_code", "hermes"}
     assert histories["claude_code"][0]["mentioned_files"] == ["main"]
     assert histories["hermes"][0]["mentioned_files"] == ["main"]
+
+
+def test_parse_project_history_caps_sessions_per_source(monkeypatch, tmp_path) -> None:
+    from debrief.engine import agent_discovery
+
+    files = []
+    for index in range(5):
+        path = tmp_path / f"session-{index}.jsonl"
+        path.write_text(
+            json.dumps({
+                "type": "user",
+                "sessionId": f"cc-{index}",
+                "message": {"role": "user", "content": f"检查 file_{index}.py"},
+            })
+            + "\n",
+            encoding="utf-8",
+        )
+        files.append(path)
+    monkeypatch.setattr(
+        agent_discovery,
+        "find_project_trace_files",
+        lambda _path: {"claude_code": files},
+    )
+    monkeypatch.setattr(conversation_parser, "_MAX_PROJECT_SESSIONS_PER_SOURCE", 2)
+
+    histories, sessions = conversation_parser.parse_project_agent_history(tmp_path)
+
+    assert sessions == 2
+    assert [row["session_uuid"] for row in histories["claude_code"]] == ["cc-0", "cc-1"]
