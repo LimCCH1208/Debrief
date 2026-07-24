@@ -99,6 +99,25 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     assert "~" in redacted
 
 
+def test_redact_model_text_covers_quoted_and_header_credentials() -> None:
+    source = (
+        'password: "correct horse battery staple"\n'
+        '"client_secret": "secret value with spaces"\n'
+        "//registry.npmjs.org/:_authToken=legacy-token-value-123456\n"
+        "Authorization: Basic dXNlcjpwYXNzd29yZA=="
+    )
+
+    redacted, report = redact_model_text(source)
+
+    assert report.total == 4
+    assert "correct horse battery staple" not in redacted
+    assert "secret value with spaces" not in redacted
+    assert "legacy-token-value-123456" not in redacted
+    assert "dXNlcjpwYXNzd29yZA==" not in redacted
+    assert redacted.count("<redacted:secret>") == 3
+    assert "<redacted:authorization-token>" in redacted
+
+
 def test_sanitize_model_messages_preserves_code_and_does_not_mutate_input() -> None:
     messages = [{
         "role": "user",

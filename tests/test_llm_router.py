@@ -508,7 +508,7 @@ def test_llm_router_redacts_provider_and_environment_tokens_before_remote_call(
     assert groq_token not in sent_text
     assert xai_token not in sent_text
     assert custom_token not in sent_text
-    assert sent_text.count("<redacted:secret>") == 3
+    assert sent_text.count("<redacted:") == 3
     assert groq_token in messages[0]["content"]
 
 

@@ -33,9 +33,12 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "<redacted:private-key>",
     ),
     (
-        "bearer-token",
-        re.compile(r"(?i)(\bAuthorization\s*[:=]\s*Bearer\s+)[^\s\"']{8,}"),
-        r"\1<redacted:bearer-token>",
+        "authorization-token",
+        re.compile(
+            r"(?i)(\bAuthorization\s*[:=]\s*(?:Bearer|Basic)\s+)"
+            r"[^\s\"']{8,}"
+        ),
+        r"\1<redacted:authorization-token>",
     ),
     (
         "api-key",
@@ -83,12 +86,24 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         r"\1<redacted:credentials>@",
     ),
     (
+        "quoted-secret",
+        re.compile(
+            r"""(?im)(["']?(?:api[_-]?key|access[_-]?token|"""
+            r"""[_-]?auth[_-]?token|api[_-]?token|client[_-]?secret|"""
+            r"""secret(?:[_-]?key)?|password|passwd|private[_-]?key)"""
+            r"""["']?\s*[:=]\s*)(["'])(?!<redacted:)(.{4,}?)(\2)"""
+        ),
+        r"\1\2<redacted:secret>\4",
+    ),
+    (
         "environment-secret",
         re.compile(
             r"(?im)(\b(?:SECRET_KEY|[A-Za-z][A-Za-z0-9_]*(?:_SECRET_KEY|"
             r"_SECRET|_API_KEY|_ACCESS_TOKEN|"
-            r"_AUTH_TOKEN|_API_TOKEN|_CLIENT_SECRET|_PRIVATE_KEY|_PASSWORD|"
-            r"_TOKEN))\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
+            r"_AUTH_TOKEN|_AUTHTOKEN|_API_TOKEN|_CLIENT_SECRET|"
+            r"_PRIVATE_KEY|_PASSWORD|"
+            r"_TOKEN))\b\s*[:=]\s*)([\"']?)(?!<redacted:)"
+            r"([^\s,;\"'\]\}]{4,})([\"']?)"
         ),
         r"\1\2<redacted:secret>\4",
     ),
@@ -96,9 +111,10 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "named-secret",
         re.compile(
             r"(?im)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|"
-            r"api[_-]?token|client[_-]?secret|secret(?:[_-]?key)?|"
+            r"[_-]?auth[_-]?token|api[_-]?token|client[_-]?secret|secret(?:[_-]?key)?|"
             r"password|passwd|private[_-]?key)"
-            r"\b\s*[:=]\s*)([\"']?)([^\s,;\"'\]\}]{4,})([\"']?)"
+            r"\b\s*[:=]\s*)([\"']?)(?!<redacted:)"
+            r"([^\s,;\"'\]\}]{4,})([\"']?)"
         ),
         r"\1\2<redacted:secret>\4",
     ),
