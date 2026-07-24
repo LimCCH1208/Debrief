@@ -2386,6 +2386,20 @@ class CurriculumController:
         ):
             return
         try:
+            active_lesson_ids = {
+                str(spec.id or "").strip()
+                for spec in mw._curriculum.skeleton
+                if str(spec.id or "").strip()
+            }
+            prune_route = getattr(mw._db, "prune_learning_route_state", None)
+            if active_lesson_ids and callable(prune_route):
+                removed = prune_route(mw._project_id, active_lesson_ids)
+                if any(int(value or 0) for value in removed.values()):
+                    logger.info(
+                        "收敛失效课程状态: nodes={} runs={}",
+                        removed.get("node_states", 0),
+                        removed.get("quest_runs", 0),
+                    )
             states = {
                 str(row.get("lesson_id") or ""): row
                 for row in mw._db.list_learning_node_states(mw._project_id)

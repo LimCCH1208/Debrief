@@ -1739,6 +1739,44 @@ class DB:
                     self._conn.execute("ROLLBACK")
                 raise
 
+    def prune_learning_route_state(
+        self,
+        project_id: int,
+        active_lesson_ids: set[str] | list[str] | tuple[str, ...],
+    ) -> dict[str, int]:
+        """Remove route-local rows that no longer belong to the active course."""
+        lesson_ids = sorted({
+            str(lesson_id or "").split("#", 1)[0].strip()
+            for lesson_id in active_lesson_ids
+            if str(lesson_id or "").strip()
+        })
+        if not lesson_ids:
+            return {"node_states": 0, "quest_runs": 0}
+        placeholders = ", ".join("?" for _ in lesson_ids)
+        params = (int(project_id), *lesson_ids)
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                node_cursor = self._conn.execute(
+                    "DELETE FROM learning_node_state "
+                    f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
+                    params,
+                )
+                run_cursor = self._conn.execute(
+                    "DELETE FROM learning_quest_run "
+                    f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
+                    params,
+                )
+                self._conn.execute("COMMIT")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+        return {
+            "node_states": max(0, int(node_cursor.rowcount or 0)),
+            "quest_runs": max(0, int(run_cursor.rowcount or 0)),
+        }
+
     def reconcile_learning_route_state(
         self,
         project_id: int,

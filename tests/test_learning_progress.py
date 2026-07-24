@@ -340,6 +340,54 @@ def test_clear_learning_route_state_preserves_learning_history_and_other_project
         db.close()
 
 
+def test_prune_learning_route_state_removes_only_inactive_route_rows(
+    tmp_path,
+) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        project_id = _create_project(db, tmp_path, "current")
+        other_project = _create_project(db, tmp_path, "other")
+        for target_project, lesson_id in (
+            (project_id, "lesson-current"),
+            (project_id, "local-stale"),
+            (other_project, "local-stale"),
+        ):
+            db.upsert_learning_node_state(
+                project_id=target_project,
+                lesson_id=lesson_id,
+                part=1,
+                state="archived",
+            )
+            db.upsert_learning_quest_run(
+                project_id=target_project,
+                lesson_id=lesson_id,
+                beat="lesson_complete",
+            )
+        record_grade(
+            db,
+            project_id=project_id,
+            lesson_key="local-stale#0",
+            grade="correct",
+            occurred_at="2026-07-24T09:00:00",
+        )
+
+        result = db.prune_learning_route_state(project_id, {"lesson-current"})
+
+        assert result == {"node_states": 1, "quest_runs": 1}
+        assert [
+            row["lesson_id"] for row in db.list_learning_node_states(project_id)
+        ] == ["lesson-current"]
+        assert [
+            row["lesson_id"] for row in db.list_learning_quest_runs(project_id)
+        ] == ["lesson-current"]
+        assert len(db.list_learning_node_states(other_project)) == 1
+        assert len(db.list_learning_quest_runs(other_project)) == 1
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert db.list_learning_events()[0]["lesson_id"] == "local-stale#0"
+    finally:
+        db.close()
+
+
 def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:

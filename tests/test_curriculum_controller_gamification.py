@@ -3423,6 +3423,65 @@ def test_due_review_never_unlocks_unfinished_later_lesson(tmp_path) -> None:
         db.close()
 
 
+def test_sync_game_states_prunes_obsolete_route_without_losing_learning_history(
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.engine.learning_progress import record_grade
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="入口", status="current"),
+            LessonSpec(id="lesson-2", title="验证", status="pending"),
+        ],
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="local-1",
+        part=1,
+        state="archived",
+    )
+    db.upsert_learning_quest_run(
+        project_id=mw._project_id,
+        lesson_id="local-1",
+        beat="lesson_complete",
+    )
+    record_grade(
+        db,
+        project_id=mw._project_id,
+        lesson_key="local-1#0",
+        grade="correct",
+        occurred_at="2026-07-24T09:00:00",
+    )
+    try:
+        CurriculumController(mw)._sync_game_states()
+
+        assert {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        } == {
+            "lesson-1": "available",
+            "lesson-2": "locked-risk",
+        }
+        assert db.list_learning_quest_runs(mw._project_id) == []
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert db.list_learning_events()[0]["lesson_id"] == "local-1#0"
+        assert {
+            row["lesson_id"] for row in mw._curriculum_view.game_states
+        } == {"lesson-1", "lesson-2"}
+    finally:
+        db.close()
+
+
 def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController
