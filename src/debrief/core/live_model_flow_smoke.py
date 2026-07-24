@@ -499,6 +499,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     def capture(widget, name: str) -> None:
         if screenshot_root is None:
             return
+        frame_deadline = time.monotonic() + 0.032
+        while time.monotonic() < frame_deadline:
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            time.sleep(0.004)
+        widget.window().repaint()
         app.processEvents()
         if not widget.grab().save(str(screenshot_root / name)):
             raise RuntimeError(f"failed to capture UI quest evidence: {name}")
@@ -830,6 +836,19 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     evidence_reference_count += 1
             if configured_project and len(evidence_specs) != len(window._curriculum.skeleton):
                 raise RuntimeError("real-project UI course left a lesson without code evidence")
+            wait_until(
+                lambda: (
+                    window._curriculum_view._body_stack.isVisible()
+                    and window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                    and window._curriculum_view._quest_map.isVisible()
+                    and all(
+                        node.isVisible()
+                        for node in window._curriculum_view._quest_map._nodes.values()
+                    )
+                ),
+                "UI course map did not become visibly ready after onboarding",
+            )
             capture(window, "01-course-map.png")
 
             first_row = window._curriculum_view._lesson_rows.get(first_id)
