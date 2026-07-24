@@ -137,6 +137,14 @@ def test_source_main_completes_a_real_offscreen_startup(tmp_path) -> None:
     assert result.returncode == 0, result.stderr
     assert (data_dir / "temp" / "debrief.db").is_file()
     assert (data_dir / "temp" / "debrief.db.recovery.bak").is_file()
+    if os.name != "nt":
+        for root, _directory_names, file_names in os.walk(data_dir):
+            root_path = Path(root)
+            assert stat.S_IMODE(root_path.stat().st_mode) == 0o700
+            for name in file_names:
+                candidate = root_path / name
+                if not candidate.is_symlink():
+                    assert stat.S_IMODE(candidate.stat().st_mode) == 0o600
 
 
 def test_smoke_exit_is_rearmed_while_startup_workers_are_draining() -> None:

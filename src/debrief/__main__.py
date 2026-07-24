@@ -349,6 +349,11 @@ def main() -> int:
         except (OSError, sqlite3.Error):
             logger.exception("数据库恢复点写入失败；主数据库保持不变")
         db.close()
+        if os.environ.get("DEBRIEF_DATA_DIR") or getattr(sys, "frozen", False):
+            try:
+                ensure_private_data_tree(project_dir)
+            except OSError:
+                logger.exception("本地学习数据权限收敛失败")
         instance_lock.unlock()
 
 
