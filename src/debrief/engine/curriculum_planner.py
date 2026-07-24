@@ -2276,6 +2276,63 @@ def build_local_curriculum_outline(
     )
 
 
+def reconcile_generated_curriculum_evidence(
+    curriculum: Curriculum,
+    concepts: list[dict],
+) -> bool:
+    """Replace unsupported model lessons with truthful local-project lessons."""
+    changed = bind_curriculum_evidence(curriculum, concepts)
+    unsupported = [spec for spec in curriculum.skeleton if not spec.user_code_refs]
+    if not unsupported:
+        return changed
+
+    local = build_local_curriculum_outline(
+        curriculum.project_id,
+        curriculum.project_path,
+        concepts,
+    )
+    candidates = [spec for spec in local.skeleton if spec.user_code_refs]
+    if not candidates:
+        return changed
+
+    used_refs = {
+        (ref.file, tuple(ref.lines))
+        for spec in curriculum.skeleton
+        if spec.user_code_refs
+        for ref in spec.user_code_refs
+    }
+    remaining = list(candidates)
+    for spec in unsupported:
+        if not remaining:
+            break
+
+        def candidate_rank(candidate: LessonSpec) -> tuple[int, int, int]:
+            ref_keys = {
+                (ref.file, tuple(ref.lines))
+                for ref in candidate.user_code_refs
+            }
+            return (
+                len(ref_keys - used_refs),
+                len(ref_keys),
+                len(candidate.concept_refs),
+            )
+
+        replacement = max(remaining, key=candidate_rank)
+        remaining.remove(replacement)
+        spec.title = replacement.title
+        spec.part = replacement.part
+        spec.concept_refs = list(replacement.concept_refs)
+        spec.user_code_refs = list(replacement.user_code_refs)
+        spec.estimated_minutes = replacement.estimated_minutes
+        curriculum.details.pop(spec.id, None)
+        used_refs.update(
+            (ref.file, tuple(ref.lines))
+            for ref in replacement.user_code_refs
+        )
+        changed = True
+    return changed
+
+
 # =============== JSON 解析容错 ===============
 
 def _extract_json(raw: str) -> dict | None:

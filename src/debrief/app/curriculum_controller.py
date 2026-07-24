@@ -368,7 +368,10 @@ class CurriculumController:
         mw = self._mw
         self._pending_model_skeleton = False
         from ..engine import curriculum_planner
-        curriculum_planner.bind_curriculum_evidence(curr, mw._concepts or [])
+        curriculum_planner.reconcile_generated_curriculum_evidence(
+            curr,
+            mw._concepts or [],
+        )
         self._reconcile_source_refresh_progress(curr.skeleton)
         curriculum_planner.save_curriculum(curr)
         mw._curriculum = curr

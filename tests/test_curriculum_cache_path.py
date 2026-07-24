@@ -1183,6 +1183,91 @@ def test_course_binds_cjs_main_variable_and_route_evidence_without_conventional_
     assert curriculum.skeleton[-1].user_code_refs[0].lines == [2]
 
 
+def test_generated_course_replaces_unsupported_lesson_with_local_project_evidence(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "quant-New-project-2"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "def main() -> None:\n"
+        '    project_name = "quant-New-project-2"\n'
+        "    print(project_name)\n"
+        "\n"
+        'if __name__ == "__main__":\n'
+        "    main()\n",
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=35,
+        project_path=str(project),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="entry",
+                title="程序从哪里开始运行",
+                concept_refs=["entry_point"],
+            ),
+            LessonSpec(
+                id="state",
+                title="变量如何保存项目状态",
+                concept_refs=["variable"],
+                prereqs=["entry"],
+            ),
+            LessonSpec(
+                id="call",
+                title="函数如何串起一次任务",
+                concept_refs=["function", "call"],
+                prereqs=["state"],
+            ),
+            LessonSpec(
+                id="async",
+                title="异步任务为什么需要等待",
+                concept_refs=["async", "await"],
+                prereqs=["call"],
+            ),
+            LessonSpec(
+                id="route",
+                title="从入口复盘完整执行路线",
+                concept_refs=["control_flow"],
+                prereqs=["async"],
+            ),
+        ],
+        details={"async": LessonDetail(content_md="旧的异步课程内容")},
+    )
+    concepts = [
+        {
+            "file": "app.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        },
+        {
+            "file": "app.py",
+            "line": 2,
+            "name": "project_name",
+            "kind": "variable",
+        },
+    ]
+
+    changed = reconcile_generated_curriculum_evidence(curriculum, concepts)
+
+    assert changed
+    assert len(curriculum.skeleton) == 5
+    assert all(spec.user_code_refs for spec in curriculum.skeleton)
+    repaired = next(spec for spec in curriculum.skeleton if spec.id == "async")
+    assert "异步" not in repaired.title
+    assert "async" not in repaired.concept_refs
+    assert repaired.prereqs == ["call"]
+    assert "async" not in curriculum.details
+
+
 def test_cached_first_lesson_keeps_existing_non_entry_evidence(tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

@@ -48,11 +48,11 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     from debrief.data.db import DB
     from debrief.engine import concept_extractor, learning_progress, project_scanner
     from debrief.engine.curriculum_planner import (
-        bind_curriculum_evidence,
         generate_lesson_detail,
         generate_retry_exercise,
         generate_skeleton,
         grade_exercise,
+        reconcile_generated_curriculum_evidence,
         lesson_detail_quality_issues,
         load_curriculum,
         record_runtime_evidence,
@@ -155,7 +155,7 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         if curriculum is None or len(curriculum.skeleton) < 5:
             db.close()
             raise RuntimeError("live model flow did not generate a complete course map")
-        bind_curriculum_evidence(curriculum, concepts)
+        reconcile_generated_curriculum_evidence(curriculum, concepts)
         evidence_specs = [spec for spec in curriculum.skeleton if spec.user_code_refs]
         if configured_project and len(evidence_specs) != len(curriculum.skeleton):
             db.close()
