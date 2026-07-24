@@ -685,12 +685,41 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         with self.server.failure_lock:
             failure_file = getattr(self.server, "failure_control_file", None)
             try:
-                remaining = int(failure_file.read_text(encoding="ascii")) if failure_file else 0
+                failure_control = (
+                    failure_file.read_text(encoding="utf-8") if failure_file else ""
+                )
+                try:
+                    failure_rule = json.loads(failure_control)
+                except json.JSONDecodeError:
+                    failure_rule = int(failure_control) if failure_control else 0
+                if isinstance(failure_rule, dict):
+                    remaining = int(failure_rule.get("remaining") or 0)
+                    prompt_contains = str(
+                        failure_rule.get("prompt_contains") or ""
+                    )
+                else:
+                    remaining = int(failure_rule)
+                    prompt_contains = ""
             except (OSError, TypeError, ValueError):
                 remaining = 0
-            should_fail = remaining > 0
+                prompt_contains = ""
+            should_fail = remaining > 0 and (
+                not prompt_contains or prompt_contains in prompt
+            )
             if should_fail and failure_file is not None:
-                failure_file.write_text(str(remaining - 1), encoding="ascii")
+                if prompt_contains:
+                    failure_file.write_text(
+                        json.dumps(
+                            {
+                                "remaining": remaining - 1,
+                                "prompt_contains": prompt_contains,
+                            },
+                            ensure_ascii=False,
+                        ),
+                        encoding="utf-8",
+                    )
+                else:
+                    failure_file.write_text(str(remaining - 1), encoding="ascii")
         self.server.request_log.append(
             {
                 "method": "POST",

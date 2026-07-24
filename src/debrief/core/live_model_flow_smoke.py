@@ -33,7 +33,12 @@ def _qa_relay_base(value: str) -> str:
     return base
 
 
-def _arm_qa_relay_failures(api_base: str, *, count: int) -> None:
+def _arm_qa_relay_failures(
+    api_base: str,
+    *,
+    count: int,
+    prompt_contains: str = "",
+) -> None:
     """Arm the loopback QA relay through its isolated local control file."""
     _qa_relay_base(api_base)
     control_value = os.environ.get("DEBRIEF_QA_FAILURE_FILE", "").strip()
@@ -41,7 +46,30 @@ def _arm_qa_relay_failures(api_base: str, *, count: int) -> None:
         raise RuntimeError("DEBRIEF_QA_FAILURE_FILE is required for outage acceptance")
     control = Path(control_value).expanduser()
     control.parent.mkdir(parents=True, exist_ok=True)
+    if prompt_contains:
+        control.write_text(
+            json.dumps(
+                {"remaining": count, "prompt_contains": prompt_contains},
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return
     control.write_text(str(count), encoding="ascii")
+
+
+def _qa_uses_native_credential_store() -> bool:
+    return os.environ.get(
+        "DEBRIEF_QA_USE_NATIVE_CREDENTIAL_STORE", ""
+    ).strip() == "1"
+
+
+def _qa_config_manager(path: Path):
+    from debrief.data.config_store import ConfigManager
+
+    if _qa_uses_native_credential_store():
+        return ConfigManager(path)
+    return ConfigManager(path, secret_store=None)
 
 
 async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
@@ -458,7 +486,6 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QToolButton
 
-    from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
     from debrief.engine.agent_discovery import AgentInfo, AgentProject
     from debrief.engine import concept_extractor, curriculum_planner, project_scanner
@@ -583,7 +610,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             "    return message\n",
             encoding="utf-8",
         )
-        config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        config = _qa_config_manager(ui_data_root / "config.json")
         config.update({
             "provider": "auto",
             "model": "",
@@ -705,6 +732,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or window._router.config.api_key != api_key
             ):
                 raise RuntimeError("initial model picker did not refresh the live model router")
+            if (
+                _qa_uses_native_credential_store()
+                and config.api_key_storage_label() != "macOS 钥匙串"
+            ):
+                raise RuntimeError(
+                    "initial model picker did not save its credential to macOS Keychain"
+                )
 
             window._agent_view.set_agents([
                 AgentInfo(
@@ -751,7 +785,33 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if course_entry.accessibleName() != f"生成课程: {project.name}":
                 raise RuntimeError("fresh Agent project did not expose the generate-course action")
             capture(window, "00b-agent-project-entry.png")
+            _arm_qa_relay_failures(
+                api_base,
+                count=3,
+                prompt_contains="你是 debrief 的课程地图生成引擎",
+            )
             course_entry.click()
+            wait_until(
+                lambda: (
+                    window._project_id is not None
+                    and window._project_root is not None
+                    and window._project_root.resolve() == project.resolve()
+                    and window._import_worker is None
+                    and window._curriculum is None
+                    and window._curriculum_worker is not None
+                    and not window._curriculum_worker.isRunning()
+                    and window._curriculum_ctrl._pending_model_skeleton
+                    and window._curriculum_view._regen_btn.isEnabled()
+                ),
+                "first course generation failure did not expose a retryable route",
+                timeout_seconds=150.0 if configured_project else 30.0,
+            )
+            if window._curriculum_view._progress.format() != "需处理":
+                raise RuntimeError(
+                    "first course generation failure did not explain its recovery state"
+                )
+            capture(window, "00c-course-generation-recovery.png")
+            window._curriculum_view._regen_btn.click()
             wait_until(
                 lambda: (
                     window._project_id is not None
@@ -1208,8 +1268,20 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 app.processEvents()
             db.close()
 
-        restart_config = ConfigManager(ui_data_root / "config.json", secret_store=None)
-        restart_config.set("api_key", api_key, save=False)
+        restart_config = _qa_config_manager(ui_data_root / "config.json")
+        native_credential_restart_verified = False
+        if _qa_uses_native_credential_store():
+            if restart_config.get("api_key") != api_key:
+                raise RuntimeError(
+                    "restarted GUI did not restore its model credential from macOS Keychain"
+                )
+            if restart_config.api_key_storage_label() != "macOS 钥匙串":
+                raise RuntimeError(
+                    "restarted GUI did not report macOS Keychain as its credential store"
+                )
+            native_credential_restart_verified = True
+        else:
+            restart_config.set("api_key", api_key, save=False)
         reopened = DB(ui_data_root / "temp" / "debrief.db")
         restart_window = None
         original_refresh = MainWindow._refresh_agents
@@ -1695,6 +1767,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "initial_model_max_output_tokens": int(
                                 config.get("model_max_output_tokens", 0) or 0
                             ),
+                            "first_course_generation_recovery_verified": True,
+                            "native_credential_store_requested": (
+                                _qa_uses_native_credential_store()
+                            ),
+                            "native_credential_store_restart_verified": (
+                                native_credential_restart_verified
+                            ),
                             "empty_agent_state_verified": True,
                             "agent_project_entry_verified": True,
                             "agent_project_entry_agent": "codex",
@@ -1769,7 +1848,6 @@ def run_packaged_live_model_resume_smoke() -> int:
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
 
-    from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
     from debrief.engine import curriculum_planner
     from debrief.engine.gameful_learning import current_quest_brief
@@ -1827,9 +1905,18 @@ def run_packaged_live_model_resume_smoke() -> int:
         if not project.is_dir():
             raise RuntimeError("resume smoke lost its persisted project")
 
-        config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        config = _qa_config_manager(ui_data_root / "config.json")
         resume_api_key = os.environ.get("DEBRIEF_QA_RELAY_KEY", "").strip()
-        if resume_api_key:
+        if _qa_uses_native_credential_store():
+            if config.get("api_key") != resume_api_key:
+                raise RuntimeError(
+                    "separate process did not restore the GUI-saved macOS Keychain credential"
+                )
+            if config.api_key_storage_label() != "macOS 钥匙串":
+                raise RuntimeError(
+                    "separate process lost the macOS Keychain storage state"
+                )
+        elif resume_api_key:
             config.set("api_key", resume_api_key, save=False)
         db = DB(ui_data_root / "temp" / "debrief.db")
         window = None
@@ -1957,6 +2044,9 @@ def run_packaged_live_model_resume_smoke() -> int:
             report["failed_prefetch_not_repeated"] = True
             report["background_prefetch_status_scoped"] = True
             report["background_prefetch_status_settled"] = True
+            report["native_credential_store_separate_process_verified"] = (
+                _qa_uses_native_credential_store()
+            )
             report_path.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",

@@ -145,7 +145,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
-    assert sum(row.get("status") == 503 for row in posts) == 9
+    assert sum(row.get("status") == 503 for row in posts) == 12
     assert any(row.get("status") == 200 for row in posts)
     repair_posts = [
         row for row in posts
@@ -187,6 +187,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["initial_model_catalog_count"] >= 1
     assert journey["initial_model_provider"] == "relay"
     assert journey["initial_model"] == "openai/debrief-qa-learning"
+    assert journey["first_course_generation_recovery_verified"] is True
+    assert journey["native_credential_store_requested"] is False
+    assert journey["native_credential_store_restart_verified"] is False
+    assert journey["native_credential_store_separate_process_verified"] is False
     assert journey["empty_agent_state_verified"] is True
     assert journey["agent_project_entry_verified"] is True
     assert journey["agent_project_entry_agent"] == "codex"

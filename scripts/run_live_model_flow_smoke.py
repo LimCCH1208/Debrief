@@ -24,6 +24,7 @@ _EXPECTED_SCREENSHOTS = {
     "00-model-picker-ready.png",
     "00a-agent-empty-state.png",
     "00b-agent-project-entry.png",
+    "00c-course-generation-recovery.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",
@@ -100,8 +101,8 @@ def validate_evidence(
         for row in posts
     ):
         raise RuntimeError("live model flow did not exercise SSE messages")
-    if sum(row.get("status") == 503 for row in posts) != 9:
-        raise RuntimeError("live model flow did not exhaust all three visible retry paths")
+    if sum(row.get("status") == 503 for row in posts) != 12:
+        raise RuntimeError("live model flow did not exhaust all four visible retry paths")
     successful_repairs = [
         row
         for row in posts
@@ -128,6 +129,10 @@ def validate_evidence(
         raise RuntimeError("live model flow picker did not preserve its selected route")
     if int(report.get("initial_model_max_output_tokens") or 0) != 2048:
         raise RuntimeError("live model flow picker did not preserve the model output limit")
+    if not report.get("first_course_generation_recovery_verified"):
+        raise RuntimeError(
+            "live model flow skipped first-course generation failure recovery"
+        )
     if not report.get("empty_agent_state_verified"):
         raise RuntimeError("live model flow skipped the installed Agent empty state")
     if (
@@ -349,12 +354,16 @@ def run_live_model_flow_smoke(
     executable: Path,
     audit_dir: Path | None = None,
     project_dir: Path | None = None,
+    *,
+    use_native_credential_store: bool = False,
 ) -> None:
     executable = executable.resolve()
     if not executable.is_file():
         raise RuntimeError(f"frozen debrief executable is missing: {executable}")
     if os.name != "nt" and not os.access(executable, os.X_OK):
         raise RuntimeError(f"frozen debrief executable is not executable: {executable}")
+    if use_native_credential_store and sys.platform != "darwin":
+        raise RuntimeError("native GUI credential-store smoke requires macOS")
 
     with tempfile.TemporaryDirectory(prefix="debrief-live-model-") as temporary:
         temp_root = Path(temporary)
@@ -370,6 +379,10 @@ def run_live_model_flow_smoke(
         if real_project is not None and not real_project.is_dir():
             raise RuntimeError(f"real-project model smoke path is missing: {real_project}")
         source_before = fingerprint_project(real_project) if real_project is not None else None
+        keychain_service = (
+            f"com.debrief.qa.gui-flow.{os.getpid()}.{time.time_ns()}"
+        )
+        keychain_account = "model-picker"
 
         relay_command = [
             sys.executable,
@@ -405,7 +418,9 @@ def run_live_model_flow_smoke(
                     "DEBRIEF_QA_BACKEND_REPORT": str(backend_report),
                     "DEBRIEF_DATA_DIR": str(data_dir),
                     "DEBRIEF_REDUCE_MOTION": "1",
-                    "DEBRIEF_USE_KEYCHAIN": "0",
+                    "DEBRIEF_USE_KEYCHAIN": (
+                        "1" if use_native_credential_store else "0"
+                    ),
                     "QT_QPA_PLATFORM": "offscreen",
                     "LITELLM_LOCAL_MODEL_COST_MAP": "True",
                     "HOME": str(temp_root),
@@ -415,11 +430,28 @@ def run_live_model_flow_smoke(
                     "XDG_CONFIG_HOME": str(temp_root / ".config"),
                     "XDG_DATA_HOME": str(temp_root / ".local" / "share"),
                 })
+                if use_native_credential_store:
+                    env.update({
+                        "DEBRIEF_QA_USE_NATIVE_CREDENTIAL_STORE": "1",
+                        "DEBRIEF_KEYCHAIN_SERVICE": keychain_service,
+                        "DEBRIEF_KEYCHAIN_ACCOUNT": keychain_account,
+                    })
                 if real_project is not None:
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)
+                journey = json.loads(journey_report.read_text(encoding="utf-8"))
+                if use_native_credential_store and not (
+                    journey.get("native_credential_store_requested")
+                    and journey.get("native_credential_store_restart_verified")
+                    and journey.get(
+                        "native_credential_store_separate_process_verified"
+                    )
+                ):
+                    raise RuntimeError(
+                        "visible model picker credential did not survive both GUI restarts"
+                    )
                 if real_project is not None and source_before is not None:
                     validate_real_project_ui(journey_report, real_project)
                     validate_real_project_backend(
@@ -449,6 +481,27 @@ def run_live_model_flow_smoke(
                     except subprocess.TimeoutExpired:
                         relay.kill()
                         relay.wait(timeout=5)
+                if use_native_credential_store:
+                    cleanup_env = dict(os.environ)
+                    cleanup_env.update({
+                        "DEBRIEF_KEYCHAIN_SERVICE": keychain_service,
+                        "DEBRIEF_KEYCHAIN_ACCOUNT": keychain_account,
+                    })
+                    cleanup = subprocess.run(
+                        [str(executable), "--credential-store-smoke", "delete"],
+                        cwd=ROOT,
+                        env=cleanup_env,
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        timeout=30,
+                        check=False,
+                    )
+                    if cleanup.returncode != 0:
+                        raise RuntimeError(
+                            "native GUI credential-store smoke could not clean its QA slot\n"
+                            f"{cleanup.stdout}"
+                        )
 
     print(f"cross-platform live model flow passed: {executable}")
 
@@ -458,12 +511,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("executable", type=Path)
     parser.add_argument("--audit-dir", type=Path)
     parser.add_argument("--project", type=Path)
+    parser.add_argument("--native-credential-store", action="store_true")
     args = parser.parse_args(argv)
     audit_dir = args.audit_dir
     if audit_dir is None:
         configured = os.environ.get("DEBRIEF_QA_AUDIT_DIR", "").strip()
         audit_dir = Path(configured) if configured else None
-    run_live_model_flow_smoke(args.executable, audit_dir, args.project)
+    run_live_model_flow_smoke(
+        args.executable,
+        audit_dir,
+        args.project,
+        use_native_credential_store=args.native_credential_store,
+    )
     return 0
 
 

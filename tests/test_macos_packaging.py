@@ -126,6 +126,7 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'fail "mounted DMG credential-store read smoke failed"' in source
     assert 'fail "mounted DMG credential-store delete smoke failed"' in source
     assert '"keychain_roundtrip_gate": true' in source
+    assert '"keychain_gui_restart_gate": true' in source
     assert "DEBRIEF_QA_PREVIOUS_APP" in source
     assert 'PREVIOUS_APP="${DEBRIEF_QA_PREVIOUS_APP:-}"' in source
     assert '[[ -z "$PREVIOUS_APP" && -d "/Applications/debrief.app" ]]' in source
@@ -135,6 +136,7 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert ".venv/bin/python scripts/run_live_model_flow_smoke.py" in source
     assert '--project "$PWD"' in source
     assert '--audit-dir "$LIVE_MODEL_AUDIT_DIR"' in source
+    assert "--native-credential-store" in source
     assert 'fail "mounted DMG real-project live model flow smoke failed"' in source
     assert '[[ -s "$LIVE_MODEL_AUDIT_DIR/backend-journey.json" ]]' in source
     assert source.count("DEBRIEF_USE_KEYCHAIN=0") >= 3

@@ -173,6 +173,7 @@ QT_QPA_PLATFORM=offscreen \
   "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" \
   --project "$PWD" \
   --audit-dir "$LIVE_MODEL_AUDIT_DIR" \
+  --native-credential-store \
   || fail "mounted DMG real-project live model flow smoke failed"
 [[ -s "$LIVE_MODEL_AUDIT_DIR/journey.json" ]] \
   || fail "live model journey audit was not preserved"
@@ -251,7 +252,7 @@ trap - EXIT
   || fail "macOS wrote a native debrief crash report during QA packaging"
 (cd "$QA_DIR" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$CHECKSUM")")
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "git_commit": "%s",\n  "source_head_verified": %s,\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "keychain_cross_build_gate": %s,\n  "live_model_gate": true,\n  "live_model_audit_dir": "%s",\n  "quest_motion_gate": true,\n  "quest_motion_audit_dir": "%s",\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "git_commit": "%s",\n  "source_head_verified": %s,\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "%s",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "keychain_identity_stable": %s,\n  "keychain_roundtrip_gate": true,\n  "keychain_cross_build_gate": %s,\n  "keychain_gui_restart_gate": true,\n  "live_model_gate": true,\n  "live_model_audit_dir": "%s",\n  "quest_motion_gate": true,\n  "quest_motion_audit_dir": "%s",\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
   "$VERSION" "$BUILD_NUMBER" "$GIT_COMMIT" "$SOURCE_HEAD_VERIFIED" "$SIGNATURE_MODE" "$KEYCHAIN_IDENTITY_STABLE" "$KEYCHAIN_CROSS_BUILD_GATE" "$(basename "$LIVE_MODEL_AUDIT_DIR")" "$(basename "$QUEST_MOTION_AUDIT_DIR")" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \

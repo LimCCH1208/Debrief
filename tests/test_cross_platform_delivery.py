@@ -333,6 +333,7 @@ def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() ->
         '"restart_resume_entry_verified"',
         '"same_process_restart_verified"',
         '"model_key_recovery_verified"',
+        '"first_course_generation_recovery_verified"',
         '"separate_process_restart_verified"',
         '"next_quest_entered"',
         '"10-process-restarted-next-lesson.png"',
@@ -346,6 +347,7 @@ def test_mac_package_gates_the_mounted_app_with_a_real_project() -> None:
     assert "scripts/run_live_model_flow_smoke.py" in source
     assert '--project "$PWD"' in source
     assert '--audit-dir "$LIVE_MODEL_AUDIT_DIR"' in source
+    assert "--native-credential-store" in source
     assert '"$LIVE_MODEL_AUDIT_DIR/backend-journey.json"' in source
     assert "mounted DMG real-project live model flow smoke failed" in source
 
