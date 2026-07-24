@@ -6152,8 +6152,15 @@ class AgentDiscoveryView(QWidget):
         self._sync_motion()
 
     def open_agent(self, agent_id: str) -> None:
-        if not self._select_agent(agent_id):
+        if not self.restore_agent_detail(agent_id):
             return
+        agent = self._agents[agent_id]
+        self.agent_opened.emit(agent.id, agent.name)
+
+    def restore_agent_detail(self, agent_id: str) -> bool:
+        """Restore a refreshed detail scene without replaying user actions."""
+        if not self._select_agent(agent_id):
+            return False
         agent = self._agents[agent_id]
         self._detail_title.set_text(agent.name.upper())
         self._detail_subtitle.setText(
@@ -6161,7 +6168,7 @@ class AgentDiscoveryView(QWidget):
         )
         self._scene_stack.setCurrentWidget(self._detail_scene)
         self._sync_motion()
-        self.agent_opened.emit(agent.id, agent.name)
+        return True
 
     def _on_source_cell_clicked(self, agent_id: str) -> None:
         """Compatibility hook for callers that only need to refresh selection."""

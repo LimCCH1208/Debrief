@@ -666,6 +666,8 @@ class MainWindow(QMainWindow):
         self._last_daily_worker = None
 
         self._agent_scan_worker: AgentScanWorker | None = None
+        self._agent_scan_refresh_pending = False
+        self._agent_scan_completed = False
         self._closing = False
 
         # 启动显示项目记忆入口，历史项目仍由 agent 来源分组呈现.
@@ -1345,17 +1347,38 @@ class MainWindow(QMainWindow):
         if self._closing:
             return
         if self._agent_scan_worker and self._agent_scan_worker.isRunning():
+            self._agent_scan_refresh_pending = True
             return
+        self._agent_scan_refresh_pending = False
         # Pillow icon decoding stays on the GUI thread: it is short (cached in
         # normal runs) and avoids first-install image work racing Qt painting.
         icons = agent_icons.ensure_all_icons(force=False)
-        self._agent_scan_worker = AgentScanWorker(icons=icons)
-        self._agent_scan_worker.finished_ok.connect(self._on_agents_discovered)
-        self._agent_scan_worker.finished_err.connect(self._on_agent_scan_failed)
-        self._agent_scan_worker.start()
+        worker = AgentScanWorker(icons=icons)
+        self._agent_scan_worker = worker
+        worker.finished_ok.connect(
+            lambda agents, owner=worker: self._on_agents_discovered(agents, owner)
+        )
+        worker.finished_err.connect(
+            lambda error, owner=worker: self._on_agent_scan_failed(error, owner)
+        )
+        worker.finished.connect(
+            lambda owner=worker: self._on_agent_scan_finished(owner)
+        )
+        worker.start()
 
-    def _on_agents_discovered(self, agents: list) -> None:
-        worker = getattr(self, "_agent_scan_worker", None)
+    def _on_agents_discovered(
+        self,
+        agents: list,
+        worker: AgentScanWorker | None = None,
+    ) -> None:
+        current_worker = getattr(self, "_agent_scan_worker", None)
+        if worker is not None and worker is not current_worker:
+            logger.info("丢弃已过期的 Agent 扫描结果")
+            return
+        worker = worker or current_worker
+        active_id = getattr(self._agent_view, "_active_id", None)
+        overview_reader = getattr(self._agent_view, "is_showing_overview", None)
+        restore_detail = callable(overview_reader) and not overview_reader()
         project_indexes = getattr(worker, "project_indexes", None)
         project_learning_states = self._collect_project_learning_states(agents)
         if project_indexes is None:
@@ -1369,6 +1392,10 @@ class MainWindow(QMainWindow):
                 project_indexes=project_indexes,
                 project_learning_states=project_learning_states,
             )
+        restore_agent_detail = getattr(self._agent_view, "restore_agent_detail", None)
+        if restore_detail and active_id and callable(restore_agent_detail):
+            restore_agent_detail(active_id)
+        self._agent_scan_completed = True
         self._sync_resume_course_entry()
         schedule_owned_callback(self, 0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
@@ -1376,6 +1403,17 @@ class MainWindow(QMainWindow):
         # Agent discovery is local-only. Do not upload README or manifest
         # content merely because the app started; the local index is enough
         # until the user explicitly begins a model-backed replay.
+
+    def _on_agent_scan_finished(self, worker: AgentScanWorker) -> None:
+        if worker is not self._agent_scan_worker:
+            return
+        self._agent_scan_worker = None
+        if self._closing:
+            self._agent_scan_refresh_pending = False
+            return
+        if self._agent_scan_refresh_pending:
+            self._agent_scan_refresh_pending = False
+            self._refresh_agents()
 
     def _collect_project_learning_states(self, agents: list) -> dict[str, dict]:
         """Build local-only course status shown before a project is opened."""
@@ -1472,9 +1510,22 @@ class MainWindow(QMainWindow):
             self._agent_view.reset_overview_scroll()
             self._agent_page.verticalScrollBar().setValue(0)
 
-    def _on_agent_scan_failed(self, error: str) -> None:
+    def _on_agent_scan_failed(
+        self,
+        error: str,
+        worker: AgentScanWorker | None = None,
+    ) -> None:
+        if worker is not None and worker is not self._agent_scan_worker:
+            return
         logger.error("agent_discovery 失败: {}", error)
-        self._agent_view.set_agents([])
+        had_completed_scan = getattr(self, "_agent_scan_completed", False)
+        self._agent_scan_completed = True
+        if had_completed_scan:
+            self._status_label.setText(
+                "本机 Agent 记录刷新失败 · 已保留上一次扫描结果，稍后返回项目记忆会自动重试。"
+            )
+        else:
+            self._agent_view.set_agents([])
 
     def _kick_off_tagline_worker(self) -> None:
         """收集所有项目路径, 跳掉已缓存的, 剩下喂给 TaglineWorker."""
@@ -1733,6 +1784,8 @@ class MainWindow(QMainWindow):
         self._agent_page.verticalScrollBar().setValue(0)
         self._status_label.setText("项目记忆已打开。选择一个 Agent 查看本机项目记录。")
         self._show_page(self._agent_page)
+        if getattr(self, "_agent_scan_completed", False):
+            self._refresh_agents()
 
     def _on_agent_opened(self, _agent_id: str, agent_name: str) -> None:
         schedule_owned_callback(

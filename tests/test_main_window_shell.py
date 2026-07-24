@@ -45,6 +45,165 @@ def test_main_window_starts_agent_scan_after_shell_construction(
         window.close()
 
 
+def test_agent_refresh_queues_one_followup_scan(monkeypatch) -> None:
+    from debrief.ui import main_window
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+    class _Worker:
+        instances = []
+
+        def __init__(self, *, icons) -> None:
+            self.icons = icons
+            self.running = False
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.finished = _Signal()
+            self.instances.append(self)
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return self.running
+
+        def start(self) -> None:
+            self.running = True
+
+    active = _Worker(icons={"cached": Path("/tmp/icon.png")})
+    active.running = True
+    window = SimpleNamespace(
+        _closing=False,
+        _agent_scan_worker=active,
+        _agent_scan_refresh_pending=False,
+    )
+    window._refresh_agents = lambda: MainWindow._refresh_agents(window)
+    monkeypatch.setattr(main_window.agent_icons, "ensure_all_icons", lambda **_kwargs: {})
+    monkeypatch.setattr(main_window, "AgentScanWorker", _Worker)
+
+    MainWindow._refresh_agents(window)
+
+    assert window._agent_scan_refresh_pending
+    assert _Worker.instances == [active]
+
+    active.running = False
+    MainWindow._on_agent_scan_finished(window, active)
+
+    assert len(_Worker.instances) == 2
+    assert window._agent_scan_worker is _Worker.instances[1]
+    assert window._agent_scan_worker.running
+    assert not window._agent_scan_refresh_pending
+
+
+def test_agent_refresh_preserves_open_detail_context(monkeypatch) -> None:
+    from debrief.engine.agent_discovery import AgentInfo
+    from debrief.ui import main_window
+    from debrief.ui.main_window import MainWindow
+
+    class _AgentView:
+        _active_id = "codex"
+
+        def __init__(self) -> None:
+            self._agents = {}
+            self.restored = []
+
+        def is_showing_overview(self) -> bool:
+            return False
+
+        def set_agents(self, agents, **_kwargs) -> None:
+            self._agents = {agent.id: agent for agent in agents}
+
+        def restore_agent_detail(self, agent_id: str) -> bool:
+            self.restored.append(agent_id)
+            return agent_id in self._agents
+
+    worker = SimpleNamespace(project_indexes={})
+    view = _AgentView()
+    window = SimpleNamespace(
+        _agent_scan_worker=worker,
+        _agent_view=view,
+        _collect_project_learning_states=lambda _agents: {},
+        _sync_resume_course_entry=lambda: None,
+        _reset_agent_overview_scroll=lambda: None,
+    )
+    monkeypatch.setattr(
+        main_window,
+        "schedule_owned_callback",
+        lambda *_args, **_kwargs: None,
+    )
+
+    MainWindow._on_agents_discovered(
+        window,
+        [AgentInfo(id="codex", name="Codex", icon_path=None)],
+        worker,
+    )
+
+    assert view.restored == ["codex"]
+
+
+def test_agent_refresh_failure_preserves_last_good_result() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _AgentView:
+        def __init__(self) -> None:
+            self.set_calls = []
+
+        def set_agents(self, agents) -> None:
+            self.set_calls.append(agents)
+
+    status = SimpleNamespace(text="", setText=lambda text: setattr(status, "text", text))
+    worker = object()
+    view = _AgentView()
+    window = SimpleNamespace(
+        _agent_scan_worker=worker,
+        _agent_scan_completed=True,
+        _agent_view=view,
+        _status_label=status,
+    )
+
+    MainWindow._on_agent_scan_failed(window, "temporary read failure", worker)
+
+    assert view.set_calls == []
+    assert "已保留上一次扫描结果" in status.text
+
+
+def test_opening_project_memory_requests_fresh_agent_discovery() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _AgentView:
+        _agents = {}
+
+        def show_overview(self) -> None:
+            pass
+
+    class _ScrollBar:
+        def setValue(self, _value: int) -> None:  # noqa: N802 - Qt compatibility
+            pass
+
+    class _AgentPage:
+        def verticalScrollBar(self) -> _ScrollBar:  # noqa: N802 - Qt compatibility
+            return _ScrollBar()
+
+    refreshes = []
+    window = SimpleNamespace(
+        _agent_view=_AgentView(),
+        _agent_page=_AgentPage(),
+        _agent_scan_completed=True,
+        _collect_project_learning_states=lambda _agents: {},
+        _sync_resume_course_entry=lambda: None,
+        _status_label=SimpleNamespace(setText=lambda _text: None),
+        _show_page=lambda _page: None,
+        _refresh_agents=lambda: refreshes.append(True),
+    )
+
+    MainWindow._show_agent_view(window)
+
+    assert refreshes == [True]
+
+
 def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from types import SimpleNamespace
