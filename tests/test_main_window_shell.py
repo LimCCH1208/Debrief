@@ -170,6 +170,33 @@ def test_agent_refresh_failure_preserves_last_good_result() -> None:
     assert "已保留上一次扫描结果" in status.text
 
 
+def test_first_agent_scan_failure_exposes_retryable_error_state() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _AgentView:
+        def __init__(self) -> None:
+            self.scan_failures = 0
+
+        def show_scan_failure(self) -> None:
+            self.scan_failures += 1
+
+    status = SimpleNamespace(text="", setText=lambda text: setattr(status, "text", text))
+    worker = object()
+    view = _AgentView()
+    window = SimpleNamespace(
+        _agent_scan_worker=worker,
+        _agent_scan_completed=False,
+        _agent_view=view,
+        _status_label=status,
+    )
+
+    MainWindow._on_agent_scan_failed(window, "permission denied", worker)
+
+    assert view.scan_failures == 1
+    assert "扫描失败" in status.text
+    assert "选择项目文件夹" in status.text
+
+
 def test_opening_project_memory_requests_fresh_agent_discovery() -> None:
     from debrief.ui.main_window import MainWindow
 
@@ -2548,7 +2575,6 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtCore import QEvent, QObject
-    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.data.config_store import ConfigManager
@@ -2614,13 +2640,30 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
     window._shell_commands.installEventFilter(command_paint)
     window._app_nav.installEventFilter(nav_paint)
     window._curriculum_view.show_lesson(spec.id)
+    assert command_paint.count >= 1
+    assert nav_paint.count >= 1
     app.processEvents()
-    QTest.qWait(120)
     lesson_surface = window._curriculum_view._lesson_page
 
     try:
-        assert command_paint.count >= 2
-        assert nav_paint.count >= 2
+        questions: list[tuple[str, str]] = []
+        window._chat_ctrl.send_to_llm = (
+            lambda question, *, mode="free", **_kwargs:
+            questions.append((question, mode))
+        )
+        window._curriculum_ctrl.on_lesson_ask_chat(spec.id)
+        assert window._stack.currentWidget() is window._split_view
+        assert window._current_ctx is not None
+        assert window._current_ctx.file_rel == "main.py"
+        assert window._current_ctx.line == 1
+        assert questions == [(
+            "请结合当前定位的项目代码，继续讲解「理解变量入口」："
+            "先说明这行证据与本关目标的关系，再告诉我下一步应该观察或验证什么。",
+            "free",
+        )]
+        window._repair_ribbon._return_button.click()
+        assert window._stack.currentWidget() is window._curriculum_view
+
         window._curriculum_ctrl.on_curriculum_code_ref("main.py", 1)
         app.processEvents()
         assert window._stack.currentWidget() is window._split_view

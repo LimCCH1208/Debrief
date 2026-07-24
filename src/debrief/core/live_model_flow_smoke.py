@@ -1299,7 +1299,36 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 1,
                 int(expected_replay_lines[0] if expected_replay_lines else 1),
             )
-            restart_window._show_split_view(prefer_curriculum_evidence=True)
+            lesson_review_calls: list[tuple[str, str]] = []
+            original_send_to_llm = restart_window._chat_ctrl.send_to_llm
+            restart_window._chat_ctrl.send_to_llm = (
+                lambda question, *, mode="free", **_kwargs:
+                lesson_review_calls.append((question, mode))
+            )
+            try:
+                review_action = restart_window._curriculum_view._lesson_page._action_dock
+                if review_action is None or not review_action._ask_btn.isEnabled():
+                    raise RuntimeError("next quest did not expose its continue-review action")
+                review_action._ask_btn.click()
+                wait_until(
+                    lambda: (
+                        restart_window._stack.currentWidget()
+                        is restart_window._split_view
+                        and restart_window._current_ctx is not None
+                        and bool(lesson_review_calls)
+                    ),
+                    "lesson continue-review action did not bind evidence and submit its cue",
+                )
+            finally:
+                restart_window._chat_ctrl.send_to_llm = original_send_to_llm
+            if (
+                lesson_review_calls[0][1] != "free"
+                or second_spec.title not in lesson_review_calls[0][0]
+            ):
+                raise RuntimeError(
+                    "lesson continue-review action lost its current quest context"
+                )
+            capture(restart_window, "05b-lesson-review-action.png")
             wait_until(
                 lambda: (
                     restart_window._stack.currentWidget() is restart_window._split_view
@@ -1683,6 +1712,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_file": replay_file,
                             "replay_line": replay_line,
                             "course_evidence_context_verified": True,
+                            "lesson_review_action_verified": True,
                             "first_lesson_id": first_id,
                             "second_lesson_id": second_id,
                             "first_lesson_state": "archived",

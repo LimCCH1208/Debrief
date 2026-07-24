@@ -4455,6 +4455,7 @@ class EmptyMemoryPanel(QFrame):
         self._title.setText(title)
         self._body.setText(body)
         self._detail.setText(detail)
+        self.setAccessibleDescription(f"{title}; {body}; {detail}")
 
     def uses_unframed_intake_field(self) -> bool:
         return True
@@ -6130,6 +6131,17 @@ class AgentDiscoveryView(QWidget):
             self._scene_stack.setCurrentWidget(self._detail_scene)
         self._sync_motion()
         schedule_owned_callback(self, 0, self.reset_overview_scroll)
+
+    def show_scan_failure(self) -> None:
+        """Distinguish an unreadable scan from a valid zero-project result."""
+        self.set_agents([], project_indexes={})
+        self._empty_state.set_message(
+            "项目记忆扫描未完成",
+            "本机 Agent 配置或开发记录暂时无法读取。你仍可直接选择项目文件夹；返回此页时 debrief 会再次扫描。",
+            "扫描失败 · 没有把读取错误当成 0 个项目",
+        )
+        self._detail_title.set_text("SCAN INTERRUPTED")
+        self._detail_subtitle.setText("本地项目记忆尚未完成读取")
 
     def is_showing_overview(self) -> bool:
         return self._scene_stack.currentWidget() is self._overview_scene

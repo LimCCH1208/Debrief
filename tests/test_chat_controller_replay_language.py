@@ -49,6 +49,27 @@ def test_line_replay_controller_sends_replay_anchor_language() -> None:
     ]
 
 
+def test_concept_expansion_uses_current_replay_entry_api() -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+
+    entries: list[str] = []
+    calls: list[tuple[str, str]] = []
+    controller = ChatController(SimpleNamespace(
+        _chat_panel=SimpleNamespace(add_user_replay_entry=entries.append),
+    ))
+    controller.send_to_llm = (
+        lambda question, *, mode="free", **_kwargs:
+        calls.append((question, mode))
+    )
+
+    controller.on_expansion_requested("principle")
+
+    assert entries == ["点了 [原理]"]
+    assert calls and calls[0][1] == "free"
+
+
 def test_replay_retry_reuses_one_user_cue_and_frozen_session(monkeypatch) -> None:
     from types import SimpleNamespace
 

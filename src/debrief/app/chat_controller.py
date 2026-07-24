@@ -138,7 +138,7 @@ class ChatController:
             "alternatives": "替代写法",
             "if_not": "不这么写",
         }.get(kind, kind)
-        self._mw._chat_panel.add_user_bubble(f"点了 [{label}]")
+        self._mw._chat_panel.add_user_replay_entry(f"点了 [{label}]")
         self.send_to_llm(prompt, mode="free")
 
     def send_to_llm(

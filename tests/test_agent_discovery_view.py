@@ -72,6 +72,29 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         view.close()
 
 
+def test_agent_discovery_scan_failure_is_not_presented_as_zero_projects(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.show_scan_failure()
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._empty_state.isVisible()
+        assert view._empty_state._title.text() == "项目记忆扫描未完成"
+        assert "暂时无法读取" in view._empty_state._body.text()
+        assert "没有把读取错误当成 0 个项目" in view._empty_state._detail.text()
+        assert "扫描未完成" in view._empty_state.accessibleDescription()
+        assert view._empty_state._browse.isEnabled()
+    finally:
+        view.close()
+
+
 def test_agent_discovery_resume_course_band_is_explicit_and_actionable(
     monkeypatch, tmp_path,
 ) -> None:

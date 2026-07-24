@@ -1541,7 +1541,10 @@ class MainWindow(QMainWindow):
                 "本机 Agent 记录刷新失败 · 已保留上一次扫描结果，稍后返回项目记忆会自动重试。"
             )
         else:
-            self._agent_view.set_agents([])
+            self._agent_view.show_scan_failure()
+            self._status_label.setText(
+                "本机 Agent 记录扫描失败 · 可直接选择项目文件夹；返回项目记忆会自动重试。"
+            )
 
     def _kick_off_tagline_worker(self) -> None:
         """收集所有项目路径, 跳掉已缓存的, 剩下喂给 TaglineWorker."""

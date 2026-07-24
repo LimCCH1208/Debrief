@@ -2807,21 +2807,27 @@ class CurriculumController:
         mw._status_label.setText("已返回课程闯关。")
 
     def on_lesson_ask_chat(self, lesson_id: str) -> None:
-        """课程页点"还有问题?" → 切分屏 + chat 注入 lesson context."""
+        """Open this quest's evidence and continue its model-backed review."""
         mw = self._mw
-        if hasattr(mw, "_repair_ribbon"):
-            spec = next(
-                (item for item in mw._curriculum.skeleton if item.id == lesson_id),
-                None,
-            ) if mw._curriculum else None
-            mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        ) if mw._curriculum else None
+        if spec is None:
+            mw._status_label.setText("当前关卡已经变化，请返回课程地图重新选择。")
+            return
         mw._show_split_view()
-        if mw._curriculum:
-            spec = next((s for s in mw._curriculum.skeleton if s.id == lesson_id), None)
-            if spec:
-                mw._chat_panel.add_user_bubble(
-                    f"我在学「{spec.title}」, 想接着问点东西"
-                )
+        if not self.focus_current_lesson_evidence():
+            mw._chat_panel.append_error(
+                "本关代码证据已移动或暂时无法读取。请从左侧选择一份项目代码后继续复盘。"
+            )
+            return
+        question = (
+            f"请结合当前定位的项目代码，继续讲解「{spec.title}」："
+            "先说明这行证据与本关目标的关系，再告诉我下一步应该观察或验证什么。"
+        )
+        mw._chat_panel.add_user_replay_entry(question)
+        mw._chat_ctrl.send_to_llm(question, mode="free")
 
     # Step 2m: 段落 inline review 短复盘 — 不切屏, 直接在 lesson 段落下面流式答
     def on_inline_review_submitted(
