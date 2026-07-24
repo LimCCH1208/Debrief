@@ -28,8 +28,8 @@ const count = 1;
     assert ("RouteBuilder", "class_def") in by_key
     assert ("async replay", "async_def") in by_key
     assert ("async buildRoute", "async_def") in by_key
+    assert ("count", "variable") in by_key
     assert all(item["name"] not in {"api", "log"} for item in concepts)
-    assert all(item["name"] != "count" for item in concepts)
 
 
 def test_python_functions_are_course_concepts(tmp_path) -> None:
@@ -60,3 +60,29 @@ def test_learning_concepts_are_bounded_and_keep_structural_evidence() -> None:
     assert len(names) == 800
     assert "async replay" in names
     assert sum(item["name"] == "async replay" for item in selected) == 5
+
+
+def test_learning_concepts_reserve_evidence_for_each_available_kind() -> None:
+    concepts = [
+        {
+            "name": f"async task_{index}",
+            "file": f"src/task_{index}.js",
+            "line": 1,
+            "kind": "async_def",
+        }
+        for index in range(900)
+    ]
+    concepts.append({
+        "name": "status",
+        "file": "src/state.js",
+        "line": 3,
+        "kind": "variable",
+    })
+
+    selected = concept_extractor.select_learning_concepts(
+        concepts,
+        max_concepts=8,
+    )
+
+    assert len(selected) == 8
+    assert any(item["kind"] == "variable" for item in selected)

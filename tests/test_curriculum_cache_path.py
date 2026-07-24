@@ -1107,6 +1107,82 @@ def test_cached_entry_lesson_does_not_guess_an_arbitrary_source_file(tmp_path) -
     assert curriculum.skeleton[0].user_code_refs == []
 
 
+def test_course_binds_cjs_main_variable_and_route_evidence_without_conventional_entry(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "worker-suite"
+    source = project / "scripts" / "job.cjs"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "const status = 'ready';\n"
+        "async function main() {\n"
+        "  return status;\n"
+        "}\n"
+        "main();\n",
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=34,
+        project_path=str(project),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="entry",
+                title="程序从哪里开始运行",
+                concept_refs=["entry_point"],
+            ),
+            LessonSpec(
+                id="state",
+                title="变量如何保存项目状态",
+                concept_refs=["variable"],
+            ),
+            LessonSpec(
+                id="call",
+                title="函数如何串起一次任务",
+                concept_refs=["function", "call"],
+            ),
+            LessonSpec(
+                id="async",
+                title="异步任务为什么需要等待",
+                concept_refs=["async", "await"],
+            ),
+            LessonSpec(
+                id="route",
+                title="从入口复盘完整执行路线",
+                concept_refs=["control_flow"],
+            ),
+        ],
+    )
+    concepts = [
+        {
+            "file": "scripts/job.cjs",
+            "line": 1,
+            "name": "status",
+            "kind": "variable",
+        },
+        {
+            "file": "scripts/job.cjs",
+            "line": 2,
+            "name": "async main",
+            "kind": "async_def",
+        },
+    ]
+
+    changed = bind_curriculum_evidence(curriculum, concepts)
+
+    assert changed
+    assert all(spec.user_code_refs for spec in curriculum.skeleton)
+    assert curriculum.skeleton[0].user_code_refs[0].lines == [2]
+    assert curriculum.skeleton[1].user_code_refs[0].lines == [1]
+    assert curriculum.skeleton[-1].user_code_refs[0].lines == [2]
+
+
 def test_cached_first_lesson_keeps_existing_non_entry_evidence(tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

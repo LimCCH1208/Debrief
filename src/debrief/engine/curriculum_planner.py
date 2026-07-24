@@ -1923,11 +1923,16 @@ def _verified_concept_rows(project_root: Path, concepts: list[dict]) -> list[dic
 def _lesson_evidence_kinds(spec: LessonSpec) -> tuple[str, ...]:
     signal = " ".join([spec.title, *spec.concept_refs]).casefold()
     groups = (
+        (("variable", "state", "变量", "状态"), ("variable",)),
         (("async", "await", "异步", "等待"), ("async_def", "context_mgr", "call")),
         (("function", "call", "函数", "调用"), ("function_def", "async_def", "call")),
         (("class", "object", "类", "对象"), ("class_def", "interface_def", "struct_def")),
         (("import", "module", "依赖", "模块"), ("import",)),
         (("test", "verify", "测试", "验证"), ("function_def", "async_def", "call")),
+        (
+            ("control_flow", "执行路线", "完整执行", "复盘完整"),
+            ("async_def", "function_def", "call", "context_mgr"),
+        ),
     )
     for markers, kinds in groups:
         if any(marker in signal for marker in markers):
@@ -1982,6 +1987,26 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
         kind_index = kinds.index(kind) if kind in kinds else len(kinds)
         return lane, kind_index, len(Path(file).parts), file.casefold(), int(row.get("line") or 1)
 
+    def named_main_ref() -> CodeRef | None:
+        candidates = []
+        for row in rows:
+            kind = str(row.get("kind") or "")
+            if kind not in {"function_def", "async_def"}:
+                continue
+            name = _local_outline_name(row).casefold()
+            name = re.sub(r"^(?:async\s+def\s+|async\s+|def\s+)", "", name)
+            if name != "main":
+                continue
+            candidates.append(row)
+        if not candidates:
+            return None
+        kinds = ("async_def", "function_def")
+        row = min(candidates, key=lambda item: row_rank(item, kinds))
+        return _local_outline_ref(
+            row,
+            "项目中明确命名为 main 的执行入口候选",
+        )
+
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
         signal = " ".join([spec.title, *spec.concept_refs]).casefold()
@@ -2004,6 +2029,10 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
         if spec.user_code_refs:
             continue
         refs: list[CodeRef] = [entry_ref] if entry_lesson and entry_ref is not None else []
+        if not refs and entry_lesson:
+            main_ref = named_main_ref()
+            if main_ref is not None:
+                refs.append(main_ref)
         if not refs:
             candidate = get_primary_code_path()
             semantic_ref = (

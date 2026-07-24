@@ -1,7 +1,8 @@
 """Python AST + Pygments token stream → 多语言代码概念提取。
 
 输出格式：[{"name": str, "file": str, "line": int, "kind": str}]
-kind: import / async_def / function_def / class_def / interface_def / decorator / context_mgr / call
+kind: import / variable / async_def / function_def / class_def / interface_def /
+decorator / context_mgr / call
 """
 from __future__ import annotations
 
@@ -145,6 +146,7 @@ _LEARNING_KIND_PRIORITY = {
     "interface_def": 1,
     "struct_def": 1,
     "enum_def": 1,
+    "variable": 2,
     "context_mgr": 2,
     "decorator": 2,
     "call": 2,
@@ -236,6 +238,8 @@ def _token_concepts(source: str, file_rel: str, filename: str) -> list[dict]:
                     declared[0],
                     "async_def" if async_arrow else "function_def",
                 )
+            elif declared:
+                add(declared[2], declared[0], "variable")
     return found
 
 
@@ -281,22 +285,52 @@ def select_learning_concepts(
     """Keep a bounded, evidence-backed concept index for very large repositories."""
     if max_concepts <= 0 or max_evidence_per_concept <= 0:
         return []
-    grouped: dict[str, list[dict]] = {}
+    grouped: dict[tuple[str, str], list[dict]] = {}
     for concept in concepts:
         name = str(concept.get("name") or "").strip()
         if not name:
             continue
-        grouped.setdefault(name, []).append(concept)
+        kind = str(concept.get("kind") or "").strip()
+        grouped.setdefault((kind, name), []).append(concept)
 
-    def rank(item: tuple[str, list[dict]]) -> tuple[int, int, int, str]:
-        name, evidence = item
+    def rank(
+        item: tuple[tuple[str, str], list[dict]],
+    ) -> tuple[int, int, int, str]:
+        (kind, name), evidence = item
         kind_rank = min(
-            (_LEARNING_KIND_PRIORITY.get(str(row.get("kind") or ""), 9) for row in evidence),
+            (
+                _LEARNING_KIND_PRIORITY.get(
+                    str(row.get("kind") or kind),
+                    9,
+                )
+                for row in evidence
+            ),
             default=9,
         )
         return (kind_rank, -len(evidence), len(name), name.casefold())
 
+    ranked = sorted(grouped.items(), key=rank)
+    reserved: list[tuple[tuple[str, str], list[dict]]] = []
+    reserved_keys: set[tuple[str, str]] = set()
+    represented_kinds: set[str] = set()
+    for item in ranked:
+        key = item[0]
+        kind = key[0]
+        if kind in represented_kinds:
+            continue
+        reserved.append(item)
+        reserved_keys.add(key)
+        represented_kinds.add(kind)
+        if len(reserved) >= max_concepts:
+            break
+    chosen = list(reserved)
+    for item in ranked:
+        if len(chosen) >= max_concepts:
+            break
+        if item[0] not in reserved_keys:
+            chosen.append(item)
+
     selected: list[dict] = []
-    for _name, evidence in sorted(grouped.items(), key=rank)[:max_concepts]:
+    for _key, evidence in chosen:
         selected.extend(evidence[:max_evidence_per_concept])
     return selected
