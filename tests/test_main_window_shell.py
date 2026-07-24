@@ -919,7 +919,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
 def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QEvent, QObject, Qt
     from PySide6.QtWidgets import QApplication, QScrollArea, QSizePolicy
 
     from debrief.data.config_store import ConfigManager
@@ -927,6 +927,16 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     from debrief.ui.app_navigation_rail import AppNavigationRail
     from debrief.ui.main_window import MainWindow, _AppShellRoot
     from debrief.ui.shell_command_rail import ShellCommandRail
+
+    class PaintProbe(QObject):
+        def __init__(self):
+            super().__init__()
+            self.count = 0
+
+        def eventFilter(self, watched, event):  # noqa: N802 - Qt override
+            if event.type() == QEvent.Type.Paint:
+                self.count += 1
+            return super().eventFilter(watched, event)
 
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
@@ -1007,11 +1017,17 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._chat_panel._quick_btn.accessibleName().startswith("复盘")
         assert "行" in window._chat_panel._quick_btn.accessibleName()
 
+        command_paint = PaintProbe()
+        nav_paint = PaintProbe()
+        window._shell_commands.installEventFilter(command_paint)
+        window._app_nav.installEventFilter(nav_paint)
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
         assert window._active_evidence_tool == "practice"
         assert window._evidence_content.accessible_sections() == (window._exercise,)
         assert window._evidence_content.current_workspace() is window._exercise
+        assert command_paint.count > 0
+        assert nav_paint.count > 0
 
         window._evidence_tools._buttons["concepts"].click()
         app.processEvents()
