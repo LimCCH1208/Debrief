@@ -96,8 +96,8 @@ if any(row.get("model") != "debrief-qa-learning" for row in posts):
     raise SystemExit("live model flow smoke changed the selected model")
 if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 for row in posts):
     raise SystemExit("live model flow smoke did not exercise SSE messages")
-if sum(row.get("status") == 503 for row in posts) != 9:
-    raise SystemExit("live model flow smoke did not exhaust all three visible retry paths")
+if sum(row.get("status") == 503 for row in posts) != 12:
+    raise SystemExit("live model flow smoke did not exhaust all four visible retry paths")
 successful_repairs = [
     row for row in posts
     if row.get("retry_request") and row.get("status") == 200
@@ -117,6 +117,8 @@ if not report.get("restart_resume_entry_verified"):
     raise SystemExit("live model flow skipped the explicit restart resume entry")
 if not report.get("model_key_recovery_verified"):
     raise SystemExit("live model flow did not restore a waiting grade through the real model picker")
+if not report.get("first_course_generation_recovery_verified"):
+    raise SystemExit("live model flow skipped first-course generation failure recovery")
 if not report.get("separate_process_restart_verified"):
     raise SystemExit("live model flow did not verify a separate-process restart")
 if not report.get("next_quest_entered"):
@@ -133,6 +135,7 @@ if not report.get("background_prefetch_status_settled"):
     raise SystemExit("background lesson prefetch status did not settle")
 screenshots = Path(sys.argv[3])
 expected = {
+    "00c-course-generation-recovery.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",
