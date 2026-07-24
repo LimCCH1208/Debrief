@@ -194,6 +194,7 @@ def test_real_project_ui_report_requires_real_evidence_and_replay(tmp_path: Path
             "evidence_lesson_count": 5,
             "evidence_reference_count": 5,
             "first_lesson_detail_reference_count": 1,
+            "project_runtime_expected": True,
             "project_runtime_attempts_verified": True,
             "project_runtime_attempt_count": 1,
             "project_runtime_lesson_ids": ["lesson-1#0"],
@@ -240,6 +241,7 @@ def test_real_project_ui_report_rejects_runtime_without_lesson_owner(
             "evidence_lesson_count": 5,
             "evidence_reference_count": 5,
             "first_lesson_detail_reference_count": 1,
+            "project_runtime_expected": True,
             "project_runtime_attempts_verified": True,
             "project_runtime_attempt_count": 1,
             "project_runtime_lesson_ids": [],
@@ -251,6 +253,53 @@ def test_real_project_ui_report_rejects_runtime_without_lesson_owner(
 
     with pytest.raises(RuntimeError, match="project-and-lesson-owned"):
         validate_real_project_ui(report_path, project.resolve())
+
+
+def test_real_project_ui_report_accepts_honest_non_python_runtime_boundary(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.js").write_text("console.log('ready');\n", encoding="utf-8")
+    report_path = tmp_path / "journey.json"
+    report_path.write_text(
+        json.dumps({
+            "real_project": True,
+            "project_path": str(project),
+            "initial_model_picker_verified": True,
+            "initial_model_catalog_count": 1,
+            "initial_model_provider": "relay",
+            "initial_model": "openai/debrief-qa-learning",
+            "initial_model_max_output_tokens": 2048,
+            "empty_agent_state_verified": True,
+            "agent_project_entry_verified": True,
+            "agent_project_entry_agent": "codex",
+            "agent_project_entry_name": "project",
+            "agent_project_imported": True,
+            "agent_return_verified": True,
+            "project_switch_verified": True,
+            "switched_project_name": "switch-lab",
+            "project_switch_isolated": True,
+            "switched_project_first_lesson_verified": True,
+            "original_project_progress_restored": True,
+            "lesson_count": 5,
+            "evidence_lesson_count": 5,
+            "evidence_reference_count": 5,
+            "first_lesson_detail_reference_count": 1,
+            "project_runtime_expected": False,
+            "project_runtime_attempts_verified": False,
+            "project_runtime_not_applicable_verified": True,
+            "project_runtime_attempt_count": 0,
+            "project_runtime_lesson_ids": [],
+            "replay_file": "main.js",
+            "replay_line": 1,
+        }),
+        encoding="utf-8",
+    )
+
+    report = validate_real_project_ui(report_path, project.resolve())
+
+    assert report["project_runtime_not_applicable_verified"] is True
 
 
 def test_real_project_ui_report_rejects_skipped_initial_model_picker(

@@ -260,15 +260,24 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         raise RuntimeError("real-project UI lesson lost its source reference")
     runtime_attempt_count = int(report.get("project_runtime_attempt_count") or 0)
     runtime_lesson_ids = report.get("project_runtime_lesson_ids")
-    if (
-        not report.get("project_runtime_attempts_verified")
-        or runtime_attempt_count < 1
-        or not isinstance(runtime_lesson_ids, list)
-        or len(runtime_lesson_ids) != runtime_attempt_count
-        or not all(str(lesson_id or "").strip() for lesson_id in runtime_lesson_ids)
+    if report.get("project_runtime_expected"):
+        if (
+            not report.get("project_runtime_attempts_verified")
+            or runtime_attempt_count < 1
+            or not isinstance(runtime_lesson_ids, list)
+            or len(runtime_lesson_ids) != runtime_attempt_count
+            or not all(str(lesson_id or "").strip() for lesson_id in runtime_lesson_ids)
+        ):
+            raise RuntimeError(
+                "real-project UI flow did not retain project-and-lesson-owned runtime receipts"
+            )
+    elif (
+        not report.get("project_runtime_not_applicable_verified")
+        or runtime_attempt_count != 0
+        or runtime_lesson_ids != []
     ):
         raise RuntimeError(
-            "real-project UI flow did not retain project-and-lesson-owned runtime receipts"
+            "real-project UI flow did not prove that local runtime was inapplicable"
         )
     replay_file = str(report.get("replay_file") or "").strip()
     replay_line = int(report.get("replay_line") or 0)

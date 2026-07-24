@@ -74,6 +74,14 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         raise RuntimeError("QA relay model discovery did not return the expected model")
 
     progress_events: list[dict] = []
+
+    def uses_python_runtime(exercise) -> bool:
+        return bool(
+            exercise.type == "predict_output"
+            and str(exercise.language or "").casefold() == "python"
+            and str(exercise.code or "").strip()
+        )
+
     consent_scope = remote_data_scope(discovered.provider_id, api_base)
     router = LLMRouter(
         LLMConfig(
@@ -204,17 +212,18 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         detail.exercises[0].user_answer = detail.exercises[0].expected_output
         detail.exercises[0].grade = first_grade
         detail.exercises[0].feedback = first_feedback
-        first_runtime = run_exercise_code(detail.exercises[0].code, timeout=5.0)
-        record_runtime_evidence(
-            detail.exercises[0],
-            stdout=first_runtime.stdout,
-            stderr=first_runtime.stderr,
-            exit_code=first_runtime.exit_code,
-            elapsed_ms=first_runtime.elapsed_ms,
-        )
-        if detail.exercises[0].runtime_status != "passed":
-            db.close()
-            raise RuntimeError("live model flow did not validate the first checkpoint")
+        if uses_python_runtime(detail.exercises[0]):
+            first_runtime = run_exercise_code(detail.exercises[0].code, timeout=5.0)
+            record_runtime_evidence(
+                detail.exercises[0],
+                stdout=first_runtime.stdout,
+                stderr=first_runtime.stderr,
+                exit_code=first_runtime.exit_code,
+                elapsed_ms=first_runtime.elapsed_ms,
+            )
+            if detail.exercises[0].runtime_status != "passed":
+                db.close()
+                raise RuntimeError("live model flow did not validate the first checkpoint")
 
         missed = detail.exercises[1]
         wrong_answer = "__debrief_deliberately_wrong_answer__"
@@ -230,17 +239,22 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         missed.user_answer = wrong_answer
         missed.grade = wrong_grade
         missed.feedback = wrong_feedback
-        runtime = run_exercise_code(missed.code, timeout=5.0)
-        record_runtime_evidence(
-            missed,
-            stdout=runtime.stdout,
-            stderr=runtime.stderr,
-            exit_code=runtime.exit_code,
-            elapsed_ms=runtime.elapsed_ms,
-        )
-        if missed.runtime_status != "passed" or missed.runtime_stdout != missed.expected_output:
+        runtime_expected = uses_python_runtime(missed)
+        if runtime_expected:
+            runtime = run_exercise_code(missed.code, timeout=5.0)
+            record_runtime_evidence(
+                missed,
+                stdout=runtime.stdout,
+                stderr=runtime.stderr,
+                exit_code=runtime.exit_code,
+                elapsed_ms=runtime.elapsed_ms,
+            )
+            if missed.runtime_status != "passed" or missed.runtime_stdout != missed.expected_output:
+                db.close()
+                raise RuntimeError("live model flow did not capture the checkpoint's real stdout")
+        elif missed.runtime_status:
             db.close()
-            raise RuntimeError("live model flow did not capture the checkpoint's real stdout")
+            raise RuntimeError("non-Python checkpoint claimed a local runtime receipt")
 
         repair = await generate_retry_exercise(
             router,
@@ -271,17 +285,21 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         repair.user_answer = repair.expected_output.casefold()
         repair.grade = repair_grade
         repair.feedback = repair_feedback
-        repair_runtime = run_exercise_code(repair.code, timeout=5.0)
-        record_runtime_evidence(
-            repair,
-            stdout=repair_runtime.stdout,
-            stderr=repair_runtime.stderr,
-            exit_code=repair_runtime.exit_code,
-            elapsed_ms=repair_runtime.elapsed_ms,
-        )
-        if repair.runtime_status != "passed":
+        if uses_python_runtime(repair):
+            repair_runtime = run_exercise_code(repair.code, timeout=5.0)
+            record_runtime_evidence(
+                repair,
+                stdout=repair_runtime.stdout,
+                stderr=repair_runtime.stderr,
+                exit_code=repair_runtime.exit_code,
+                elapsed_ms=repair_runtime.elapsed_ms,
+            )
+            if repair.runtime_status != "passed":
+                db.close()
+                raise RuntimeError("live model flow did not validate the repair checkpoint")
+        elif repair.runtime_status:
             db.close()
-            raise RuntimeError("live model flow did not validate the repair checkpoint")
+            raise RuntimeError("non-Python repair claimed a local runtime receipt")
         post_repair_issues = lesson_detail_quality_issues(detail, first)
         if post_repair_issues:
             db.close()
@@ -359,6 +377,13 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
             "evidence_lesson_count": len(evidence_specs),
             "evidence_reference_count": evidence_reference_count,
             "first_lesson_detail_reference_count": len(detail.user_code_refs),
+            "runtime_expected": runtime_expected,
+            "runtime_verified": (
+                missed.runtime_status == "passed" if runtime_expected else False
+            ),
+            "runtime_not_applicable_verified": (
+                not runtime_expected and not missed.runtime_status
+            ),
             "database_integrity": db._conn.execute("PRAGMA integrity_check").fetchone()[0],
         }
         db.close()
@@ -1008,31 +1033,55 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
 
             missed = detail.exercises[1]
             second_widget = window._curriculum_view._lesson_page._exercise_widgets[1]
+            runtime_expected = bool(second_widget._runtime_eligible)
             wrong_answer = "A" if missed.expected_output.strip().upper() != "A" else "B"
             submit(second_widget, wrong_answer)
             wait_until(
                 lambda: (
                     missed.grade == "wrong"
-                    and missed.runtime_status == "passed"
                     and second_widget._execution_theatre._trace is not None
-                    and second_widget._execution_theatre._trace.runtime_status == "passed"
+                    and (
+                        (
+                            missed.runtime_status == "passed"
+                            and second_widget._execution_theatre._trace.runtime_status
+                            == "passed"
+                        )
+                        if runtime_expected
+                        else (
+                            not missed.runtime_status
+                            and not second_widget._execution_theatre._trace.runtime_status
+                        )
+                    )
                 ),
-                "UI quest did not join the wrong grade with its sandbox receipt",
+                (
+                    "UI quest did not join the wrong grade with its sandbox receipt"
+                    if runtime_expected
+                    else "UI quest invented a runtime receipt for a non-Python checkpoint"
+                ),
             )
             missed_trace = second_widget._execution_theatre._trace
             if (
                 missed_trace is None
                 or missed_trace.grade != "wrong"
                 or missed_trace.prediction != wrong_answer
-                or missed_trace.runtime_status != "passed"
-                or missed_trace.validated_result != missed.expected_output
                 or "第 1 行第 1 个字符开始不同" not in missed_trace.divergence
             ):
                 raise RuntimeError(
-                    "UI quest did not bind real stdout to the repair divergence"
+                    "UI quest did not bind the graded result to the repair divergence"
                 )
-            if missed.runtime_status != "passed" or missed.runtime_stdout != missed.expected_output:
+            if runtime_expected and (
+                missed_trace.runtime_status != "passed"
+                or missed_trace.validated_result != missed.expected_output
+                or missed.runtime_status != "passed"
+                or missed.runtime_stdout != missed.expected_output
+            ):
                 raise RuntimeError("UI quest did not persist the sandbox runtime receipt")
+            if not runtime_expected and (
+                missed_trace.runtime_status
+                or missed.runtime_status
+                or missed.runtime_stdout
+            ):
+                raise RuntimeError("UI quest persisted a false non-Python runtime receipt")
             wait_until(
                 lambda: (
                     len(detail.exercises) >= 3
@@ -1549,14 +1598,19 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ):
                 raise RuntimeError("returning to the original project lost its learning state")
             runtime_attempts = reopened.list_exercise_attempts_for_project(project_id)
-            if not runtime_attempts or not all(
+            runtime_attempts_valid = bool(runtime_attempts) and all(
                 int(attempt.get("project_id") or 0) == project_id
                 and int(attempt.get("session_id") or 0) > 0
                 and str(attempt.get("lesson_id") or "").strip()
                 for attempt in runtime_attempts
-            ):
+            )
+            if runtime_expected and not runtime_attempts_valid:
                 raise RuntimeError(
                     "course runtime receipts lost their project or lesson owner"
+                )
+            if not runtime_expected and runtime_attempts:
+                raise RuntimeError(
+                    "non-Python course persisted an inapplicable runtime receipt"
                 )
             capture(restart_window, "07e-original-project-restored.png")
 
@@ -1614,7 +1668,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_trail_verified": True,
                             "replay_trail_day": replay_day_value,
                             "replay_trail_messages": len(day_evidence),
-                            "project_runtime_attempts_verified": True,
+                            "project_runtime_expected": runtime_expected,
+                            "project_runtime_attempts_verified": (
+                                runtime_attempts_valid if runtime_expected else False
+                            ),
+                            "project_runtime_not_applicable_verified": (
+                                not runtime_expected and not runtime_attempts
+                            ),
                             "project_runtime_attempt_count": len(runtime_attempts),
                             "project_runtime_lesson_ids": [
                                 str(attempt["lesson_id"])

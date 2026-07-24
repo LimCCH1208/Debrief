@@ -64,12 +64,13 @@ def test_live_model_smoke_rejects_non_loopback_relays() -> None:
         _qa_relay_base("http://127.0.0.1:18791/api")
 
 
-@pytest.mark.parametrize("use_real_project", [False, True])
+@pytest.mark.parametrize("project_language", ["fixture", "python", "javascript"])
 def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch,
     tmp_path,
-    use_real_project,
+    project_language,
 ) -> None:
+    use_real_project = project_language != "fixture"
     request_log = tmp_path / "requests.jsonl"
     failure_file = tmp_path / "fail-next-chat.txt"
     api_key = "sk-live-model-test"
@@ -90,15 +91,25 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     backend_report = tmp_path / "backend-journey.json"
     real_project = tmp_path / "real-project"
     real_project.mkdir()
-    (real_project / "app.py").write_text(
-        "status = 'ready'\n"
-        "async def build_route(agent, project):\n"
-        "    trace = await agent.read_history(project)\n"
-        "    return trace\n"
-        "def main():\n"
-        "    return build_route\n",
-        encoding="utf-8",
+    replay_file = "main.js" if project_language == "javascript" else "app.py"
+    replay_source = (
+        "const status = 'ready';\n"
+        "async function main() {\n"
+        "  const trace = await readHistory();\n"
+        "  return trace;\n"
+        "}\n"
+        "main();\n"
+        if project_language == "javascript"
+        else (
+            "status = 'ready'\n"
+            "async def build_route(agent, project):\n"
+            "    trace = await agent.read_history(project)\n"
+            "    return trace\n"
+            "def main():\n"
+            "    return build_route\n"
+        )
     )
+    (real_project / replay_file).write_text(replay_source, encoding="utf-8")
     monkeypatch.setenv("DEBRIEF_QA_JOURNEY_REPORT", str(journey_report))
     monkeypatch.setenv("DEBRIEF_QA_BACKEND_REPORT", str(backend_report))
     if use_real_project:
@@ -141,7 +152,8 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         if row.get("retry_request") and row.get("status") == 200
     ]
     assert repair_posts
-    assert any(row.get("runtime_evidence") for row in repair_posts)
+    runtime_expected = project_language != "javascript"
+    assert any(row.get("runtime_evidence") for row in repair_posts) is runtime_expected
     journey = json.loads(journey_report.read_text(encoding="utf-8"))
     backend = json.loads(backend_report.read_text(encoding="utf-8"))
     assert backend["real_project"] is use_real_project
@@ -193,5 +205,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     else:
         assert Path(journey["project_path"]).name == "async-lab"
     assert journey["first_lesson_detail_reference_count"] >= 1
-    assert journey["replay_file"] == "app.py"
+    assert journey["replay_file"] == replay_file
     assert journey["replay_line"] >= 1
+    assert journey["project_runtime_expected"] is runtime_expected
+    assert journey["project_runtime_attempts_verified"] is runtime_expected
+    assert journey["project_runtime_not_applicable_verified"] is not runtime_expected
+    assert backend["runtime_expected"] is runtime_expected
+    assert backend["runtime_not_applicable_verified"] is not runtime_expected
