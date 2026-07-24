@@ -132,8 +132,11 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert '"$PREVIOUS_APP"' in source
     assert 'fail "mounted DMG cross-build credential-store smoke failed"' in source
     assert '"keychain_cross_build_gate": %s' in source
-    assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
-    assert 'fail "mounted DMG live model flow smoke failed"' in source
+    assert ".venv/bin/python scripts/run_live_model_flow_smoke.py" in source
+    assert '--project "$PWD"' in source
+    assert '--audit-dir "$LIVE_MODEL_AUDIT_DIR"' in source
+    assert 'fail "mounted DMG real-project live model flow smoke failed"' in source
+    assert '[[ -s "$LIVE_MODEL_AUDIT_DIR/backend-journey.json" ]]' in source
     assert source.count("DEBRIEF_USE_KEYCHAIN=0") >= 3
     assert "check-mac-app-idle.py" in source
     assert 'fail "installed app exceeded the idle power budget"' in source

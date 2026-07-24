@@ -169,11 +169,15 @@ QT_QPA_PLATFORM=offscreen \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "mounted DMG product flow smoke failed"
-DEBRIEF_QA_AUDIT_DIR="$LIVE_MODEL_AUDIT_DIR" \
-scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" \
-  || fail "mounted DMG live model flow smoke failed"
+.venv/bin/python scripts/run_live_model_flow_smoke.py \
+  "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" \
+  --project "$PWD" \
+  --audit-dir "$LIVE_MODEL_AUDIT_DIR" \
+  || fail "mounted DMG real-project live model flow smoke failed"
 [[ -s "$LIVE_MODEL_AUDIT_DIR/journey.json" ]] \
   || fail "live model journey audit was not preserved"
+[[ -s "$LIVE_MODEL_AUDIT_DIR/backend-journey.json" ]] \
+  || fail "real-project backend journey audit was not preserved"
 [[ -s "$LIVE_MODEL_AUDIT_DIR/requests.jsonl" ]] \
   || fail "live model request audit was not preserved"
 [[ -d "$LIVE_MODEL_AUDIT_DIR/screenshots" ]] \

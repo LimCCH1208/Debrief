@@ -340,6 +340,29 @@ def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() ->
         assert required in source
 
 
+def test_mac_package_gates_the_mounted_app_with_a_real_project() -> None:
+    source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
+
+    assert "scripts/run_live_model_flow_smoke.py" in source
+    assert '--project "$PWD"' in source
+    assert '--audit-dir "$LIVE_MODEL_AUDIT_DIR"' in source
+    assert '"$LIVE_MODEL_AUDIT_DIR/backend-journey.json"' in source
+    assert "mounted DMG real-project live model flow smoke failed" in source
+
+
+def test_live_model_audit_is_copied_after_real_project_validation() -> None:
+    source = (ROOT / "scripts" / "run_live_model_flow_smoke.py").read_text(
+        encoding="utf-8"
+    )
+
+    validation = source.index("                    validate_real_project_backend(")
+    durable_copy = source.index(
+        'shutil.copy2(source, audit_dir / name)',
+        validation,
+    )
+    assert validation < durable_copy
+
+
 def test_pyinstaller_applies_the_project_icon_to_desktop_executables() -> None:
     spec = (ROOT / "installer" / "debrief.spec").read_text(encoding="utf-8")
 
