@@ -338,6 +338,40 @@ LESSON_RESPONSES = {
 }
 
 
+def _lesson_response_for_prompt(prompt: str, lesson_id: str) -> dict[str, Any]:
+    title_match = re.search(r"- 标题:\s*([^\n]+)", prompt)
+    title = title_match.group(1).strip() if title_match else ""
+    concept_match = re.search(
+        r"- (?:本课要新教的概念|本关新概念):\s*([^\n]+)",
+        prompt,
+    )
+    concepts = [
+        value.strip()
+        for value in re.split(r"[,，]", concept_match.group(1))
+        if value.strip() and not value.strip().startswith("(")
+    ] if concept_match else []
+
+    source_id = lesson_id
+    if title and title != str(_LESSON_BLUEPRINTS.get(lesson_id, {}).get("title") or ""):
+        lowered = title.casefold()
+        if any(marker in lowered for marker in ("entry", "入口", "开始运行")):
+            source_id = "lesson_01"
+        elif any(marker in lowered for marker in ("variable", "state", "变量", "状态")):
+            source_id = "lesson_02"
+        elif any(marker in lowered for marker in ("function", "call", "函数", "调用", "main")):
+            source_id = "lesson_03"
+        elif any(marker in lowered for marker in ("async", "await", "异步", "等待")):
+            source_id = "lesson_04"
+        else:
+            source_id = "lesson_05"
+
+    response = json.loads(json.dumps(LESSON_RESPONSES[source_id], ensure_ascii=False))
+    if concepts:
+        for exercise in response.get("exercises", []):
+            exercise["concept_refs"] = list(concepts)
+    return response
+
+
 def _message_text(payload: dict[str, Any]) -> str:
     messages = payload.get("messages")
     if not isinstance(messages, list):
@@ -525,7 +559,10 @@ def _response_for_payload(payload: dict[str, Any]) -> str:
     ):
         match = re.search(r"- id: (lesson_0[1-5])", prompt)
         lesson_id = match.group(1) if match else "lesson_01"
-        return json.dumps(LESSON_RESPONSES[lesson_id], ensure_ascii=False)
+        return json.dumps(
+            _lesson_response_for_prompt(prompt, lesson_id),
+            ensure_ascii=False,
+        )
     return DEFAULT_RESPONSE
 
 

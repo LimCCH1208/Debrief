@@ -114,3 +114,39 @@ def test_qa_relay_lessons_pass_the_same_beginner_quality_gate_as_production() ->
 
     assert LESSON_RESPONSES["lesson_01"] == LESSON_RESPONSE
     assert len({row["content_md"] for row in LESSON_RESPONSES.values()}) == 5
+
+
+def test_qa_relay_follows_a_locally_repaired_lesson_contract() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    response = _response_for_payload(
+        {
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "你是【debrief 复盘伙伴】\n"
+                    "【lesson 骨架】\n"
+                    "- id: lesson_04\n"
+                    "- 标题: 从 Python 项目入口读懂执行顺序\n"
+                    "- 本课要新教的概念: main\n"
+                ),
+            }]
+        }
+    )
+
+    payload = json.loads(response)
+    assert all(
+        exercise["concept_refs"] == ["main"]
+        for exercise in payload["exercises"]
+    )
+    detail = _lesson_detail_from_data(payload)
+    spec = LessonSpec(
+        id="lesson_04",
+        title="从 Python 项目入口读懂执行顺序",
+        concept_refs=["main"],
+    )
+    assert lesson_detail_quality_issues(detail, spec) == []
