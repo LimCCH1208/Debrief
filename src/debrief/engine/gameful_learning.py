@@ -437,7 +437,8 @@ def build_execution_trace(
     )
 
 
-def _lesson_concept_label(value: object) -> str:
+def lesson_concept_label(value: object) -> str:
+    """Return a learner-facing label without changing persisted concept keys."""
     raw = str(value or "").strip()
     return {
         "entry_point": "项目启动入口",
@@ -450,7 +451,7 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     evidence = f"{len(refs)} 处项目证据" if refs else "当前概念"
-    concept = _lesson_concept_label(concepts[0] if concepts else "")
+    concept = lesson_concept_label(concepts[0] if concepts else "")
     location = " / ".join(
         str(getattr(ref, "file", "") or "").strip()
         for ref in refs[:1]
@@ -527,7 +528,7 @@ def lesson_settlement_beat(
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     proof = f"{len(refs)} 处项目证据" if refs else "本关练习证据"
-    learned = " / ".join(_lesson_concept_label(value) for value in concepts[:2])
+    learned = " / ".join(lesson_concept_label(value) for value in concepts[:2])
     learned = learned or "当前代码行为"
     evidence_detail = proof
     if refs:
@@ -613,7 +614,11 @@ def current_quest_brief(
         total=len(items),
         part=max(1, int(getattr(lesson, "part", 1) or 1)),
         estimated_minutes=max(1, int(getattr(lesson, "estimated_minutes", 5) or 5)),
-        concepts=tuple(str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value),
+        concepts=tuple(
+            lesson_concept_label(value)
+            for value in (getattr(lesson, "concept_refs", []) or [])
+            if value
+        ),
         evidence_count=len(getattr(lesson, "user_code_refs", []) or []),
         state=goal.state,
         micro_goal=micro_goal,

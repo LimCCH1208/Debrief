@@ -7,6 +7,7 @@ from debrief.engine.gameful_learning import (
     current_quest_brief,
     daily_quest_signal,
     lesson_settlement_beat,
+    lesson_concept_label,
     lesson_story_beat,
     micro_goal_for,
     project_course_status,
@@ -54,6 +55,24 @@ def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
 
     lessons = [LessonSpec(id="done", title="完成", status="completed")]
     assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
+
+
+def test_current_quest_brief_humanizes_internal_concept_keys() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    lesson = LessonSpec(
+        id="entry",
+        title="程序从哪里开始运行",
+        concept_refs=["entry_point", "main"],
+        status="current",
+    )
+
+    brief = current_quest_brief([lesson], {"entry": {"state": "available"}})
+
+    assert brief is not None
+    assert brief.concepts == ("项目启动入口", "main")
+    assert lesson.concept_refs == ["entry_point", "main"]
+    assert lesson_concept_label("entry_point") == "项目启动入口"
 
 
 def test_project_course_status_exposes_real_entry_state() -> None:

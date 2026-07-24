@@ -599,6 +599,46 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_course_map_never_exposes_internal_entry_point_key(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    lesson = LessonSpec(
+        id="entry",
+        title="程序从哪里开始运行",
+        concept_refs=["entry_point"],
+        status="current",
+    )
+    view = CurriculumView()
+    view.set_curriculum(Curriculum(
+        project_id=1,
+        project_path="/tmp/internal-concept-label",
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[lesson],
+    ))
+    view.set_game_states([{"lesson_id": "entry", "state": "available"}])
+    view.show_course_map()
+
+    launch = view._quest_map._launch_dock
+    assert "项目启动入口" in launch._meta.text()
+    assert "entry_point" not in launch._meta.text()
+    assert "项目启动入口" in launch.accessibleDescription()
+    assert "entry_point" not in launch.accessibleDescription()
+
+    node = view._quest_map._nodes["entry"]
+    assert "entry_point" not in node.toolTip()
+    route_row = view._lesson_rows["entry"]
+    assert "项目启动入口" in route_row.toolTip()
+    assert "entry_point" not in route_row.toolTip()
+
+    view.close()
+    app.processEvents()
+
+
 def test_curriculum_allows_archive_after_repair_chain_succeeds(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

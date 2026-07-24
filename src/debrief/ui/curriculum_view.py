@@ -23,6 +23,7 @@ from ..engine.gameful_learning import (
     checkpoint_progress,
     current_quest_brief,
     daily_quest_signal,
+    lesson_concept_label,
     lesson_settlement_beat,
     lesson_story_beat,
     micro_goal_for,
@@ -1529,7 +1530,10 @@ class _LessonRouteRow(QFrame):
         )
 
     def _tooltip_text(self) -> str:
-        concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
+        concepts = ", ".join(
+            lesson_concept_label(value)
+            for value in (getattr(self.spec, "concept_refs", []) or [])[:4]
+        )
         meta = _lesson_meta(self.spec)
         if concepts:
             return f"{self.spec.title}\n{meta}\n概念: {concepts}"
