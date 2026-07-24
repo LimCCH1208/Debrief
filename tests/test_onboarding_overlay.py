@@ -150,6 +150,7 @@ def test_onboarding_overlay_uses_open_linear_visual_language() -> None:
 def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QWidget
 
     from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
@@ -175,7 +176,7 @@ def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
     try:
         assert not has_seen()
         overlay._on_next()
-        app.processEvents()
+        QTest.qWait(80)
         assert has_seen()
         assert finished_visibility == [False]
         assert finished_background == [(18, 52, 86)]

@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     QRectF,
     QSize,
     Qt,
+    QTimer,
     Signal,
 )
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
@@ -441,6 +442,10 @@ class OnboardingOverlay(QWidget):
         self._tooltip.adjustSize()
         self._step_anim: QPropertyAnimation | None = None
         self._previous_focus: QWidget | None = None
+        self._finishing = False
+        self._finish_timer = QTimer(self)
+        self._finish_timer.setSingleShot(True)
+        self._finish_timer.timeout.connect(self._complete_finish)
         self._reposition()
 
     def uses_source_ports(self) -> bool:
@@ -659,11 +664,17 @@ class OnboardingOverlay(QWidget):
         self._finish()
 
     def _finish(self) -> None:
+        if self._finishing:
+            return
+        self._finishing = True
         mark_seen()
         self.hide()
+        self._finish_timer.start(16)
+
+    def _complete_finish(self) -> None:
         parent = self.parentWidget()
         if parent is not None:
-            parent.repaint()
+            parent.window().repaint()
         previous_focus = self._previous_focus
         if previous_focus is not None:
             try:

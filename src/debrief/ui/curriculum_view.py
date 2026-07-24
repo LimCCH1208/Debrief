@@ -4626,8 +4626,17 @@ class CurriculumView(QWidget):
                 "target_fn": lambda: self._regen_btn,
             },
         ])
+        overlay.finished.connect(self._settle_course_map_after_onboarding)
         overlay.show()
         overlay.raise_()
+
+    def _settle_course_map_after_onboarding(self) -> None:
+        self._body_stack.setVisible(True)
+        self.show_course_map()
+        self._body_stack.updateGeometry()
+        self._map_scroll.viewport().update()
+        self._quest_map.update()
+        self.repaint()
 
     def _sync_course_progress(self) -> None:
         if not self._curriculum:

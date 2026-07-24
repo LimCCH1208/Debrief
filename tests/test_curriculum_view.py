@@ -181,6 +181,40 @@ def test_course_map_is_shown_before_current_lesson_and_locked_quest_cannot_start
     app.processEvents()
 
 
+def test_onboarding_completion_restores_visible_course_map(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+    from debrief.ui.onboarding_overlay import OnboardingOverlay
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.resize(1100, 720)
+    view.show()
+    view.set_curriculum(_sample_curriculum())
+    app.processEvents()
+    overlay = next(
+        item for item in view.findChildren(OnboardingOverlay) if item.isVisible()
+    )
+    view._body_stack.setCurrentIndex(1)
+    view._body_stack.hide()
+
+    overlay._finish()
+    QTest.qWait(80)
+
+    try:
+        assert view._body_stack.isVisible()
+        assert view._body_stack.currentWidget() is view._map_scroll
+        assert view._quest_map.isVisible()
+        assert all(node.isVisible() for node in view._quest_map._nodes.values())
+    finally:
+        view.close()
+        app.processEvents()
+
+
 def test_project_reset_clears_previous_course_position(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
