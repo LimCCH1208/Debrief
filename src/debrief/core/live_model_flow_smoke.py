@@ -1544,10 +1544,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if not runtime_attempts or not all(
                 int(attempt.get("project_id") or 0) == project_id
                 and int(attempt.get("session_id") or 0) > 0
+                and str(attempt.get("lesson_id") or "").strip()
                 for attempt in runtime_attempts
             ):
                 raise RuntimeError(
-                    "course runtime receipts were not attached to the active project"
+                    "course runtime receipts lost their project or lesson owner"
                 )
             capture(restart_window, "07e-original-project-restored.png")
 
@@ -1607,6 +1608,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_trail_messages": len(day_evidence),
                             "project_runtime_attempts_verified": True,
                             "project_runtime_attempt_count": len(runtime_attempts),
+                            "project_runtime_lesson_ids": [
+                                str(attempt["lesson_id"])
+                                for attempt in runtime_attempts
+                            ],
                             "prefetch_suppressed": list(
                                 restart_window._curriculum.prefetch_suppressed
                             ),

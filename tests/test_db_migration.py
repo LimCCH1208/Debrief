@@ -80,6 +80,61 @@ def test_current_database_reopen_does_not_create_migration_backup(tmp_path) -> N
     assert not (tmp_path / "debrief.db.pre-v3.bak").exists()
 
 
+def test_exercise_attempt_owner_columns_are_migrated_without_data_loss(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB(path)
+    project_id = database.upsert_project("/project", "project")
+    session_id = database.create_session(project_id, "app.py", 3)
+    database.close()
+
+    connection = sqlite3.connect(path)
+    try:
+        connection.executescript(
+            """
+            ALTER TABLE exercise_attempt RENAME TO exercise_attempt_current;
+            CREATE TABLE exercise_attempt (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER,
+                code TEXT NOT NULL,
+                stdout TEXT,
+                stderr TEXT,
+                exit_code INTEGER,
+                elapsed_ms INTEGER,
+                ts TEXT NOT NULL
+            );
+            INSERT INTO exercise_attempt (
+                session_id, code, stdout, stderr, exit_code, elapsed_ms, ts
+            ) VALUES (
+                %d, 'print(4)', '4', '', 0, 9, '2026-07-24T00:00:00'
+            );
+            DROP TABLE exercise_attempt_current;
+            """
+            % session_id
+        )
+    finally:
+        connection.close()
+
+    migrated = DB(path)
+    try:
+        columns = {
+            str(row[1])
+            for row in migrated._conn.execute(
+                "PRAGMA table_info(exercise_attempt)"
+            ).fetchall()
+        }
+        attempts = migrated.list_exercise_attempts_for_project(project_id)
+    finally:
+        migrated.close()
+
+    assert {"project_id", "lesson_id"}.issubset(columns)
+    assert len(attempts) == 1
+    assert attempts[0]["project_id"] == project_id
+    assert attempts[0]["lesson_id"] is None
+    assert attempts[0]["code"] == "print(4)"
+
+
 def test_database_enables_wal_timeout_and_foreign_keys(tmp_path) -> None:
     from debrief.data.db import DB
 

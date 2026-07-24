@@ -52,6 +52,10 @@ _USER_KNOWLEDGE_V3_COLUMNS = {
     "tree_y": "REAL",
 }
 _CURRENT_USER_KNOWLEDGE_COLUMNS = set(_USER_KNOWLEDGE_V3_COLUMNS)
+_EXERCISE_ATTEMPT_OWNER_COLUMNS = {
+    "project_id": "INTEGER",
+    "lesson_id": "TEXT",
+}
 _CORRUPTION_ERROR_MARKERS = (
     "database disk image is malformed",
     "database integrity check failed",
@@ -73,13 +77,24 @@ def _schema_is_current(connection: sqlite3.Connection) -> bool:
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         ).fetchall()
     }
-    if not _CURRENT_SCHEMA_TABLES.issubset(tables) or "user_knowledge" not in tables:
+    if (
+        not _CURRENT_SCHEMA_TABLES.issubset(tables)
+        or "user_knowledge" not in tables
+        or "exercise_attempt" not in tables
+    ):
         return False
-    columns = {
+    knowledge_columns = {
         str(row[1])
         for row in connection.execute("PRAGMA table_info(user_knowledge)").fetchall()
     }
-    return _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(columns)
+    exercise_columns = {
+        str(row[1])
+        for row in connection.execute("PRAGMA table_info(exercise_attempt)").fetchall()
+    }
+    return (
+        _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(knowledge_columns)
+        and set(_EXERCISE_ATTEMPT_OWNER_COLUMNS).issubset(exercise_columns)
+    )
 
 
 def _is_corruption_error(error: BaseException) -> bool:
@@ -401,23 +416,49 @@ class DB:
                 self._backup_before_migration()
             sql = SCHEMA_FILE.read_text(encoding="utf-8")
             existing = self._user_knowledge_columns()
+            exercise_table_exists = (
+                self._conn.execute(
+                    "SELECT 1 FROM sqlite_master "
+                    "WHERE type = 'table' AND name = 'exercise_attempt'"
+                ).fetchone()
+                is not None
+            )
+            exercise_existing = {
+                str(row[1])
+                for row in self._conn.execute(
+                    "PRAGMA table_info(exercise_attempt)"
+                ).fetchall()
+            }
             missing = [
                 (name, column_type)
                 for name, column_type in _USER_KNOWLEDGE_V3_COLUMNS.items()
                 if name not in existing
             ]
+            exercise_missing = [
+                (name, column_type)
+                for name, column_type in _EXERCISE_ATTEMPT_OWNER_COLUMNS.items()
+                if exercise_table_exists and name not in exercise_existing
+            ]
             alters = "\n".join(
                 f"ALTER TABLE user_knowledge ADD COLUMN {name} {column_type};"
                 for name, column_type in missing
             )
+            exercise_alters = "\n".join(
+                f"ALTER TABLE exercise_attempt ADD COLUMN {name} {column_type};"
+                for name, column_type in exercise_missing
+            )
             try:
-                self._conn.executescript(f"BEGIN IMMEDIATE;\n{sql}\n{alters}\nCOMMIT;")
+                self._conn.executescript(
+                    f"BEGIN IMMEDIATE;\n{sql}\n{alters}\n{exercise_alters}\nCOMMIT;"
+                )
             except sqlite3.Error:
                 if self._conn.in_transaction:
                     self._conn.execute("ROLLBACK")
                 raise
             for name, _column_type in missing:
                 logger.info("migrate v3: 加列 {}", name)
+            for name, _column_type in exercise_missing:
+                logger.info("migrate exercise_attempt: 加列 {}", name)
             if not self._schema_is_current():
                 raise sqlite3.DatabaseError("database schema migration did not reach the current version")
 
@@ -1818,13 +1859,33 @@ class DB:
         }
 
     # ---------- exercise_attempt (v0.2) ----------
-    def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
-                              stderr: str, exit_code: int, elapsed_ms: int) -> int:
+    def add_exercise_attempt(
+        self,
+        session_id: int | None,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+        project_id: int | None = None,
+        lesson_id: str | None = None,
+    ) -> int:
         with self._lock:
             cur = self._conn.execute(
-                "INSERT INTO exercise_attempt (session_id, code, stdout, stderr, exit_code, elapsed_ms, ts) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (session_id, code, stdout, stderr, exit_code, elapsed_ms, _now()),
+                "INSERT INTO exercise_attempt "
+                "(session_id, project_id, lesson_id, code, stdout, stderr, exit_code, elapsed_ms, ts) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    session_id,
+                    project_id,
+                    lesson_id,
+                    code,
+                    stdout,
+                    stderr,
+                    exit_code,
+                    elapsed_ms,
+                    _now(),
+                ),
             )
             return int(cur.lastrowid)
 
@@ -1838,12 +1899,16 @@ class DB:
         safe_limit = max(1, min(500, int(limit or 100)))
         with self._lock:
             rows = self._conn.execute(
-                "SELECT ea.*, s.project_id, s.file_path, s.line "
+                "SELECT ea.id, ea.session_id, "
+                "COALESCE(ea.project_id, s.project_id) AS project_id, "
+                "ea.lesson_id, ea.code, ea.stdout, ea.stderr, ea.exit_code, "
+                "ea.elapsed_ms, ea.ts, s.file_path, s.line "
                 "FROM exercise_attempt ea "
-                "JOIN session s ON s.id = ea.session_id "
-                "WHERE s.project_id = ? "
+                "LEFT JOIN session s ON s.id = ea.session_id "
+                "WHERE (ea.project_id = ? "
+                "OR (ea.project_id IS NULL AND s.project_id = ?)) "
                 "ORDER BY ea.ts DESC, ea.id DESC LIMIT ?",
-                (int(project_id), safe_limit),
+                (int(project_id), int(project_id), safe_limit),
             ).fetchall()
             return [dict(row) for row in rows]
 

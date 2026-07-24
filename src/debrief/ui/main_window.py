@@ -1829,9 +1829,18 @@ class MainWindow(QMainWindow):
             stderr,
             exit_code,
             elapsed_ms,
+            project_id,
         )
 
-    def _on_exercise_finished(self, code: str, stdout: str, stderr: str, exit_code: int, elapsed_ms: int) -> None:
+    def _on_exercise_finished(
+        self,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+        lesson_id: str | None = None,
+    ) -> None:
         self._persist_exercise_attempt(
             self._current_session_id,
             code,
@@ -1839,6 +1848,8 @@ class MainWindow(QMainWindow):
             stderr,
             exit_code,
             elapsed_ms,
+            self._project_id,
+            lesson_id,
         )
 
     def _persist_exercise_attempt(
@@ -1849,9 +1860,13 @@ class MainWindow(QMainWindow):
         stderr: str,
         exit_code: int,
         elapsed_ms: int,
+        project_id: int | None = None,
+        lesson_id: str | None = None,
     ) -> None:
         try:
-            if session_id is None and self._project_id is not None:
+            if project_id is None:
+                project_id = self._project_id
+            if session_id is None and project_id is not None:
                 context = self._current_ctx
                 file_path = (
                     str(getattr(context, "file_rel", "") or "") or None
@@ -1864,11 +1879,12 @@ class MainWindow(QMainWindow):
                     else None
                 )
                 session_id = self._db.create_session(
-                    self._project_id,
+                    project_id,
                     file_path,
                     line,
                 )
-                self._current_session_id = session_id
+                if project_id == self._project_id:
+                    self._current_session_id = session_id
             self._db.add_exercise_attempt(
                 session_id,
                 code,
@@ -1876,6 +1892,8 @@ class MainWindow(QMainWindow):
                 stderr,
                 exit_code,
                 elapsed_ms,
+                project_id,
+                lesson_id,
             )
         except Exception:
             logger.exception("练习记录写库失败")

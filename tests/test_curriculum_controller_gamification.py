@@ -843,7 +843,7 @@ def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
 
     assert exercise.runtime_status == "passed"
     assert exercise.runtime_stdout == "4"
-    assert attempts == [("print(4)", "4\n", "", 0, 9)]
+    assert attempts == [("print(4)", "4\n", "", 0, 9, "lesson-1#0")]
     assert "lesson-1#0" not in controller._runtime_project_tokens
 
 

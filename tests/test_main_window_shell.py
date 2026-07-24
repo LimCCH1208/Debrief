@@ -258,7 +258,15 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
         assert len(saved) == 1
         session_id = saved[0][0]
         assert isinstance(session_id, int)
-        assert saved[0][1:] == ("print(4)", "4\n", "", 0, 12)
+        assert saved[0][1:] == (
+            "print(4)",
+            "4\n",
+            "",
+            0,
+            12,
+            window._project_id,
+            "lesson-1#0",
+        )
         session = db._conn.execute(
             "SELECT project_id FROM session WHERE id = ?",
             (session_id,),
@@ -269,6 +277,8 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
         attempts = db.list_exercise_attempts_for_project(window._project_id)
         assert len(attempts) == 1
         assert attempts[0]["session_id"] == session_id
+        assert attempts[0]["project_id"] == window._project_id
+        assert attempts[0]["lesson_id"] == "lesson-1#0"
         assert attempts[0]["code"] == "print(4)"
     finally:
         window.close()
@@ -319,7 +329,7 @@ def test_freeform_exercise_result_uses_its_starting_session() -> None:
         window, "print(4)", "4\n", "", 0, 12
     )
 
-    assert persisted == [(23, "print(4)", "4\n", "", 0, 12)]
+    assert persisted == [(23, "print(4)", "4\n", "", 0, 12, 11)]
 
 
 def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(

@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS daily_summary (
 CREATE TABLE IF NOT EXISTS exercise_attempt (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id      INTEGER,
+    project_id      INTEGER,
+    lesson_id       TEXT,
     code            TEXT NOT NULL,
     stdout          TEXT,
     stderr          TEXT,

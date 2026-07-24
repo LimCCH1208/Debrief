@@ -1054,7 +1054,7 @@ class CurriculumController:
         curriculum_planner.save_curriculum(self._mw._curriculum)
         persist_attempt = getattr(self._mw, "_on_exercise_finished", None)
         if callable(persist_attempt):
-            persist_attempt(code, stdout, stderr, exit_code, elapsed_ms)
+            persist_attempt(code, stdout, stderr, exit_code, elapsed_ms, lesson_key)
         if str(getattr(exercise, "grade", "") or "").lower() == "correct":
             from ..engine.gameful_learning import checkpoint_runtime_verified
 

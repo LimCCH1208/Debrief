@@ -258,12 +258,17 @@ def validate_real_project_ui(report_path: Path, project_dir: Path) -> dict:
         raise RuntimeError("real-project UI flow rendered too few source references")
     if int(report.get("first_lesson_detail_reference_count") or 0) < 1:
         raise RuntimeError("real-project UI lesson lost its source reference")
+    runtime_attempt_count = int(report.get("project_runtime_attempt_count") or 0)
+    runtime_lesson_ids = report.get("project_runtime_lesson_ids")
     if (
         not report.get("project_runtime_attempts_verified")
-        or int(report.get("project_runtime_attempt_count") or 0) < 1
+        or runtime_attempt_count < 1
+        or not isinstance(runtime_lesson_ids, list)
+        or len(runtime_lesson_ids) != runtime_attempt_count
+        or not all(str(lesson_id or "").strip() for lesson_id in runtime_lesson_ids)
     ):
         raise RuntimeError(
-            "real-project UI flow did not retain project-owned runtime receipts"
+            "real-project UI flow did not retain project-and-lesson-owned runtime receipts"
         )
     replay_file = str(report.get("replay_file") or "").strip()
     replay_line = int(report.get("replay_line") or 0)
