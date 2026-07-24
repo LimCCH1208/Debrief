@@ -115,6 +115,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert sent == ["为什么这里要 await？"]
         assert panel._input.toPlainText() == ""
         assert panel._has_messages
+        replay_html = panel._view.document().toHtml()
+        assert "font-size:15px" in replay_html
+        assert "font-size:13px" in replay_html
     finally:
         panel.close()
 

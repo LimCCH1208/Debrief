@@ -228,6 +228,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert not panel._code_shell.uses_rotating_wire_geometry()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert panel._code.uses_source_scrollbar()
+        assert panel._code.font().pointSize() == 12
         assert panel._code.uses_black_field_viewport()
         assert panel._code.uses_cursor_codex_viewport()
         assert panel._code.uses_cursor_codex_reading_surface()
@@ -252,6 +253,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert panel._tree.itemDelegate().uses_cursor_scale_micro_symbols()
         assert panel._tree.itemDelegate().uses_open_file_signal_node()
+        assert panel._tree.minimumWidth() == 160
+        assert panel._tree.maximumWidth() == 320
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert "QTreeView::branch { background: transparent; image: none; border: none; }" in panel._tree.styleSheet()
         assert "height: 34px" in panel._tree.styleSheet()

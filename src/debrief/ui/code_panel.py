@@ -663,7 +663,7 @@ class CodeView(QPlainTextEdit):
         self.setStyleSheet(_code_viewport_qss())
         f = QFont()
         f.setFamilies(list(theme.FONT_MONO_FAMILIES))
-        f.setPointSize(11)
+        f.setPointSize(12)
         self.setFont(f)
         self._line_number_area = _LineNumberArea(self)
         self._hovered_block_number: int | None = None
@@ -1277,14 +1277,14 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 13)
 
         label_font = QFont()
-        label_font.setPointSize(10)
+        label_font.setPointSize(11)
         label_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if selected else "#D9DEE3"))
         label = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, int(label_rect.width()))
         painter.drawText(label_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
 
-        meta_font = QFont("Menlo", 8)
+        meta_font = QFont("Menlo", 9)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta = "路径分支" if is_dir else "代码证据"
@@ -2050,8 +2050,8 @@ class CodePanel(QWidget):
         self._tree.setIndentation(10)
         self._tree.setUniformRowHeights(True)
         self._tree.setAnimated(False)
-        self._tree.setMinimumWidth(180)
-        self._tree.setMaximumWidth(360)
+        self._tree.setMinimumWidth(160)
+        self._tree.setMaximumWidth(320)
         self._tree.setStyleSheet(
             "QTreeView { background: transparent; "
             "border: none; padding: 6px; color: rgba(242,242,247,218); }"
@@ -2075,7 +2075,7 @@ class CodePanel(QWidget):
         self._splitter.addWidget(self._code_shell)
         self._splitter.setStretchFactor(0, 0)
         self._splitter.setStretchFactor(1, 1)
-        self._splitter.setSizes([230, 600])
+        self._splitter.setSizes([190, 650])
 
         layout.addWidget(self._splitter, 100)
 

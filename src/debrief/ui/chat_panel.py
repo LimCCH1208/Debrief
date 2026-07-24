@@ -1566,7 +1566,7 @@ class _ChatReplayTrace(QWidget):
                 _tone(tone, 220 if active else 130 if complete else 54),
             )
             font = QFont()
-            font.setPointSize(7)
+            font.setPointSize(8)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
@@ -2337,9 +2337,9 @@ class ChatPanel(QWidget):
             f'REPLAY SOURCE / {_escape(node_code)} / EVIDENCE - CUE - REVIEW</div>'
             f'<div style="color:{eyebrow_color}; font-size:10px; font-weight:700;">'
             f'{_escape(eyebrow)}</div>'
-            f'<div style="color:{title_hex}; font-size:14px; font-weight:700; margin-top:4px;">'
+            f'<div style="color:{title_hex}; font-size:15px; font-weight:700; margin-top:4px;">'
             f'{_escape(title)}</div>'
-            f'<div style="color:{body_hex}; font-size:12px; margin-top:7px; line-height:1.45;">'
+            f'<div style="color:{body_hex}; font-size:13px; margin-top:7px; line-height:1.5;">'
             f'{_escape(body)}</div>'
             f'<div style="color:{faint_hex}; font-size:11px; margin-top:10px;">'
             f'{_escape(meta)}</div>'
