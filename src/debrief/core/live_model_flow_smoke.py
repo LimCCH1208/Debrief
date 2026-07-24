@@ -1068,13 +1068,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             settlement = window._curriculum_view._beat_overlay._beat
             if settlement is None or settlement.stage_labels != (
                 "EVIDENCE",
-                "TRANSFER",
+                "MASTERY",
                 "NEXT ROUTE",
             ):
                 raise RuntimeError("UI quest settlement did not render a transfer receipt")
-            if settlement.stage_details[1] != f"已通过 · {transfer_cue}":
-                raise RuntimeError("UI quest transfer receipt did not name its verified scenario")
-            if "迁移验证" not in window._curriculum_view._beat_overlay.accessibleDescription():
+            if "新场景迁移通过" not in settlement.stage_details[1]:
+                raise RuntimeError("UI quest transfer receipt did not confirm transfer mastery")
+            if settlement.action_label != "继续下一关":
+                raise RuntimeError("UI quest settlement did not expose a direct next action")
+            if "新场景迁移通过" not in (
+                window._curriculum_view._beat_overlay.accessibleDescription()
+            ):
                 raise RuntimeError("UI quest transfer receipt was missing from accessibility output")
             capture(window, "04-settlement.png")
 

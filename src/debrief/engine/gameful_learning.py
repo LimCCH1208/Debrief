@@ -98,6 +98,7 @@ class QuestBeat:
     duration_ms: int
     stage_details: tuple[str, str, str] = ()
     stage_labels: tuple[str, str, str] = ()
+    action_label: str = ""
 
 
 def daily_quest_signal(progress: dict | None = None) -> DailyQuestSignal:
@@ -436,16 +437,20 @@ def build_execution_trace(
     )
 
 
+def _lesson_concept_label(value: object) -> str:
+    raw = str(value or "").strip()
+    return {
+        "entry_point": "项目启动入口",
+    }.get(raw.casefold(), raw or "代码行为")
+
+
 def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat:
     """Build a short project-specific opening without another model request."""
     title = str(getattr(lesson, "title", "") or "当前关卡")
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     evidence = f"{len(refs)} 处项目证据" if refs else "当前概念"
-    concept = concepts[0] if concepts else "代码行为"
-    concept = {
-        "entry_point": "项目启动入口",
-    }.get(concept.casefold(), concept)
+    concept = _lesson_concept_label(concepts[0] if concepts else "")
     location = " / ".join(
         str(getattr(ref, "file", "") or "").strip()
         for ref in refs[:1]
@@ -519,11 +524,11 @@ def lesson_settlement_beat(
     course_complete: bool = False,
     next_title: str = "",
 ) -> QuestBeat:
-    title = str(getattr(lesson, "title", "") or "当前关卡")
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     proof = f"{len(refs)} 处项目证据" if refs else "本关练习证据"
-    learned = " / ".join(concepts[:2]) or "当前代码行为"
+    learned = " / ".join(_lesson_concept_label(value) for value in concepts[:2])
+    learned = learned or "当前代码行为"
     evidence_detail = proof
     if refs:
         first_ref = refs[0]
@@ -538,28 +543,25 @@ def lesson_settlement_beat(
         else (str(next_title).strip() or "下一关已解锁")
     )
     transfer_cue = transfer_checkpoint_evidence(exercises)
-    mastery_detail = learned
     stage_labels = ("EVIDENCE", "MASTERY", "NEXT ROUTE")
     if transfer_cue:
-        mastery_detail = f"已通过 · {transfer_cue}"
-        stage_labels = ("EVIDENCE", "TRANSFER", "NEXT ROUTE")
-    if course_complete:
-        body = f"你已经用{proof}掌握「{learned}」"
-        if transfer_cue:
-            body = f"{body}，并通过新场景迁移验证"
-        body = f"{body}。整条课程路径完成。"
-        headline = "路线完整闭环"
+        mastery_detail = f"{learned} · 新场景迁移通过"
     else:
-        body = f"你已经用{proof}掌握「{learned}」"
-        if transfer_cue:
-            body = f"{body}，并通过新场景迁移验证"
-        body = f"{body}；「{title}」已归档。"
+        mastery_detail = learned
+    if course_complete:
+        body = f"你已经把「{learned}」变成可复用的理解，整条课程路径完成。"
+        headline = "路线完整闭环"
+        action_label = "查看完成路线"
+    else:
+        body = f"你已经把「{learned}」变成可复用的理解。"
         headline = "关卡完成"
+        action_label = "继续下一关"
     if xp:
         body = f"{body}  +{max(0, int(xp))} XP"
     return QuestBeat(
         "lesson_complete", "MISSION COMPLETE", headline, body,
         "bright", 2400, (evidence_detail, mastery_detail, next_detail), stage_labels,
+        action_label,
     )
 
 

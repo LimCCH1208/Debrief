@@ -2416,11 +2416,14 @@ class _QuestBeatOverlay(QWidget):
         accessible_body = f"{beat.body}。{stage_summary}" if stage_summary else beat.body
         self.setAccessibleName(beat.title)
         self.setAccessibleDescription(accessible_body)
-        self._continue_button.setText({
+        default_action = {
             "story_intro": "进入关卡",
             "lesson_complete": "查看下一关",
             "repair_open": "开始修复",
-        }.get(beat.kind, "继续"))
+        }.get(beat.kind, "继续")
+        self._continue_button.setText(
+            str(getattr(beat, "action_label", "") or default_action)
+        )
         self._continue_button.setAccessibleName(self._continue_button.text())
         self._continue_button.setAccessibleDescription(
             f"{beat.title}。{accessible_body}"

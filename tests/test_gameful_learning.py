@@ -155,14 +155,15 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     assert "不会" in repair.body and "清" not in repair.title
     assert chain.kind == "correct_chain" and chain.duration_ms > 1000
     assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
-    assert "1 处项目证据" in settlement.body and "await" in settlement.body
-    assert "新场景迁移验证" in settlement.body
+    assert "await" in settlement.body
+    assert "1 处项目证据" not in settlement.body
     assert settlement.stage_details == (
         "app.py:L2",
-        "已通过 · 把等待点迁移到头像上传任务，哪一步需要 await？",
+        "await · 新场景迁移通过",
         "验证任务恢复顺序",
     )
-    assert settlement.stage_labels == ("EVIDENCE", "TRANSFER", "NEXT ROUTE")
+    assert settlement.stage_labels == ("EVIDENCE", "MASTERY", "NEXT ROUTE")
+    assert settlement.action_label == "继续下一关"
 
 
 def test_quest_story_humanizes_internal_entry_point_key() -> None:
@@ -211,6 +212,7 @@ def test_course_settlement_replaces_next_route_with_course_completion() -> None:
         "整条课程已完成",
     )
     assert settlement.stage_labels == ("EVIDENCE", "MASTERY", "NEXT ROUTE")
+    assert settlement.action_label == "查看完成路线"
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:

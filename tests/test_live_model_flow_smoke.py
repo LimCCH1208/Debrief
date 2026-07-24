@@ -155,7 +155,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert backend["restart_preserved_progress"] is True
     assert journey["settlement_stage_labels"] == [
         "EVIDENCE",
-        "TRANSFER",
+        "MASTERY",
         "NEXT ROUTE",
     ]
     assert journey["transfer_verified"] is True
