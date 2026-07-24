@@ -4521,6 +4521,56 @@ class LessonPage(QWidget):
         }, risk=True, action_text=action_text))
         self._v.addStretch(1)
 
+    def show_model_recovery(
+        self,
+        text: str,
+        *,
+        title: str,
+        action_text: str,
+    ) -> None:
+        """Keep cached teaching content visible while model access is restored."""
+        band = _SourceFieldFrame(
+            fill_alpha=5,
+            frame_alpha=15,
+            signal_alpha=18,
+            corner=0.0,
+        )
+        band.setAccessibleName(title)
+        band.setAccessibleDescription(text)
+        row = QHBoxLayout(band)
+        row.setContentsMargins(16, 12, 16, 12)
+        row.setSpacing(18)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(5)
+        copy.addWidget(_PixelLabel("MODEL / RECOVERY", scale=1, color=theme.FG_FAINT))
+        title_label = QLabel(title)
+        title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
+            "background: transparent;"
+        )
+        copy.addWidget(title_label)
+        body_label = QLabel(text)
+        body_label.setWordWrap(True)
+        body_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%; "
+            "background: transparent;"
+        )
+        copy.addWidget(body_label)
+        row.addLayout(copy, 1)
+
+        self._state_action_button = _LessonCommandButton(action_text, mode="start")
+        self._state_action_button.setAccessibleName(action_text)
+        self._state_action_button.clicked.connect(self.state_action_requested.emit)
+        row.addWidget(
+            self._state_action_button,
+            0,
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+        )
+        self._v.insertWidget(0, band)
+        self._scroll.verticalScrollBar().setValue(0)
+
     def _state_panel(self, title: str, body: str, scores: dict[str, int], *,
                      risk: bool = False, action_text: str | None = None) -> QFrame:
         panel = _LessonStatePanel()

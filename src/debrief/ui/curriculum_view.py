@@ -4243,19 +4243,33 @@ class CurriculumView(QWidget):
         action_text: str = "选择复盘模型",
         progress_text: str = "当前关卡等待模型",
     ) -> None:
-        """Keep the course map visible while one uncached lesson waits for a model."""
+        """Keep cached teaching visible while one lesson waits for a model."""
         self._model_setup_required = True
         self._lesson_error_route = None
+        detail_ready = bool(
+            self._curriculum
+            and self._curriculum.details.get(lesson_id) is not None
+        )
+        if detail_ready:
+            self.show_lesson(lesson_id)
+            self._model_setup_required = True
+            self._lesson_page.show_model_recovery(
+                msg,
+                title=title,
+                action_text=action_text,
+            )
+            self._publish_accessible_sections_changed()
+        else:
+            self._set_active_lesson(lesson_id)
+            self._show_lesson_workspace()
+            self._lesson_page.show_error(
+                msg,
+                title=title,
+                action_text=action_text,
+            )
         self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat(progress_text)
-        self._set_active_lesson(lesson_id)
-        self._show_lesson_workspace()
-        self._lesson_page.show_error(
-            msg,
-            title=title,
-            action_text=action_text,
-        )
         self._learning_cue.play_event("model_waiting", msg)
         self._regen_btn.setEnabled(False)
 
