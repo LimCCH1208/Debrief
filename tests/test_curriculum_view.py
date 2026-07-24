@@ -389,9 +389,65 @@ def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch)
     view._on_beat_dismissed()
     app.processEvents()
     assert view._pending_unlock_lesson_id == ""
-    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Running
     assert view._body_stack.currentIndex() == 0
     assert view._active_lesson_id is None
+    view._quest_map._reveal_animation.stop()
+    view.close()
+
+
+def test_hiding_course_stops_transient_motion_and_settles_saved_completion(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(exercises=[Exercise(grade="correct")])
+    view = CurriculumView()
+    view.resize(1280, 820)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    view.lesson_completed.connect(
+        lambda _lesson_id: view.set_game_states([
+            {"lesson_id": "l1", "state": "archived"},
+            {"lesson_id": "l2", "state": "archived"},
+            {"lesson_id": "l3", "state": "available"},
+        ])
+    )
+    view.show()
+    app.processEvents()
+
+    view._on_lesson_completed("l2")
+    app.processEvents()
+    assert view._pending_map_return
+    assert view._beat_overlay._animation.state() == QAbstractAnimation.State.Running
+
+    view.hide()
+    app.processEvents()
+
+    assert not view._pending_map_return
+    assert view._pending_unlock_lesson_id == ""
+    assert view._body_stack.currentWidget() is view._map_scroll
+    assert not view._beat_overlay.isVisible()
+    assert not view._beat_overlay._auto_dismiss_timer.isActive()
+    assert view._beat_overlay._animation.state() == QAbstractAnimation.State.Stopped
+    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Stopped
+    assert (
+        view._quest_map._daily_pulse._animation.state()
+        == QAbstractAnimation.State.Stopped
+    )
+    assert view._learning_cue._animation.state() == QAbstractAnimation.State.Stopped
     view.close()
 
 

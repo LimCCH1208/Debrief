@@ -11,7 +11,17 @@ from __future__ import annotations
 import math
 from threading import Event
 
-from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import (
+    QPointF,
+    QRectF,
+    QObject,
+    QSize,
+    Qt,
+    QThread,
+    QTimer,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
@@ -42,11 +52,12 @@ def safety_check(code: str) -> str | None:
 
 
 class _RunWorker(QObject):
-    finished = Signal(int, str, str, int)  # exit_code, stdout, stderr, elapsed_ms
+    finished = Signal(int, int, str, str, int, str)
 
-    def __init__(self, code: str, timeout: float = 5.0):
+    def __init__(self, code: str, generation: int, timeout: float = 5.0):
         super().__init__()
         self._code = code
+        self._generation = generation
         self._timeout = timeout
         self._stop_requested = Event()
 
@@ -60,9 +71,23 @@ class _RunWorker(QObject):
                 timeout=self._timeout,
                 stop_event=self._stop_requested,
             )
-            self.finished.emit(result.exit_code, result.stdout, result.stderr, result.elapsed_ms)
+            self.finished.emit(
+                self._generation,
+                result.exit_code,
+                result.stdout,
+                result.stderr,
+                result.elapsed_ms,
+                self._code,
+            )
         except Exception as exc:
-            self.finished.emit(-2, "", f"练习运行环境异常: {exc}", 0)
+            self.finished.emit(
+                self._generation,
+                -2,
+                "",
+                f"练习运行环境异常: {exc}",
+                0,
+                self._code,
+            )
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -1512,28 +1537,19 @@ class ExercisePanel(QWidget):
         self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_HOT))
         self._run_btn.setEnabled(False)
 
-        self._thread = QThread()
-        self._worker = _RunWorker(code, timeout=5.0)
         self._run_generation += 1
         run_generation = self._run_generation
+        self._thread = QThread()
+        self._worker = _RunWorker(code, run_generation, timeout=5.0)
         self._worker.moveToThread(self._thread)
         self._thread.finished.connect(self._worker.deleteLater)
         self._thread.started.connect(self._worker.run)
-        self._worker.finished.connect(
-            lambda exit_code, stdout, stderr, elapsed_ms, generation=run_generation:
-            self._on_done_for_generation(
-                generation,
-                exit_code,
-                stdout,
-                stderr,
-                elapsed_ms,
-                run_code=code,
-            )
-        )
+        self._worker.finished.connect(self._on_done_for_generation)
         self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self.attempt_started.emit(code)
         self._thread.start()
 
+    @Slot(int, int, str, str, int, str)
     def _on_done_for_generation(
         self,
         generation: int,
@@ -1541,7 +1557,6 @@ class ExercisePanel(QWidget):
         stdout: str,
         stderr: str,
         elapsed_ms: int,
-        *,
         run_code: str | None = None,
     ) -> None:
         if generation != self._run_generation:

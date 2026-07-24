@@ -100,6 +100,15 @@ def test_soak_pacing_does_not_enqueue_noop_qt_timers() -> None:
     assert module.DEFAULT_ROUTE_INTERVAL_MS == 5000
 
 
+def test_worker_soak_has_a_bounded_minimum_roundtrip_gate() -> None:
+    module = _load_soak_module()
+    source = inspect.getsource(module.run_soak)
+
+    assert 'minimum_worker_roundtrips = 2 if workflow_mode == "workers" else 0' in source
+    assert "hard_deadline = deadline + max(30.0, duration_seconds)" in source
+    assert "worker soak did not complete its minimum roundtrips" in source
+
+
 def test_soak_accepts_known_outer_macos_sandbox_blocks() -> None:
     module = _load_soak_module()
 

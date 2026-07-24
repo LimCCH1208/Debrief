@@ -249,6 +249,11 @@ class _LearningGuideCue(QFrame):
     def uses_shared_low_power_clock(self) -> bool:
         return True
 
+    def stop_animation(self) -> None:
+        self._animation.stop()
+        self._progress = 1.0
+        self.update()
+
     def uses_expression_states(self) -> bool:
         return True
 
@@ -2061,6 +2066,11 @@ class _DailyQuestPulse(QFrame):
     def uses_continuous_animation(self) -> bool:
         return False
 
+    def stop_animation(self) -> None:
+        self._animation.stop()
+        self._response_progress = 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -2223,6 +2233,11 @@ class _CourseQuestMap(QWidget):
 
     def uses_continuous_unlock_animation(self) -> bool:
         return False
+
+    def stop_animations(self) -> None:
+        self._reveal_animation.stop()
+        self._finish_reveal()
+        self._daily_pulse.stop_animation()
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         self._layout_nodes()
@@ -3676,7 +3691,13 @@ class CurriculumView(QWidget):
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
             self._timer.stop()
+        pending_map_return = self._pending_map_return
+        self._learning_cue.stop_animation()
+        self._beat_overlay.reset()
+        self._quest_map.stop_animations()
         super().hideEvent(event)
+        if pending_map_return:
+            self.show_course_map()
 
     def _sync_ambient_timer(self) -> None:
         should_run = (
@@ -4491,7 +4512,10 @@ class CurriculumView(QWidget):
 
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
+            unlocked_lesson_id = self._pending_unlock_lesson_id
             self.show_course_map()
+            if unlocked_lesson_id:
+                self._quest_map.reveal_quest(unlocked_lesson_id)
 
     def _show_lesson_workspace(self) -> None:
         self._body_stack.setCurrentIndex(1)

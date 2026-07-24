@@ -114,6 +114,12 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
 
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke' in source
     assert 'fail "mounted DMG quest flow smoke failed"' in source
+    assert 'DEBRIEF_QA_QUEST_MOTION_DIR="$QUEST_MOTION_AUDIT_DIR"' in source
+    assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/report.json" ]]' in source
+    assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/06-settlement.png" ]]' in source
+    assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-unlock.png" ]]' in source
+    assert '"quest_motion_gate": true' in source
+    assert '"quest_motion_audit_dir": "%s"' in source
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke' in source
     assert 'fail "mounted DMG product flow smoke failed"' in source
     assert 'fail "mounted DMG credential-store write smoke failed"' in source

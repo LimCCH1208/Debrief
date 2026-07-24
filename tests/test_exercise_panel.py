@@ -22,13 +22,15 @@ def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
             OSError("disk unavailable")
         ),
     )
-    worker = exercise_panel._RunWorker("print('ok')")
-    results: list[tuple[int, str, str, int]] = []
+    worker = exercise_panel._RunWorker("print('ok')", 7)
+    results: list[tuple[int, int, str, str, int, str]] = []
     worker.finished.connect(lambda *args: results.append(args))
 
     worker.run()
 
-    assert results == [(-2, "", "练习运行环境异常: disk unavailable", 0)]
+    assert results == [
+        (7, -2, "", "练习运行环境异常: disk unavailable", 0, "print('ok')")
+    ]
 
 
 def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
@@ -386,6 +388,35 @@ def test_runtime_receipt_stays_bound_to_the_code_that_was_executed(
     assert panel._output_state_node.text() == "旧回执"
     assert "对应修改前的代码" in panel._output.toPlainText()
     assert panel._run_btn.isEnabled()
+    panel.close()
+
+
+def test_runtime_receipt_returns_to_the_gui_thread(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_panel import ExercisePanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ExercisePanel()
+    callback_threads: list[QThread] = []
+    panel.attempt_finished.connect(
+        lambda *_args: callback_threads.append(QThread.currentThread())
+    )
+    panel._editor.setPlainText("print(6 * 7)")
+
+    panel._on_run()
+    deadline = 5000
+    while panel.isRunning() and deadline > 0:
+        app.processEvents()
+        QThread.msleep(1)
+        deadline -= 1
+    panel.wait(1000)
+    app.processEvents()
+
+    assert callback_threads == [app.thread()]
+    assert panel._output_state_node.text() in {"通过", "安全拦截"}
     panel.close()
 
 

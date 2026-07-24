@@ -485,6 +485,8 @@ def run_soak(
 
     started = time.monotonic()
     deadline = started + duration_seconds
+    minimum_worker_roundtrips = 2 if workflow_mode == "workers" else 0
+    hard_deadline = deadline + max(30.0, duration_seconds)
     next_sample = started
     route_index = 0
     cycles = 0
@@ -518,7 +520,15 @@ def run_soak(
 
     sys.excepthook = capture_exception
     try:
-        while time.monotonic() < deadline and not errors and not uncaught:
+        while (
+            (
+                time.monotonic() < deadline
+                or workflow_counts["worker_roundtrips"] < minimum_worker_roundtrips
+            )
+            and time.monotonic() < hard_deadline
+            and not errors
+            and not uncaught
+        ):
             route = ROUTES[route_index % len(ROUTES)]
             route_index += 1
             window._on_navigation_selected(route)
@@ -677,6 +687,12 @@ def run_soak(
             app.processEvents()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             time.sleep(route_interval_ms / 1000.0)
+        if workflow_counts["worker_roundtrips"] < minimum_worker_roundtrips:
+            errors.append(
+                "worker soak did not complete its minimum roundtrips: "
+                f"{workflow_counts['worker_roundtrips']} < "
+                f"{minimum_worker_roundtrips}"
+            )
         app.processEvents()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         window._discard_settings_dialog()
