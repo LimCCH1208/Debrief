@@ -428,6 +428,10 @@ class _ProjectHandoffRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(340, 60)
         self.setMaximumHeight(64)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
         self.setAccessibleName("项目复盘路线交接源线")
         self.setToolTip("上一项目、当前复盘路线和学习视图的交接状态")
         self.setStyleSheet("background: transparent;")
@@ -447,6 +451,14 @@ class _ProjectHandoffRail(QFrame):
             previous = self._previous_path
         self._current_path = current
         self._previous_path = previous
+        current_name = _path_name(current)
+        previous_name = _path_name(previous) if previous else "项目记忆"
+        self.setAccessibleDescription(
+            f"上一项目 {previous_name}；当前课程 {current_name}；下一步 下一关"
+        )
+        self.setToolTip(
+            f"上一项目: {previous_name}\n当前课程: {current_name}\n下一步: 下一关"
+        )
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -468,6 +480,31 @@ class _ProjectHandoffRail(QFrame):
         self._phase = phase % 1.0
         self.update()
 
+    @staticmethod
+    def _display_value(
+        value: str,
+        *,
+        available_width: float,
+        active: bool,
+    ) -> tuple[str, float]:
+        value_width = (
+            min(220.0, max(160.0, available_width * 0.46))
+            if active
+            else min(96.0, max(70.0, available_width * 0.20))
+        )
+        value_font = _mono_font(
+            10,
+            QFont.Weight.DemiBold if active else QFont.Weight.Normal,
+        )
+        return (
+            QFontMetrics(value_font).elidedText(
+                value,
+                Qt.TextElideMode.ElideMiddle,
+                max(1, int(value_width)),
+            ),
+            value_width,
+        )
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -484,7 +521,6 @@ class _ProjectHandoffRail(QFrame):
             ("当前课程", _path_name(self._current_path), mid),
             ("下一步", "下一关", right),
         ]
-
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.72))
         painter.drawLine(left, right)
@@ -510,12 +546,26 @@ class _ProjectHandoffRail(QFrame):
                 Qt.AlignmentFlag.AlignCenter,
                 code,
             )
-            painter.setFont(_mono_font(10, QFont.Weight.DemiBold if active else QFont.Weight.Normal))
+            value_font = _mono_font(
+                10,
+                QFont.Weight.DemiBold if active else QFont.Weight.Normal,
+            )
+            painter.setFont(value_font)
             painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+            value_text, value_width = self._display_value(
+                value,
+                available_width=rect.width(),
+                active=active,
+            )
             painter.drawText(
-                QRectF(point.x() - 58, point.y() + 8, 116, 14),
+                QRectF(
+                    point.x() - value_width / 2,
+                    point.y() + 8,
+                    value_width,
+                    14,
+                ),
                 Qt.AlignmentFlag.AlignCenter,
-                _elide_middle(value, 18 if active else 16),
+                value_text,
             )
         painter.end()
 

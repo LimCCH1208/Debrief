@@ -1622,6 +1622,38 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         view.close()
 
 
+def test_project_handoff_rail_keeps_long_project_identity_readable(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _ProjectHandoffRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = _ProjectHandoffRail()
+    rail.resize(340, 62)
+    rail.set_paths(
+        "/tmp/quant-New-project-2",
+        "/tmp/previous-research-project",
+    )
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert rail.sizePolicy().horizontalPolicy().name == "Expanding"
+        assert "quant-New-project-2" in rail.accessibleDescription()
+        assert "previous-research-project" in rail.toolTip()
+        display_name, value_width = rail._display_value(
+            "quant-New-project-2",
+            available_width=rail.width() - 1,
+            active=True,
+        )
+        assert display_name == "quant-New-project-2"
+        assert value_width >= 160
+        assert rail.grab().size().width() == 340
+    finally:
+        rail.close()
+
+
 def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
