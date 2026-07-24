@@ -2570,6 +2570,7 @@ class ChatPanel(QWidget):
         if self._stream_retired:
             self._cleanup_thread()
             self._stream_retired = False
+            self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
             return
         completed_mode = self._stream_mode
         self.append_assistant_done()
@@ -2592,6 +2593,7 @@ class ChatPanel(QWidget):
         if self._stream_retired:
             self._cleanup_thread()
             self._stream_retired = False
+            self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
             return
         failed_mode = self._stream_mode
         failed_line = self._active_stream_line
@@ -2637,7 +2639,11 @@ class ChatPanel(QWidget):
         self._anchor_retry_available = self._active_stream_line is not None
         self._active_stream_line = None
         self._stream_mode = "free"
-        self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
+        self._input.setReadOnly(True)
+        self._send_btn.setEnabled(False)
+        self._quick_btn.setText("正在结束旧模型连接")
+        self._quick_btn.setAccessibleName("正在结束旧模型连接")
+        self._quick_btn.setEnabled(False)
         return True
 
     def retire_for_project_change(self) -> bool:

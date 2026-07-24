@@ -264,6 +264,45 @@ def test_catalog_reads_all_anthropic_model_pages() -> None:
     assert session.calls[1][1]["params"] == {"limit": 1000, "after_id": "claude-opus-4-6"}
 
 
+def test_catalog_applies_one_total_deadline_across_official_pages(monkeypatch) -> None:
+    clock = [100.0]
+
+    class _SlowPagedSession:
+        def __init__(self) -> None:
+            self.calls = []
+
+        def get(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            clock[0] += 0.11
+            page = len(self.calls)
+            return _Response(
+                200,
+                {
+                    "models": [{"name": f"models/gemini-page-{page}"}],
+                    "nextPageToken": f"page-{page + 1}",
+                },
+            )
+
+    monkeypatch.setattr(
+        "debrief.core.model_catalog.time.monotonic",
+        lambda: clock[0],
+    )
+    session = _SlowPagedSession()
+
+    with pytest.raises(ModelDiscoveryError, match="读取模型目录超时"):
+        ModelCatalog(session).discover(
+            "gemini",
+            "",
+            "gem-key",
+            timeout=10.0,
+            total_timeout=0.2,
+        )
+
+    assert len(session.calls) == 2
+    assert session.calls[0][1]["timeout"] == pytest.approx(0.2)
+    assert session.calls[1][1]["timeout"] == pytest.approx(0.09)
+
+
 def test_catalog_rejects_repeated_official_pagination_cursor() -> None:
     session = _SequenceSession(
         [

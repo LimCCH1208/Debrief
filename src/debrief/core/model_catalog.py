@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import time
 from typing import Any, Mapping
 from urllib.parse import urlparse, urlunparse
 
@@ -10,6 +11,7 @@ import requests
 
 
 _MAX_DISCOVERY_PAGES = 20
+_DEFAULT_DISCOVERY_TOTAL_TIMEOUT = 20.0
 _RESOURCE_PATH_SUFFIXES = (
     "/chat/completions",
     "/responses",
@@ -279,6 +281,7 @@ class ModelCatalog:
         api_key: str,
         *,
         timeout: float = 10.0,
+        total_timeout: float = _DEFAULT_DISCOVERY_TOTAL_TIMEOUT,
     ) -> DiscoveryResult:
         provider = resolve_provider(provider_id, api_base)
         base = (api_base or provider.default_base).strip()
@@ -289,6 +292,7 @@ class ModelCatalog:
             endpoint,
             headers,
             timeout=timeout,
+            deadline=time.monotonic() + max(0.1, float(total_timeout)),
         )
         return DiscoveryResult(
             provider_id=provider.id,
@@ -305,9 +309,14 @@ class ModelCatalog:
         headers: Mapping[str, str],
         *,
         timeout: float,
+        deadline: float,
     ) -> Mapping[str, Any]:
         if provider_id not in {"anthropic", "gemini"}:
-            return self._request_payload(endpoint, headers, timeout=timeout)
+            return self._request_payload(
+                endpoint,
+                headers,
+                timeout=self._remaining_timeout(timeout, deadline),
+            )
 
         collection_key = "models" if provider_id == "gemini" else "data"
         params: dict[str, Any] = {
@@ -322,7 +331,7 @@ class ModelCatalog:
             payload = self._request_payload(
                 endpoint,
                 headers,
-                timeout=timeout,
+                timeout=self._remaining_timeout(timeout, deadline),
                 params=params,
             )
             page_rows = payload.get(collection_key)
@@ -349,6 +358,15 @@ class ModelCatalog:
             params[cursor_param] = cursor
 
         raise ModelDiscoveryError("模型列表页数异常，请改用手动模型名称")
+
+    @staticmethod
+    def _remaining_timeout(per_request_timeout: float, deadline: float) -> float:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ModelDiscoveryError(
+                "读取模型目录超时。可以重试，或直接填写模型名称继续。"
+            )
+        return max(0.05, min(float(per_request_timeout), remaining))
 
     def _request_payload(
         self,

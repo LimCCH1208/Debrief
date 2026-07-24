@@ -265,6 +265,8 @@ class ModelPickerDialog(QDialog):
         )
         self._catalog_factory = catalog_factory
         self._tasks: list[_DiscoveryTask] = []
+        self._discovery_serial = 0
+        self._active_discovery_serial: int | None = None
         self._models: list[ModelOption] = []
         self._resolved_provider = ""
         self._active_provider_id: str | None = None
@@ -378,7 +380,7 @@ class ModelPickerDialog(QDialog):
 
         self._scan = _PickerCommand("读取可用模型  →", primary=True)
         self._scan.setAccessibleName("连接并读取可用模型")
-        self._scan.clicked.connect(self._discover)
+        self._scan.clicked.connect(self._on_scan_clicked)
         connection.addWidget(self._scan)
 
         self._status = QLabel("等待连接")
@@ -697,6 +699,12 @@ class ModelPickerDialog(QDialog):
         self._privacy_consent.blockSignals(False)
         self._sync_use_state()
 
+    def _on_scan_clicked(self) -> None:
+        if self._active_discovery_serial is not None:
+            self._cancel_discovery()
+            return
+        self._discover()
+
     def _discover(self) -> None:
         provider_id = self._current_provider_id()
         api_base = self._api_base.text().strip()
@@ -713,19 +721,72 @@ class ModelPickerDialog(QDialog):
             self._route.set_route("error", self._provider.currentText())
             self._set_catalog_state("needs_key")
             return
+        self._discovery_serial += 1
+        serial = self._discovery_serial
+        self._active_discovery_serial = serial
         self._set_connection_inputs_enabled(False)
+        self._scan.setEnabled(True)
+        self._scan.setText("停止读取")
+        self._scan.setAccessibleName("停止读取模型目录")
         self._status.setText("正在识别服务并读取模型…")
         self._route.set_route("scanning", self._provider.currentText())
         self._clear_model_list()
         self._sync_model_list_focus()
         self._set_catalog_state("loading")
         task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
-        task.signals.succeeded.connect(self._apply_discovery_result)
-        task.signals.failed.connect(self._apply_discovery_error)
+        task.signals.succeeded.connect(
+            lambda result, serial=serial: self._handle_discovery_result(serial, result)
+        )
+        task.signals.failed.connect(
+            lambda message, serial=serial: self._handle_discovery_error(serial, message)
+        )
         task.signals.succeeded.connect(lambda _result, task=task: self._release_task(task))
         task.signals.failed.connect(lambda _message, task=task: self._release_task(task))
         self._tasks.append(task)
         QThreadPool.globalInstance().start(task)
+
+    def _handle_discovery_result(
+        self,
+        serial: int,
+        result: DiscoveryResult,
+    ) -> None:
+        if serial != self._active_discovery_serial:
+            return
+        self._active_discovery_serial = None
+        self._apply_discovery_result(result)
+
+    def _handle_discovery_error(self, serial: int, message: str) -> None:
+        if serial != self._active_discovery_serial:
+            return
+        self._active_discovery_serial = None
+        self._apply_discovery_error(message)
+
+    def _cancel_discovery(self, *, silent: bool = False) -> None:
+        if self._active_discovery_serial is None:
+            return
+        self._active_discovery_serial = None
+        self._discovery_serial += 1
+        self._set_connection_inputs_enabled(True)
+        self._restore_scan_command()
+        if not silent:
+            self._status.setText("已停止读取。可以修改连接信息或直接填写模型名称。")
+            self._route.set_route("idle", self._provider.currentText())
+            self._set_catalog_state(
+                "idle",
+                "模型目录读取已停止；手动填写的模型 ID 不会丢失。",
+            )
+
+    def reject(self) -> None:
+        self._cancel_discovery(silent=True)
+        super().reject()
+
+    def closeEvent(self, event):  # noqa: N802 - Qt override
+        self._cancel_discovery(silent=True)
+        super().closeEvent(event)
+
+    def _restore_scan_command(self) -> None:
+        self._scan.setText("读取可用模型  →")
+        self._scan.setAccessibleName("连接并读取可用模型")
 
     @Slot(object)
     def _apply_discovery_result(self, result: DiscoveryResult) -> None:
@@ -737,6 +798,7 @@ class ModelPickerDialog(QDialog):
         )
         self._route.set_route("ready", result.provider_name)
         self._set_connection_inputs_enabled(True)
+        self._restore_scan_command()
         self._set_catalog_state("ready" if result.models else "empty")
         if self._model_list.count():
             current = self._manual_model.text().strip()
@@ -756,6 +818,7 @@ class ModelPickerDialog(QDialog):
         self._route.set_route("error", self._provider.currentText())
         self._set_catalog_state("error")
         self._set_connection_inputs_enabled(True)
+        self._restore_scan_command()
 
     def _set_connection_inputs_enabled(self, enabled: bool) -> None:
         self._provider.setEnabled(enabled)

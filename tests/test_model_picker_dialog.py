@@ -557,7 +557,8 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
         catalog_factory=_Catalog,
     )
     dialog._scan.click()
-    assert not dialog._scan.isEnabled()
+    assert dialog._scan.isEnabled()
+    assert dialog._scan.text() == "停止读取"
     assert not dialog._provider.isEnabled()
     assert not dialog._api_base.isEnabled()
     assert not dialog._api_key.isEnabled()
@@ -574,6 +575,56 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     assert "2 个可用模型" in dialog._model_list.accessibleDescription()
     assert "OpenAI 兼容" in dialog._status.text()
     assert dialog._route.route_snapshot()["state"] == "ready"
+    dialog.close()
+
+
+def test_model_picker_can_stop_discovery_and_ignore_late_result(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from threading import Event
+
+    from PySide6.QtCore import QThreadPool
+    from PySide6.QtWidgets import QApplication
+
+    started = Event()
+    release = Event()
+
+    class _SlowCatalog:
+        def discover(self, provider_id, api_base, api_key):
+            started.set()
+            release.wait(2.0)
+            return _result()
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "relay",
+            "model": "openai/manual-model",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "key",
+        }),
+        catalog_factory=_SlowCatalog,
+    )
+    dialog._scan.click()
+    assert started.wait(1.0)
+    app.processEvents()
+    assert dialog._scan.isEnabled()
+    assert dialog._scan.text() == "停止读取"
+
+    dialog._scan.click()
+    app.processEvents()
+
+    assert dialog._provider.isEnabled()
+    assert dialog._api_base.isEnabled()
+    assert dialog._api_key.isEnabled()
+    assert "已停止读取" in dialog._status.text()
+    assert dialog._manual_model.text() == "manual-model"
+
+    release.set()
+    QThreadPool.globalInstance().waitForDone(1000)
+    app.processEvents()
+
+    assert dialog._model_list.count() == 0
+    assert "已停止读取" in dialog._status.text()
     dialog.close()
 
 

@@ -135,6 +135,72 @@ def test_replay_retry_reuses_one_user_cue_and_frozen_session(monkeypatch) -> Non
     assert writes == []
 
 
+def test_busy_chat_stream_reports_visible_recovery_without_persisting(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+
+    errors: list[str] = []
+    writes: list[tuple[int, str, str]] = []
+
+    class _DB:
+        def find_agent_history_for_file(self, *_args, **_kwargs) -> list[dict]:
+            return []
+
+        def list_messages(self, _session_id: int) -> list[dict]:
+            return []
+
+        def add_message(self, session_id: int, role: str, content: str) -> None:
+            writes.append((session_id, role, content))
+
+    class _Panel:
+        def set_stream_mode(self, _mode: str) -> None:
+            pass
+
+        def start_stream(self, _builder, *, model: str) -> bool:
+            assert model == "openai/replay-model"
+            return False
+
+        def append_error(self, message: str) -> None:
+            errors.append(message)
+
+    monkeypatch.setattr(
+        "debrief.app.chat_controller.debrief_prompter.build_messages",
+        lambda **_kwargs: [{"role": "user", "content": "复盘第 1 行"}],
+    )
+    router = SimpleNamespace(
+        config=SimpleNamespace(model="openai/replay-model"),
+        ask_with_messages=lambda *_args, **_kwargs: None,
+    )
+    mw = SimpleNamespace(
+        _current_ctx=SimpleNamespace(
+            file_rel="app.py",
+            line=1,
+            line_text="result = await load()",
+        ),
+        _current_session_id=7,
+        _project_id=None,
+        _concepts=[],
+        _cfg=_consented_config(
+            api_key="configured",
+            model="openai/replay-model",
+        ),
+        _db=_DB(),
+        _code_panel=SimpleNamespace(
+            current_file_lines=lambda: ["result = await load()"],
+        ),
+        _chat_panel=_Panel(),
+        _router=router,
+    )
+
+    ChatController(mw).on_replay_line_requested(1)
+
+    assert writes == []
+    assert errors == [
+        "上一条复盘仍在结束连接。完成后即可继续，当前输入和代码位置不会丢失。"
+    ]
+
+
 def test_line_change_starts_a_new_replay_session() -> None:
     from types import SimpleNamespace
 

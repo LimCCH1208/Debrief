@@ -221,6 +221,9 @@ class ChatController:
 
         started = mw._chat_panel.start_stream(build_stream, model=router.config.model)
         if started is False:
+            mw._chat_panel.append_error(
+                "上一条复盘仍在结束连接。完成后即可继续，当前输入和代码位置不会丢失。"
+            )
             return
         if session_id is not None and persist_user_message:
             mw._db.add_message(session_id, "user", user_question)

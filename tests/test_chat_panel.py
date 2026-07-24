@@ -617,6 +617,7 @@ def test_chat_panel_retires_old_model_stream_without_accepting_completion(monkey
 
     app = QApplication.instance() or QApplication([])
     panel = ChatPanel()
+    panel.set_current_context("app.py", 7, "trace = await read_history(project)")
     worker = _Worker()
     thread = _Thread()
     panel._worker = worker
@@ -627,6 +628,10 @@ def test_chat_panel_retires_old_model_stream_without_accepting_completion(monkey
     panel.assistant_finished.connect(finished.append)
 
     assert panel.retire_for_model_change()
+    assert panel._input.isReadOnly()
+    assert not panel._send_btn.isEnabled()
+    assert not panel._quick_btn.isEnabled()
+    assert panel._quick_btn.text() == "正在结束旧模型连接"
     panel.append_assistant_chunk("旧模型片段")
     panel._on_stream_done("旧模型完整答案")
     app.processEvents()
@@ -635,6 +640,9 @@ def test_chat_panel_retires_old_model_stream_without_accepting_completion(monkey
     assert thread.interrupted and thread.quit_called
     assert finished == []
     assert panel._thread is None
+    assert not panel._input.isReadOnly()
+    assert panel._send_btn.isEnabled()
+    assert panel._quick_btn.isEnabled()
     assert "旧模型完整答案" not in panel._view.toPlainText()
     assert "复盘模型已切换" in panel._view.toPlainText()
 
