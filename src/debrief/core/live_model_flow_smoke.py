@@ -1323,6 +1323,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     "course evidence replay context did not retain the selected line text"
                 )
             replay_panel = restart_window._chat_panel
+            wait_until(
+                lambda: all(
+                    not worker.isRunning()
+                    for worker in restart_window._lesson_workers.values()
+                ),
+                "background prefetch did not settle before code replay outage isolation",
+            )
             _arm_qa_relay_failures(api_base, count=3)
             replay_panel._quick_btn.click()
             wait_until(

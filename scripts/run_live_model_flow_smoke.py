@@ -419,6 +419,20 @@ def run_live_model_flow_smoke(
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
+                if audit_dir is not None:
+                    audit_dir = audit_dir.resolve()
+                    if audit_dir.exists():
+                        shutil.rmtree(audit_dir)
+                    audit_dir.mkdir(parents=True)
+                    for source, name in (
+                        (journey_report, "journey.json"),
+                        (backend_report, "backend-journey.json"),
+                        (request_log, "requests.jsonl"),
+                    ):
+                        if source.is_file():
+                            shutil.copy2(source, audit_dir / name)
+                    if screenshot_dir.is_dir():
+                        shutil.copytree(screenshot_dir, audit_dir / "screenshots")
                 validate_evidence(request_log, journey_report, screenshot_dir)
                 if real_project is not None and source_before is not None:
                     validate_real_project_ui(journey_report, real_project)
@@ -427,16 +441,6 @@ def run_live_model_flow_smoke(
                         real_project,
                         source_before,
                     )
-
-                if audit_dir is not None:
-                    audit_dir = audit_dir.resolve()
-                    if audit_dir.exists():
-                        shutil.rmtree(audit_dir)
-                    audit_dir.mkdir(parents=True)
-                    shutil.copy2(journey_report, audit_dir / "journey.json")
-                    shutil.copy2(backend_report, audit_dir / "backend-journey.json")
-                    shutil.copy2(request_log, audit_dir / "requests.jsonl")
-                    shutil.copytree(screenshot_dir, audit_dir / "screenshots")
             finally:
                 if relay.poll() is None:
                     relay.terminate()
