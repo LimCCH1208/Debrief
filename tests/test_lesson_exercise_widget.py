@@ -222,6 +222,48 @@ def test_grading_failure_restores_answer_and_allows_resubmit(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_runtime_save_failure_keeps_answer_and_requires_fresh_validation(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="结果是多少？",
+        code="print(4)",
+        ex_type="predict_output",
+    )
+    widget._answer_input.setText("4")
+    widget._submitted_answer = "4"
+    widget._runtime_receipt = object()
+    widget._answered = True
+    widget._grade = "correct"
+    widget._answer_input.setEnabled(False)
+    widget._submit_btn.setText("继续")
+
+    widget.show_runtime_save_failure(
+        "代码已经运行，但运行回执没有安全保存。请重新运行验证。"
+    )
+
+    assert widget._answer_input.text() == "4"
+    assert widget._answer_input.isEnabled()
+    assert widget._runtime_receipt is None
+    assert not widget._answered
+    assert widget._grade == ""
+    assert widget._grade_node.text() == "待重跑"
+    assert widget._submit_btn.text() == "重新运行验证"
+    assert widget._submit_btn.isEnabled()
+    assert widget._submit_btn.accessibleName() == "重新运行并保存当前答案验证"
+    assert "运行记录未保存" in widget._feedback_view.toPlainText()
+    assert "请重新运行验证" in widget._feedback_view.toPlainText()
+
+    widget.close()
+    app.processEvents()
+
+
 def test_exercise_widget_restores_cached_text_and_choice_answers(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

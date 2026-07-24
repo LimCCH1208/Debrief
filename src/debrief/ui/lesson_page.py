@@ -2731,6 +2731,42 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
 
+    def show_runtime_save_failure(self, message: str) -> None:
+        """Keep the answer while requiring a fresh, durably recorded run."""
+        self._runtime_receipt = None
+        self._answered = False
+        self._grade = ""
+        if self._answer_input is not None:
+            self._answer_input.setEnabled(True)
+            self._answer_input.setFocus(Qt.FocusReason.OtherFocusReason)
+        for option in self._mcq_buttons:
+            option.setEnabled(True)
+        self._submit_btn.setEnabled(True)
+        self._submit_btn.setText("重新运行验证")
+        self._submit_btn.setAccessibleName("重新运行并保存当前答案验证")
+        gi = self._grade_indicator
+        if gi is not None:
+            gi.stop()
+            gi.setParent(None)
+            gi.deleteLater()
+            self._grade_indicator = None
+        self._grade_node.setText("待重跑")
+        self._grade_node.setStyleSheet(self._status_node_qss(theme.DEBT_RISK))
+        if self._answer_slot is not None:
+            self._answer_slot.set_state("error")
+        safe_message = html.escape(
+            (message or "运行回执没有保存，请重新运行验证。").strip()
+        )
+        self._last_feedback_html = (
+            f"<div style='color:{theme.FG_DIM}; font-size:13px; line-height:1.55;'>"
+            f"<b style='color:{theme.DEBT_RISK}; font-size:14px;'>"
+            "运行记录未保存</b><br><br>"
+            f"{safe_message}</div>"
+        )
+        self._execution_theatre.hide()
+        self._feedback_view.setHtml(self._last_feedback_html)
+        self._feedback_view.setVisible(True)
+
     def set_continue_label(self, text: str) -> None:
         if self._grade != "correct":
             return
@@ -4494,6 +4530,20 @@ class LessonPage(QWidget):
         if lesson_id != self._lesson_id or not (0 <= index < len(self._exercise_widgets)):
             return
         self._exercise_widgets[index].show_grading_failure(message)
+        self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
+
+    def show_runtime_save_failure(self, lesson_key: str, message: str) -> None:
+        if "#" in lesson_key:
+            lesson_id, index_text = lesson_key.split("#", 1)
+            try:
+                index = int(index_text)
+            except ValueError:
+                index = 0
+        else:
+            lesson_id, index = lesson_key, 0
+        if lesson_id != self._lesson_id or not (0 <= index < len(self._exercise_widgets)):
+            return
+        self._exercise_widgets[index].show_runtime_save_failure(message)
         self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
 
     def show_empty_state(

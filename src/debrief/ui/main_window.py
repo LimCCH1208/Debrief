@@ -1871,8 +1871,8 @@ class MainWindow(QMainWindow):
         exit_code: int,
         elapsed_ms: int,
         lesson_id: str | None = None,
-    ) -> None:
-        self._persist_exercise_attempt(
+    ) -> bool:
+        return self._persist_exercise_attempt(
             self._current_session_id,
             code,
             stdout,
@@ -1893,41 +1893,51 @@ class MainWindow(QMainWindow):
         elapsed_ms: int,
         project_id: int | None = None,
         lesson_id: str | None = None,
-    ) -> None:
+    ) -> bool:
         try:
             if project_id is None:
                 project_id = self._project_id
-            if session_id is None and project_id is not None:
-                context = self._current_ctx
-                file_path = (
-                    str(getattr(context, "file_rel", "") or "") or None
-                    if context is not None
-                    else None
-                )
-                line = (
-                    int(getattr(context, "line", 0) or 0) or None
-                    if context is not None
-                    else None
-                )
-                session_id = self._db.create_session(
-                    project_id,
-                    file_path,
-                    line,
-                )
-                if project_id == self._project_id:
-                    self._current_session_id = session_id
-            self._db.add_exercise_attempt(
-                session_id,
-                code,
-                stdout,
-                stderr,
-                exit_code,
-                elapsed_ms,
-                project_id,
-                lesson_id,
+            context = self._current_ctx
+            file_path = (
+                str(getattr(context, "file_rel", "") or "") or None
+                if context is not None
+                else None
             )
+            line = (
+                int(getattr(context, "line", 0) or 0) or None
+                if context is not None
+                else None
+            )
+            if project_id is not None:
+                session_id, _attempt_id = self._db.record_exercise_attempt(
+                    session_id,
+                    code,
+                    stdout,
+                    stderr,
+                    exit_code,
+                    elapsed_ms,
+                    project_id=project_id,
+                    lesson_id=lesson_id,
+                    file_path=file_path,
+                    line=line,
+                )
+            else:
+                self._db.add_exercise_attempt(
+                    session_id,
+                    code,
+                    stdout,
+                    stderr,
+                    exit_code,
+                    elapsed_ms,
+                    project_id,
+                    lesson_id,
+                )
+            if session_id is not None and project_id == self._project_id:
+                self._current_session_id = session_id
+            return True
         except Exception:
             logger.exception("练习记录写库失败")
+            return False
 
     # ------------------ v0.2: 日历复盘 ------------------
     def _open_calendar(self) -> None:

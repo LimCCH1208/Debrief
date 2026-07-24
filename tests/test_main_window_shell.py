@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sqlite3
 import threading
 import time
 from types import SimpleNamespace
@@ -225,12 +226,15 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
     monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
     app = QApplication.instance() or QApplication([])
     db = DB(tmp_path / "debrief.sqlite3")
-    saved: list[tuple] = []
-    add_exercise_attempt = db.add_exercise_attempt
+    saved: list[tuple[tuple, dict]] = []
+    record_exercise_attempt = db.record_exercise_attempt
     monkeypatch.setattr(
         db,
-        "add_exercise_attempt",
-        lambda *args: saved.append(args) or add_exercise_attempt(*args),
+        "record_exercise_attempt",
+        lambda *args, **kwargs: (
+            saved.append((args, kwargs))
+            or record_exercise_attempt(*args, **kwargs)
+        ),
     )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
@@ -256,17 +260,19 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
             "lesson-1#0", "print(4)", "4\n", "", 0, 12
         )
         assert len(saved) == 1
-        session_id = saved[0][0]
-        assert isinstance(session_id, int)
-        assert saved[0][1:] == (
+        args, kwargs = saved[0]
+        assert args == (
+            None,
             "print(4)",
             "4\n",
             "",
             0,
             12,
-            window._project_id,
-            "lesson-1#0",
         )
+        assert kwargs["project_id"] == window._project_id
+        assert kwargs["lesson_id"] == "lesson-1#0"
+        session_id = window._current_session_id
+        assert isinstance(session_id, int)
         session = db._conn.execute(
             "SELECT project_id FROM session WHERE id = ?",
             (session_id,),
@@ -282,6 +288,47 @@ def test_course_checkpoint_runtime_is_persisted_through_main_window(
         assert attempts[0]["code"] == "print(4)"
     finally:
         window.close()
+
+
+def test_course_checkpoint_runtime_reports_database_failure_without_orphan_session(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+
+    try:
+        project = tmp_path / "project"
+        project.mkdir()
+        window._project_id = db.upsert_project(str(project), "project")
+        window._project_root = project
+
+        def fail_receipt(*_args, **_kwargs):
+            raise sqlite3.OperationalError("disk full")
+
+        monkeypatch.setattr(db, "record_exercise_attempt", fail_receipt)
+
+        persisted = window._on_exercise_finished(
+            "print(4)", "4\n", "", 0, 12, "lesson-1#0"
+        )
+        session_count = db._conn.execute(
+            "SELECT COUNT(*) FROM session WHERE project_id = ?",
+            (window._project_id,),
+        ).fetchone()[0]
+    finally:
+        window.close()
+
+    assert persisted is False
+    assert window._current_session_id is None
+    assert session_count == 0
 
 
 def test_freeform_exercise_result_is_discarded_after_project_switch() -> None:

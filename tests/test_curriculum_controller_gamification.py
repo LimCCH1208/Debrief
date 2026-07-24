@@ -22,6 +22,7 @@ class _DummyCurriculumView:
         self.retry_capped: list[tuple[str, str]] = []
         self.retry_failures: list[tuple[str, str]] = []
         self.grade_failures: list[tuple[str, str]] = []
+        self.runtime_save_failures: list[tuple[str, str]] = []
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
         self.learning_events: list[tuple[str, str]] = []
@@ -77,6 +78,9 @@ class _DummyCurriculumView:
 
     def show_grade_failed(self, lesson_id: str, message: str) -> None:
         self.grade_failures.append((lesson_id, message))
+
+    def show_runtime_save_failed(self, lesson_id: str, message: str) -> None:
+        self.runtime_save_failures.append((lesson_id, message))
 
     def show_progress_award(self, lesson_id: str, payload: dict) -> None:
         self.awards.append((lesson_id, payload))
@@ -844,6 +848,148 @@ def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
     assert exercise.runtime_status == "passed"
     assert exercise.runtime_stdout == "4"
     assert attempts == [("print(4)", "4\n", "", 0, 9, "lesson-1#0")]
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
+def test_runtime_receipt_database_failure_blocks_progress_and_requires_rerun(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        grade="correct",
+        runtime_status="running",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    saved_statuses: list[str] = []
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: saved_statuses.append(exercise.runtime_status),
+    )
+    mw._on_exercise_finished = lambda *_args: False
+    controller = CurriculumController(mw)
+    progress: list[str] = []
+    controller._record_grade_progress = (
+        lambda lesson_key, *_args, **_kwargs: progress.append(lesson_key)
+    )
+    game_states: list[str] = []
+    controller._persist_game_state = (
+        lambda _lesson_key, state, **_kwargs: game_states.append(state) or True
+    )
+
+    controller.on_exercise_runtime_started("lesson-1#0", "receipt-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0",
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        "receipt-run",
+    )
+
+    assert exercise.runtime_status == "interrupted"
+    assert exercise.runtime_exit_code is None
+    assert "没有安全保存" in exercise.runtime_error
+    assert progress == []
+    assert game_states == ["validating"]
+    assert mw._curriculum_view.runtime_save_failures == [
+        (
+            "lesson-1#0",
+            "代码已经运行，但运行回执没有安全保存。本关不会计入进度，请重新运行验证。",
+        )
+    ]
+    assert saved_statuses[-1] == "interrupted"
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
+def test_runtime_course_cache_failure_blocks_progress_after_database_receipt(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        grade="correct",
+        runtime_status="running",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+
+    def save_curriculum(_curriculum) -> None:
+        if exercise.runtime_status == "passed":
+            raise OSError("disk full")
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", save_curriculum)
+    persisted: list[tuple] = []
+    mw._on_exercise_finished = lambda *args: persisted.append(args) or True
+    controller = CurriculumController(mw)
+    progress: list[str] = []
+    controller._record_grade_progress = (
+        lambda lesson_key, *_args, **_kwargs: progress.append(lesson_key)
+    )
+    game_states: list[str] = []
+    controller._persist_game_state = (
+        lambda _lesson_key, state, **_kwargs: game_states.append(state) or True
+    )
+
+    controller.on_exercise_runtime_started("lesson-1#0", "cache-run")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0",
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        "cache-run",
+    )
+
+    assert persisted == [
+        ("print(4)", "4\n", "", 0, 9, "lesson-1#0")
+    ]
+    assert exercise.runtime_status == "interrupted"
+    assert exercise.runtime_exit_code is None
+    assert "课程状态没有完整保存" in exercise.runtime_error
+    assert progress == []
+    assert game_states == ["validating"]
+    assert mw._curriculum_view.runtime_save_failures == [
+        (
+            "lesson-1#0",
+            "代码已经运行，数据库回执也已保留，但课程状态没有完整保存。"
+            "本关不会计入进度，请重新运行验证。",
+        )
+    ]
     assert "lesson-1#0" not in controller._runtime_project_tokens
 
 

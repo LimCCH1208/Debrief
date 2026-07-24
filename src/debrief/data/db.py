@@ -1889,6 +1889,70 @@ class DB:
             )
             return int(cur.lastrowid)
 
+    def record_exercise_attempt(
+        self,
+        session_id: int | None,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+        *,
+        project_id: int,
+        lesson_id: str | None = None,
+        file_path: str | None = None,
+        line: int | None = None,
+    ) -> tuple[int, int]:
+        """Atomically create the owning session and persist one runtime receipt."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                owned_session_id = session_id
+                if owned_session_id is None:
+                    session_cursor = self._conn.execute(
+                        "INSERT INTO session "
+                        "(project_id, file_path, line, started_at) "
+                        "VALUES (?, ?, ?, ?)",
+                        (int(project_id), file_path, line, _now()),
+                    )
+                    owned_session_id = int(session_cursor.lastrowid)
+                else:
+                    owner_row = self._conn.execute(
+                        "SELECT project_id FROM session WHERE id = ?",
+                        (int(owned_session_id),),
+                    ).fetchone()
+                    if (
+                        owner_row is None
+                        or int(owner_row["project_id"]) != int(project_id)
+                    ):
+                        raise sqlite3.IntegrityError(
+                            "exercise attempt session does not belong to project"
+                        )
+                attempt_cursor = self._conn.execute(
+                    "INSERT INTO exercise_attempt "
+                    "(session_id, project_id, lesson_id, code, stdout, stderr, "
+                    "exit_code, elapsed_ms, ts) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        int(owned_session_id),
+                        int(project_id),
+                        lesson_id,
+                        code,
+                        stdout,
+                        stderr,
+                        exit_code,
+                        elapsed_ms,
+                        _now(),
+                    ),
+                )
+                attempt_id = int(attempt_cursor.lastrowid)
+                self._conn.execute("COMMIT")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+        return int(owned_session_id), attempt_id
+
     def list_exercise_attempts_for_project(
         self,
         project_id: int,

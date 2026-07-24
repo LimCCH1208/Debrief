@@ -1051,10 +1051,36 @@ class CurriculumController:
             exit_code=exit_code,
             elapsed_ms=elapsed_ms,
         )
-        curriculum_planner.save_curriculum(self._mw._curriculum)
         persist_attempt = getattr(self._mw, "_on_exercise_finished", None)
         if callable(persist_attempt):
-            persist_attempt(code, stdout, stderr, exit_code, elapsed_ms, lesson_key)
+            persisted = persist_attempt(
+                code,
+                stdout,
+                stderr,
+                exit_code,
+                elapsed_ms,
+                lesson_key,
+            )
+            if persisted is False:
+                self._handle_runtime_persistence_failure(
+                    lesson_key,
+                    exercise,
+                    "代码已经运行，但运行回执没有安全保存。"
+                    "本关不会计入进度，请重新运行验证。",
+                )
+                return
+        try:
+            curriculum_planner.save_curriculum(self._mw._curriculum)
+        except Exception:
+            logger.exception("关卡运行状态缓存保存失败: {}", lesson_key)
+            self._handle_runtime_persistence_failure(
+                lesson_key,
+                exercise,
+                "代码已经运行，数据库回执也已保留，但课程状态没有完整保存。"
+                "本关不会计入进度，请重新运行验证。",
+                save_curriculum=False,
+            )
+            return
         if str(getattr(exercise, "grade", "") or "").lower() == "correct":
             from ..engine.gameful_learning import checkpoint_runtime_verified
 
@@ -1073,6 +1099,36 @@ class CurriculumController:
         self._pending_runtime_retry_keys.discard(lesson_key)
         if was_waiting and exercise.grade in {"wrong", "partial"}:
             self._maybe_kick_retry(lesson_key)
+
+    def _handle_runtime_persistence_failure(
+        self,
+        lesson_key: str,
+        exercise,
+        message: str,
+        *,
+        save_curriculum: bool = True,
+    ) -> None:
+        exercise.runtime_status = "interrupted"
+        exercise.runtime_error = message
+        exercise.runtime_exit_code = None
+        if save_curriculum:
+            from ..engine import curriculum_planner
+            try:
+                curriculum_planner.save_curriculum(self._mw._curriculum)
+            except Exception:
+                logger.exception("关卡中断状态也无法写入课程缓存: {}", lesson_key)
+        curriculum_view = getattr(self._mw, "_curriculum_view", None)
+        show_failure = getattr(
+            curriculum_view,
+            "show_runtime_save_failed",
+            None,
+        )
+        if callable(show_failure):
+            show_failure(lesson_key, message)
+        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+            self._persist_game_state(lesson_key, "validating")
+        self._pending_runtime_retry_keys.discard(lesson_key)
+        logger.error("关卡运行证据未完整保存，已阻止进度推进: {}", lesson_key)
 
     def on_exercise_runtime_invalidated(
         self,
