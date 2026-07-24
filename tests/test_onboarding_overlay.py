@@ -162,12 +162,15 @@ def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
     parent.show()
     overlay.show()
     app.processEvents()
+    finished_visibility: list[bool] = []
+    overlay.finished.connect(lambda: finished_visibility.append(overlay.isVisible()))
 
     try:
         assert not has_seen()
         overlay._on_next()
         app.processEvents()
         assert has_seen()
+        assert finished_visibility == [False]
     finally:
         parent.close()
 

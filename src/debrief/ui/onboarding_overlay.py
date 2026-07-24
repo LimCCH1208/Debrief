@@ -660,8 +660,10 @@ class OnboardingOverlay(QWidget):
 
     def _finish(self) -> None:
         mark_seen()
-        self.finished.emit()
         self.hide()
+        parent = self.parentWidget()
+        if parent is not None:
+            parent.update()
         previous_focus = self._previous_focus
         if previous_focus is not None:
             try:
@@ -669,4 +671,5 @@ class OnboardingOverlay(QWidget):
                     previous_focus.setFocus(Qt.FocusReason.OtherFocusReason)
             except RuntimeError:
                 pass
+        self.finished.emit()
         self.deleteLater()
