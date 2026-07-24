@@ -102,6 +102,95 @@ def test_expected_empty_table_migration_preserves_user_data() -> None:
     assert assessment["changed_tables"] == []
 
 
+def test_expected_nullable_columns_preserve_existing_rows() -> None:
+    before = {
+        "table_counts": {"exercise_attempt": 2},
+        "table_fingerprints": {
+            "exercise_attempt": {
+                "columns": ["id", "code"],
+                "rows_sha256": "old-rows",
+            },
+        },
+    }
+    after = {
+        "table_counts": {"exercise_attempt": 2},
+        "table_fingerprints": {
+            "exercise_attempt": {
+                "columns": ["id", "code", "project_id", "lesson_id"],
+                "column_non_null_counts": {
+                    "id": 2,
+                    "code": 2,
+                    "project_id": 0,
+                    "lesson_id": 0,
+                },
+                "prefix_rows_sha256": {"2": "old-rows"},
+                "rows_sha256": "rows-with-null-columns",
+            },
+        },
+    }
+
+    assessment = MODULE.assess_database_change(
+        before,
+        after,
+        allowed_added_nullable_columns={
+            "exercise_attempt": {"project_id", "lesson_id"},
+        },
+    )
+
+    assert assessment["data_unchanged"]
+    assert assessment["changed_tables"] == []
+    assert assessment["expected_nullable_columns_added"] == {
+        "exercise_attempt": ["project_id", "lesson_id"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("prefix_hash", "project_non_null"),
+    [
+        ("changed-old-rows", 0),
+        ("old-rows", 1),
+    ],
+)
+def test_nullable_column_migration_rejects_changed_or_backfilled_rows(
+    prefix_hash: str,
+    project_non_null: int,
+) -> None:
+    before = {
+        "table_counts": {"exercise_attempt": 2},
+        "table_fingerprints": {
+            "exercise_attempt": {
+                "columns": ["id", "code"],
+                "rows_sha256": "old-rows",
+            },
+        },
+    }
+    after = {
+        "table_counts": {"exercise_attempt": 2},
+        "table_fingerprints": {
+            "exercise_attempt": {
+                "columns": ["id", "code", "project_id", "lesson_id"],
+                "column_non_null_counts": {
+                    "project_id": project_non_null,
+                    "lesson_id": 0,
+                },
+                "prefix_rows_sha256": {"2": prefix_hash},
+                "rows_sha256": "rows-after-migration",
+            },
+        },
+    }
+
+    assessment = MODULE.assess_database_change(
+        before,
+        after,
+        allowed_added_nullable_columns={
+            "exercise_attempt": {"project_id", "lesson_id"},
+        },
+    )
+
+    assert not assessment["data_unchanged"]
+    assert assessment["changed_tables"] == ["exercise_attempt"]
+
+
 @pytest.mark.parametrize(
     ("after_counts", "after_fingerprint", "failure_key"),
     [

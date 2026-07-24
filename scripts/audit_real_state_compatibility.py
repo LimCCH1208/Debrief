@@ -30,6 +30,9 @@ _DISCOVERY_TIME_PATTERN = re.compile(
     r"agent 后台准备完成: discovery=([0-9.]+)s"
 )
 _ALLOWED_NEW_EMPTY_TABLES = {"mastery_evidence"}
+_ALLOWED_ADDED_NULLABLE_COLUMNS = {
+    "exercise_attempt": {"project_id", "lesson_id"},
+}
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> None:
@@ -73,24 +76,50 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
                 for row in connection.execute(f'PRAGMA table_info("{escaped}")')
             ]
             row_hashes: list[bytes] = []
+            prefix_hashes: dict[int, list[bytes]] = {
+                count: [] for count in range(1, len(columns) + 1)
+            }
+            non_null_counts = {column: 0 for column in columns}
             for row in connection.execute(f'SELECT * FROM "{escaped}"'):
+                values = [
+                    {"blob_hex": bytes(value).hex()}
+                    if isinstance(value, (bytes, bytearray, memoryview))
+                    else value
+                    for value in row
+                ]
+                for index, value in enumerate(row):
+                    if value is not None:
+                        non_null_counts[columns[index]] += 1
                 encoded = json.dumps(
-                    [
-                        {"blob_hex": bytes(value).hex()}
-                        if isinstance(value, (bytes, bytearray, memoryview))
-                        else value
-                        for value in row
-                    ],
+                    values,
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ).encode("utf-8")
                 row_hashes.append(hashlib.sha256(encoded).digest())
+                for count in prefix_hashes:
+                    prefix_encoded = json.dumps(
+                        values[:count],
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    prefix_hashes[count].append(
+                        hashlib.sha256(prefix_encoded).digest()
+                    )
             row_hashes.sort()
             content_hash = hashlib.sha256()
             for digest in row_hashes:
                 content_hash.update(digest)
+            prefix_rows_sha256: dict[str, str] = {}
+            for count, digests in prefix_hashes.items():
+                digests.sort()
+                prefix_hash = hashlib.sha256()
+                for digest in digests:
+                    prefix_hash.update(digest)
+                prefix_rows_sha256[str(count)] = prefix_hash.hexdigest()
             fingerprints[table] = {
                 "columns": columns,
+                "column_non_null_counts": non_null_counts,
+                "prefix_rows_sha256": prefix_rows_sha256,
                 "rows_sha256": content_hash.hexdigest(),
             }
         logical_dump = hashlib.sha256()
@@ -118,6 +147,9 @@ def assess_database_change(
     after: Mapping[str, Any],
     *,
     allowed_new_empty_tables: set[str] | frozenset[str] = frozenset(),
+    allowed_added_nullable_columns: Mapping[
+        str, set[str] | frozenset[str]
+    ] | None = None,
 ) -> dict[str, Any]:
     """Distinguish an expected empty-table migration from user-data changes."""
     before_counts = dict(before.get("table_counts") or {})
@@ -128,7 +160,7 @@ def assess_database_change(
     after_tables = set(after_counts)
     added = sorted(after_tables - before_tables)
     removed = sorted(before_tables - after_tables)
-    changed = sorted(
+    changed_candidates = sorted(
         table
         for table in before_tables & after_tables
         if (
@@ -136,6 +168,34 @@ def assess_database_change(
             or before_fingerprints.get(table) != after_fingerprints.get(table)
         )
     )
+    allowed_columns = allowed_added_nullable_columns or {}
+    expected_nullable_columns_added: dict[str, list[str]] = {}
+    changed: list[str] = []
+    for table in changed_candidates:
+        before_fingerprint = dict(before_fingerprints.get(table) or {})
+        after_fingerprint = dict(after_fingerprints.get(table) or {})
+        before_columns = list(before_fingerprint.get("columns") or [])
+        after_columns = list(after_fingerprint.get("columns") or [])
+        added_columns = after_columns[len(before_columns):]
+        allowed_for_table = set(allowed_columns.get(table) or ())
+        prefix_hash = dict(
+            after_fingerprint.get("prefix_rows_sha256") or {}
+        ).get(str(len(before_columns)))
+        non_null_counts = dict(
+            after_fingerprint.get("column_non_null_counts") or {}
+        )
+        additive_nullable_migration = (
+            before_counts.get(table) == after_counts.get(table)
+            and after_columns[:len(before_columns)] == before_columns
+            and bool(added_columns)
+            and set(added_columns).issubset(allowed_for_table)
+            and before_fingerprint.get("rows_sha256") == prefix_hash
+            and all(int(non_null_counts.get(column) or 0) == 0 for column in added_columns)
+        )
+        if additive_nullable_migration:
+            expected_nullable_columns_added[table] = added_columns
+        else:
+            changed.append(table)
     unexpected_added = sorted(
         table for table in added if table not in allowed_new_empty_tables
     )
@@ -156,6 +216,7 @@ def assess_database_change(
             for table in added
             if table in allowed_new_empty_tables and table not in populated_added
         ),
+        "expected_nullable_columns_added": expected_nullable_columns_added,
         "populated_added_tables": populated_added,
         "removed_tables": removed,
         "unexpected_added_tables": unexpected_added,
@@ -362,6 +423,7 @@ def main() -> int:
             copy_before,
             copy_after,
             allowed_new_empty_tables=_ALLOWED_NEW_EMPTY_TABLES,
+            allowed_added_nullable_columns=_ALLOWED_ADDED_NULLABLE_COLUMNS,
         )
         _write_json(output / "copy-change-assessment.json", copy_change)
 
