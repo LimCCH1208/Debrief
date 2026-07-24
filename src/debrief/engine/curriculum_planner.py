@@ -2167,6 +2167,8 @@ def build_local_curriculum_outline(
         part: int,
         selected: list[dict],
         minutes: int,
+        *,
+        semantic_concepts: tuple[str, ...] = (),
     ) -> None:
         index = len(lessons) + 1
         unique_selected: list[dict] = []
@@ -2184,11 +2186,18 @@ def build_local_curriculum_outline(
             ref for row in unique_selected[:3]
             if (ref := _local_outline_ref(row, title)) is not None
         ]
-        concepts_for_lesson = [
-            str(row.get("name") or "").strip()
-            for row in unique_selected[:4]
-            if str(row.get("name") or "").strip()
-        ]
+        concepts_for_lesson = list(dict.fromkeys(
+            [
+                str(value or "").strip()
+                for value in semantic_concepts
+                if str(value or "").strip()
+            ]
+            + [
+                str(row.get("name") or "").strip()
+                for row in unique_selected[:4]
+                if str(row.get("name") or "").strip()
+            ]
+        ))
         lessons.append(LessonSpec(
             id=f"local_{index:02d}",
             title=title,
@@ -2212,6 +2221,7 @@ def build_local_curriculum_outline(
         1,
         [entry] if entry else [],
         6,
+        semantic_concepts=("entry_point",),
     )
 
     picked: list[dict] = []
@@ -2281,7 +2291,13 @@ def build_local_curriculum_outline(
             if len(validation_rows) == 3:
                 break
         append_lesson("用测试与错误路径验证项目行为", 3, validation_rows, 9)
-    append_lesson("用真实代码完成一次综合复盘", 4, picked[:3] or meaningful[:3], 8)
+    append_lesson(
+        "用真实代码完成一次综合复盘",
+        4,
+        picked[:3] or meaningful[:3],
+        8,
+        semantic_concepts=("control_flow",),
+    )
 
     return Curriculum(
         project_id=project_id,

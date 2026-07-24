@@ -370,6 +370,82 @@ def test_source_refresh_maps_only_semantically_matching_lessons() -> None:
     }
 
 
+def test_source_refresh_maps_model_route_to_local_semantic_anchors() -> None:
+    from debrief.app.curriculum_controller import _source_refresh_lesson_map
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    old_lessons = [
+        LessonSpec(
+            id="lesson-entry",
+            title="程序从哪里开始运行",
+            part=1,
+            concept_refs=["entry_point"],
+            user_code_refs=[CodeRef(file="main.py", lines=[14])],
+        ),
+        LessonSpec(
+            id="lesson-state",
+            title="变量如何保存项目状态",
+            part=1,
+            concept_refs=["variable"],
+            user_code_refs=[CodeRef(file="main.py", lines=[8])],
+        ),
+        LessonSpec(
+            id="lesson-route",
+            title="从入口复盘完整执行路线",
+            part=4,
+            concept_refs=["control_flow"],
+            user_code_refs=[CodeRef(file="main.py", lines=[14])],
+        ),
+    ]
+    new_lessons = [
+        LessonSpec(
+            id="local-entry",
+            title="从 Python 项目入口读懂执行顺序",
+            part=1,
+            concept_refs=["entry_point", "pathlib.Path"],
+            user_code_refs=[CodeRef(file="main.py", lines=[5])],
+        ),
+        LessonSpec(
+            id="local-route",
+            title="用真实代码完成一次综合复盘",
+            part=4,
+            concept_refs=["control_flow", "ChatController"],
+            user_code_refs=[CodeRef(file="src/chat_controller.py", lines=[31])],
+        ),
+    ]
+
+    assert _source_refresh_lesson_map(old_lessons, new_lessons) == {
+        "lesson-entry": "local-entry",
+        "lesson-route": "local-route",
+    }
+
+
+def test_source_refresh_does_not_map_a_shared_file_without_concept_overlap() -> None:
+    from debrief.app.curriculum_controller import _source_refresh_lesson_map
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    assert _source_refresh_lesson_map(
+        [
+            LessonSpec(
+                id="old-state",
+                title="变量如何保存项目状态",
+                part=1,
+                concept_refs=["variable"],
+                user_code_refs=[CodeRef(file="main.py", lines=[8])],
+            )
+        ],
+        [
+            LessonSpec(
+                id="new-entry",
+                title="从 Python 项目入口读懂执行顺序",
+                part=1,
+                concept_refs=["entry_point"],
+                user_code_refs=[CodeRef(file="main.py", lines=[5])],
+            )
+        ],
+    ) == {}
+
+
 def test_source_refresh_reconciles_progress_after_new_route_is_saved(
     monkeypatch,
     tmp_path,

@@ -26,7 +26,9 @@ def _lesson_field(lesson: object, name: str, default):
     return getattr(lesson, name, default)
 
 
-def _lesson_progress_identity(lesson: object) -> tuple[int, str, frozenset[str]]:
+def _lesson_progress_identity(
+    lesson: object,
+) -> tuple[int, str, frozenset[str], frozenset[str]]:
     try:
         part = max(1, int(_lesson_field(lesson, "part", 1) or 1))
     except (TypeError, ValueError):
@@ -34,17 +36,18 @@ def _lesson_progress_identity(lesson: object) -> tuple[int, str, frozenset[str]]
     title = " ".join(
         str(_lesson_field(lesson, "title", "") or "").casefold().split()
     )
-    anchors = {
+    concepts = {
         str(value or "").strip().casefold()
         for value in (_lesson_field(lesson, "concept_refs", []) or [])
         if str(value or "").strip()
     }
+    files: set[str] = set()
     for ref in (_lesson_field(lesson, "user_code_refs", []) or []):
         file_value = _lesson_field(ref, "file", "")
         normalized = str(file_value or "").strip().replace("\\", "/").casefold()
         if normalized:
-            anchors.add(f"file:{normalized}")
-    return part, title, frozenset(anchors)
+            files.add(normalized)
+    return part, title, frozenset(concepts), frozenset(files)
 
 
 def _source_refresh_lesson_map(
@@ -61,14 +64,20 @@ def _source_refresh_lesson_map(
     used_new_ids: set[str] = set()
 
     def compatible(old: object, new: object) -> bool:
-        old_part, old_title, old_anchors = _lesson_progress_identity(old)
-        new_part, new_title, new_anchors = _lesson_progress_identity(new)
+        old_part, old_title, old_concepts, old_files = _lesson_progress_identity(old)
+        new_part, new_title, new_concepts, new_files = _lesson_progress_identity(new)
         return (
             old_part == new_part
             and old_title == new_title
             and (
-                bool(old_anchors.intersection(new_anchors))
-                or (not old_anchors and not new_anchors)
+                bool(old_concepts.intersection(new_concepts))
+                or bool(old_files.intersection(new_files))
+                or (
+                    not old_concepts
+                    and not new_concepts
+                    and not old_files
+                    and not new_files
+                )
             )
         )
 
@@ -81,19 +90,33 @@ def _source_refresh_lesson_map(
             mapping[old_id] = old_id
             used_new_ids.add(old_id)
             continue
-        old_part, _old_title, old_anchors = _lesson_progress_identity(old)
-        if not old_anchors:
+        old_part, _old_title, old_concepts, old_files = _lesson_progress_identity(old)
+        if not old_concepts:
             continue
-        candidates = []
+        candidates: list[tuple[tuple[int, int], str]] = []
         for new_id, new in new_by_id.items():
             if new_id in used_new_ids:
                 continue
-            new_part, _new_title, new_anchors = _lesson_progress_identity(new)
-            if old_part == new_part and old_anchors == new_anchors:
-                candidates.append(new_id)
-        if len(candidates) == 1:
-            mapping[old_id] = candidates[0]
-            used_new_ids.add(candidates[0])
+            new_part, _new_title, new_concepts, new_files = (
+                _lesson_progress_identity(new)
+            )
+            concept_overlap = old_concepts.intersection(new_concepts)
+            if old_part != new_part or not concept_overlap:
+                continue
+            score = (
+                len(concept_overlap),
+                len(old_files.intersection(new_files)),
+            )
+            candidates.append((score, new_id))
+        if not candidates:
+            continue
+        best_score = max(score for score, _new_id in candidates)
+        best_ids = [
+            new_id for score, new_id in candidates if score == best_score
+        ]
+        if len(best_ids) == 1:
+            mapping[old_id] = best_ids[0]
+            used_new_ids.add(best_ids[0])
     return mapping
 
 

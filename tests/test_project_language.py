@@ -112,7 +112,7 @@ def test_local_outline_binds_first_lesson_to_declared_console_entry(tmp_path) ->
 
     first = curriculum.skeleton[0]
     assert first.title == "从 Python 项目入口读懂执行顺序"
-    assert first.concept_refs == ["main"]
+    assert first.concept_refs == ["entry_point", "main"]
     assert first.user_code_refs[0].file == "agent_cli/main.py"
 
 
@@ -188,6 +188,7 @@ def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_p
         for lesson in curriculum.skeleton
     )
     assert curriculum.skeleton[-1].part == 4
+    assert curriculum.skeleton[-1].concept_refs[0] == "control_flow"
 
 
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(
