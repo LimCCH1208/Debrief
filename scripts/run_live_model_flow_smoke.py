@@ -127,10 +127,10 @@ def validate_evidence(
         raise RuntimeError("live model flow skipped the Agent project switch round trip")
     if report.get("settlement_stage_labels") != [
         "EVIDENCE",
-        "TRANSFER",
+        "MASTERY",
         "NEXT ROUTE",
     ]:
-        raise RuntimeError("live model flow did not preserve a transfer receipt")
+        raise RuntimeError("live model flow did not preserve a mastery receipt")
     if not report.get("transfer_verified") or not report.get("transfer_scenario"):
         raise RuntimeError("live model flow did not persist verified transfer evidence")
     if not report.get("same_process_restart_verified"):

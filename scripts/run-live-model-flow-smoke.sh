@@ -107,8 +107,8 @@ if not successful_repairs:
 if not any(row.get("runtime_evidence") for row in successful_repairs):
     raise SystemExit("adaptive repair request did not carry sandbox runtime evidence")
 report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
-if report.get("settlement_stage_labels") != ["EVIDENCE", "TRANSFER", "NEXT ROUTE"]:
-    raise SystemExit("live model flow did not preserve a transfer receipt")
+if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"]:
+    raise SystemExit("live model flow did not preserve a mastery receipt")
 if not report.get("transfer_verified") or not report.get("transfer_scenario"):
     raise SystemExit("live model flow did not persist verified transfer evidence")
 if not report.get("same_process_restart_verified"):
