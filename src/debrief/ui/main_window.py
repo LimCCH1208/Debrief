@@ -1428,7 +1428,7 @@ class MainWindow(QMainWindow):
 
     def _project_learning_state(self, project_path: str) -> dict:
         """Summarize one persisted route without selecting or uploading it."""
-        from ..engine.curriculum_planner import peek_curriculum_skeleton
+        from ..engine.curriculum_planner import inspect_curriculum_route
         from ..engine.gameful_learning import project_course_status
 
         row = self._db.get_project_by_path(project_path)
@@ -1438,10 +1438,21 @@ class MainWindow(QMainWindow):
         if row is None:
             return vars(project_course_status([]))
         project_id = int(row["id"])
-        lessons = peek_curriculum_skeleton(
+        lessons, source_changes = inspect_curriculum_route(
             project_id,
             expected_project_path=project_path,
         )
+        if source_changes:
+            count = len(source_changes)
+            return {
+                "phase": "source_changed",
+                "action_label": "更新课程",
+                "status_label": "代码已更新",
+                "detail": f"{count} 个课程证据文件已变化 · 学习进度会保留",
+                "position": 0,
+                "total": 0,
+                "source_change_count": count,
+            }
         states = {
             str(state.get("lesson_id") or ""): state
             for state in self._db.list_learning_node_states(project_id)

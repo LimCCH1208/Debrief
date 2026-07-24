@@ -1309,47 +1309,64 @@ def peek_curriculum_skeleton(
     expected_project_path: str | Path | None = None,
 ) -> list[LessonSpec]:
     """Read the current route for project-list progress without repairing its cache."""
+    lessons, _source_changes = inspect_curriculum_route(
+        project_id,
+        expected_project_path=expected_project_path,
+    )
+    return lessons
+
+
+def inspect_curriculum_route(
+    project_id: int,
+    *,
+    expected_project_path: str | Path | None = None,
+) -> tuple[list[LessonSpec], list[str]]:
+    """Preview a cached route and explain when its bound source has changed."""
     loaded = _read_curriculum_payload(
         project_id,
         expected_project_path=expected_project_path,
     )
     if loaded is None:
-        return []
+        return [], []
     try:
         data, _source = loaded
         if (
             expected_project_path is not None
             and not _curriculum_matches_project_path(data, expected_project_path)
         ):
-            return []
-        if _source_revision_changes(data):
-            return []
+            return [], []
+        source_changes = _source_revision_changes(data)
+        if source_changes:
+            return [], source_changes
         cached_version = int(data.get("prompt_version", 0))
         if cached_version < CURRICULUM_PROMPT_VERSION and not (
             cached_version == 7 and _cached_language(data) == "Python"
         ):
-            return []
-        return [
-            LessonSpec(
-                id=str(item["id"]),
-                title=str(item["title"]),
-                part=int(item.get("part", 1)),
-                prereqs=list(item.get("prereqs", [])),
-                concept_refs=list(item.get("concept_refs", [])),
-                user_code_refs=[
-                    CodeRef(**ref)
-                    for ref in item.get("user_code_refs", [])
-                    if isinstance(ref, dict)
-                ],
-                estimated_minutes=int(item.get("estimated_minutes", 5)),
-                status=str(item.get("status", "pending")),
-            )
-            for item in data.get("skeleton", [])
-            if isinstance(item, dict) and item.get("id") and item.get("title")
-        ]
+            return [], []
+        return (
+            [
+                LessonSpec(
+                    id=str(item["id"]),
+                    title=str(item["title"]),
+                    part=int(item.get("part", 1)),
+                    prereqs=list(item.get("prereqs", [])),
+                    concept_refs=list(item.get("concept_refs", [])),
+                    user_code_refs=[
+                        CodeRef(**ref)
+                        for ref in item.get("user_code_refs", [])
+                        if isinstance(ref, dict)
+                    ],
+                    estimated_minutes=int(item.get("estimated_minutes", 5)),
+                    status=str(item.get("status", "pending")),
+                )
+                for item in data.get("skeleton", [])
+                if isinstance(item, dict) and item.get("id") and item.get("title")
+            ],
+            [],
+        )
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         logger.warning("peek curriculum route failed for project {}: {}", project_id, exc)
-        return []
+        return [], []
 
 
 def _cached_language(data: dict) -> str:

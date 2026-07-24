@@ -80,6 +80,47 @@ def test_curriculum_source_change_invalidates_route_without_erasing_history(
     assert not curriculum_source_change_pending(502)
 
 
+def test_curriculum_route_inspection_reports_changed_bound_source(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        inspect_curriculum_route,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("print('before')\n", encoding="utf-8")
+    save_curriculum(Curriculum(
+        project_id=504,
+        project_path=str(project),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="项目入口",
+                status="current",
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    ))
+
+    source.write_text("print('after')\n", encoding="utf-8")
+
+    lessons, source_changes = inspect_curriculum_route(
+        504,
+        expected_project_path=project,
+    )
+
+    assert lessons == []
+    assert source_changes == ["main.py"]
+
+
 def test_curriculum_source_revision_ignores_touch_and_unreferenced_edits(
     monkeypatch, tmp_path,
 ) -> None:

@@ -265,7 +265,10 @@ def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path
 
     try:
         owner = SimpleNamespace(_db=db)
-        status = MainWindow._collect_project_learning_states(owner, agents)[str(project)]
+        status = MainWindow._collect_project_learning_states(
+            owner,
+            agents,
+        )[str(project)]
         assert status["phase"] == "waiting_model"
         assert status["action_label"] == "继续第 1 关"
         assert status["detail"] == "第 1/2 关 · 答案已保存"
@@ -300,6 +303,67 @@ def test_project_memory_names_api_key_recovery_instead_of_waiting_model() -> Non
     assert status["status_label"] == "API Key 待验证"
     assert status["detail"] == "第 1/5 关 · 答案已保存，不会丢失"
     assert status["model_recovery_required"] is True
+
+
+def test_project_memory_names_changed_source_instead_of_missing_course(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from types import SimpleNamespace
+
+    from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        save_curriculum,
+    )
+    from debrief.ui.main_window import MainWindow
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("print('before')\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "project")
+    save_curriculum(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="one",
+                title="项目入口",
+                status="current",
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    ))
+    source.write_text("print('after')\n", encoding="utf-8")
+    agents = [AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project),
+                name="project",
+                last_active="2026-07-24T00:00:00",
+            )
+        ],
+    )]
+
+    try:
+        owner = SimpleNamespace(_db=db)
+        status = MainWindow._collect_project_learning_states(owner, agents)[str(project)]
+        assert status["phase"] == "source_changed"
+        assert status["action_label"] == "更新课程"
+        assert status["status_label"] == "代码已更新"
+        assert status["detail"] == "1 个课程证据文件已变化 · 学习进度会保留"
+        assert status["source_change_count"] == 1
+    finally:
+        db.close()
 
 
 def test_project_memory_ignores_course_cache_owned_by_reused_project_id(

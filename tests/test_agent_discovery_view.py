@@ -346,6 +346,21 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert refreshed_gate is not None
         assert refreshed_gate.accessibleName() == "开始第 1 关: demo"
         assert "课程已就绪" in view._diagnosis.accessibleDescription()
+        view.set_project_learning_states({
+            str(project_root): {
+                "phase": "source_changed",
+                "action_label": "更新课程",
+                "status_label": "代码已更新",
+                "detail": "1 个课程证据文件已变化 · 学习进度会保留",
+            }
+        })
+        app.processEvents()
+        updated_gate = view._diagnosis.findChild(_DiagnosisActionGate)
+        assert updated_gate is not None
+        assert updated_gate.accessibleName() == "更新课程: demo"
+        assert updated_gate.text() == "更新课程"
+        assert "代码已更新" in view._diagnosis.accessibleDescription()
+        assert "学习进度会保留" in updated_gate.accessibleDescription()
         assert not dock._rail.uses_source_ports()
         assert dock._rail.uses_codex_style_header_symbols()
         assert dock._rail.uses_open_readiness_signal()
