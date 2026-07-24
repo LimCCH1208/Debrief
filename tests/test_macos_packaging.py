@@ -117,7 +117,7 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'DEBRIEF_QA_QUEST_MOTION_DIR="$QUEST_MOTION_AUDIT_DIR"' in source
     assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/report.json" ]]' in source
     assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/06-settlement.png" ]]' in source
-    assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-unlock.png" ]]' in source
+    assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-opened.png" ]]' in source
     assert '"quest_motion_gate": true' in source
     assert '"quest_motion_audit_dir": "%s"' in source
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke' in source

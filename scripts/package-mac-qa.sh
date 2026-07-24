@@ -162,8 +162,8 @@ QT_QPA_PLATFORM=offscreen \
   || fail "quest motion report was not preserved"
 [[ -s "$QUEST_MOTION_AUDIT_DIR/06-settlement.png" ]] \
   || fail "quest settlement screenshot was not preserved"
-[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-unlock.png" ]] \
-  || fail "quest unlock screenshot was not preserved"
+[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-opened.png" ]] \
+  || fail "direct next quest screenshot was not preserved"
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --curriculum-cache-smoke \
   || fail "mounted DMG curriculum cache recovery smoke failed"
 QT_QPA_PLATFORM=offscreen \
