@@ -64,6 +64,12 @@ _CORRUPTION_ERROR_MARKERS = (
     "unsupported file format",
 )
 _RECOVERY_SNAPSHOT_INTERVAL_SECONDS = 15.0
+_TRANSFERABLE_CONCEPT_KINDS = {
+    "call",
+    "context_mgr",
+    "decorator",
+    "import",
+}
 
 
 class _VerifiedSnapshotUnavailable(sqlite3.DatabaseError):
@@ -666,8 +672,169 @@ class DB:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    @staticmethod
+    def _concept_semantic_key(concept: dict, fallback_language: str) -> tuple[str, str, str] | None:
+        """Return a conservative identity for concepts that can transfer between projects."""
+        name = str(concept.get("name") or concept.get("concept_name") or "").strip()
+        kind = str(concept.get("kind") or "").strip()
+        if not name or kind not in _TRANSFERABLE_CONCEPT_KINDS:
+            return None
+        from ..engine.project_language import language_for_file
+
+        language = language_for_file(
+            str(concept.get("file_path") or concept.get("file") or "")
+        ) or fallback_language
+        return (language.casefold(), kind, name)
+
+    @staticmethod
+    def _normalized_project_ids(raw_value: object) -> set[int]:
+        if isinstance(raw_value, str):
+            try:
+                values = json.loads(raw_value or "[]")
+            except (json.JSONDecodeError, TypeError, ValueError):
+                values = []
+        elif isinstance(raw_value, list):
+            values = raw_value
+        else:
+            values = []
+        normalized: set[int] = set()
+        for value in values:
+            try:
+                normalized.add(int(value))
+            except (TypeError, ValueError):
+                continue
+        return normalized
+
+    def get_transferable_project_knowledge(
+        self,
+        project_id: int,
+        concepts: list[dict] | None = None,
+        project_path: str | None = None,
+    ) -> dict[str, dict]:
+        """Return cross-project state only for semantically identical reusable concepts."""
+        project = int(project_id)
+        with self._lock:
+            current_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT name, file_path, line, kind, status, first_seen FROM concept "
+                    "WHERE project_id = ?",
+                    (project,),
+                ).fetchall()
+            ]
+            project_row = self._conn.execute(
+                "SELECT path FROM project WHERE id = ?",
+                (project,),
+            ).fetchone()
+            source_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT c.project_id, p.path AS project_path, c.name, c.file_path, "
+                    "c.kind, c.status, COALESCE(MAX(e.new_level), 0) AS evidence_level "
+                    "FROM concept c JOIN project p ON p.id = c.project_id "
+                    "LEFT JOIN mastery_evidence e "
+                    "ON e.project_id = c.project_id AND e.concept_name = c.name "
+                    "WHERE c.project_id != ? "
+                    "GROUP BY c.project_id, p.path, c.name, c.file_path, c.kind, c.status",
+                    (project,),
+                ).fetchall()
+            ]
+
+        from ..engine.project_language import detect_project_language
+
+        current_concepts = list(concepts or current_rows)
+        current_root = project_path or (
+            str(project_row["path"]) if project_row is not None else ""
+        )
+        current_language = detect_project_language(
+            current_root,
+            current_concepts,
+        ).name
+        current_keys_by_name: dict[str, set[tuple[str, str, str] | None]] = {}
+        for concept in current_concepts:
+            name = str(concept.get("name") or concept.get("concept_name") or "").strip()
+            if not name:
+                continue
+            current_keys_by_name.setdefault(name, set()).add(
+                self._concept_semantic_key(concept, current_language)
+            )
+        current_keys = {
+            next(iter(keys))
+            for keys in current_keys_by_name.values()
+            if len(keys) == 1 and None not in keys
+        }
+        if not current_keys:
+            return {}
+
+        status_level = {"pending": 0, "learning": 1, "mastered": 3}
+        language_by_project: dict[int, str] = {}
+        concepts_by_project: dict[int, list[dict]] = {}
+        path_by_project: dict[int, str] = {}
+        for row in source_rows:
+            source_project = int(row["project_id"])
+            concepts_by_project.setdefault(source_project, []).append(row)
+            path_by_project[source_project] = str(row.get("project_path") or "")
+        for source_project, project_concepts in concepts_by_project.items():
+            language_by_project[source_project] = detect_project_language(
+                path_by_project[source_project],
+                project_concepts,
+            ).name
+
+        transferable: dict[str, dict] = {}
+        for row in source_rows:
+            source_project = int(row["project_id"])
+            key = self._concept_semantic_key(
+                row,
+                language_by_project.get(source_project, "Python"),
+            )
+            if key is None or key not in current_keys:
+                continue
+            level = max(
+                status_level.get(str(row.get("status") or "pending"), 0),
+                int(row.get("evidence_level") or 0),
+            )
+            if level <= 0:
+                continue
+            name = str(row["name"])
+            existing = transferable.get(name)
+            if existing is None:
+                transferable[name] = {
+                    "mastery_level": level,
+                    "source_projects": [source_project],
+                }
+                continue
+            existing["mastery_level"] = max(
+                int(existing["mastery_level"]),
+                level,
+            )
+            if source_project not in existing["source_projects"]:
+                existing["source_projects"].append(source_project)
+        return transferable
+
+    def list_transferable_user_concepts(
+        self,
+        project_id: int,
+        concepts: list[dict] | None = None,
+        project_path: str | None = None,
+    ) -> tuple[list[str], list[str]]:
+        """Split safe cross-project matches into mastered and still-learning names."""
+        rows = self.get_transferable_project_knowledge(
+            project_id,
+            concepts,
+            project_path,
+        )
+        mastered = sorted(
+            name for name, row in rows.items()
+            if int(row.get("mastery_level") or 0) >= 3
+        )
+        learning = sorted(
+            name for name, row in rows.items()
+            if 0 < int(row.get("mastery_level") or 0) < 3
+        )
+        return mastered, learning
+
     def get_project_knowledge_for_tree(self, project_id: int) -> list[dict]:
-        """Return the current project's concepts enriched with global mastery."""
+        """Return current-project concepts with only safe cross-project transfer."""
         project = int(project_id)
         with self._lock:
             concept_rows = [
@@ -682,8 +849,25 @@ class DB:
                 str(row["concept_name"]): dict(row)
                 for row in self._conn.execute("SELECT * FROM user_knowledge").fetchall()
             }
+            local_evidence = {
+                str(row["concept_name"]): int(row["mastery_level"] or 0)
+                for row in self._conn.execute(
+                    "SELECT concept_name, MAX(new_level) AS mastery_level "
+                    "FROM mastery_evidence WHERE project_id = ? GROUP BY concept_name",
+                    (project,),
+                ).fetchall()
+            }
+            project_row = self._conn.execute(
+                "SELECT path FROM project WHERE id = ?",
+                (project,),
+            ).fetchone()
 
-        status_rank = {"pending": 0, "learning": 1, "mastered": 2}
+        transferred = self.get_transferable_project_knowledge(
+            project,
+            concept_rows,
+            str(project_row["path"]) if project_row is not None else "",
+        )
+
         level_by_status = {"pending": 0, "learning": 2, "mastered": 3}
         grouped: dict[str, dict] = {}
         for concept in concept_rows:
@@ -694,30 +878,41 @@ class DB:
             current = grouped.get(name)
             if current is not None:
                 current["evidence_count"] = int(current.get("evidence_count") or 1) + 1
-                current_status = str(current.get("mastery") or "pending")
-                if status_rank.get(project_status, 0) > status_rank.get(current_status, 0):
-                    current["mastery"] = project_status
-                    current["mastery_level"] = level_by_status.get(project_status, 0)
+                candidate_level = max(
+                    int(local_evidence.get(name) or 0),
+                    int((transferred.get(name) or {}).get("mastery_level") or 0),
+                    level_by_status.get(project_status, 0),
+                )
+                if candidate_level > int(current.get("mastery_level") or 0):
+                    current["mastery_level"] = candidate_level
+                    current["mastery"] = (
+                        "mastered"
+                        if candidate_level >= 3
+                        else "learning"
+                        if candidate_level > 0
+                        else "pending"
+                    )
                 continue
 
-            row = dict(knowledge_by_name.get(name) or {})
-            knowledge_status = str(row.get("mastery") or "pending")
-            best_status = max(
-                (knowledge_status, project_status),
-                key=lambda value: status_rank.get(value, 0),
+            transfer = dict(transferred.get(name) or {})
+            valid_sources = {project}
+            valid_sources.update(
+                int(source)
+                for source in transfer.get("source_projects") or []
             )
-            level = row.get("mastery_level")
-            level = level_by_status.get(best_status, 0) if level is None else int(level)
-            level = max(level, level_by_status.get(project_status, 0))
-
-            try:
-                source_projects = json.loads(row.get("source_projects") or "[]")
-                if not isinstance(source_projects, list):
-                    source_projects = []
-            except (json.JSONDecodeError, TypeError, ValueError):
-                source_projects = []
-            if project not in source_projects:
-                source_projects.append(project)
+            knowledge = dict(knowledge_by_name.get(name) or {})
+            knowledge_sources = self._normalized_project_ids(
+                knowledge.get("source_projects")
+            )
+            row = knowledge if knowledge_sources.intersection(valid_sources) else {}
+            level = max(
+                int(local_evidence.get(name) or 0),
+                int(transfer.get("mastery_level") or 0),
+                level_by_status.get(project_status, 0),
+            )
+            best_status = (
+                "mastered" if level >= 3 else "learning" if level > 0 else "pending"
+            )
 
             row.update({
                 "concept_name": name,
@@ -725,7 +920,7 @@ class DB:
                 "mastery_level": level,
                 "domain": row.get("domain") or "当前项目",
                 "subdomain": row.get("subdomain") or concept.get("kind") or "概念",
-                "source_projects": json.dumps(source_projects, ensure_ascii=False),
+                "source_projects": json.dumps(sorted(valid_sources), ensure_ascii=False),
                 "file_path": concept.get("file_path"),
                 "line": concept.get("line"),
                 "kind": concept.get("kind"),
@@ -756,15 +951,16 @@ class DB:
                 continue
 
             row = dict(knowledge)
-            knowledge_status = str(row.get("mastery") or "pending")
-            level = row.get("mastery_level")
+            level = int(local_evidence.get(name) or 0)
+            if name not in local_evidence and normalized_sources == {project}:
+                level = int(row.get("mastery_level") or 0)
+            knowledge_status = (
+                "mastered" if level >= 3 else "learning" if level > 0 else "pending"
+            )
             row.update({
                 "concept_name": name,
                 "mastery": knowledge_status,
-                "mastery_level": (
-                    level_by_status.get(knowledge_status, 0)
-                    if level is None else int(level)
-                ),
+                "mastery_level": level,
                 "domain": row.get("domain") or "当前课程",
                 "subdomain": row.get("subdomain") or "课程概念",
                 "source_projects": json.dumps(source_projects, ensure_ascii=False),
@@ -1328,9 +1524,29 @@ class DB:
                         "WHERE concept_name = ?",
                         (name,),
                     ).fetchone()
+                    local_row = self._conn.execute(
+                        "SELECT MAX(new_level) AS mastery_level FROM mastery_evidence "
+                        "WHERE project_id = ? AND concept_name = ?",
+                        (int(project_id), name),
+                    ).fetchone()
+                    has_local_evidence = (
+                        local_row is not None
+                        and local_row["mastery_level"] is not None
+                    )
+                    current = max(
+                        0,
+                        min(
+                            3,
+                            int(
+                                local_row["mastery_level"]
+                                if has_local_evidence
+                                else 0
+                            ),
+                        ),
+                    )
                     if row is None:
                         source_projects = [int(project_id)]
-                        current = 0
+                        global_level = 0
                         self._conn.execute(
                             "INSERT INTO user_knowledge "
                             "(concept_name, mastery, category, first_seen, last_updated, "
@@ -1344,13 +1560,22 @@ class DB:
                             ),
                         )
                     else:
-                        current = max(0, min(3, int(row["mastery_level"] or 0)))
+                        global_level = max(
+                            0,
+                            min(3, int(row["mastery_level"] or 0)),
+                        )
                         try:
                             source_projects = json.loads(row["source_projects"] or "[]")
                             if not isinstance(source_projects, list):
                                 source_projects = []
                         except (json.JSONDecodeError, TypeError):
                             source_projects = []
+                        if (
+                            not has_local_evidence
+                            and self._normalized_project_ids(source_projects)
+                            == {int(project_id)}
+                        ):
+                            current = global_level
                         if int(project_id) not in source_projects:
                             source_projects.append(int(project_id))
 
@@ -1361,6 +1586,7 @@ class DB:
                     else:
                         new_level = apply_review_pass(current)
                     due = practiced + timedelta(days=review_interval_days(new_level))
+                    global_level = max(global_level, new_level)
 
                     self._conn.execute(
                         "INSERT INTO mastery_evidence "
@@ -1378,8 +1604,8 @@ class DB:
                         "next_review_due_at = ?, last_updated = ? "
                         "WHERE concept_name = ?",
                         (
-                            new_level,
-                            LEVEL_TO_STATUS.get(new_level, "learning"),
+                            global_level,
+                            LEVEL_TO_STATUS.get(global_level, "learning"),
                             json.dumps(source_projects, ensure_ascii=False),
                             practiced.isoformat(timespec="seconds"),
                             due.isoformat(timespec="seconds"),

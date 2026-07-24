@@ -54,7 +54,7 @@ def test_concept_review_is_scheduled_from_mastery_level(tmp_path) -> None:
         db.close()
 
 
-def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_path) -> None:
+def test_project_knowledge_tree_does_not_merge_project_specific_names(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
         current_id, _added, _history = db.import_project_snapshot(
@@ -93,11 +93,11 @@ def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_pat
 
         assert {row["concept_name"] for row in rows} == {"await", "parse", "entry_point"}
         await_row = next(row for row in rows if row["concept_name"] == "await")
-        assert await_row["mastery_level"] == 3
-        assert await_row["domain"] == "Python"
-        assert await_row["subdomain"] == "异步"
+        assert await_row["mastery_level"] == 0
+        assert await_row["domain"] == "当前项目"
+        assert await_row["subdomain"] == "async_def"
         assert await_row["evidence_count"] == 2
-        assert set(json.loads(await_row["source_projects"])) == {current_id, other_id}
+        assert json.loads(await_row["source_projects"]) == [current_id]
 
         parse_row = next(row for row in rows if row["concept_name"] == "parse")
         assert parse_row["domain"] == "当前项目"
@@ -109,5 +109,155 @@ def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_pat
         assert entry_row["domain"] == "当前课程"
         assert entry_row["evidence_count"] == 0
         assert entry_row["file_path"] is None
+    finally:
+        db.close()
+
+
+def test_project_knowledge_tree_transfers_only_matching_reusable_api(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        current_id, _added, _history = db.import_project_snapshot(
+            "/tmp/current-python",
+            "current-python",
+            [
+                {
+                    "name": "asyncio.gather",
+                    "file": "worker.py",
+                    "line": 4,
+                    "kind": "call",
+                },
+            ],
+            {},
+        )
+        source_id, _added, _history = db.import_project_snapshot(
+            "/tmp/source-python",
+            "source-python",
+            [
+                {
+                    "name": "asyncio.gather",
+                    "file": "tasks.py",
+                    "line": 8,
+                    "kind": "call",
+                },
+            ],
+            {},
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=source_id,
+            lesson_id="asyncio-lesson#0",
+            concepts=["asyncio.gather"],
+            outcome="grade_correct",
+            occurred_at="2026-07-24T09:00:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=source_id,
+            lesson_id="asyncio-lesson",
+            concepts=["asyncio.gather"],
+            outcome="lesson_completed",
+            occurred_at="2026-07-24T09:05:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=source_id,
+            lesson_id="asyncio-review",
+            concepts=["asyncio.gather"],
+            outcome="review_pass",
+            occurred_at="2026-07-25T09:00:00",
+        )
+
+        rows = db.get_project_knowledge_for_tree(current_id)
+
+        api_row = next(
+            row for row in rows if row["concept_name"] == "asyncio.gather"
+        )
+        assert api_row["mastery_level"] == 3
+        assert api_row["domain"] == "当前项目"
+        assert set(json.loads(api_row["source_projects"])) == {
+            current_id,
+            source_id,
+        }
+        assert db.list_transferable_user_concepts(
+            current_id,
+            db.list_concepts(current_id),
+            "/tmp/current-python",
+        ) == (["asyncio.gather"], [])
+    finally:
+        db.close()
+
+
+def test_transferable_knowledge_requires_matching_language(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        current_id, _added, _history = db.import_project_snapshot(
+            "/tmp/current-typescript",
+            "current-typescript",
+            [
+                {
+                    "name": "client",
+                    "file": "client.ts",
+                    "line": 2,
+                    "kind": "import",
+                },
+            ],
+            {},
+        )
+        source_id, _added, _history = db.import_project_snapshot(
+            "/tmp/source-python",
+            "source-python",
+            [
+                {
+                    "name": "client",
+                    "file": "client.py",
+                    "line": 2,
+                    "kind": "import",
+                },
+            ],
+            {},
+        )
+        db.update_concepts_status_by_names(source_id, ["client"], "mastered")
+
+        assert db.list_transferable_user_concepts(
+            current_id,
+            db.list_concepts(current_id),
+            "/tmp/current-typescript",
+        ) == ([], [])
+        row = db.get_project_knowledge_for_tree(current_id)[0]
+        assert row["mastery_level"] == 0
+        assert json.loads(row["source_projects"]) == [current_id]
+    finally:
+        db.close()
+
+
+def test_current_project_mastery_evidence_is_not_replaced_by_global_name(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        current_id, _added, _history = db.import_project_snapshot(
+            "/tmp/current-project",
+            "current-project",
+            [
+                {
+                    "name": "main",
+                    "file": "main.py",
+                    "line": 1,
+                    "kind": "function_def",
+                },
+            ],
+            {},
+        )
+        other_id = db.upsert_project("/tmp/other-project", "other-project")
+        db.upsert_user_concept_v3("main", 3, source_project_id=other_id)
+        db.apply_mastery_evidence_batch(
+            project_id=current_id,
+            lesson_id="main-lesson#0",
+            concepts=["main"],
+            outcome="grade_correct",
+            occurred_at="2026-07-25T00:00:00",
+        )
+
+        row = db.get_project_knowledge_for_tree(current_id)[0]
+
+        assert row["mastery_level"] == 1
+        assert row["mastery"] == "learning"
+        assert json.loads(row["source_projects"]) == [current_id]
+        assert db.get_mastery_level("main") == 3
     finally:
         db.close()

@@ -361,8 +361,14 @@ class CurriculumController:
         cross_learning: list[str] = []
         if mw._db is not None:
             try:
-                cross_mastered = mw._db.list_user_mastered_concepts()
-                cross_learning = mw._db.list_user_learning_concepts()
+                (
+                    cross_mastered,
+                    cross_learning,
+                ) = mw._db.list_transferable_user_concepts(
+                    mw._project_id,
+                    mw._concepts or [],
+                    str(mw._project_root),
+                )
             except Exception:
                 logger.exception("拉跨项目知识库失败, 用空列表")
         from .workers import CurriculumSkeletonWorker
