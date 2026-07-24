@@ -8,7 +8,11 @@ import httpx
 from openai import AsyncOpenAI
 
 from debrief.core.llm_router import LLMConfig, LLMRouter
-from debrief.core.model_catalog import ModelCatalog, runtime_api_base
+from debrief.core.model_catalog import (
+    ModelCatalog,
+    runtime_api_base,
+    validate_api_base,
+)
 from debrief.core.outbound_privacy import (
     CURRENT_REMOTE_DATA_CONSENT_VERSION,
     remote_data_scope,
@@ -81,12 +85,13 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
             },
         )
 
-    api_base = "https://relay.local/v1"
+    pasted_endpoint = "https://relay.local/v1/chat/completions"
+    api_base = validate_api_base(pasted_endpoint)
     catalog_session = _CatalogSession(httpx.MockTransport(catalog_handler))
     try:
         discovered = ModelCatalog(catalog_session).discover(
             "auto",
-            api_base,
+            pasted_endpoint,
             "sk-local-only",
         )
     finally:

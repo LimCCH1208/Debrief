@@ -541,9 +541,10 @@ class ModelPickerDialog(QDialog):
         provider_id = self._resolved_provider or self._current_provider_id()
         if provider_id == "auto":
             provider_id = detect_provider(self._api_base.text())
+        api_base = validate_api_base(self._api_base.text(), allow_empty=True)
         model_id = self._manual_model.text().strip()
         routing_model = (
-            routing_model_name(provider_id, self._api_base.text(), model_id)
+            routing_model_name(provider_id, api_base, model_id)
             if model_id
             else ""
         )
@@ -560,7 +561,7 @@ class ModelPickerDialog(QDialog):
         return {
             "provider": provider_id,
             "model": routing_model,
-            "api_base": self._api_base.text().strip(),
+            "api_base": api_base,
             "api_key": self._api_key.text().strip(),
             "model_max_output_tokens": model_max_output_tokens,
             "remote_data_consent_version": (

@@ -31,6 +31,13 @@ def test_remote_data_consent_is_bound_to_the_exact_endpoint() -> None:
     assert not consent_is_current(config)
 
 
+def test_remote_data_scope_treats_a_resource_url_as_its_api_base() -> None:
+    assert remote_data_scope(
+        "relay",
+        "https://relay.example.com/v1/chat/completions",
+    ) == remote_data_scope("relay", "https://relay.example.com/v1")
+
+
 def test_remote_data_consent_fails_closed_when_fields_are_missing() -> None:
     config = _Config({
         "provider": "relay",

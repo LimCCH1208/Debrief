@@ -4,12 +4,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from typing import Any, Mapping
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import requests
 
 
 _MAX_DISCOVERY_PAGES = 20
+_RESOURCE_PATH_SUFFIXES = (
+    "/chat/completions",
+    "/responses",
+    "/messages",
+    "/models",
+)
 
 
 @dataclass(frozen=True)
@@ -82,7 +88,12 @@ def validate_api_base(api_base: str, *, allow_empty: bool = False) -> str:
     loopback_hosts = {"localhost", "127.0.0.1", "::1"}
     if parsed.scheme == "http" and (parsed.hostname or "").lower() not in loopback_hosts:
         raise ModelDiscoveryError("公网模型服务必须使用 HTTPS；HTTP 仅允许本机中转站")
-    return base
+    path = parsed.path.rstrip("/")
+    for suffix in _RESOURCE_PATH_SUFFIXES:
+        if path.endswith(suffix):
+            path = path[: -len(suffix)].rstrip("/")
+            break
+    return urlunparse(parsed._replace(path=path))
 
 
 def detect_provider(api_base: str) -> str:
@@ -109,9 +120,6 @@ def resolve_provider(provider_id: str, api_base: str) -> ProviderSpec:
 def models_endpoint(provider_id: str, api_base: str) -> str:
     provider = resolve_provider(provider_id, api_base)
     base = validate_api_base(api_base or provider.default_base)
-    parsed = urlparse(base)
-    if parsed.path.rstrip("/").endswith("/models"):
-        return base
     return f"{base}/models"
 
 
@@ -154,7 +162,7 @@ def provider_model_name(provider_id: str, api_base: str, routing_model: str) -> 
 def runtime_api_base(provider_id: str, api_base: str) -> str | None:
     """Let LiteLLM use its built-in endpoint for untouched official URLs."""
     provider = resolve_provider(provider_id, api_base)
-    base = (api_base or "").strip().rstrip("/")
+    base = validate_api_base(api_base, allow_empty=True)
     if provider.id != "relay" and base == provider.default_base.rstrip("/"):
         return None
     return base or None

@@ -301,7 +301,7 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     dialog.accepted.connect(lambda: accepted.append(True))
     dialog._model.setText("deepseek/deepseek-v4-pro")
     dialog._api_key.setText("sk-local-test")
-    dialog._api_base.setText("https://api.deepseek.com/v1")
+    dialog._api_base.setText("https://api.deepseek.com/v1/chat/completions")
     dialog._max_tokens.setText("8192")
     dialog._temperature.setText("0.35")
     dialog._provider_id = "deepseek"
@@ -313,6 +313,7 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     assert config_path.exists()
     assert cfg.get("model") == "deepseek/deepseek-v4-pro"
     assert cfg.get("provider") == "deepseek"
+    assert cfg.get("api_base") == "https://api.deepseek.com/v1"
     assert cfg.get("max_tokens") == 8192
     assert cfg.get("temperature") == 0.35
 

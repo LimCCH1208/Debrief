@@ -518,6 +518,28 @@ def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> Non
     second.close()
 
 
+def test_model_picker_persists_a_resource_url_as_an_api_base(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(_consented({
+        "provider": "relay",
+        "model": "openai/custom-recap-model",
+        "api_base": "https://relay.example.com/v1/chat/completions",
+        "api_key": "key",
+    }))
+    try:
+        dialog._accept_selection()
+        app.processEvents()
+
+        assert dialog.result() == dialog.DialogCode.Accepted
+        assert dialog.selected_values()["api_base"] == "https://relay.example.com/v1"
+        assert dialog.selected_values()["model"] == "openai/custom-recap-model"
+    finally:
+        dialog.close()
+
+
 def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QThreadPool, Qt

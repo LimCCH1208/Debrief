@@ -1204,7 +1204,7 @@ class SettingsDialog(QDialog):
             return
         if api_base:
             try:
-                validate_api_base(api_base)
+                api_base = validate_api_base(api_base)
             except ModelDiscoveryError as exc:
                 self._save_hint.setText(str(exc))
                 self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)

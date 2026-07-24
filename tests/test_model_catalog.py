@@ -30,6 +30,10 @@ def test_builds_models_endpoint_from_chat_api_base() -> None:
     assert models_endpoint("openai", "") == "https://api.openai.com/v1/models"
     assert models_endpoint("gemini", "") == "https://generativelanguage.googleapis.com/v1beta/models"
     assert models_endpoint("auto", "https://api.anthropic.com/v1/models") == "https://api.anthropic.com/v1/models"
+    assert models_endpoint(
+        "relay",
+        "https://relay.example.com/v1/chat/completions",
+    ) == "https://relay.example.com/v1/models"
 
 
 def test_model_credentials_require_https_except_for_loopback_relays() -> None:
@@ -45,6 +49,25 @@ def test_model_api_base_rejects_embedded_credentials_and_url_suffixes() -> None:
         validate_api_base("https://user:secret@relay.example.com/v1")
     with pytest.raises(ModelDiscoveryError, match="查询参数"):
         validate_api_base("https://relay.example.com/v1?token=secret")
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "expected"),
+    [
+        (
+            "https://relay.example.com/v1/chat/completions",
+            "https://relay.example.com/v1",
+        ),
+        ("https://relay.example.com/v1/responses", "https://relay.example.com/v1"),
+        ("https://api.anthropic.com/v1/messages", "https://api.anthropic.com/v1"),
+        ("https://api.deepseek.com/v1/models", "https://api.deepseek.com/v1"),
+    ],
+)
+def test_model_api_base_accepts_and_normalizes_common_resource_urls(
+    endpoint: str,
+    expected: str,
+) -> None:
+    assert validate_api_base(endpoint) == expected
 
 
 def test_uses_provider_specific_auth_headers() -> None:
@@ -121,6 +144,10 @@ def test_routes_official_and_relay_model_names() -> None:
     assert provider_model_name("relay", "", "openai/anthropic/claude-opus-4-6") == "anthropic/claude-opus-4-6"
     assert runtime_api_base("deepseek", "https://api.deepseek.com/v1") is None
     assert runtime_api_base("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1"
+    assert runtime_api_base(
+        "relay",
+        "https://relay.example.com/v1/chat/completions",
+    ) == "https://relay.example.com/v1"
     assert model_display_name("anthropic/claude-opus-4-6") == "Claude Opus 4.6"
     assert model_display_name("deepseek/deepseek-v4-pro") == "DeepSeek V4 Pro"
     assert model_display_name("openai/gpt-5-mini") == "GPT-5 Mini"
