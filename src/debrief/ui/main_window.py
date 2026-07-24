@@ -877,8 +877,7 @@ class MainWindow(QMainWindow):
         self._active_evidence_tool = key
         self._evidence_tools.set_active_tool(key)
         self._evidence_content.set_accessible_active_tool(key)
-        QTimer.singleShot(0, self._repaint_shell_chrome)
-        QTimer.singleShot(80, self._repaint_shell_chrome)
+        self._repaint_shell_chrome()
 
     def _repaint_shell_chrome(self) -> None:
         """Keep custom-painted global navigation visible after workspace swaps."""
@@ -1203,6 +1202,12 @@ class MainWindow(QMainWindow):
         _notify_accessibility_page_change(self._stack, widget)
         self._pending_accessibility_page = widget
         self._page_accessibility_timer.start(0)
+        if self._shell_commands.isVisible():
+            self._shell_commands.raise_()
+            self._shell_commands.repaint()
+            for child in self._shell_commands.findChildren(QWidget):
+                if child.isVisible():
+                    child.repaint()
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
         transition = getattr(self, "_project_transition", None)

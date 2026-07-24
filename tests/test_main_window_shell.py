@@ -1292,14 +1292,23 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         nav_paint = PaintProbe()
         window._shell_commands.installEventFilter(command_paint)
         window._app_nav.installEventFilter(nav_paint)
+        window._show_page(window._agent_page, duration_ms=0)
+        window._show_page(window._split_view, duration_ms=0)
+        app.processEvents()
+        QTest.qWait(120)
+        assert command_paint.count >= 2
+        assert window._app_nav.isVisible()
+
+        command_paint.count = 0
+        nav_paint.count = 0
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
         QTest.qWait(120)
         assert window._active_evidence_tool == "practice"
         assert window._evidence_content.accessible_sections() == (window._exercise,)
         assert window._evidence_content.current_workspace() is window._exercise
-        assert command_paint.count >= 2
-        assert nav_paint.count >= 2
+        assert command_paint.count >= 1
+        assert nav_paint.count >= 1
 
         window._evidence_tools._buttons["concepts"].click()
         app.processEvents()
