@@ -876,16 +876,21 @@ class MainWindow(QMainWindow):
         self._evidence_tools.set_active_tool(key)
         self._evidence_content.set_accessible_active_tool(key)
         QTimer.singleShot(0, self._repaint_shell_chrome)
+        QTimer.singleShot(80, self._repaint_shell_chrome)
 
     def _repaint_shell_chrome(self) -> None:
         """Keep custom-painted global navigation visible after workspace swaps."""
         for chrome in (
             self._shell_commands,
+            self._repair_ribbon,
+            self._debt_banner,
+            self._evidence_tools,
             self._app_nav,
             self._shell_floor,
         ):
             if not chrome.isVisible():
                 continue
+            chrome.raise_()
             chrome.repaint()
             for child in chrome.findChildren(QWidget):
                 if child.isVisible():

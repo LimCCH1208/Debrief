@@ -920,6 +920,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtCore import QEvent, QObject, Qt
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QScrollArea, QSizePolicy
 
     from debrief.data.config_store import ConfigManager
@@ -1023,11 +1024,12 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         window._app_nav.installEventFilter(nav_paint)
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
+        QTest.qWait(120)
         assert window._active_evidence_tool == "practice"
         assert window._evidence_content.accessible_sections() == (window._exercise,)
         assert window._evidence_content.current_workspace() is window._exercise
-        assert command_paint.count > 0
-        assert nav_paint.count > 0
+        assert command_paint.count >= 2
+        assert nav_paint.count >= 2
 
         window._evidence_tools._buttons["concepts"].click()
         app.processEvents()
