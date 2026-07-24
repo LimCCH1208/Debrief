@@ -663,7 +663,7 @@ class OnboardingOverlay(QWidget):
         self.hide()
         parent = self.parentWidget()
         if parent is not None:
-            parent.update()
+            parent.repaint()
         previous_focus = self._previous_focus
         if previous_focus is not None:
             try:

@@ -157,13 +157,20 @@ def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
     app = QApplication.instance() or QApplication([])
     parent = QWidget()
     parent.resize(420, 280)
+    parent.setStyleSheet("background: rgb(18, 52, 86);")
     overlay = OnboardingOverlay(parent)
     overlay.set_steps([{"title": "一步", "desc": "完成", "target_fn": lambda: None}])
     parent.show()
     overlay.show()
     app.processEvents()
     finished_visibility: list[bool] = []
+    finished_background: list[tuple[int, int, int]] = []
     overlay.finished.connect(lambda: finished_visibility.append(overlay.isVisible()))
+    overlay.finished.connect(
+        lambda: finished_background.append(
+            parent.grab().toImage().pixelColor(2, 2).getRgb()[:3]
+        )
+    )
 
     try:
         assert not has_seen()
@@ -171,6 +178,7 @@ def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
         app.processEvents()
         assert has_seen()
         assert finished_visibility == [False]
+        assert finished_background == [(18, 52, 86)]
     finally:
         parent.close()
 
