@@ -1811,6 +1811,14 @@ class DB:
                     (int(project_id),),
                 ).fetchall()
             ]
+            mastery_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT evidence_key, lesson_id FROM mastery_evidence "
+                    "WHERE project_id = ?",
+                    (int(project_id),),
+                ).fetchall()
+            ]
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 self._conn.execute(
@@ -1885,6 +1893,49 @@ class DB:
                         (new_lesson_id, new_evidence_key, int(row["id"])),
                     )
                     migrated_events += max(0, int(cursor.rowcount or 0))
+                migrated_mastery = 0
+                for row in mastery_rows:
+                    old_lesson_id = str(row["lesson_id"] or "")
+                    old_base, marker, suffix = old_lesson_id.partition("#")
+                    new_base = mapping.get(old_base)
+                    if not new_base or new_base == old_base:
+                        continue
+                    new_lesson_id = (
+                        f"{new_base}{marker}{suffix}" if marker else new_base
+                    )
+                    old_prefix = (
+                        f"project:{int(project_id)}:lesson:{old_lesson_id}:"
+                    )
+                    new_prefix = (
+                        f"project:{int(project_id)}:lesson:{new_lesson_id}:"
+                    )
+                    old_evidence_key = str(row["evidence_key"] or "")
+                    new_evidence_key = (
+                        new_prefix + old_evidence_key[len(old_prefix):]
+                        if old_evidence_key.startswith(old_prefix)
+                        else old_evidence_key
+                    )
+                    existing = self._conn.execute(
+                        "SELECT 1 FROM mastery_evidence WHERE evidence_key = ?",
+                        (new_evidence_key,),
+                    ).fetchone()
+                    if existing is not None:
+                        self._conn.execute(
+                            "DELETE FROM mastery_evidence WHERE evidence_key = ?",
+                            (old_evidence_key,),
+                        )
+                    else:
+                        self._conn.execute(
+                            "UPDATE mastery_evidence "
+                            "SET lesson_id = ?, evidence_key = ? "
+                            "WHERE evidence_key = ?",
+                            (
+                                new_lesson_id,
+                                new_evidence_key,
+                                old_evidence_key,
+                            ),
+                        )
+                    migrated_mastery += 1
                 self._conn.execute("COMMIT")
             except sqlite3.Error:
                 if self._conn.in_transaction:
@@ -1894,6 +1945,7 @@ class DB:
             "node_states": kept_nodes,
             "quest_runs": kept_runs,
             "learning_events": migrated_events,
+            "mastery_evidence": migrated_mastery,
         }
 
     # ---------- exercise_attempt (v0.2) ----------

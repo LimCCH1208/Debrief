@@ -159,13 +159,13 @@ def run_packaged_quest_flow_smoke() -> int:
     view._beat_overlay.dismiss()
     wait_until(
         lambda: (
-            view._quest_map._reveal_animation.state()
-            == QAbstractAnimation.State.Running
-            and view._quest_map._reveal_progress >= 0.2
+            view._active_lesson_id == "lesson-2"
+            and view._body_stack.currentIndex() == 1
+            and view._beat_overlay.is_blocking_beat()
         ),
-        "next quest unlock",
+        "next quest direct open",
     )
-    capture(view, "07-next-quest-unlock.png")
+    capture(view, "07-next-quest-opened.png")
 
     view.set_daily_quest(
         {"completed": 1, "target": 1, "done": True, "current_streak": 3},

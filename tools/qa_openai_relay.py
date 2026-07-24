@@ -78,7 +78,7 @@ _LESSON_CONCEPT_REFS = {
     for lesson in SKELETON_RESPONSE["lessons"]
 }
 LESSON_RESPONSE = {
-    "content_md": """## 0. 接上一课
+    "content_md": """## 0. 从这里开始
 这是第一课，我们从最基础的地方开始：先弄清楚一个程序究竟从哪里开始、电脑接下来会做什么。后面的变量、函数和异步任务都要建立在这个顺序感上，所以这一关先把整条学习路线的地基搭稳。
 
 ## 1. 你将学会
@@ -269,8 +269,17 @@ def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
         else "\n\n## 4. 你的项目里在哪用了\n" + blueprint["project"]
     )
     summary = "\n".join(f"- {item}" for item in blueprint["summary"])
-    content = f"""## 0. 接上一课
-{blueprint['previous']}。这一课在它的基础上学习“{blueprint['title']}”，把上一关留下的结果继续接到下一步。
+    opening_title = "从这里开始" if lesson_id == "lesson_01" else "接上一课"
+    opening_body = (
+        "这是第一课，我们先说明为什么课程从这里开始，并给后续路线打下基础"
+        if lesson_id == "lesson_01"
+        else (
+            f"{blueprint['previous']}。这一课在它的基础上学习"
+            f"“{blueprint['title']}”，把上一关留下的结果继续接到下一步"
+        )
+    )
+    content = f"""## 0. {opening_title}
+{opening_body}。
 
 ## 1. 你将学会
 学完这节，你能{blueprint['ability']}。比如重新打开一段陌生代码时，你不需要猜作者意图，而是能沿已经学过的证据位置独立判断当前状态和下一步。

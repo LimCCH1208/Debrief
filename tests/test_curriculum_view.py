@@ -387,7 +387,7 @@ def test_course_map_reveals_only_an_explicit_unlocked_quest(monkeypatch) -> None
     view.close()
 
 
-def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch) -> None:
+def test_completion_waits_for_settlement_then_opens_next_lesson(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
     from PySide6.QtCore import QAbstractAnimation
@@ -406,6 +406,8 @@ def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch)
         {"lesson_id": "l2", "state": "available"},
         {"lesson_id": "l3", "state": "locked-risk"},
     ])
+    opened_lessons: list[str] = []
+    view.lesson_open_requested.connect(opened_lessons.append)
 
     def unlock_next(_lesson_id: str) -> None:
         view.set_game_states([
@@ -423,10 +425,12 @@ def test_completion_waits_for_settlement_before_opening_next_lesson(monkeypatch)
     view._on_beat_dismissed()
     app.processEvents()
     assert view._pending_unlock_lesson_id == ""
-    assert view._quest_map._reveal_animation.state() == QAbstractAnimation.State.Running
-    assert view._body_stack.currentIndex() == 0
-    assert view._active_lesson_id is None
-    view._quest_map._reveal_animation.stop()
+    assert view._body_stack.currentIndex() == 1
+    assert view._active_lesson_id == "l3"
+    assert opened_lessons == ["l3"]
+    assert not view._beat_overlay.isHidden()
+    assert view._beat_overlay._beat.kind == "story_intro"
+    assert view._beat_overlay._continue_button.text() == "进入关卡"
     view.close()
 
 

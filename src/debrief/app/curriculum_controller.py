@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -148,6 +148,7 @@ class CurriculumController:
         self._curriculum_epoch = 0
         self._pending_source_refresh_count = 0
         self._pending_source_refresh_lessons: list[dict] | None = None
+        self._regeneration_fallback_curriculum = None
 
     def reset_project_context(self) -> None:
         """Clear controller state that must never cross a project boundary."""
@@ -164,6 +165,7 @@ class CurriculumController:
         self._progress_workers.clear()
         self._pending_source_refresh_count = 0
         self._pending_source_refresh_lessons = None
+        self._regeneration_fallback_curriculum = None
 
     def _current_project_token(self) -> tuple[int, int | None, str]:
         mw = self._mw
@@ -340,15 +342,19 @@ class CurriculumController:
             mw._curriculum_view.set_curriculum(mw._curriculum)
             self._sync_game_states()
             self._announce_source_refresh()
+            self._regeneration_fallback_curriculum = None
             return
-        mw._curriculum_view.show_generating(
-            (
-                "项目代码已重新扫描，正在按最新证据编排课程。"
-                "XP、已掌握概念和历史复盘保持不变。"
+        if self._regeneration_fallback_curriculum is not None:
+            mw._curriculum_view.show_regenerating_preserving_course()
+        else:
+            mw._curriculum_view.show_generating(
+                (
+                    "项目代码已重新扫描，正在按最新证据编排课程。"
+                    "XP、已掌握概念和历史复盘保持不变。"
+                )
+                if self._pending_source_refresh_count
+                else None
             )
-            if self._pending_source_refresh_count
-            else None
-        )
         profile = mw._chat_ctrl.build_user_profile()
         # 跨项目知识 — 看用户在其它项目里已掌握/在学的概念
         cross_mastered: list[str] = []
@@ -401,6 +407,7 @@ class CurriculumController:
         mw._curriculum_view.set_curriculum(curr)
         self._sync_game_states()
         self._announce_source_refresh()
+        self._regeneration_fallback_curriculum = None
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
     def _reconcile_source_refresh_progress(self, new_lessons: list[object]) -> None:
@@ -430,11 +437,12 @@ class CurriculumController:
         curriculum_planner.clear_curriculum_source_change(mw._project_id)
         self._pending_source_refresh_lessons = None
         logger.info(
-            "课程刷新后保留学习状态: lessons={} nodes={} runs={} events={}",
+            "课程刷新后保留学习状态: lessons={} nodes={} runs={} events={} mastery={}",
             len(mapping),
             result.get("node_states", 0),
             result.get("quest_runs", 0),
             result.get("learning_events", 0),
+            result.get("mastery_evidence", 0),
         )
 
     def _announce_source_refresh(self) -> None:
@@ -456,6 +464,16 @@ class CurriculumController:
             f"复盘路线生成失败: {err}\n"
             "当前项目证据已经保留，重新生成即可从这里继续。"
         )
+        if self._regeneration_fallback_curriculum is not None:
+            self._mw._curriculum = self._regeneration_fallback_curriculum
+            self._mw._curriculum_view.show_regeneration_failed_preserving_course(
+                message,
+                model_setup_required=self._requires_model_setup(error_kind, err),
+            )
+            self._mw._status_label.setText(
+                "重新编排未完成 · 原课程和学习进度已保留"
+            )
+            return
         if self._requires_model_setup(error_kind, err):
             self._mw._curriculum_view.show_model_required(
                 message,
@@ -468,7 +486,6 @@ class CurriculumController:
         mw = self._mw
         if mw._project_id is None:
             return
-        from ..engine import curriculum_planner
 
         progress_workers = [
             worker
@@ -519,10 +536,12 @@ class CurriculumController:
         self._pending_model_skeleton = False
         self._pending_runtime_retry_keys.clear()
         self._pending_review_lessons.clear()
-        curriculum_planner.discard_curriculum_cache(mw._project_id)
-        mw._db.clear_learning_route_state(mw._project_id)
-        mw._curriculum = None
-        mw._current_lesson_id = None
+        if mw._curriculum is not None:
+            self._regeneration_fallback_curriculum = mw._curriculum
+            self._pending_source_refresh_lessons = [
+                asdict(spec) for spec in mw._curriculum.skeleton
+            ]
+            mw._curriculum_view.show_regenerating_preserving_course()
         self.kick_off_skeleton_worker()
 
     # ===================== Lesson 详情 (懒加载 + 预生成) =====================

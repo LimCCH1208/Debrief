@@ -38,6 +38,14 @@ _TRANSIENT_EXCEPTION_NAMES = {
 }
 
 
+def _stream_close_timeout_seconds() -> float:
+    try:
+        configured = float(os.getenv("DEBRIEF_LLM_CLOSE_TIMEOUT", "1.0"))
+    except (TypeError, ValueError):
+        configured = 1.0
+    return min(5.0, max(0.05, configured))
+
+
 class LLMStreamTimeout(TimeoutError):
     """A bounded stream timeout with enough context for honest recovery copy."""
 
@@ -378,7 +386,14 @@ class LLMRouter:
                 close = getattr(response, "aclose", None)
                 if callable(close):
                     try:
-                        await close()
+                        await asyncio.wait_for(
+                            close(),
+                            timeout=_stream_close_timeout_seconds(),
+                        )
+                    except TimeoutError:
+                        logger.warning(
+                            "关闭 LLM 流超时；释放模型通道以便后续任务恢复"
+                        )
                     except Exception as exc:
                         logger.warning("关闭 LLM 流失败: {}", exc)
 

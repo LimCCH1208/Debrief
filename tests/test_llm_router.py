@@ -172,6 +172,63 @@ def test_router_snapshots_wait_for_cancelled_stream_to_close_before_next_request
     assert first_stream.closed
 
 
+def test_stuck_stream_close_cannot_permanently_block_the_next_model_request(
+    monkeypatch,
+) -> None:
+    first_entered = asyncio.Event()
+    close_started = asyncio.Event()
+    calls: list[str] = []
+
+    class _NeverClosingStream:
+        async def __aiter__(self):
+            first_entered.set()
+            await asyncio.Event().wait()
+            if False:
+                yield None
+
+        async def aclose(self) -> None:
+            close_started.set()
+            await asyncio.Event().wait()
+
+    async def fake_completion(**kwargs):
+        calls.append(str(kwargs["model"]))
+        if len(calls) == 1:
+            return _NeverClosingStream()
+        return _Stream(["new"])
+
+    monkeypatch.setenv("DEBRIEF_LLM_CLOSE_TIMEOUT", "0.05")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="openai/old", api_key="secret"))
+    old_router = router.snapshot()
+    router.update_config(_consented_config(model="openai/new", api_key="secret"))
+    new_router = router.snapshot()
+
+    async def consume(active_router: LLMRouter) -> str:
+        return "".join([
+            chunk
+            async for chunk in active_router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+            )
+        ])
+
+    async def exercise() -> None:
+        old_task = asyncio.create_task(consume(old_router))
+        await asyncio.wait_for(first_entered.wait(), timeout=1)
+        new_task = asyncio.create_task(consume(new_router))
+        old_task.cancel()
+        await asyncio.wait_for(close_started.wait(), timeout=1)
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(old_task, timeout=1)
+        assert await asyncio.wait_for(new_task, timeout=1) == "new"
+
+    asyncio.run(exercise())
+
+    assert calls == ["openai/old", "openai/new"]
+
+
 def test_llm_router_never_exceeds_the_configured_output_limit(monkeypatch) -> None:
     captured: dict = {}
 

@@ -4140,6 +4140,47 @@ class CurriculumView(QWidget):
         self._regen_btn.setToolTip("正在生成课程地图")
         self._regen_btn.setEnabled(False)
 
+    def show_regenerating_preserving_course(self) -> None:
+        """Keep the usable course visible until its replacement is ready."""
+        self._model_setup_required = False
+        self._sync_ambient_timer()
+        self._progress.set_state_code("ROUTE / REFRESH")
+        self._progress.setFormat("重新编排中 · 当前路线已保留")
+        self._regen_btn.setText("正在重新编排")
+        self._regen_btn.setAccessibleName("正在重新编排课程")
+        self._regen_btn.setAccessibleDescription(
+            "新课程生成完成前，当前课程和学习进度保持可用"
+        )
+        self._regen_btn.setToolTip("新课程生成完成前，当前路线不会被删除")
+        self._regen_btn.setEnabled(False)
+        self._learning_cue.play_event(
+            "model_applying",
+            "正在重新编排课程；新路线完成前，当前课程和学习进度保持不变。",
+        )
+
+    def show_regeneration_failed_preserving_course(
+        self,
+        message: str,
+        *,
+        model_setup_required: bool = False,
+    ) -> None:
+        """Restore the regenerate command without replacing the current course."""
+        self._model_setup_required = model_setup_required
+        self._sync_ambient_timer()
+        self._progress.set_state_code("ROUTE / KEPT")
+        self._progress.setFormat("原路线已保留")
+        self._regen_btn.setText("重试重新编排")
+        self._regen_btn.setAccessibleName("重试重新编排课程")
+        self._regen_btn.setAccessibleDescription(
+            "上次重新编排没有完成；当前课程和学习进度未发生变化"
+        )
+        self._regen_btn.setToolTip("当前路线已保留，可以稍后重试")
+        self._regen_btn.setEnabled(True)
+        self._learning_cue.play_event(
+            "model_apply_error",
+            f"{message.strip()} 当前课程和学习进度没有丢失。",
+        )
+
     def show_lesson_loading(self, lesson_id: str) -> None:
         self._model_setup_required = False
         self._lesson_error_route = None
@@ -4584,9 +4625,12 @@ class CurriculumView(QWidget):
     def _on_beat_dismissed(self) -> None:
         if self._pending_map_return:
             unlocked_lesson_id = self._pending_unlock_lesson_id
-            self.show_course_map()
+            self._pending_map_return = False
+            self._pending_unlock_lesson_id = ""
             if unlocked_lesson_id:
-                self._quest_map.reveal_quest(unlocked_lesson_id)
+                self._open_lesson(unlocked_lesson_id)
+            else:
+                self.show_course_map()
 
     def _show_lesson_workspace(self) -> None:
         self._body_stack.setCurrentIndex(1)
@@ -4950,7 +4994,7 @@ class CurriculumView(QWidget):
         ):
             self._celebrated_parts.add(part)
             self.part_completed.emit(part)
-        # 结算必须被看见；结束后回到地图，由用户主动进入已经解锁的下一关。
+        # 结算必须被看见；确认后直接进入已解锁的下一关。
         self._pending_map_return = True
         self._beat_overlay.setGeometry(self.rect())
         self._beat_overlay.play(

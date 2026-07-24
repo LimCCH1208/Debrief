@@ -419,6 +419,20 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
             lesson_id="old-entry",
             occurred_at="2026-07-23T09:05:00",
         )
+        db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="old-entry#0",
+            concepts=["entry_point"],
+            outcome="grade_correct",
+            occurred_at="2026-07-23T09:00:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="old-entry",
+            concepts=["entry_point"],
+            outcome="lesson_completed",
+            occurred_at="2026-07-23T09:05:00",
+        )
 
         result = db.reconcile_learning_route_state(
             project_id,
@@ -429,6 +443,7 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
             "node_states": 1,
             "quest_runs": 1,
             "learning_events": 2,
+            "mastery_evidence": 2,
         }
         assert db.get_learning_node_state(project_id, "old-entry") is None
         kept_node = db.get_learning_node_state(project_id, "new-entry")
@@ -446,6 +461,31 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
             "new-entry#0",
         }
         assert all(":lesson:new-entry" in event["evidence_key"] for event in events)
+        mastery_rows = db._conn.execute(
+            "SELECT lesson_id, evidence_key FROM mastery_evidence "
+            "WHERE project_id = ? ORDER BY lesson_id",
+            (project_id,),
+        ).fetchall()
+        assert {row["lesson_id"] for row in mastery_rows} == {
+            "new-entry",
+            "new-entry#0",
+        }
+        assert all(
+            ":lesson:new-entry" in row["evidence_key"]
+            for row in mastery_rows
+        )
+        assert db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="new-entry#0",
+            concepts=["entry_point"],
+            outcome="grade_correct",
+        )["inserted"] == []
+        assert db.apply_mastery_evidence_batch(
+            project_id=project_id,
+            lesson_id="new-entry",
+            concepts=["entry_point"],
+            outcome="lesson_completed",
+        )["inserted"] == []
         assert db.get_learning_progress()["total_xp"] == 40
         assert record_grade(
             db,

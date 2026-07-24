@@ -1178,15 +1178,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             window._curriculum_view._beat_overlay._continue_button.click()
             wait_until(
                 lambda: (
-                    window._curriculum_view._body_stack.currentWidget()
-                    is window._curriculum_view._map_scroll
-                    and window._curriculum_view._active_lesson_id is None
+                    window._curriculum_view._active_lesson_id == second_id
+                    and window._curriculum_view._body_stack.currentIndex() == 1
+                    and window._curriculum_view._beat_overlay.is_blocking_beat()
                 ),
-                "UI quest settlement did not return to the updated course map",
+                "UI quest settlement did not open the newly unlocked lesson",
             )
             route = current_quest_brief(window._curriculum.skeleton, states)
             if route is None or route.lesson_id != second_id:
-                raise RuntimeError("UI quest map did not recommend the newly unlocked lesson")
+                raise RuntimeError("UI quest route did not recommend the newly unlocked lesson")
+            capture(window, "04a-next-quest-opened.png")
 
             wait_until(
                 lambda: all(not worker.isRunning() for worker in window._lesson_workers.values()),

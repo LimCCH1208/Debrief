@@ -40,6 +40,8 @@ class _DummyCurriculumView:
         self.project_context = None
         self.generating_messages: list[str | None] = []
         self.completion_rejections: list[tuple[str, str]] = []
+        self.preserved_regenerations = 0
+        self.preserved_regeneration_failures: list[tuple[str, bool]] = []
 
     def set_project_context(self, project) -> None:
         self.project_context = project
@@ -49,6 +51,19 @@ class _DummyCurriculumView:
 
     def show_generating(self, message: str | None = None) -> None:
         self.generating_messages.append(message)
+
+    def show_regenerating_preserving_course(self) -> None:
+        self.preserved_regenerations += 1
+
+    def show_regeneration_failed_preserving_course(
+        self,
+        message: str,
+        *,
+        model_setup_required: bool = False,
+    ) -> None:
+        self.preserved_regeneration_failures.append(
+            (message, model_setup_required)
+        )
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -2878,7 +2893,7 @@ def test_delayed_progress_retry_is_discarded_after_route_regeneration(
     assert started == []
 
 
-def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cache(
+def test_regenerate_curriculum_retires_inflight_lesson_and_preserves_current_route(
     monkeypatch, tmp_path,
 ) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
@@ -2888,7 +2903,6 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
         Curriculum,
         LessonSpec,
         cache_backup_path,
-        cache_discard_path,
         cache_path,
         load_curriculum,
         save_curriculum,
@@ -2944,19 +2958,23 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_discards_recovery_cac
     assert worker.stop_requested is True
     assert worker in mw._retired_project_workers
     assert mw._lesson_workers == {}
-    assert mw._curriculum is None
-    assert mw._current_lesson_id is None
+    assert mw._curriculum is curriculum
     assert started == [True]
-    assert db.list_learning_node_states(mw._project_id) == []
-    assert db.list_learning_quest_runs(mw._project_id) == []
-    assert not cache_path(mw._project_id).exists()
-    assert not cache_backup_path(mw._project_id).exists()
-    assert cache_discard_path(mw._project_id).exists()
-    assert load_curriculum(mw._project_id, expected_project_path=project) is None
+    assert len(db.list_learning_node_states(mw._project_id)) == 1
+    assert len(db.list_learning_quest_runs(mw._project_id)) == 1
+    assert cache_path(mw._project_id).exists()
+    assert cache_backup_path(mw._project_id).exists()
+    assert load_curriculum(
+        mw._project_id,
+        expected_project_path=project,
+    ).skeleton[0].title == "旧路线"
+    assert controller._regeneration_fallback_curriculum is curriculum
+    assert controller._pending_source_refresh_lessons[0]["id"] == "lesson-1"
+    assert mw._curriculum_view.preserved_regenerations == 1
     db.close()
 
 
-def test_regenerate_waits_for_inflight_progress_write_before_clearing_route(
+def test_regenerate_waits_for_inflight_progress_write_before_starting_replacement(
     monkeypatch, tmp_path,
 ) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
@@ -3002,13 +3020,6 @@ def test_regenerate_waits_for_inflight_progress_write_before_clearing_route(
     controller = CurriculumController(mw)
     progress = _ProgressWorker()
     controller._progress_workers["lesson-1:correct"] = progress
-    original_clear = db.clear_learning_route_state
-
-    def clear_route(project_id: int) -> None:
-        events.append("route_cleared")
-        original_clear(project_id)
-
-    db.clear_learning_route_state = clear_route
     controller.kick_off_skeleton_worker = lambda: events.append("new_route_started")
 
     controller.regenerate_curriculum()
@@ -3016,9 +3027,51 @@ def test_regenerate_waits_for_inflight_progress_write_before_clearing_route(
     assert progress.stop_requested is True
     assert events == [
         "progress_write_finished",
-        "route_cleared",
         "new_route_started",
     ]
+    assert mw._curriculum.skeleton[0].title == "旧路线"
+    db.close()
+
+
+def test_failed_route_regeneration_restores_existing_course_instead_of_error_page(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(project), project.name)
+    mw._project_root = project
+    mw._project_epoch = 1
+    mw._model_epoch = 1
+    curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="仍可继续的课程")],
+    )
+    mw._curriculum = curriculum
+    controller = CurriculumController(mw)
+    controller._regeneration_fallback_curriculum = curriculum
+
+    controller.on_skeleton_err("模型响应超时")
+
+    assert mw._curriculum is curriculum
+    assert mw._curriculum_view.course_errors == []
+    assert mw._curriculum_view.preserved_regeneration_failures == [
+        (
+            "复盘路线生成失败: 模型响应超时\n"
+            "当前项目证据已经保留，重新生成即可从这里继续。",
+            False,
+        )
+    ]
+    assert "原课程和学习进度已保留" in mw._status_label.text
     db.close()
 
 

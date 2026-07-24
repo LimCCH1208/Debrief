@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 
 def _complete_content() -> str:
-    body = """## 0. 接上一课
-上一课我们确认了代码会按顺序执行。这一课继续观察任务如何等待结果。
+    body = """## 0. 从这里开始
+这是第一课，我们先从程序怎样等待真实结果开始，为后面的执行顺序打下基础。
 
 ## 1. 你将学会
 学完后，你能看到 await 时说出程序正在等什么，以及结果回来后哪一行继续执行。
@@ -96,6 +96,30 @@ def test_quality_gate_rejects_a_thin_lesson() -> None:
     assert "生活类比没有完成角色、动作、结果三行映射" in issues
     assert "缺少三个递进示例" in issues
     assert "没有可验证练习" in issues
+
+
+def test_quality_gate_rejects_a_fake_previous_lesson_for_first_quest() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "## 0. 从这里开始\n"
+        "这是第一课，我们先从程序怎样等待真实结果开始，为后面的执行顺序打下基础。",
+        "## 0. 接上一课\n上一课我们确认了代码会按顺序执行。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+        is_first_lesson=True,
+    )
+
+    assert "第一课必须用“从这里开始”，不能伪造上一课" in issues
+    assert "第一课虚构了不存在的上一课" in issues
 
 
 def test_quality_gate_requires_continuous_section_four_for_part_one() -> None:

@@ -184,8 +184,8 @@ def _seed_project(data_dir: Path) -> tuple[object, object, int, object, object]:
         status="current",
     )
     detail = LessonDetail(
-        content_md="""## 0. 接上一课
-上一关我们学会了按代码顺序追踪结果。这一关加入真实项目常见的等待过程。
+        content_md="""## 0. 从这里开始
+这是第一关。先从真实代码里的等待点出发，追踪结果返回后程序从哪里继续。
 
 ## 1. 你将学会
 学完后，你能找到 await，说明程序正在等谁、结果交给谁，以及结果回来后从哪里继续。

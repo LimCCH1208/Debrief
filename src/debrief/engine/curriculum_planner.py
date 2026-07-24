@@ -428,7 +428,12 @@ def _transfer_reuses_worked_example(exercise: Exercise, walkthrough: str) -> boo
     return len(anchors) >= 2 and all(anchor in lesson_signal for anchor in anchors)
 
 
-def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
+def lesson_detail_quality_issues(
+    detail: LessonDetail,
+    spec: LessonSpec,
+    *,
+    is_first_lesson: bool = False,
+) -> list[str]:
     """Return beginner-facing teaching defects that require regeneration."""
     content = detail.content_md.strip()
     core_exercises = _core_lesson_exercises(detail)
@@ -441,6 +446,15 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
     missing = [heading for heading in required_sections if heading not in content]
     if missing:
         issues.append("缺少课程段落: " + ", ".join(missing))
+    opening_section = _numbered_lesson_section(content, 0)
+    if is_first_lesson:
+        if "## 0. 从这里开始" not in content:
+            issues.append("第一课必须用“从这里开始”，不能伪造上一课")
+        if any(
+            marker in opening_section
+            for marker in ("接上一课", "上一课我们", "上一关我们")
+        ):
+            issues.append("第一课虚构了不存在的上一课")
     analogy_section = _numbered_lesson_section(content, 2)
     walkthrough_section = _numbered_lesson_section(content, 3)
     goal_section = _numbered_lesson_section(content, 1)
@@ -1674,7 +1688,11 @@ def load_curriculum(
                 str(data.get("project_path") or ""),
             ):
                 cache_repaired = True
-            issues = lesson_detail_quality_issues(detail, spec)
+            issues = lesson_detail_quality_issues(
+                detail,
+                spec,
+                is_first_lesson=bool(skeleton and skeleton[0].id == lesson_id),
+            )
             if not issues:
                 continue
             if _detail_has_learning_activity(detail):
@@ -2934,8 +2952,20 @@ async def generate_lesson_detail(
     # 上一课的描述 (用于 callback 段)
     if prev_lesson_id:
         prev_lesson_desc = f"{prev_lesson_id} 「{prev_lesson_title}」"
+        lesson_opening_title = "接上一课"
+        lesson_opening_rule = (
+            "先用 1 句话回顾上一课关键概念，再用 1 句话说明本课怎样接着向前。"
+            "不要把两课说成互不相关的知识卡片。"
+        )
+        lesson_bridge_sequence = "回顾上一关并说明本关怎样承接"
     else:
         prev_lesson_desc = "(这是第一课, 没有上一课, 直接进入正题)"
+        lesson_opening_title = "从这里开始"
+        lesson_opening_rule = (
+            "这是第一课，不得出现“上一课我们”或虚构前置课程。"
+            "用 1-2 句话说明为什么从这个概念开始，以及它会给后续路线打下什么基础。"
+        )
+        lesson_bridge_sequence = "说明为什么课程从这里开始"
 
     template = (
         debrief_prompter.CURRICULUM_LESSON_DETAIL_PROMPT
@@ -2960,6 +2990,9 @@ async def generate_lesson_detail(
         ),
         output_taught_flag=output_taught_flag,
         prev_lesson_desc=prev_lesson_desc,
+        lesson_opening_title=lesson_opening_title,
+        lesson_opening_rule=lesson_opening_rule,
+        lesson_bridge_sequence=lesson_bridge_sequence,
         user_code_refs_json=code_refs_for_prompt,
         mastered_list=", ".join(mastered[:10]) or "(无)",
         learning_list=", ".join(learning[:10]) or "(无)",
@@ -2992,7 +3025,18 @@ async def generate_lesson_detail(
     )
     detail = _lesson_detail_from_data(data or {}, language.name)
     _ground_generated_lesson_detail(detail, spec)
-    semantic_issues = lesson_detail_quality_issues(detail, spec) if data else []
+    is_first_lesson = bool(
+        curriculum.skeleton and curriculum.skeleton[0].id == lesson_id
+    )
+    semantic_issues = (
+        lesson_detail_quality_issues(
+            detail,
+            spec,
+            is_first_lesson=is_first_lesson,
+        )
+        if data
+        else []
+    )
     report = assess_payload(
         data,
         model=str(router.config.model or ""),
@@ -3030,7 +3074,13 @@ async def generate_lesson_detail(
             stage="lesson_detail",
             required_keys=("content_md", "exercises"),
             semantic_issues=(
-                lesson_detail_quality_issues(detail, spec) if repaired_data else []
+                lesson_detail_quality_issues(
+                    detail,
+                    spec,
+                    is_first_lesson=is_first_lesson,
+                )
+                if repaired_data
+                else []
             ),
         )
         if not repaired_report.passed:
