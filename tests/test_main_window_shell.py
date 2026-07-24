@@ -1456,9 +1456,29 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
 
     try:
         assert rail.accessibleDescription() == (
-            "全局命令: 打开设置, 直接选择复盘大模型, 选择项目后可重新扫描; "
+            "全局命令: 打开设置, 打开选择复盘大模型页面, 选择项目后可重新扫描; "
             "视图切换使用底部 debrief 导航"
         )
+        assert rail._model_btn.text() == "选择模型"
+        assert rail._model_btn.toolTip() == "尚未选择复盘大模型"
+        rail.set_model_state(
+            model_name="DeepSeek V4 Pro",
+            configured=True,
+            ready=False,
+        )
+        assert rail._model_btn.text() == "重新连接模型"
+        assert "DeepSeek V4 Pro 的配置已保留" in rail._model_btn.toolTip()
+        assert "重新连接复盘大模型" in rail.accessibleDescription()
+        rail.set_model_state(
+            model_name="DeepSeek V4 Pro",
+            configured=True,
+            ready=True,
+        )
+        assert rail._model_btn.text() == "DeepSeek V4 Pro"
+        assert rail._model_btn.accessibleName() == (
+            "当前复盘模型 DeepSeek V4 Pro，点击更换"
+        )
+        rail.set_model_state()
         assert not rail._reimport_btn.isEnabled()
         assert "先在项目记忆中选择 Agent 项目" in rail._reimport_btn.accessibleDescription()
         assert not rail._mark.uses_source_ports()
@@ -1520,7 +1540,7 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         rail.set_project_available(True)
         assert rail._reimport_btn.isEnabled()
         assert rail.accessibleDescription() == (
-            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
+            "全局命令: 打开设置, 打开选择复盘大模型页面, 重新扫描当前项目; "
             "视图切换使用底部 debrief 导航"
         )
         rail._reimport_btn.click()
@@ -1587,6 +1607,63 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
             "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
         )
         assert _Picker.deleted is True
+    finally:
+        window.close()
+
+
+def test_main_window_syncs_model_command_with_configuration(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    api_base = "https://api.deepseek.com/v1"
+    cfg = ConfigManager(tmp_path / "config.json", secret_store=None)
+    cfg.update(
+        {
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-v4-pro",
+            "api_base": api_base,
+            "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            "remote_data_consent_scope": remote_data_scope("deepseek", api_base),
+        },
+        save=False,
+    )
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+
+    try:
+        assert window._shell_commands._model_btn.text() == "重新连接模型"
+        assert "DeepSeek V4 Pro 的配置已保留" in (
+            window._shell_commands._model_btn.toolTip()
+        )
+
+        cfg.set("api_key", "sk-test-model-command", save=False)
+        app.processEvents()
+        assert window._shell_commands._model_btn.text() == "DeepSeek V4 Pro"
+
+        cfg.update(
+            {
+                "provider": "auto",
+                "model": "",
+                "api_key": "",
+                "api_base": "",
+                "remote_data_consent_version": 0,
+                "remote_data_consent_scope": "",
+            },
+            save=False,
+        )
+        app.processEvents()
+        assert window._shell_commands._model_btn.text() == "选择模型"
     finally:
         window.close()
 

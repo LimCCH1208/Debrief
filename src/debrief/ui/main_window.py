@@ -563,6 +563,7 @@ class MainWindow(QMainWindow):
         self._shell_commands.settings_requested.connect(self._open_settings)
         self._shell_commands.model_requested.connect(self._open_model_picker)
         self._shell_commands.reimport_requested.connect(self._import_ctrl.reimport_current)
+        self._sync_model_command()
         shell_layout.addWidget(self._shell_commands)
 
         preserved_database = getattr(db, "preserved_corrupt_database", None)
@@ -1056,6 +1057,14 @@ class MainWindow(QMainWindow):
     def _model_execution_tuple(self) -> tuple:
         return self._llm_execution_tuple(self._build_llm_config())
 
+    def _sync_model_command(self) -> None:
+        model = str(self._cfg.get("model", "") or "").strip()
+        self._shell_commands.set_model_state(
+            model_name=model_display_name(model) if model else "",
+            configured=bool(model),
+            ready=has_model_credentials(self._cfg, self._router),
+        )
+
     def _apply_saved_model_configuration(
         self,
         previous_route: tuple[str, str, str],
@@ -1152,6 +1161,8 @@ class MainWindow(QMainWindow):
             if new_execution != old_execution:
                 self._model_epoch = int(getattr(self, "_model_epoch", 0)) + 1
             self._router.update_config(new_config)
+            if hasattr(self, "_shell_commands"):
+                self._sync_model_command()
 
     # ------------------ App-shell navigation ------------------
 

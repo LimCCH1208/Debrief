@@ -236,6 +236,7 @@ class ShellCommandRail(QFrame):
         self._reimport_btn.clicked.connect(self.reimport_requested.emit)
         root.addWidget(self._reimport_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
+        self.set_model_state()
         self.set_project_available(False)
         self._sync_accessibility()
 
@@ -300,6 +301,36 @@ class ShellCommandRail(QFrame):
         )
         self._sync_accessibility()
 
+    def set_model_state(
+        self,
+        *,
+        model_name: str = "",
+        configured: bool = False,
+        ready: bool = False,
+    ) -> None:
+        display_name = str(model_name or "").strip()
+        if ready and display_name:
+            label = display_name
+            accessible_name = f"当前复盘模型 {display_name}，点击更换"
+            description = f"{display_name} 已连接；点击更换复盘大模型"
+        elif configured:
+            label = "重新连接模型"
+            accessible_name = "重新连接复盘大模型"
+            description = (
+                f"{display_name} 的配置已保留，但凭证或数据授权需要恢复"
+                if display_name
+                else "模型配置已保留，但凭证或数据授权需要恢复"
+            )
+        else:
+            label = "选择模型"
+            accessible_name = "打开选择复盘大模型页面"
+            description = "尚未选择复盘大模型"
+        self._model_btn.setText(label)
+        self._model_btn.setAccessibleName(accessible_name)
+        self._model_btn.setAccessibleDescription(description)
+        self._model_btn.setToolTip(description)
+        self._sync_accessibility()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -327,6 +358,6 @@ class ShellCommandRail(QFrame):
             else "选择项目后可重新扫描"
         )
         self.setAccessibleDescription(
-            f"全局命令: 打开设置, 直接选择复盘大模型, {refresh_state}; "
+            f"全局命令: 打开设置, {self._model_btn.accessibleName()}, {refresh_state}; "
             "视图切换使用底部 debrief 导航"
         )
