@@ -49,6 +49,11 @@ def test_duplicate_start_exits_before_config_credentials_or_database(
         "_acquire_single_instance_lock",
         lambda _path: None,
     )
+    monkeypatch.setattr(
+        app_main,
+        "ensure_private_data_tree",
+        lambda _path: pytest.fail("duplicate process traversed active user state"),
+    )
 
     def unexpected_config(*_args, **_kwargs):
         pytest.fail("duplicate process touched config or credential storage")

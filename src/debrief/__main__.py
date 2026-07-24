@@ -17,7 +17,11 @@ from . import __version__
 from .data.config_store import ConfigManager
 from .data.db import DB
 from .util.logger import setup_logger
-from .util.platform_paths import ensure_private_directory, user_data_dir
+from .util.platform_paths import (
+    ensure_private_data_tree,
+    ensure_private_directory,
+    user_data_dir,
+)
 
 
 def _default_user_data_dir() -> Path:
@@ -256,6 +260,8 @@ def main() -> int:
     if instance_lock is None:
         logger.warning("debrief 已经在运行，本次重复启动已退出")
         return 0
+    if os.environ.get("DEBRIEF_DATA_DIR") or getattr(sys, "frozen", False):
+        ensure_private_data_tree(project_dir)
     load_dotenv(project_dir / ".env")
     log_dir = project_dir / "temp" / "logs"
     setup_logger(log_dir)

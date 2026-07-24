@@ -41,3 +41,30 @@ def ensure_private_directory(path: Path, *, platform_name: str | None = None) ->
     if (platform_name or platform.system()).lower() != "windows":
         path.chmod(0o700)
     return path
+
+
+def ensure_private_data_tree(
+    path: Path,
+    *,
+    platform_name: str | None = None,
+) -> Path:
+    """Restrict existing user-state directories and files without following links."""
+    path = ensure_private_directory(path, platform_name=platform_name)
+    if (platform_name or platform.system()).lower() == "windows":
+        return path
+
+    for root, directory_names, file_names in os.walk(path, followlinks=False):
+        root_path = Path(root)
+        root_path.chmod(0o700)
+        directory_names[:] = [
+            name
+            for name in directory_names
+            if not (root_path / name).is_symlink()
+        ]
+        for name in directory_names:
+            (root_path / name).chmod(0o700)
+        for name in file_names:
+            candidate = root_path / name
+            if not candidate.is_symlink():
+                candidate.chmod(0o600)
+    return path
