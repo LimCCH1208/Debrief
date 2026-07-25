@@ -3507,7 +3507,12 @@ def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
     )
     try:
         db.upsert_user_concept_v3("异步任务", 1, source_project_id=mw._project_id)
-        db.schedule_concept_review("异步任务", 1, practiced_at="2026-07-01T00:00:00")
+        db.schedule_concept_review(
+            mw._project_id,
+            "异步任务",
+            1,
+            practiced_at="2026-07-01T00:00:00",
+        )
 
         CurriculumController(mw)._sync_game_states()
 
@@ -3547,6 +3552,7 @@ def test_due_review_never_unlocks_unfinished_later_lesson(tmp_path) -> None:
     try:
         db.upsert_user_concept_v3("异步任务", 1, source_project_id=mw._project_id)
         db.schedule_concept_review(
+            mw._project_id,
             "异步任务",
             1,
             practiced_at="2026-07-01T00:00:00",
@@ -3662,7 +3668,12 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
     )
     mw._curriculum_view.curriculum = mw._curriculum
     db.upsert_user_concept_v3("异步任务", 2, source_project_id=mw._project_id)
-    db.schedule_concept_review("异步任务", 2, practiced_at="2026-07-01T00:00:00")
+    db.schedule_concept_review(
+        mw._project_id,
+        "异步任务",
+        2,
+        practiced_at="2026-07-01T00:00:00",
+    )
     controller = CurriculumController(mw)
     controller.kick_lesson_detail = lambda *args, **kwargs: None
     controller.prefetch_ahead = lambda *args, **kwargs: None
@@ -3688,7 +3699,7 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         controller.on_grade_ok("lesson-1#1", "correct", "记忆仍然有效")
 
         assert db.get_mastery_level("异步任务") == 3
-        assert db.get_due_reviews("2099-01-01T00:00:00") == []
+        assert db.get_due_reviews(mw._project_id, "2099-01-01T00:00:00") == []
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None and node["state"] == "archived"
         assert mw._curriculum_view.review_completions == ["lesson-1#1"]
@@ -3728,7 +3739,12 @@ def test_review_advances_only_the_review_checkpoint_concepts(monkeypatch, tmp_pa
     mw._curriculum_view.curriculum = mw._curriculum
     for concept in ("await", "event_loop"):
         db.upsert_user_concept_v3(concept, 2, source_project_id=mw._project_id)
-        db.schedule_concept_review(concept, 2, practiced_at="2026-07-01T00:00:00")
+        db.schedule_concept_review(
+            mw._project_id,
+            concept,
+            2,
+            practiced_at="2026-07-01T00:00:00",
+        )
     try:
         CurriculumController(mw).on_grade_ok(
             "lesson-1#1",
@@ -3738,7 +3754,7 @@ def test_review_advances_only_the_review_checkpoint_concepts(monkeypatch, tmp_pa
 
         assert db.get_mastery_level("await") == 3
         assert db.get_mastery_level("event_loop") == 2
-        due = db.get_due_reviews("2099-01-01T00:00:00")
+        due = db.get_due_reviews(mw._project_id, "2099-01-01T00:00:00")
         assert [row["concept_name"] for row in due] == ["event_loop"]
     finally:
         db.close()

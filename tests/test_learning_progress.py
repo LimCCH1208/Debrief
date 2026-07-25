@@ -212,6 +212,9 @@ def test_mastery_evidence_batch_rolls_back_and_retries_once(tmp_path) -> None:
         assert db._conn.execute(
             "SELECT COUNT(*) FROM mastery_evidence"
         ).fetchone()[0] == 0
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM concept_review_schedule"
+        ).fetchone()[0] == 0
 
         db._conn.execute("DROP TRIGGER fail_event_loop_mastery")
         first = db.apply_mastery_evidence_batch(
@@ -236,9 +239,92 @@ def test_mastery_evidence_batch_rolls_back_and_retries_once(tmp_path) -> None:
         assert db._conn.execute(
             "SELECT COUNT(*) FROM mastery_evidence"
         ).fetchone()[0] == 2
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM concept_review_schedule"
+        ).fetchone()[0] == 2
         assert db.list_learning_events() == []
     finally:
         db.close()
+
+
+def test_due_reviews_are_isolated_for_same_named_concepts_across_projects(
+    tmp_path,
+) -> None:
+    path = tmp_path / "debrief.sqlite3"
+    db = DB(path)
+    first_project = _create_project(db, tmp_path, "python-project")
+    second_project = _create_project(db, tmp_path, "typescript-project")
+    try:
+        db.apply_mastery_evidence_batch(
+            project_id=first_project,
+            lesson_id="python-main#0",
+            concepts=["main"],
+            outcome="grade_correct",
+            occurred_at="2026-07-01T09:00:00",
+        )
+        assert [
+            row["concept_name"]
+            for row in db.get_due_reviews(first_project, "2026-07-10T00:00:00")
+        ] == ["main"]
+        assert db.get_due_reviews(second_project, "2026-07-10T00:00:00") == []
+
+        db.apply_mastery_evidence_batch(
+            project_id=first_project,
+            lesson_id="python-main",
+            concepts=["main"],
+            outcome="lesson_completed",
+            occurred_at="2026-07-01T09:05:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=first_project,
+            lesson_id="python-main#review",
+            concepts=["main"],
+            outcome="review_pass",
+            occurred_at="2026-07-01T09:10:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=first_project,
+            lesson_id="python-main#0",
+            concepts=["main"],
+            outcome="grade_correct",
+            occurred_at="2026-07-01T09:00:00",
+        )
+        db.apply_mastery_evidence_batch(
+            project_id=second_project,
+            lesson_id="typescript-main#0",
+            concepts=["main"],
+            outcome="grade_correct",
+            occurred_at="2026-07-02T09:00:00",
+        )
+
+        assert db.get_mastery_level("main") == 3
+        assert db.get_due_reviews(first_project, "2099-01-01T00:00:00") == []
+        second_due = db.get_due_reviews(
+            second_project,
+            "2099-01-01T00:00:00",
+        )
+        assert [(row["concept_name"], row["mastery_level"]) for row in second_due] == [
+            ("main", 1)
+        ]
+        assert db.count_due_reviews("2099-01-01T00:00:00") == 1
+    finally:
+        db.close()
+
+    reopened = DB(path)
+    try:
+        assert reopened.get_due_reviews(
+            first_project,
+            "2099-01-01T00:00:00",
+        ) == []
+        assert [
+            (row["concept_name"], row["mastery_level"])
+            for row in reopened.get_due_reviews(
+                second_project,
+                "2099-01-01T00:00:00",
+            )
+        ] == [("main", 1)]
+    finally:
+        reopened.close()
 
 
 def test_stale_streak_reads_as_zero_without_erasing_longest(tmp_path) -> None:

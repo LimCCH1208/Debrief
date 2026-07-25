@@ -33,6 +33,7 @@ def _resolve_schema_path() -> Path:
 
 SCHEMA_FILE = _resolve_schema_path()
 _CURRENT_SCHEMA_TABLES = {
+    "concept_review_schedule",
     "learning_event",
     "learning_progress",
     "mastery_evidence",
@@ -1443,6 +1444,7 @@ class DB:
 
     def schedule_concept_review(
         self,
+        project_id: int,
         concept_name: str,
         mastery_level: int,
         *,
@@ -1458,12 +1460,47 @@ class DB:
         practiced_iso = practiced.isoformat(timespec="seconds")
         due_iso = due.isoformat(timespec="seconds")
         with self._lock:
+            self._upsert_concept_review_schedule_locked(
+                project_id=int(project_id),
+                concept_name=name,
+                mastery_level=mastery_level,
+                practiced_iso=practiced_iso,
+                due_iso=due_iso,
+            )
             self._conn.execute(
                 "UPDATE user_knowledge SET last_practiced_at = ?, next_review_due_at = ?, "
                 "last_updated = ? WHERE concept_name = ?",
                 (practiced_iso, due_iso, _now(), name),
             )
         return due_iso
+
+    def _upsert_concept_review_schedule_locked(
+        self,
+        *,
+        project_id: int,
+        concept_name: str,
+        mastery_level: int,
+        practiced_iso: str,
+        due_iso: str,
+    ) -> None:
+        self._conn.execute(
+            "INSERT INTO concept_review_schedule "
+            "(project_id, concept_name, mastery_level, last_practiced_at, "
+            "next_review_due_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(project_id, concept_name) DO UPDATE SET "
+            "mastery_level = excluded.mastery_level, "
+            "last_practiced_at = excluded.last_practiced_at, "
+            "next_review_due_at = excluded.next_review_due_at, "
+            "updated_at = excluded.updated_at",
+            (
+                int(project_id),
+                concept_name,
+                max(0, min(3, int(mastery_level))),
+                practiced_iso,
+                due_iso,
+                _now(),
+            ),
+        )
 
     def apply_mastery_evidence_batch(
         self,
@@ -1512,11 +1549,34 @@ class DB:
                         f"mastery:{kind}:{name}"
                     )
                     existing = self._conn.execute(
-                        "SELECT new_level FROM mastery_evidence WHERE evidence_key = ?",
+                        "SELECT new_level, occurred_at FROM mastery_evidence "
+                        "WHERE evidence_key = ?",
                         (evidence_key,),
                     ).fetchone()
                     if existing is not None:
-                        levels[name] = int(existing["new_level"] or 0)
+                        existing_level = int(existing["new_level"] or 0)
+                        schedule_exists = self._conn.execute(
+                            "SELECT 1 FROM concept_review_schedule "
+                            "WHERE project_id = ? AND concept_name = ?",
+                            (int(project_id), name),
+                        ).fetchone()
+                        if schedule_exists is None:
+                            existing_practiced = datetime.fromisoformat(
+                                str(existing["occurred_at"])
+                            )
+                            existing_due = existing_practiced + timedelta(
+                                days=review_interval_days(existing_level)
+                            )
+                            self._upsert_concept_review_schedule_locked(
+                                project_id=int(project_id),
+                                concept_name=name,
+                                mastery_level=existing_level,
+                                practiced_iso=existing_practiced.isoformat(
+                                    timespec="seconds"
+                                ),
+                                due_iso=existing_due.isoformat(timespec="seconds"),
+                            )
+                        levels[name] = existing_level
                         continue
 
                     row = self._conn.execute(
@@ -1613,6 +1673,13 @@ class DB:
                             name,
                         ),
                     )
+                    self._upsert_concept_review_schedule_locked(
+                        project_id=int(project_id),
+                        concept_name=name,
+                        mastery_level=new_level,
+                        practiced_iso=practiced.isoformat(timespec="seconds"),
+                        due_iso=due.isoformat(timespec="seconds"),
+                    )
                     inserted.append(name)
                     levels[name] = new_level
                 self._conn.execute("COMMIT")
@@ -1622,19 +1689,114 @@ class DB:
                 raise
         return {"inserted": inserted, "levels": levels}
 
-    def get_due_reviews(self, now_iso: str) -> list[dict]:
-        """SELECT next_review_due_at <= now 且 mastery_level < 3 的概念, 供复习队列."""
+    def get_due_reviews(self, project_id: int, now_iso: str) -> list[dict]:
+        """Return due concepts for one project without leaking names across projects."""
+        project = int(project_id)
         with self._lock:
             rows = self._conn.execute(
+                "SELECT schedule.concept_name, schedule.mastery_level, "
+                "COALESCE(knowledge.xp, 0) AS xp, schedule.last_practiced_at, "
+                "schedule.next_review_due_at "
+                "FROM concept_review_schedule AS schedule "
+                "LEFT JOIN user_knowledge AS knowledge "
+                "ON knowledge.concept_name = schedule.concept_name "
+                "WHERE schedule.project_id = ? "
+                "AND schedule.next_review_due_at <= ? "
+                "AND schedule.mastery_level < 3 "
+                "ORDER BY schedule.next_review_due_at ASC",
+                (project, now_iso),
+            ).fetchall()
+            due = [dict(row) for row in rows]
+            scheduled_names = {
+                str(row["concept_name"])
+                for row in self._conn.execute(
+                    "SELECT concept_name FROM concept_review_schedule "
+                    "WHERE project_id = ?",
+                    (project,),
+                ).fetchall()
+            }
+            evidence_rows = self._conn.execute(
+                "SELECT evidence.concept_name, evidence.new_level AS mastery_level, "
+                "evidence.occurred_at AS last_practiced_at, "
+                "COALESCE(knowledge.xp, 0) AS xp "
+                "FROM mastery_evidence AS evidence "
+                "LEFT JOIN user_knowledge AS knowledge "
+                "ON knowledge.concept_name = evidence.concept_name "
+                "WHERE evidence.project_id = ? "
+                "ORDER BY evidence.concept_name, evidence.occurred_at DESC, "
+                "evidence.rowid DESC",
+                (project,),
+            ).fetchall()
+            legacy_evidence_names: set[str] = set()
+            from ..engine.gameful_learning import review_interval_days
+
+            for row in evidence_rows:
+                name = str(row["concept_name"] or "")
+                if not name or name in scheduled_names or name in legacy_evidence_names:
+                    continue
+                legacy_evidence_names.add(name)
+                level = max(0, min(3, int(row["mastery_level"] or 0)))
+                practiced = datetime.fromisoformat(str(row["last_practiced_at"]))
+                due_at = practiced + timedelta(days=review_interval_days(level))
+                due_iso = due_at.isoformat(timespec="seconds")
+                if level < 3 and due_iso <= now_iso:
+                    due.append({
+                        "concept_name": name,
+                        "mastery_level": level,
+                        "xp": int(row["xp"] or 0),
+                        "last_practiced_at": practiced.isoformat(timespec="seconds"),
+                        "next_review_due_at": due_iso,
+                    })
+
+            legacy_rows = self._conn.execute(
                 "SELECT concept_name, mastery_level, xp, last_practiced_at, "
-                "next_review_due_at FROM user_knowledge "
+                "next_review_due_at, source_projects FROM user_knowledge "
                 "WHERE next_review_due_at IS NOT NULL "
                 "AND next_review_due_at <= ? "
                 "AND COALESCE(mastery_level, 0) < 3 "
                 "ORDER BY next_review_due_at ASC",
                 (now_iso,),
             ).fetchall()
-            return [dict(r) for r in rows]
+            for row in legacy_rows:
+                name = str(row["concept_name"] or "")
+                if (
+                    not name
+                    or name in scheduled_names
+                    or name in legacy_evidence_names
+                ):
+                    continue
+                try:
+                    source_projects = json.loads(row["source_projects"] or "[]")
+                except (json.JSONDecodeError, TypeError):
+                    source_projects = []
+                if self._normalized_project_ids(source_projects) != {project}:
+                    continue
+                due.append({
+                    key: row[key]
+                    for key in (
+                        "concept_name",
+                        "mastery_level",
+                        "xp",
+                        "last_practiced_at",
+                        "next_review_due_at",
+                    )
+                })
+            due.sort(key=lambda item: str(item.get("next_review_due_at") or ""))
+            return due
+
+    def count_due_reviews(self, now_iso: str) -> int:
+        """Count project-owned review tasks across the whole local workspace."""
+        with self._lock:
+            project_ids = [
+                int(row["id"])
+                for row in self._conn.execute(
+                    "SELECT id FROM project ORDER BY id"
+                ).fetchall()
+            ]
+            return sum(
+                len(self.get_due_reviews(project_id, now_iso))
+                for project_id in project_ids
+            )
 
     # ---------- learning progression ----------
 

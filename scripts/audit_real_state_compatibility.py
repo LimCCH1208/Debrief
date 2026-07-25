@@ -29,7 +29,10 @@ _DISCOVERY_PATTERN = re.compile(
 _DISCOVERY_TIME_PATTERN = re.compile(
     r"agent 后台准备完成: discovery=([0-9.]+)s"
 )
-_ALLOWED_NEW_EMPTY_TABLES = {"mastery_evidence"}
+_ALLOWED_NEW_EMPTY_TABLES = {
+    "concept_review_schedule",
+    "mastery_evidence",
+}
 _ALLOWED_ADDED_NULLABLE_COLUMNS = {
     "exercise_attempt": {"project_id", "lesson_id"},
 }

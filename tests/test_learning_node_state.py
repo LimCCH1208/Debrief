@@ -40,8 +40,10 @@ def test_learning_node_state_persists_latest_micro_goal(tmp_path) -> None:
 def test_concept_review_is_scheduled_from_mastery_level(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
-        db.upsert_user_concept_v3("await", 2, source_project_id=4)
+        project_id = db.upsert_project(str(tmp_path / "project"), "project")
+        db.upsert_user_concept_v3("await", 2, source_project_id=project_id)
         due = db.schedule_concept_review(
+            project_id,
             "await",
             2,
             practiced_at="2026-07-11T10:00:00",

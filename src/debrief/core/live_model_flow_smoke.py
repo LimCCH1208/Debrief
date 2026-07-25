@@ -2202,6 +2202,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                     or 0
                 )
                 forced_due_at = db.schedule_concept_review(
+                    project_id,
                     review_concept,
                     mastery_before,
                     practiced_at="2000-01-01T00:00:00",

@@ -1180,6 +1180,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     db.upsert_user_concept_v3("函数入口", 3, source_project_id=project_id)
     db.upsert_user_concept_v3("异步等待", 2, source_project_id=project_id)
     db.schedule_concept_review(
+        project_id,
         "异步等待",
         2,
         practiced_at="2026-01-01T09:00:00",

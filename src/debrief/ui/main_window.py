@@ -758,8 +758,8 @@ class MainWindow(QMainWindow):
             progress = self._db.get_learning_progress()
             self._total_xp = int(progress.get("total_xp", 0))
             mastered_count = len(self._db.list_user_mastered_concepts())
-            due_count = len(
-                self._db.get_due_reviews(datetime.now().isoformat(timespec="seconds"))
+            due_count = self._db.count_due_reviews(
+                datetime.now().isoformat(timespec="seconds")
             )
             self._home_widget.update_state(
                 self._total_xp,

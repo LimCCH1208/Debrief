@@ -2508,7 +2508,10 @@ class CurriculumController:
                     "checkpoint_index": 0,
                     "micro_goal": goal.label,
                 }
-            due_rows = mw._db.get_due_reviews(datetime.now().isoformat(timespec="seconds"))
+            due_rows = mw._db.get_due_reviews(
+                mw._project_id,
+                datetime.now().isoformat(timespec="seconds"),
+            )
             due_by_concept = {
                 str(row.get("concept_name") or ""): str(row.get("next_review_due_at") or "")
                 for row in due_rows

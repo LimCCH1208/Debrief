@@ -133,6 +133,20 @@ CREATE TABLE IF NOT EXISTS mastery_evidence (
 CREATE INDEX IF NOT EXISTS idx_mastery_evidence_lesson
 ON mastery_evidence(project_id, lesson_id, occurred_at DESC);
 
+CREATE TABLE IF NOT EXISTS concept_review_schedule (
+    project_id          INTEGER NOT NULL,
+    concept_name        TEXT NOT NULL,
+    mastery_level       INTEGER NOT NULL DEFAULT 0,
+    last_practiced_at   TEXT NOT NULL,
+    next_review_due_at  TEXT NOT NULL,
+    updated_at          TEXT NOT NULL,
+    PRIMARY KEY (project_id, concept_name),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_concept_review_schedule_due
+ON concept_review_schedule(project_id, next_review_due_at);
+
 CREATE TABLE IF NOT EXISTS learning_node_state (
     project_id          INTEGER NOT NULL,
     lesson_id           TEXT NOT NULL,
