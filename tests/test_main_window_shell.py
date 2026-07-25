@@ -1375,6 +1375,31 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         window.close()
 
 
+def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    repaints: list[bool] = []
+    window._shell_chrome_repaint_timer.timeout.connect(lambda: repaints.append(True))
+
+    try:
+        window._curriculum_view._beat_overlay.blocking_changed.emit(False)
+        app.processEvents()
+        assert repaints == [True]
+    finally:
+        window.close()
+
+
 def test_main_window_tracks_agent_memory_page_navigation(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

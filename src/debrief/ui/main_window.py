@@ -631,6 +631,9 @@ class MainWindow(QMainWindow):
         # Step 2f: 课程大纲 view (第 2 页)
         from .curriculum_view import CurriculumView
         self._curriculum_view = CurriculumView(config=self._cfg)
+        self._shell_chrome_repaint_timer = QTimer(self)
+        self._shell_chrome_repaint_timer.setSingleShot(True)
+        self._shell_chrome_repaint_timer.timeout.connect(self._repaint_shell_chrome)
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
         self._curriculum_view.exercise_runtime_started.connect(
@@ -652,6 +655,9 @@ class MainWindow(QMainWindow):
         self._curriculum_view.model_setup_requested.connect(self._open_model_picker)
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
+        self._curriculum_view._beat_overlay.blocking_changed.connect(
+            self._queue_shell_chrome_repaint
+        )
         self._stack.addWidget(self._curriculum_view)
         self._calendar_panel: CalendarPanel | None = None
         self._project_transition = ProjectTransitionOverlay(self._stack)
@@ -896,6 +902,10 @@ class MainWindow(QMainWindow):
             for child in chrome.findChildren(QWidget):
                 if child.isVisible():
                     child.repaint()
+
+    def _queue_shell_chrome_repaint(self, _active: bool = False) -> None:
+        if not self._closing:
+            self._shell_chrome_repaint_timer.start(0)
 
     # ------------------ Drag & Drop ------------------
 
@@ -1789,6 +1799,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self._shell_motion_sync_timer.stop()
+        self._shell_chrome_repaint_timer.stop()
         self._discard_settings_dialog()
         super().closeEvent(event)
 
