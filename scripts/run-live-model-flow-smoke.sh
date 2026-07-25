@@ -127,6 +127,12 @@ if not report.get("model_key_recovery_verified"):
     raise SystemExit("live model flow did not restore a waiting grade through the real model picker")
 if not report.get("first_course_generation_recovery_verified"):
     raise SystemExit("live model flow skipped first-course generation failure recovery")
+if not report.get("mastery_schedule_restart_verified"):
+    raise SystemExit("live model flow lost mastery or review schedule across restart")
+if int(report.get("mastery_concept_count") or 0) < 1:
+    raise SystemExit("live model flow did not persist concept mastery evidence")
+if not report.get("repair_receipt_restart_verified"):
+    raise SystemExit("live model flow lost the repair receipt across restart")
 if not report.get("separate_process_restart_verified"):
     raise SystemExit("live model flow did not verify a separate-process restart")
 if not report.get("next_quest_entered"):

@@ -1819,6 +1819,23 @@ def test_course_open_repairs_grade_derivatives_after_process_interruption(
         assert len(db.list_learning_events()) == 1
         assert db.get_mastery_level("异步任务") == 1
         assert db.get_learning_quest_run(project_id, "lesson-1")["correct_chain"] == 1
+
+        db.upsert_learning_quest_run(
+            project_id=project_id,
+            lesson_id="lesson-1",
+            beat="lesson_complete",
+            checkpoint_index=1,
+            correct_chain=1,
+            best_chain=1,
+            mistakes=1,
+        )
+        controller._reconcile_cached_grade_progress()
+
+        completed_run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert completed_run is not None
+        assert completed_run["beat"] == "lesson_complete"
+        assert completed_run["correct_chain"] == 1
+        assert completed_run["mistakes"] == 1
     finally:
         db.close()
 

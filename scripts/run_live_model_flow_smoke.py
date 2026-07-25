@@ -126,6 +126,12 @@ def validate_evidence(
     )
     if not report.get("initial_model_picker_verified"):
         raise RuntimeError("live model flow skipped the initial visible model picker")
+    if not report.get("mastery_schedule_restart_verified"):
+        raise RuntimeError("live model flow lost mastery or review schedule across restart")
+    if int(report.get("mastery_concept_count") or 0) < 1:
+        raise RuntimeError("live model flow did not persist concept mastery evidence")
+    if not report.get("repair_receipt_restart_verified"):
+        raise RuntimeError("live model flow lost the repair receipt across restart")
     if not report.get("first_course_partial_stream_recovery_verified"):
         raise RuntimeError("live model flow skipped partial course stream recovery")
     if int(report.get("initial_model_catalog_count") or 0) < 1:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
+from datetime import datetime
 import json
 import os
 import tempfile
@@ -1223,6 +1224,42 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("UI quest settlement did not complete the daily goal")
             if int(db.get_learning_progress().get("total_xp") or 0) <= 0:
                 raise RuntimeError("UI quest settlement did not produce visible learning progress")
+            first_concepts = list(dict.fromkeys(
+                str(name or "").strip()
+                for name in window._curriculum.skeleton[0].concept_refs
+                if str(name or "").strip()
+            ))
+            knowledge_by_name = {
+                str(row.get("concept_name") or ""): row
+                for row in db.get_user_knowledge_for_tree()
+            }
+            mastery_snapshot: dict[str, dict[str, object]] = {}
+            for concept_name in first_concepts:
+                row = knowledge_by_name.get(concept_name)
+                if row is None:
+                    raise RuntimeError(
+                        f"UI quest settlement lost mastery evidence for {concept_name}"
+                    )
+                practiced_at = str(row.get("last_practiced_at") or "")
+                review_due_at = str(row.get("next_review_due_at") or "")
+                mastery_level = int(row.get("mastery_level") or 0)
+                if (
+                    mastery_level <= 0
+                    or not practiced_at
+                    or not review_due_at
+                    or datetime.fromisoformat(review_due_at)
+                    <= datetime.fromisoformat(practiced_at)
+                ):
+                    raise RuntimeError(
+                        f"UI quest settlement did not schedule a valid review for {concept_name}"
+                    )
+                mastery_snapshot[concept_name] = {
+                    "mastery_level": mastery_level,
+                    "last_practiced_at": practiced_at,
+                    "next_review_due_at": review_due_at,
+                }
+            if first_concepts and len(mastery_snapshot) != len(first_concepts):
+                raise RuntimeError("UI quest settlement did not persist all concept mastery")
 
             window._curriculum_view._beat_overlay._continue_button.click()
             wait_until(
@@ -1340,6 +1377,31 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("restarted course route unlocked later lessons out of order")
             if int(restart_window._total_xp or 0) <= 0:
                 raise RuntimeError("restarted shell lost the completed quest XP")
+            restored_knowledge = {
+                str(row.get("concept_name") or ""): row
+                for row in reopened.get_user_knowledge_for_tree()
+            }
+            for concept_name, expected in mastery_snapshot.items():
+                row = restored_knowledge.get(concept_name) or {}
+                actual = {
+                    "mastery_level": int(row.get("mastery_level") or 0),
+                    "last_practiced_at": str(row.get("last_practiced_at") or ""),
+                    "next_review_due_at": str(row.get("next_review_due_at") or ""),
+                }
+                if actual != expected:
+                    raise RuntimeError(
+                        f"restarted UI changed mastery or review schedule for {concept_name}"
+                    )
+            restored_run = reopened.get_learning_quest_run(project_id, first_id) or {}
+            if (
+                restored_run.get("beat") != "lesson_complete"
+                or int(restored_run.get("mistakes") or 0) != 1
+            ):
+                raise RuntimeError(
+                    "restarted UI lost the completed quest repair receipt: "
+                    f"beat={restored_run.get('beat')!r} "
+                    f"mistakes={restored_run.get('mistakes')!r}"
+                )
             route = current_quest_brief(restored.skeleton, restored_states)
             if route is None or route.lesson_id != second_id:
                 raise RuntimeError("restarted UI did not recommend the next available quest")
@@ -1791,6 +1853,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "transfer_scenario": transfer_cue,
                             "settlement_stage_labels": list(settlement.stage_labels),
                             "xp": int(restart_window._total_xp or 0),
+                            "mastery_schedule_restart_verified": True,
+                            "mastery_concept_count": len(mastery_snapshot),
+                            "repair_receipt_restart_verified": True,
                             "replay_trail_verified": True,
                             "replay_trail_day": replay_day_value,
                             "replay_trail_messages": len(day_evidence),

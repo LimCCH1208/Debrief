@@ -1655,6 +1655,8 @@ class CurriculumController:
         if (
             current_run is not None
             and (
+                str(current_run.get("beat") or "") == "lesson_complete"
+                or
                 current_run_index > checkpoint_index
                 or (
                     current_run_index == checkpoint_index
@@ -1917,15 +1919,18 @@ class CurriculumController:
                         "checkpoint_clear" if grade == "correct" else
                         "repair_open"
                     )
-                    mw._db.upsert_learning_quest_run(
-                        project_id=mw._project_id,
-                        lesson_id=lesson_base,
-                        beat=beat_name,
-                        checkpoint_index=checkpoint_index,
-                        correct_chain=correct_chain,
-                        best_chain=max(previous_best, correct_chain),
-                        mistakes=mistakes,
-                    )
+                    if str(current_run.get("beat") or "") == "lesson_complete":
+                        correct_chain = previous_chain
+                    else:
+                        mw._db.upsert_learning_quest_run(
+                            project_id=mw._project_id,
+                            lesson_id=lesson_base,
+                            beat=beat_name,
+                            checkpoint_index=checkpoint_index,
+                            correct_chain=correct_chain,
+                            best_chain=max(previous_best, correct_chain),
+                            mistakes=mistakes,
+                        )
                 if interactive and hasattr(mw._curriculum_view, "show_quest_feedback"):
                     mw._curriculum_view.show_quest_feedback(
                         grade,
