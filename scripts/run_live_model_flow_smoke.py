@@ -44,6 +44,10 @@ _EXPECTED_SCREENSHOTS = {
     "14-course-complete-settlement.png",
     "14a-complete-course-map.png",
     "15-process-restarted-complete-course.png",
+    "16-spaced-review-due-map.png",
+    "17-spaced-review-passed.png",
+    "17a-spaced-review-complete-map.png",
+    "18-process-restarted-reviewed-course.png",
 }
 
 
@@ -243,6 +247,18 @@ def validate_evidence(
     ):
         raise RuntimeError(
             "completed course lost XP, mastery, or review schedule evidence"
+        )
+    if (
+        not report.get("spaced_review_completed")
+        or not report.get("spaced_review_restart_verified")
+        or not report.get("spaced_review_lesson_id")
+        or not report.get("spaced_review_concept")
+        or int(report.get("spaced_review_mastery_after") or 0)
+        != min(3, int(report.get("spaced_review_mastery_before") or 0) + 1)
+        or not report.get("spaced_review_next_due_at")
+    ):
+        raise RuntimeError(
+            "live model flow did not complete and restart one due spaced review"
         )
 
     missing = sorted(
@@ -499,6 +515,7 @@ def run_live_model_flow_smoke(
                 if real_project is not None:
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
+                _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)

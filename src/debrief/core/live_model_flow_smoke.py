@@ -2097,7 +2097,13 @@ def run_packaged_live_model_resume_smoke() -> int:
                         "completed course still exposed an unfinished next route"
                     )
                 persisted_xp = int(db.get_learning_progress().get("total_xp") or 0)
-                if persisted_xp != int(report.get("course_total_xp") or 0):
+                expected_xp = int(
+                    report.get("post_review_total_xp")
+                    if report.get("spaced_review_completed")
+                    else report.get("course_total_xp")
+                    or 0
+                )
+                if persisted_xp != expected_xp:
                     raise RuntimeError(
                         "separate process changed the completed course XP"
                     )
@@ -2117,11 +2123,215 @@ def run_packaged_live_model_resume_smoke() -> int:
                 report["native_credential_store_separate_process_verified"] = (
                     _qa_uses_native_credential_store()
                 )
+                if report.get("spaced_review_completed"):
+                    review_lesson_id = str(
+                        report.get("spaced_review_lesson_id") or ""
+                    )
+                    review_concept = str(
+                        report.get("spaced_review_concept") or ""
+                    )
+                    review_detail = restored.details.get(review_lesson_id)
+                    review_exercises = (
+                        review_detail.exercises
+                        if review_detail is not None
+                        else []
+                    )
+                    completed_reviews = [
+                        exercise
+                        for exercise in review_exercises
+                        if getattr(exercise, "review", False)
+                        and str(getattr(exercise, "grade", "") or "") == "correct"
+                    ]
+                    review_knowledge = mastery_rows.get(review_concept) or {}
+                    next_review_due_at = str(
+                        review_knowledge.get("next_review_due_at") or ""
+                    )
+                    if (
+                        not review_lesson_id
+                        or states.get(review_lesson_id, {}).get("state") != "archived"
+                        or not completed_reviews
+                        or int(review_knowledge.get("mastery_level") or 0)
+                        != int(report.get("spaced_review_mastery_after") or 0)
+                        or not next_review_due_at
+                        or datetime.fromisoformat(next_review_due_at)
+                        <= datetime.now()
+                    ):
+                        raise RuntimeError(
+                            "separate process lost the completed spaced review"
+                        )
+                    if current_quest_brief(restored.skeleton, states) is not None:
+                        raise RuntimeError(
+                            "completed spaced review reopened an unfinished route"
+                        )
+                    capture(window, "18-process-restarted-reviewed-course.png")
+                    report["spaced_review_restart_verified"] = True
+                    report_path.write_text(
+                        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                    print("live model spaced-review restart smoke passed")
+                    return 0
+
+                concept_occurrences: dict[str, int] = {}
+                for spec in restored.skeleton:
+                    for concept_name in spec.concept_refs:
+                        concept_occurrences[concept_name] = (
+                            concept_occurrences.get(concept_name, 0) + 1
+                        )
+                candidates = [
+                    (concept_occurrences.get(concept_name, 0), spec, concept_name)
+                    for spec in restored.skeleton
+                    for concept_name in spec.concept_refs
+                    if 0 < int(
+                        (mastery_rows.get(concept_name) or {}).get(
+                            "mastery_level"
+                        )
+                        or 0
+                    ) < 3
+                ]
+                if not candidates:
+                    raise RuntimeError(
+                        "completed course did not retain a concept eligible for spaced review"
+                    )
+                _, review_spec, review_concept = min(
+                    candidates,
+                    key=lambda item: (item[0], restored.skeleton.index(item[1])),
+                )
+                mastery_before = int(
+                    (mastery_rows.get(review_concept) or {}).get("mastery_level")
+                    or 0
+                )
+                forced_due_at = db.schedule_concept_review(
+                    review_concept,
+                    mastery_before,
+                    practiced_at="2000-01-01T00:00:00",
+                )
+                if not forced_due_at:
+                    raise RuntimeError("spaced review could not advance the QA clock")
+                window._curriculum_ctrl._sync_game_states()
+                app.processEvents()
+                states = {
+                    str(row.get("lesson_id") or ""): row
+                    for row in db.list_learning_node_states(project_id)
+                }
+                route = current_quest_brief(restored.skeleton, states)
+                review_row = rows.get(review_spec.id)
+                if (
+                    states.get(review_spec.id, {}).get("state") != "review_due"
+                    or route is None
+                    or route.lesson_id != review_spec.id
+                    or route.state != "review_due"
+                    or review_row is None
+                    or review_row._game_state != "review_due"
+                ):
+                    raise RuntimeError(
+                        "due concept did not reopen its course node for spaced review"
+                    )
+                capture(window, "16-spaced-review-due-map.png")
+
+                review_row.clicked.emit(review_spec.id)
+                wait_until(
+                    lambda: (
+                        window._curriculum_view._beat_overlay.is_blocking_beat()
+                        and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                    ),
+                    "spaced review did not open its persisted lesson",
+                )
+                window._curriculum_view._beat_overlay._continue_button.click()
+                wait_until(
+                    lambda: (
+                        window._curriculum_view._active_lesson_id == review_spec.id
+                        and review_spec.id in window._curriculum.details
+                        and any(
+                            getattr(exercise, "review", False)
+                            and not str(getattr(exercise, "grade", "") or "")
+                            for exercise in window._curriculum.details[
+                                review_spec.id
+                            ].exercises
+                        )
+                    ),
+                    "spaced review did not append a delayed-recall checkpoint",
+                )
+                review_detail = window._curriculum.details[review_spec.id]
+                review_index = next(
+                    index
+                    for index, exercise in enumerate(review_detail.exercises)
+                    if getattr(exercise, "review", False)
+                    and not str(getattr(exercise, "grade", "") or "")
+                )
+                review_exercise = review_detail.exercises[review_index]
+                lesson_page = window._curriculum_view._lesson_page
+                wait_until(
+                    lambda: (
+                        len(lesson_page._exercise_widgets) > review_index
+                        and lesson_page._exercise_widgets[
+                            review_index
+                        ].isVisibleTo(lesson_page._content)
+                        and lesson_page._exercise_widgets[
+                            review_index
+                        ]._submit_btn.isEnabled()
+                    ),
+                    "spaced review checkpoint was not actionable",
+                )
+                submit(
+                    lesson_page._exercise_widgets[review_index],
+                    review_exercise.expected_output,
+                )
+                wait_until(
+                    lambda: (
+                        str(review_exercise.grade or "") == "correct"
+                        and db.get_learning_node_state(
+                            project_id, review_spec.id
+                        ).get("state")
+                        == "archived"
+                    ),
+                    "spaced review did not archive after a correct recall",
+                )
+                updated_knowledge = {
+                    str(row.get("concept_name") or ""): row
+                    for row in db.get_user_knowledge_for_tree()
+                }.get(review_concept) or {}
+                mastery_after = int(
+                    updated_knowledge.get("mastery_level") or 0
+                )
+                next_review_due_at = str(
+                    updated_knowledge.get("next_review_due_at") or ""
+                )
+                if (
+                    mastery_after != min(3, mastery_before + 1)
+                    or not next_review_due_at
+                    or datetime.fromisoformat(next_review_due_at)
+                    <= datetime.now()
+                ):
+                    raise RuntimeError(
+                        "spaced review did not schedule its next recall"
+                    )
+                capture(window, "17-spaced-review-passed.png")
+                window._curriculum_view._map_btn.click()
+                wait_until(
+                    lambda: (
+                        window._curriculum_view._body_stack.currentWidget()
+                        is window._curriculum_view._map_scroll
+                        and window._curriculum_view._active_lesson_id is None
+                    ),
+                    "spaced review did not provide a route back to the course map",
+                )
+                capture(window, "17a-spaced-review-complete-map.png")
+                report["spaced_review_completed"] = True
+                report["spaced_review_lesson_id"] = review_spec.id
+                report["spaced_review_concept"] = review_concept
+                report["spaced_review_mastery_before"] = mastery_before
+                report["spaced_review_mastery_after"] = mastery_after
+                report["spaced_review_next_due_at"] = next_review_due_at
+                report["post_review_total_xp"] = int(
+                    db.get_learning_progress().get("total_xp") or 0
+                )
+                report["spaced_review_restart_verified"] = False
                 report_path.write_text(
                     json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
-                print("live model completed-course restart smoke passed")
+                print("live model spaced-review completion smoke passed")
                 return 0
             if restored is None or restored.skeleton[0].status != "completed":
                 raise RuntimeError("separate process lost the completed first quest")
