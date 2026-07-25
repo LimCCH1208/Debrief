@@ -91,6 +91,28 @@ QT_QPA_PLATFORM=offscreen \
 LITELLM_LOCAL_MODEL_COST_MAP=True \
 "$APP" --live-model-flow-resume-smoke
 
+DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
+DEBRIEF_QA_RELAY_KEY="$API_KEY" \
+DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_QA_JOURNEY_REPORT="$JOURNEY_REPORT" \
+DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+LITELLM_LOCAL_MODEL_COST_MAP=True \
+"$APP" --live-model-flow-resume-smoke
+
+DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
+DEBRIEF_QA_RELAY_KEY="$API_KEY" \
+DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_QA_JOURNEY_REPORT="$JOURNEY_REPORT" \
+DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+LITELLM_LOCAL_MODEL_COST_MAP=True \
+"$APP" --live-model-flow-resume-smoke
+
 .venv/bin/python - "$REQUEST_LOG" "$JOURNEY_REPORT" "$SCREENSHOT_DIR" <<'PY'
 import json
 import sys
@@ -187,6 +209,18 @@ if (
     or not report.get("course_review_schedule_verified")
 ):
     raise SystemExit("completed course lost XP, mastery, or review schedule evidence")
+if (
+    not report.get("spaced_review_completed")
+    or not report.get("spaced_review_restart_verified")
+):
+    raise SystemExit("spaced review did not survive a separate-process restart")
+if (
+    not report.get("course_refresh_history_created")
+    or not report.get("course_refresh_progress_preserved")
+    or not report.get("course_refresh_history_restart_verified")
+    or not report.get("course_refresh_history_detail_verified")
+):
+    raise SystemExit("retired learner work did not survive course regeneration")
 screenshots = Path(sys.argv[3])
 expected = {
     "00c-course-stream-recovered.png",
@@ -205,6 +239,13 @@ expected = {
     "14-course-complete-settlement.png",
     "14a-complete-course-map.png",
     "15-process-restarted-complete-course.png",
+    "16-spaced-review-due-map.png",
+    "17-spaced-review-passed.png",
+    "17a-spaced-review-complete-map.png",
+    "18-process-restarted-reviewed-course.png",
+    "19-course-refresh-history.png",
+    "20-course-refresh-history-restarted.png",
+    "21-course-refresh-history-detail.png",
 }
 missing = sorted(name for name in expected if not (screenshots / name).is_file())
 if missing:

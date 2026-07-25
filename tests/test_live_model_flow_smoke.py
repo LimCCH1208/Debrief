@@ -132,6 +132,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         assert run_packaged_live_model_resume_smoke() == 0
         assert run_packaged_live_model_resume_smoke() == 0
         assert run_packaged_live_model_resume_smoke() == 0
+        assert run_packaged_live_model_resume_smoke() == 0
     finally:
         server.shutdown()
         server.server_close()
@@ -213,6 +214,11 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         journey["spaced_review_mastery_before"] + 1,
     )
     assert journey["spaced_review_next_due_at"]
+    assert journey["course_refresh_history_created"] is True
+    assert journey["course_refresh_history_key"].startswith("unmapped:")
+    assert journey["course_refresh_progress_preserved"] is True
+    assert journey["course_refresh_history_restart_verified"] is True
+    assert journey["course_refresh_history_detail_verified"] is True
     assert journey["course_evidence_context_verified"] is True
     assert journey["next_quest_checkpoint_roles"] == ["understanding", "transfer"]
     assert journey["replay_trail_verified"] is True

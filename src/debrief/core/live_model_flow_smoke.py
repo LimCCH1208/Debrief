@@ -1978,9 +1978,9 @@ def run_packaged_live_model_resume_smoke() -> int:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
     from PySide6.QtGui import QFont
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QTextBrowser
 
     from debrief.data.db import DB
     from debrief.engine import curriculum_planner
@@ -2184,6 +2184,21 @@ def run_packaged_live_model_resume_smoke() -> int:
                         if getattr(exercise, "review", False)
                         and str(getattr(exercise, "grade", "") or "") == "correct"
                     ]
+                    recovered_review_entries = [
+                        entry.get("exercise")
+                        for entry in restored.recovery_activity.get(
+                            review_lesson_id,
+                            [],
+                        )
+                        if isinstance(entry, dict)
+                        and isinstance(entry.get("exercise"), dict)
+                    ]
+                    completed_reviews.extend(
+                        exercise
+                        for exercise in recovered_review_entries
+                        if exercise.get("review")
+                        and str(exercise.get("grade") or "") == "correct"
+                    )
                     review_knowledge = mastery_rows.get(review_concept) or {}
                     next_review_due_at = str(
                         review_knowledge.get("next_review_due_at") or ""
@@ -2207,11 +2222,225 @@ def run_packaged_live_model_resume_smoke() -> int:
                         )
                     capture(window, "18-process-restarted-reviewed-course.png")
                     report["spaced_review_restart_verified"] = True
+                    if report.get("course_refresh_history_created"):
+                        history_key = str(
+                            report.get("course_refresh_history_key") or ""
+                        )
+                        history_entries = restored.recovery_activity.get(
+                            history_key,
+                            [],
+                        )
+                        if (
+                            not history_key.startswith("unmapped:")
+                            or len(history_entries) != 1
+                            or not window._curriculum_view._quest_map
+                            ._recovery_archive.isVisible()
+                        ):
+                            raise RuntimeError(
+                                "course refresh history did not survive restart"
+                            )
+                        persisted_entry = history_entries[0]
+                        persisted_exercise = persisted_entry.get("exercise")
+                        if (
+                            not isinstance(persisted_exercise, dict)
+                            or persisted_entry.get("source_lesson_title")
+                            != "已经退役的异步入口练习"
+                            or persisted_exercise.get("intro")
+                            != "原题：为什么入口函数必须等待异步任务？"
+                            or persisted_exercise.get("code")
+                            != "async def main():\n    await run_agent()"
+                            or persisted_exercise.get("user_answer")
+                            != "第一行：先进入事件循环。\n第二行：等待任务完成后再退出。"
+                        ):
+                            raise RuntimeError(
+                                "course refresh history lost its original context"
+                            )
+                        if persisted_xp != int(
+                            report.get("course_refresh_history_xp") or -1
+                        ):
+                            raise RuntimeError(
+                                "course refresh history changed XP after restart"
+                            )
+                        mastery_signature = {
+                            name: {
+                                "mastery_level": int(
+                                    row.get("mastery_level") or 0
+                                ),
+                                "last_practiced_at": str(
+                                    row.get("last_practiced_at") or ""
+                                ),
+                                "next_review_due_at": str(
+                                    row.get("next_review_due_at") or ""
+                                ),
+                            }
+                            for name, row in mastery_rows.items()
+                        }
+                        if mastery_signature != report.get(
+                            "course_refresh_history_mastery"
+                        ):
+                            raise RuntimeError(
+                                "course refresh history changed mastery after restart"
+                            )
+                        capture(
+                            window,
+                            "20-course-refresh-history-restarted.png",
+                        )
+                        modal_result: dict[str, str] = {}
+
+                        def inspect_history_dialog() -> None:
+                            dialog = QApplication.activeModalWidget()
+                            if dialog is None:
+                                modal_result["error"] = (
+                                    "course refresh history dialog did not open"
+                                )
+                                return
+                            try:
+                                browser = dialog.findChild(QTextBrowser)
+                                text = browser.toPlainText() if browser is not None else ""
+                                required = (
+                                    "已经退役的异步入口练习",
+                                    "原题：为什么入口函数必须等待异步任务？",
+                                    "async def main():",
+                                    "第一行：先进入事件循环。",
+                                    "第二行：等待任务完成后再退出。",
+                                    "证据与解释一致。",
+                                )
+                                if browser is None or any(
+                                    value not in text for value in required
+                                ):
+                                    modal_result["error"] = (
+                                        "course refresh history dialog hid original work"
+                                    )
+                                elif screenshot_root is not None and not dialog.grab().save(
+                                    str(
+                                        screenshot_root
+                                        / "21-course-refresh-history-detail.png"
+                                    )
+                                ):
+                                    modal_result["error"] = (
+                                        "course refresh history dialog capture failed"
+                                    )
+                            finally:
+                                dialog.close()
+
+                        QTimer.singleShot(80, inspect_history_dialog)
+                        window._curriculum_view._quest_map._recovery_archive._open_archive()
+                        if modal_result.get("error"):
+                            raise RuntimeError(modal_result["error"])
+                        report["course_refresh_history_restart_verified"] = True
+                        report["course_refresh_history_detail_verified"] = True
+                        report_path.write_text(
+                            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8",
+                        )
+                        print("live model course-refresh history restart smoke passed")
+                        return 0
+
+                    retired_lesson_id = "qa-retired-async-entry"
+                    retired_spec = curriculum_planner.LessonSpec(
+                        id=retired_lesson_id,
+                        title="已经退役的异步入口练习",
+                        part=4,
+                        status="completed",
+                    )
+                    retired_exercise = curriculum_planner.Exercise(
+                        type="predict_output",
+                        intro="原题：为什么入口函数必须等待异步任务？",
+                        code="async def main():\n    await run_agent()",
+                        expected_output="等待任务完成后再退出",
+                        user_answer=(
+                            "第一行：先进入事件循环。\n"
+                            "第二行：等待任务完成后再退出。"
+                        ),
+                        grade="correct",
+                        feedback="证据与解释一致。",
+                        graded_at="2026-07-25T20:00:00",
+                        checkpoint_role="transfer",
+                    )
+                    window._curriculum.skeleton.append(retired_spec)
+                    window._curriculum.details[retired_lesson_id] = (
+                        curriculum_planner.LessonDetail(
+                            content_md="旧课程里已经完成、但新路线不再包含的练习。",
+                            exercises=[retired_exercise],
+                        )
+                    )
+                    mastery_before_refresh = {
+                        name: {
+                            "mastery_level": int(row.get("mastery_level") or 0),
+                            "last_practiced_at": str(
+                                row.get("last_practiced_at") or ""
+                            ),
+                            "next_review_due_at": str(
+                                row.get("next_review_due_at") or ""
+                            ),
+                        }
+                        for name, row in mastery_rows.items()
+                    }
+                    xp_before_refresh = persisted_xp
+                    previous_curriculum = window._curriculum
+                    regen_button = window._curriculum_view._regen_btn
+                    if not regen_button.isEnabled():
+                        raise RuntimeError(
+                            "completed course did not expose route regeneration"
+                        )
+                    regen_button.click()
+                    wait_until(
+                        lambda: (
+                            window._curriculum is not previous_curriculum
+                            and not (
+                                window._curriculum_worker
+                                and window._curriculum_worker.isRunning()
+                            )
+                            and len(window._curriculum.skeleton) == 5
+                            and len(
+                                window._curriculum.recovery_activity.get(
+                                    f"unmapped:{retired_lesson_id}",
+                                    [],
+                                )
+                            )
+                            == 1
+                        ),
+                        "course regeneration did not publish retired learner work",
+                        timeout_seconds=60.0,
+                    )
+                    refreshed_xp = int(
+                        db.get_learning_progress().get("total_xp") or 0
+                    )
+                    refreshed_mastery = {
+                        str(row.get("concept_name") or ""): {
+                            "mastery_level": int(row.get("mastery_level") or 0),
+                            "last_practiced_at": str(
+                                row.get("last_practiced_at") or ""
+                            ),
+                            "next_review_due_at": str(
+                                row.get("next_review_due_at") or ""
+                            ),
+                        }
+                        for row in db.get_user_knowledge_for_tree()
+                    }
+                    history_key = f"unmapped:{retired_lesson_id}"
+                    if (
+                        refreshed_xp != xp_before_refresh
+                        or refreshed_mastery != mastery_before_refresh
+                        or not window._curriculum_view._quest_map
+                        ._recovery_archive.isVisible()
+                    ):
+                        raise RuntimeError(
+                            "course regeneration changed progress or hid history"
+                        )
+                    capture(window, "19-course-refresh-history.png")
+                    report["course_refresh_history_created"] = True
+                    report["course_refresh_history_key"] = history_key
+                    report["course_refresh_history_xp"] = refreshed_xp
+                    report["course_refresh_history_mastery"] = refreshed_mastery
+                    report["course_refresh_progress_preserved"] = True
+                    report["course_refresh_history_restart_verified"] = False
+                    report["course_refresh_history_detail_verified"] = False
                     report_path.write_text(
                         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8",
                     )
-                    print("live model spaced-review restart smoke passed")
+                    print("live model course-refresh history creation smoke passed")
                     return 0
 
                 concept_occurrences: dict[str, int] = {}

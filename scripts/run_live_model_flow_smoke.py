@@ -48,6 +48,9 @@ _EXPECTED_SCREENSHOTS = {
     "17-spaced-review-passed.png",
     "17a-spaced-review-complete-map.png",
     "18-process-restarted-reviewed-course.png",
+    "19-course-refresh-history.png",
+    "20-course-refresh-history-restarted.png",
+    "21-course-refresh-history-detail.png",
 }
 
 
@@ -259,6 +262,18 @@ def validate_evidence(
     ):
         raise RuntimeError(
             "live model flow did not complete and restart one due spaced review"
+        )
+    if (
+        not report.get("course_refresh_history_created")
+        or not str(report.get("course_refresh_history_key") or "").startswith(
+            "unmapped:"
+        )
+        or not report.get("course_refresh_progress_preserved")
+        or not report.get("course_refresh_history_restart_verified")
+        or not report.get("course_refresh_history_detail_verified")
+    ):
+        raise RuntimeError(
+            "live model flow did not preserve retired learner work across refresh"
         )
 
     missing = sorted(
@@ -515,6 +530,7 @@ def run_live_model_flow_smoke(
                 if real_project is not None:
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
+                _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
