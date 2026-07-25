@@ -120,6 +120,19 @@ def validate_evidence(
     if not journey_report.is_file():
         raise RuntimeError("live model flow did not write a quest journey report")
     report = json.loads(journey_report.read_text(encoding="utf-8"))
+    if any(
+        row.get("synthetic_source_secret_present")
+        or row.get("synthetic_history_secret_present")
+        for row in posts
+    ):
+        raise RuntimeError("live model flow sent an unredacted synthetic secret")
+    if not any(row.get("synthetic_history_secret_redacted") for row in posts):
+        raise RuntimeError("live model flow did not redact synthetic Agent history")
+    if (
+        not report.get("real_project")
+        and not any(row.get("synthetic_source_secret_redacted") for row in posts)
+    ):
+        raise RuntimeError("live model flow did not redact synthetic project source")
     _validate_repair_runtime_evidence(
         successful_repairs,
         runtime_expected=bool(report.get("project_runtime_expected")),

@@ -112,6 +112,16 @@ if not successful_repairs:
     raise SystemExit("live model flow smoke did not request an adaptive repair exercise")
 if not any(row.get("runtime_evidence") for row in successful_repairs):
     raise SystemExit("adaptive repair request did not carry sandbox runtime evidence")
+if any(
+    row.get("synthetic_source_secret_present")
+    or row.get("synthetic_history_secret_present")
+    for row in posts
+):
+    raise SystemExit("live model flow sent an unredacted synthetic secret")
+if not any(row.get("synthetic_source_secret_redacted") for row in posts):
+    raise SystemExit("live model flow did not redact synthetic project source")
+if not any(row.get("synthetic_history_secret_redacted") for row in posts):
+    raise SystemExit("live model flow did not redact synthetic Agent history")
 report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
 if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"]:
     raise SystemExit("live model flow did not preserve a mastery receipt")

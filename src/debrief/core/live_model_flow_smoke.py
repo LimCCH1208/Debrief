@@ -22,6 +22,12 @@ from .outbound_privacy import CURRENT_REMOTE_DATA_CONSENT_VERSION, remote_data_s
 
 _QA_MODEL_ID = "debrief-qa-learning"
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_SYNTHETIC_SOURCE_SECRET = "-".join(
+    ("sk", "proj", "debriefsyntheticsource1234567890")
+)
+_SYNTHETIC_HISTORY_SECRET = "_".join(
+    ("ghp", "debriefsynthetichistory1234567890abcdef")
+)
 
 
 def _qa_relay_base(value: str) -> str:
@@ -157,7 +163,8 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
                 raise RuntimeError("real-project model smoke found no replayable code evidence")
         else:
             (project / "app.py").write_text(
-                "async def build_route(agent, project):\n"
+                "async def build_route(agent, project):  "
+                f"# api_key={_SYNTHETIC_SOURCE_SECRET}\n"
                 "    trace = await agent.read_history(project)\n"
                 "    return trace\n",
                 encoding="utf-8",
@@ -599,7 +606,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             project = ui_data_root / "fixture-project" / "async-lab"
             project.mkdir(parents=True, exist_ok=True)
             (project / "app.py").write_text(
-                "async def build_route(agent, project):\n"
+                "async def build_route(agent, project):  "
+                f"# api_key={_SYNTHETIC_SOURCE_SECRET}\n"
                 "    trace = await agent.read_history(project)\n"
                 "    return trace\n",
                 encoding="utf-8",
@@ -1485,6 +1493,25 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             replay_source = project / replay_file
             if not project_scanner.is_safe_project_file(project, replay_source):
                 raise RuntimeError("restarted UI selected code outside the real project")
+            reopened.replace_project_agent_history(
+                project_id,
+                {
+                    "codex": [
+                        {
+                            "session_uuid": "qa-outbound-privacy",
+                            "ts": datetime.now().astimezone().isoformat(
+                                timespec="seconds"
+                            ),
+                            "role": "user",
+                            "content": (
+                                f"Review {Path(replay_file).stem}; "
+                                f"GITHUB_TOKEN={_SYNTHETIC_HISTORY_SECRET}"
+                            ),
+                            "mentioned_files": [Path(replay_file).stem],
+                        }
+                    ]
+                },
+            )
             replay_lines = replay_source.read_text(
                 encoding="utf-8", errors="replace"
             ).splitlines()

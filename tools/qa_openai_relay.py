@@ -19,6 +19,12 @@ from typing import Any
 
 
 MODEL_ID = "debrief-qa-learning"
+_SYNTHETIC_SOURCE_SECRET = "-".join(
+    ("sk", "proj", "debriefsyntheticsource1234567890")
+)
+_SYNTHETIC_HISTORY_SECRET = "_".join(
+    ("ghp", "debriefsynthetichistory1234567890abcdef")
+)
 DEFAULT_RESPONSE = (
     "这一行先等待 agent 读取项目历史，再把结果交给下一步。"
     "生活里像先拿到快递单，再按单号取包裹；如果读取失败，后面的复盘路线就没有输入。"
@@ -746,6 +752,18 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "failure_mode": failure_mode if should_fail else "",
                 "retry_request": retry_request,
                 "runtime_evidence": "来源：debrief 本地安全沙箱" in prompt,
+                "synthetic_source_secret_present": (
+                    _SYNTHETIC_SOURCE_SECRET in prompt
+                ),
+                "synthetic_history_secret_present": (
+                    _SYNTHETIC_HISTORY_SECRET in prompt
+                ),
+                "synthetic_source_secret_redacted": (
+                    "<redacted:api-key>" in prompt
+                ),
+                "synthetic_history_secret_redacted": (
+                    "<redacted:github-token>" in prompt
+                ),
             }
         )
         if should_fail and failure_mode == "http":

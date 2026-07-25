@@ -152,6 +152,14 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         for row in posts
     ) == 1
     assert any(row.get("status") == 200 for row in posts)
+    assert not any(
+        row.get("synthetic_source_secret_present")
+        or row.get("synthetic_history_secret_present")
+        for row in posts
+    )
+    if not use_real_project:
+        assert any(row.get("synthetic_source_secret_redacted") for row in posts)
+    assert any(row.get("synthetic_history_secret_redacted") for row in posts)
     repair_posts = [
         row for row in posts
         if row.get("retry_request") and row.get("status") == 200
