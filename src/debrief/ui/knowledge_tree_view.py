@@ -341,11 +341,11 @@ class _ConceptRepairActionButton(QPushButton):
 
 
 class _KnowledgeBackCommandButton(QPushButton):
-    """Quiet command node for returning from concept repair to code review."""
+    """Quiet command node for returning to the workspace that opened the ledger."""
 
-    def __init__(self, text: str = "回到代码复盘", parent=None):
+    def __init__(self, text: str = "返回上一页", parent=None):
         super().__init__(text, parent)
-        self.setAccessibleName("回到代码复盘")
+        self.setAccessibleName(text)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
         self.setMinimumSize(164, 38)
@@ -1665,7 +1665,7 @@ class KnowledgeTreeView(QWidget):
         # duplicate it visibly over the signal rail.
         self._summary.hide()
 
-        self._back_btn = _KnowledgeBackCommandButton("回到代码复盘")
+        self._back_btn = _KnowledgeBackCommandButton()
         self._back_btn.clicked.connect(self.back_to_main.emit)
         hero_controls.addWidget(self._back_btn, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._overview)
@@ -1728,6 +1728,13 @@ class KnowledgeTreeView(QWidget):
         self._inspector.practice_requested.connect(self._request_current_concept_evidence)
         body.addWidget(self._inspector)
         layout.addWidget(self._repair_stage, 1)
+
+    def set_return_destination(self, label: str) -> None:
+        destination = (label or "").strip() or "上一页"
+        text = f"返回{destination}"
+        self._back_btn.setText(text)
+        self._back_btn.setAccessibleName(text)
+        self._back_btn.update()
 
     def uses_knowledge_field_plane(self) -> bool:
         return False

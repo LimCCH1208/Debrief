@@ -908,6 +908,28 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI course map did not become visibly ready after onboarding",
             )
             capture(window, "01-course-map.png")
+            course_page = window._curriculum_view
+            window._app_nav._buttons["knowledge"].click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget()
+                    is getattr(window, "_knowledge_tree_view", None)
+                    and window._knowledge_tree_view._back_btn.text()
+                    == "返回课程闯关"
+                ),
+                "concept ledger did not retain the course page as its return destination",
+            )
+            capture(window, "01a-concept-ledger-from-course.png")
+            window._knowledge_tree_view._back_btn.click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is course_page
+                    and window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                    and window._curriculum_view._active_lesson_id is None
+                ),
+                "concept ledger did not return to the same course map",
+            )
 
             first_row = window._curriculum_view._lesson_rows.get(first_id)
             if first_row is None:
@@ -1857,6 +1879,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
+                            "knowledge_return_to_course_verified": True,
                             "native_credential_store_requested": (
                                 _qa_uses_native_credential_store()
                             ),

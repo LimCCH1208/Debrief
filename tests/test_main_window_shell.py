@@ -3075,6 +3075,113 @@ def test_knowledge_tree_font_bump_runs_only_when_page_is_created(monkeypatch, tm
         window.close()
 
 
+def test_knowledge_tree_returns_to_the_workspace_that_opened_it(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    window.show()
+    app.processEvents()
+
+    try:
+        window._show_agent_view()
+        window._agent_view._scene_stack.setCurrentWidget(
+            window._agent_view._detail_scene
+        )
+        sources = (
+            (window._agent_page, "项目记忆", "浏览位置"),
+            (window._curriculum_view, "课程闯关", "学习位置"),
+            (window._split_view, "代码证据", "复盘位置"),
+        )
+        window._open_calendar()
+        sources += ((window._calendar_panel, "复盘轨迹", "浏览位置"),)
+
+        for source, label, position in sources:
+            window._show_page(source, duration_ms=0)
+            window._show_knowledge_tree()
+            app.processEvents()
+            tree = window._knowledge_tree_view
+            assert tree._back_btn.text() == f"返回{label}"
+
+            window._show_knowledge_tree()
+            assert tree._back_btn.text() == f"返回{label}"
+            tree._back_btn.click()
+            app.processEvents()
+
+            assert window._stack.currentWidget() is source
+            assert window._status_label.text() == (
+                f"已返回{label}，保留刚才的{position}。"
+            )
+
+        window._show_page(window._agent_page, duration_ms=0)
+        assert (
+            window._agent_view._scene_stack.currentWidget()
+            is window._agent_view._detail_scene
+        )
+    finally:
+        window.close()
+
+
+def test_knowledge_tree_does_not_restore_a_page_owned_by_an_old_project(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    calls: list[int | None] = []
+
+    def show_current_project_course() -> None:
+        calls.append(window._project_id)
+        window._show_page(window._curriculum_view, duration_ms=0)
+
+    monkeypatch.setattr(
+        window._curriculum_ctrl,
+        "show_curriculum",
+        show_current_project_course,
+    )
+    try:
+        window._project_id = 1
+        window._show_page(window._split_view, duration_ms=0)
+        window._show_knowledge_tree()
+        window._project_id = 2
+
+        window._knowledge_tree_view._back_btn.click()
+        app.processEvents()
+
+        assert calls == [2]
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._status_label.text() == "项目已切换，已返回当前项目的课程闯关。"
+    finally:
+        window.close()
+
+
 def test_main_window_reuses_cancelled_settings_dialog(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

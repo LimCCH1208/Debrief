@@ -739,6 +739,8 @@ class MainWindow(QMainWindow):
         self._knowledge_entrance_timer.setSingleShot(True)
         self._knowledge_entrance_timer.setInterval(80)
         self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
+        self._knowledge_return_page: QWidget | None = None
+        self._knowledge_return_project_id: int | None = None
         self._shell_motion_sync_timer = QTimer(self)
         self._shell_motion_sync_timer.setSingleShot(True)
         self._shell_motion_sync_timer.timeout.connect(self._sync_visible_shell_motion)
@@ -1868,17 +1870,28 @@ class MainWindow(QMainWindow):
         - lazy import + lazy create (首次切才建)
         - 每次切都重新 load_data + play_entrance (用户随时看最新状态)
         """
-        if not hasattr(self, "_knowledge_tree_view") or self._knowledge_tree_view is None:
+        tree = getattr(self, "_knowledge_tree_view", None)
+        current_page = self._stack.currentWidget()
+        if current_page is not tree and current_page in {
+            self._agent_page,
+            self._curriculum_view,
+            self._split_view,
+            self._calendar_panel,
+        }:
+            self._knowledge_return_page = current_page
+            self._knowledge_return_project_id = self._project_id
+        if tree is None:
             from .knowledge_tree_view import KnowledgeTreeView
             from .visual_helpers import bump_explicit_font_sizes
 
             self._knowledge_tree_view = KnowledgeTreeView()
-            self._knowledge_tree_view.back_to_main.connect(self._show_split_view)
+            self._knowledge_tree_view.back_to_main.connect(self._return_from_knowledge)
             self._knowledge_tree_view.concept_evidence_requested.connect(
                 self._open_knowledge_concept_evidence
             )
             self._stack.addWidget(self._knowledge_tree_view)
             bump_explicit_font_sizes(self._knowledge_tree_view, 2)
+        self._sync_knowledge_return_command()
         try:
             self._knowledge_tree_view.load_data(self)
         except Exception:
@@ -1890,6 +1903,46 @@ class MainWindow(QMainWindow):
             self._play_current_knowledge_entrance()
         else:
             self._knowledge_entrance_timer.start()
+
+    def _sync_knowledge_return_command(self) -> None:
+        tree = getattr(self, "_knowledge_tree_view", None)
+        if tree is None:
+            return
+        labels = {
+            self._agent_page: "项目记忆",
+            self._curriculum_view: "课程闯关",
+            self._split_view: "代码证据",
+        }
+        if self._calendar_panel is not None:
+            labels[self._calendar_panel] = "复盘轨迹"
+        tree.set_return_destination(
+            labels.get(self._knowledge_return_page, "课程闯关")
+        )
+
+    def _return_from_knowledge(self) -> None:
+        source = self._knowledge_return_page
+        same_project = self._knowledge_return_project_id == self._project_id
+        valid_sources = {
+            self._agent_page: ("项目记忆", "浏览位置"),
+            self._curriculum_view: ("课程闯关", "学习位置"),
+            self._split_view: ("代码证据", "复盘位置"),
+        }
+        if self._calendar_panel is not None:
+            valid_sources[self._calendar_panel] = ("复盘轨迹", "浏览位置")
+        if same_project and source in valid_sources:
+            label, position = valid_sources[source]
+            self._show_page(source)
+            self._status_label.setText(
+                f"已返回{label}，保留刚才的{position}。"
+            )
+            return
+        self._knowledge_return_page = None
+        self._knowledge_return_project_id = None
+        if self._project_id is not None:
+            self._curriculum_ctrl.show_curriculum()
+            self._status_label.setText("项目已切换，已返回当前项目的课程闯关。")
+        else:
+            self._show_agent_view()
 
     def _open_knowledge_concept_evidence(self, row: object) -> None:
         """Return to the current project's exact evidence for a ledger concept."""

@@ -135,7 +135,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._summary.objectName() == "knowledgeHeroSummary"
         assert not view._summary.isVisible()
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
-        assert view._back_btn.accessibleName() == "回到代码复盘"
+        assert view._back_btn.accessibleName() == "返回上一页"
+        view.set_return_destination("课程闯关")
+        assert view._back_btn.text() == "返回课程闯关"
+        assert view._back_btn.accessibleName() == "返回课程闯关"
         assert not view._back_btn.uses_source_port()
         assert view._back_btn.uses_unboxed_command_glyph()
         assert view._back_btn.uses_open_command_surface()
