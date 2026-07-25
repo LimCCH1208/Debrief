@@ -887,14 +887,17 @@ class MainWindow(QMainWindow):
 
     def _repaint_shell_chrome(self) -> None:
         """Keep custom-painted global navigation visible after workspace swaps."""
-        for chrome in (
-            self._shell_commands,
-            self._repair_ribbon,
-            self._debt_banner,
-            self._evidence_tools,
-            self._app_nav,
-            self._shell_floor,
+        for name in (
+            "_shell_commands",
+            "_repair_ribbon",
+            "_debt_banner",
+            "_evidence_tools",
+            "_app_nav",
+            "_shell_floor",
         ):
+            chrome = getattr(self, name, None)
+            if chrome is None:
+                continue
             if not chrome.isVisible():
                 continue
             chrome.raise_()

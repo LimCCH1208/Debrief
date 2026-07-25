@@ -1393,6 +1393,10 @@ def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> N
     )
     repaints: list[bool] = []
     window._shell_chrome_repaint_timer.timeout.connect(lambda: repaints.append(True))
+    shell_floor = window._shell_floor
+    del window._shell_floor
+    window._repaint_shell_chrome()
+    window._shell_floor = shell_floor
     window.show()
     QTest.qWait(50)
     repaints.clear()
