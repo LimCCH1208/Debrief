@@ -1258,6 +1258,37 @@ def test_curriculum_regenerate_command_emits(monkeypatch) -> None:
         view.close()
 
 
+def test_curriculum_regeneration_success_replaces_stale_progress_cue(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    original = _sample_curriculum()
+    refreshed = _sample_curriculum()
+    view.set_curriculum(original)
+    view.show_regenerating_preserving_course()
+
+    try:
+        assert "正在重新编排课程" in view._learning_cue._message
+
+        view.set_curriculum(refreshed)
+
+        assert view._learning_cue._expression == "proud"
+        assert view._learning_cue._message == (
+            "课程已重新编排，当前进度、已掌握概念和历史学习记录保持不变。"
+        )
+        assert view._regen_btn.text() == "重新编排路线"
+        assert view._regen_btn.isEnabled()
+    finally:
+        view.close()
+
+
 def test_curriculum_model_required_offers_direct_recovery(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

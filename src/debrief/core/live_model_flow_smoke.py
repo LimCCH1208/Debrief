@@ -2281,6 +2281,11 @@ def run_packaged_live_model_resume_smoke() -> int:
                             raise RuntimeError(
                                 "course refresh history changed mastery after restart"
                             )
+                        history_scroll = (
+                            window._curriculum_view._map_scroll.verticalScrollBar()
+                        )
+                        history_scroll.setValue(history_scroll.maximum())
+                        app.processEvents()
                         capture(
                             window,
                             "20-course-refresh-history-restarted.png",
@@ -2428,6 +2433,11 @@ def run_packaged_live_model_resume_smoke() -> int:
                         raise RuntimeError(
                             "course regeneration changed progress or hid history"
                         )
+                    history_scroll = (
+                        window._curriculum_view._map_scroll.verticalScrollBar()
+                    )
+                    history_scroll.setValue(history_scroll.maximum())
+                    app.processEvents()
                     capture(window, "19-course-refresh-history.png")
                     report["course_refresh_history_created"] = True
                     report["course_refresh_history_key"] = history_key

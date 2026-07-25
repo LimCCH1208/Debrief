@@ -4630,6 +4630,7 @@ class CurriculumView(QWidget):
     def set_curriculum(self, curr: Curriculum) -> None:
         self._model_setup_required = False
         self._sync_ambient_timer()
+        was_regenerating = self._regen_btn.text() == "正在重新编排"
         replacing_course = self._curriculum is not curr
         already_rendered = (
             not replacing_course
@@ -4649,6 +4650,11 @@ class CurriculumView(QWidget):
             self._learning_cue.play_event(
                 "model_applied",
                 f"{applied_model} 已完成课程编排。接下来从当前可用关卡继续。",
+            )
+        elif was_regenerating:
+            self._learning_cue.play_event(
+                "source_refreshed",
+                "课程已重新编排，当前进度、已掌握概念和历史学习记录保持不变。",
             )
         if already_rendered:
             self.set_project_context(curr.project_path)
