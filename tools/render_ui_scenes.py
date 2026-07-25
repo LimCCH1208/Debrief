@@ -19,7 +19,7 @@ os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 os.environ.setdefault("DEBRIEF_USE_KEYCHAIN", "0")
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QTimer, Qt
 from PySide6.QtGui import QColor, QFont, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -557,7 +557,16 @@ def main() -> None:
             {
                 "source_lesson_title": "旧版程序入口",
                 "exercise": {
-                    "user_answer": "先从 main.py 找到启动调用，再沿函数调用向下验证。",
+                    "intro": "程序启动后，哪一行先把项目记忆交给复盘引擎？",
+                    "code": (
+                        "async def build_route(agent, project):\n"
+                        "    trace = await agent.read_history(project)\n"
+                        "    return await make_route(trace)"
+                    ),
+                    "user_answer": (
+                        "先从 build_route 进入。\n"
+                        "第 2 行等待 agent.read_history(project)，再把 trace 交给 make_route。"
+                    ),
                     "grade": "partial",
                     "feedback": "方向正确，还需要说明异步任务何时进入事件循环。",
                 },
@@ -584,7 +593,30 @@ def main() -> None:
         curriculum_history,
         "01g-curriculum-history-archive.png",
         (1400, 920),
+        close=False,
     )
+
+    def capture_history_dialog() -> None:
+        dialog = QApplication.activeModalWidget()
+        if dialog is None:
+            raise RuntimeError("history archive dialog did not open")
+        dialog.ensurePolished()
+        if dialog.layout() is not None:
+            dialog.layout().activate()
+        QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        app.processEvents()
+        pixmap = QPixmap(dialog.size())
+        pixmap.fill(QColor(theme.WORKSPACE_BG))
+        dialog.render(pixmap)
+        if _capture_luminance_span(pixmap) < 24:
+            raise RuntimeError("history archive dialog capture appears blank")
+        if not pixmap.save(str(OUTPUT / "01h-curriculum-history-detail.png")):
+            raise RuntimeError("history archive dialog capture could not be saved")
+        dialog.close()
+
+    QTimer.singleShot(80, capture_history_dialog)
+    curriculum_history._quest_map._recovery_archive._open_archive()
+    curriculum_history.close()
 
     curriculum_recovery = CurriculumView()
     curriculum_recovery.set_curriculum(curriculum_fixture(spec, detail))

@@ -79,7 +79,7 @@ def test_course_map_exposes_unmapped_learning_activity_as_read_only_history(
     monkeypatch,
 ) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QDialog, QLabel, QTextBrowser
 
     from debrief.ui.curriculum_view import CurriculumView
 
@@ -90,7 +90,9 @@ def test_course_map_exposes_unmapped_learning_activity_as_read_only_history(
             {
                 "source_lesson_title": "旧版程序入口",
                 "exercise": {
-                    "user_answer": "先读取 <main>",
+                    "intro": "入口函数先做什么？",
+                    "code": "def main():\n    return '<ready>'",
+                    "user_answer": "先读取 <main>\n再进入调用链",
                     "grade": "partial",
                     "feedback": "还需要解释调用顺序。",
                 },
@@ -113,9 +115,29 @@ def test_course_map_exposes_unmapped_learning_activity_as_read_only_history(
         assert archive._open_button.text() == "查看 1 条"
         assert "未强行并入新关卡" in archive._body.text()
         assert "旧版程序入口" in archive._archive_html()
-        assert "先读取 &lt;main&gt;" in archive._archive_html()
+        assert "入口函数先做什么？" in archive._archive_html()
+        assert "def main():\n    return &#x27;&lt;ready&gt;&#x27;" in archive._archive_html()
+        assert "先读取 &lt;main&gt;\n再进入调用链" in archive._archive_html()
+        assert "white-space:pre-wrap" in archive._archive_html()
         assert "仍可映射的关卡" not in archive._archive_html()
         assert "1 条旧作答未映射" in archive.accessibleDescription()
+        assert archive._open_button.focusPolicy().name == "StrongFocus"
+
+        opened: list[QDialog] = []
+        monkeypatch.setattr(QDialog, "exec", lambda dialog: opened.append(dialog) or 0)
+        archive._open_archive()
+        dialog = opened[0]
+        browser = dialog.findChild(QTextBrowser)
+        assert browser is not None
+        assert browser.accessibleName() == "课程刷新前的作答详情"
+        assert "}}" not in dialog.styleSheet()
+        dialog_title = next(
+            label
+            for label in dialog.findChildren(QLabel)
+            if label.text() == "课程刷新前的学习记录"
+        )
+        assert "#F3F1EA" in dialog_title.styleSheet()
+        dialog.close()
     finally:
         view.close()
 

@@ -2255,14 +2255,16 @@ class _RecoveryArchivePanel(QFrame):
         dialog.setStyleSheet(
             f"QDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
             f"QTextBrowser {{ background: {theme.WORKSPACE_PANEL}; color: {theme.FG}; "
-            "border: 1px solid rgba(255,255,255,16); padding: 16px; }}"
+            "border: 1px solid rgba(255,255,255,16); padding: 16px; }"
         )
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(14)
         title = QLabel("课程刷新前的学习记录")
         title.setFont(_ui_font(18, QFont.Weight.Bold))
-        title.setStyleSheet("background: transparent; border: none;")
+        title.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; border: none;"
+        )
         summary = QLabel(
             "这些答案无法可靠对应到新关卡，因此只作为历史保留，不会影响当前进度。"
         )
@@ -2272,9 +2274,12 @@ class _RecoveryArchivePanel(QFrame):
         )
         browser = QTextBrowser()
         browser.setOpenExternalLinks(False)
+        browser.setAccessibleName("课程刷新前的作答详情")
+        browser.setAccessibleDescription("只读显示旧课程的问题、代码、答案和当时反馈")
         browser.setHtml(self._archive_html())
         close_button = QPushButton("返回课程")
         close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.setAccessibleName("关闭历史学习记录并返回课程")
         close_button.clicked.connect(dialog.accept)
         close_button.setStyleSheet(
             f"QPushButton {{ color: {theme.FG}; background: {theme.BG_ELEVATED}; "
@@ -2306,6 +2311,21 @@ class _RecoveryArchivePanel(QFrame):
                 str(exercise.get("grade") or "未判定").strip(),
             )
             feedback = str(exercise.get("feedback") or "没有模型反馈").strip()
+            prompt = str(exercise.get("intro") or "").strip()
+            code = str(exercise.get("code") or "").strip()
+            prompt_html = (
+                "<p><b>原检查点</b><br>"
+                f"{html.escape(prompt).replace(chr(10), '<br>')}</p>"
+                if prompt else ""
+            )
+            code_html = (
+                "<p><b>当时代码</b></p>"
+                "<pre style='color:#C6D3D9; background:#0A0C0C; "
+                "padding:10px 12px; "
+                "white-space:pre-wrap'>"
+                f"{html.escape(code)}</pre>"
+                if code else ""
+            )
             runtime = str(exercise.get("runtime_error") or "").strip()
             runtime_html = (
                 f"<p style='color:#9CAAA8'>{html.escape(runtime)}</p>"
@@ -2315,7 +2335,11 @@ class _RecoveryArchivePanel(QFrame):
                 "<section style='margin-bottom:22px'>"
                 f"<p style='color:#B7AA84'>记录 {index:02d}</p>"
                 f"<h3 style='color:#F2F3EF'>{html.escape(title)}</h3>"
-                f"<p><b>原答案</b><br>{html.escape(answer)}</p>"
+                f"{prompt_html}{code_html}"
+                "<p><b>原答案</b></p>"
+                "<pre style='color:#F2F3EF; background:#101313; "
+                "padding:10px 12px; white-space:pre-wrap'>"
+                f"{html.escape(answer)}</pre>"
                 f"<p><b>当时判定</b><br>{html.escape(grade)}</p>"
                 f"<p><b>当时反馈</b><br>{html.escape(feedback)}</p>"
                 f"{runtime_html}</section>"
