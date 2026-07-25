@@ -1378,6 +1378,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
 def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.data.config_store import ConfigManager
@@ -1394,7 +1395,7 @@ def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> N
 
     try:
         window._curriculum_view._beat_overlay.blocking_changed.emit(False)
-        app.processEvents()
+        QTest.qWait(24)
         assert repaints == [True]
     finally:
         window.close()
