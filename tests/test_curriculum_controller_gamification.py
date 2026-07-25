@@ -347,6 +347,129 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     assert curriculum_source_change_pending(16)
 
 
+def test_no_model_source_refresh_keeps_answer_until_new_detail_is_ready(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        curriculum_source_change_pending,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_lesson = LessonSpec(
+        id="old-entry",
+        title="程序从哪里开始运行",
+        concept_refs=["entry_point"],
+        user_code_refs=[CodeRef(file="main.py", lines=[1])],
+        status="current",
+    )
+    save_curriculum(
+        Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-25T00:00:00",
+            skeleton=[old_lesson],
+            details={
+                "old-entry": LessonDetail(
+                    exercises=[
+                        Exercise(
+                            checkpoint_role="understanding",
+                            user_answer="先找到 main",
+                            grade="partial",
+                            feedback="还要说明调用顺序。",
+                        )
+                    ]
+                )
+            },
+        )
+    )
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    new_lesson = LessonSpec(
+        id="new-entry",
+        title="程序从哪里开始运行",
+        concept_refs=["entry_point"],
+        user_code_refs=[CodeRef(file="main.py", lines=[1])],
+        status="current",
+    )
+
+    def build_local(project_id_arg, project_path, _concepts):
+        return Curriculum(
+            project_id=project_id_arg,
+            project_path=project_path,
+            generated_at="2026-07-25T01:00:00",
+            outline_source="local",
+            skeleton=[new_lesson],
+        )
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "build_local_curriculum_outline",
+        build_local,
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._concepts = []
+    mw._import_ctrl = SimpleNamespace(import_project=lambda _path: None)
+    controller = CurriculumController(mw)
+
+    try:
+        controller.show_curriculum(source_scan_current=True)
+
+        assert mw._curriculum is not None
+        assert "new-entry" in mw._curriculum.recovery_activity
+        assert not curriculum_source_change_pending(project_id)
+        cached = load_curriculum(project_id, expected_project_path=project)
+        assert cached is not None
+        assert cached.recovery_activity["new-entry"][0]["exercise"][
+            "user_answer"
+        ] == "先找到 main"
+
+        mw._current_lesson_id = "another-lesson"
+        controller.on_lesson_detail_ok(
+            "new-entry",
+            LessonDetail(
+                content_md="根据最新 main.py 生成的新课程。",
+                exercises=[
+                    Exercise(
+                        intro="新检查点",
+                        checkpoint_role="understanding",
+                    )
+                ],
+            ),
+        )
+
+        restored = load_curriculum(project_id, expected_project_path=project)
+        assert restored is not None
+        exercise = restored.details["new-entry"].exercises[0]
+        assert exercise.intro == "新检查点"
+        assert exercise.user_answer == "先找到 main"
+        assert exercise.grade == "partial"
+        assert exercise.feedback == "还要说明调用顺序。"
+        assert restored.recovery_activity == {}
+    finally:
+        db.close()
+
+
 def test_source_refresh_maps_only_semantically_matching_lessons() -> None:
     from debrief.app.curriculum_controller import _source_refresh_lesson_map
     from debrief.engine.curriculum_planner import CodeRef, LessonSpec

@@ -1017,9 +1017,12 @@ def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,
         Curriculum,
+        Exercise,
+        LessonDetail,
         LessonSpec,
         cache_path,
         load_curriculum,
+        read_curriculum_source_change,
         save_curriculum,
     )
 
@@ -1037,6 +1040,18 @@ def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
             title="入口复盘",
             user_code_refs=[CodeRef(file="src/app.ts", lines=[1])],
         )],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[
+                    Exercise(
+                        checkpoint_role="understanding",
+                        user_answer="入口先注册路由",
+                        grade="partial",
+                        feedback="还需要说明启动调用。",
+                    )
+                ]
+            )
+        },
     )
     save_curriculum(curriculum)
     data = json.loads(cache_path(11).read_text(encoding="utf-8"))
@@ -1047,6 +1062,114 @@ def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
 
     assert load_curriculum(11) is None
     assert not cache_path(11).exists()
+    notice = read_curriculum_source_change(11)
+    assert notice is not None
+    assert notice["refresh_reason"] == "prompt_upgrade"
+    recovered = notice["recovery_activity"]["lesson-1"][0]["exercise"]
+    assert recovered["user_answer"] == "入口先注册路由"
+    assert recovered["grade"] == "partial"
+    assert recovered["feedback"] == "还需要说明启动调用。"
+
+
+def test_source_change_recovery_restores_answer_without_reusing_old_teaching(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        apply_curriculum_recovery_activity,
+        load_curriculum,
+        read_curriculum_source_change,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("print('before')\n", encoding="utf-8")
+    old = Curriculum(
+        project_id=82,
+        project_path=str(project),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="old-entry",
+                title="程序入口",
+                concept_refs=["entry_point"],
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+        details={
+            "old-entry": LessonDetail(
+                content_md="旧课程正文，不应复制到新课程。",
+                exercises=[
+                    Exercise(
+                        intro="旧题面",
+                        checkpoint_role="understanding",
+                        user_answer="先读取入口",
+                        grade="partial",
+                        feedback="方向正确。",
+                        runtime_status="passed",
+                        runtime_stdout="before",
+                        runtime_exit_code=0,
+                        runtime_elapsed_ms=8,
+                    )
+                ],
+            )
+        },
+    )
+    save_curriculum(old)
+    source.write_text("print('after')\n", encoding="utf-8")
+
+    assert load_curriculum(82, expected_project_path=project) is None
+    notice = read_curriculum_source_change(82)
+    assert notice is not None
+    assert notice["refresh_reason"] == "source_changed"
+
+    refreshed = Curriculum(
+        project_id=82,
+        project_path=str(project),
+        generated_at="2026-07-25T01:00:00",
+        skeleton=[
+            LessonSpec(
+                id="new-entry",
+                title="程序入口",
+                concept_refs=["entry_point"],
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+        recovery_activity={
+            "new-entry": notice["recovery_activity"]["old-entry"],
+        },
+    )
+    new_detail = LessonDetail(
+        content_md="这是按当前代码生成的新课程正文。",
+        exercises=[
+            Exercise(
+                intro="新题面",
+                checkpoint_role="understanding",
+            )
+        ],
+    )
+
+    assert apply_curriculum_recovery_activity(
+        refreshed,
+        "new-entry",
+        new_detail,
+    ) == 1
+    restored = new_detail.exercises[0]
+    assert new_detail.content_md == "这是按当前代码生成的新课程正文。"
+    assert restored.intro == "新题面"
+    assert restored.user_answer == "先读取入口"
+    assert restored.grade == "partial"
+    assert restored.feedback == "方向正确。"
+    assert restored.runtime_status == "interrupted"
+    assert restored.runtime_stdout == ""
+    assert "重新运行验证" in restored.runtime_error
 
 
 def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> None:

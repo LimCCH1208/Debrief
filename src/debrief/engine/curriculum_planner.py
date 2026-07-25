@@ -571,6 +571,197 @@ def _detail_has_learning_activity(detail: LessonDetail) -> bool:
     )
 
 
+_RECOVERY_ACTIVITY_FIELDS = (
+    "user_answer",
+    "grade",
+    "feedback",
+    "graded_at",
+    "runtime_status",
+    "runtime_stdout",
+    "runtime_error",
+    "runtime_exit_code",
+    "runtime_elapsed_ms",
+)
+
+
+def _exercise_payload_has_learning_activity(payload: dict) -> bool:
+    return any(
+        payload.get(field_name) not in ("", None, 0)
+        for field_name in _RECOVERY_ACTIVITY_FIELDS
+    )
+
+
+def curriculum_recovery_activity(
+    curriculum: Curriculum,
+    *,
+    invalidate_runtime: bool,
+) -> dict[str, list[dict]]:
+    """Extract only learner-created state from a course that must be rebuilt."""
+    recovered: dict[str, list[dict]] = {}
+    for lesson_id, entries in curriculum.recovery_activity.items():
+        if not isinstance(entries, list):
+            continue
+        copied_entries = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            copied = dict(entry)
+            if invalidate_runtime:
+                copied["invalidate_runtime"] = True
+            copied_entries.append(copied)
+        if copied_entries:
+            recovered[str(lesson_id)] = copied_entries
+    for lesson_id, detail in curriculum.details.items():
+        exercises = list(detail.exercises)
+        if not exercises and detail.exercise is not None:
+            exercises = [detail.exercise]
+        entries = []
+        for index, exercise in enumerate(exercises):
+            payload = asdict(exercise)
+            if not _exercise_payload_has_learning_activity(payload):
+                continue
+            entries.append(
+                {
+                    "source_index": index,
+                    "invalidate_runtime": bool(invalidate_runtime),
+                    "exercise": payload,
+                }
+            )
+        if entries:
+            destination = recovered.setdefault(str(lesson_id), [])
+            known = {
+                json.dumps(
+                    entry,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    default=str,
+                )
+                for entry in destination
+            }
+            for entry in entries:
+                fingerprint = json.dumps(
+                    entry,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    default=str,
+                )
+                if fingerprint not in known:
+                    destination.append(entry)
+                    known.add(fingerprint)
+    return recovered
+
+
+def _recovery_activity_from_payload(
+    data: dict,
+    *,
+    invalidate_runtime: bool,
+) -> dict[str, list[dict]]:
+    recovered: dict[str, list[dict]] = {}
+    details = data.get("details")
+    if not isinstance(details, dict):
+        return recovered
+    for lesson_id, detail in details.items():
+        if not isinstance(detail, dict):
+            continue
+        exercises = detail.get("exercises")
+        if not isinstance(exercises, list) or not exercises:
+            legacy = detail.get("exercise")
+            exercises = [legacy] if isinstance(legacy, dict) else []
+        entries = []
+        for index, exercise in enumerate(exercises):
+            if not isinstance(exercise, dict):
+                continue
+            payload = dict(exercise)
+            if not _exercise_payload_has_learning_activity(payload):
+                continue
+            entries.append(
+                {
+                    "source_index": index,
+                    "invalidate_runtime": bool(invalidate_runtime),
+                    "exercise": payload,
+                }
+            )
+        if entries:
+            recovered[str(lesson_id)] = entries
+    return recovered
+
+
+def apply_curriculum_recovery_activity(
+    curriculum: Curriculum,
+    lesson_id: str,
+    detail: LessonDetail,
+) -> int:
+    """Restore learner state onto newly generated checkpoints without old teaching."""
+    entries = list(curriculum.recovery_activity.get(str(lesson_id), []))
+    if not entries:
+        return 0
+    if not detail.exercises and detail.exercise is not None:
+        detail.exercises = [detail.exercise]
+    targets = detail.exercises
+    used_targets: set[int] = set()
+    restored = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        payload = entry.get("exercise")
+        if not isinstance(payload, dict):
+            continue
+        previous = _exercise_from_cache(payload, curriculum.language)
+        source_index = entry.get("source_index")
+        try:
+            source_index = int(source_index)
+        except (TypeError, ValueError):
+            source_index = -1
+        target_index = next(
+            (
+                index
+                for index, target in enumerate(targets)
+                if index not in used_targets
+                and previous.checkpoint_role
+                and target.checkpoint_role == previous.checkpoint_role
+            ),
+            None,
+        )
+        if target_index is None and 0 <= source_index < len(targets):
+            if source_index not in used_targets:
+                target_index = source_index
+        if (
+            target_index is None
+            or previous.repair_for is not None
+            or previous.review
+        ):
+            targets.append(previous)
+            target_index = len(targets) - 1
+        target = targets[target_index]
+        used_targets.add(target_index)
+        for field_name in _RECOVERY_ACTIVITY_FIELDS:
+            setattr(target, field_name, getattr(previous, field_name))
+        if bool(entry.get("invalidate_runtime")) and (
+            target.runtime_status
+            or target.runtime_stdout
+            or target.runtime_error
+            or target.runtime_exit_code is not None
+            or target.runtime_elapsed_ms
+        ):
+            target.runtime_status = "interrupted"
+            target.runtime_stdout = ""
+            target.runtime_error = (
+                "项目代码已更新；此前运行回执已保留为历史，"
+                "请在当前代码上重新运行验证。"
+            )
+            target.runtime_exit_code = None
+            target.runtime_elapsed_ms = 0
+        restored += 1
+    return restored
+
+
+def clear_curriculum_recovery_activity(
+    curriculum: Curriculum,
+    lesson_id: str,
+) -> None:
+    curriculum.recovery_activity.pop(str(lesson_id), None)
+
+
 _SUPPORTED_EXERCISE_TYPES = {"predict_output", "cloze", "mcq", "describe_state"}
 _REASONING_MARKERS = ("先", "再", "然后", "因为", "所以", "这意味着")
 _RETRY_CODE_CONCEPT_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -931,6 +1122,7 @@ class Curriculum:
     details: dict[str, LessonDetail] = field(default_factory=dict)
     prefetch_suppressed: list[str] = field(default_factory=list)
     source_revision: dict[str, dict[str, int | str]] = field(default_factory=dict)
+    recovery_activity: dict[str, list[dict]] = field(default_factory=dict)
 
 
 # =============== 缓存路径 ===============
@@ -1176,6 +1368,10 @@ def invalidate_curriculum_if_source_changed(curriculum: Curriculum) -> list[str]
             curriculum.project_id,
             changed,
             route_lessons=[asdict(spec) for spec in curriculum.skeleton],
+            recovery_activity=curriculum_recovery_activity(
+                curriculum,
+                invalidate_runtime=True,
+            ),
         )
     return changed
 
@@ -1185,6 +1381,8 @@ def _archive_source_changed_curriculum_cache(
     changed_files: list[str],
     *,
     route_lessons: list[dict] | None = None,
+    recovery_activity: dict[str, list[dict]] | None = None,
+    refresh_reason: str = "source_changed",
 ) -> None:
     if route_lessons is None:
         for candidate in (cache_path(project_id), cache_backup_path(project_id)):
@@ -1193,6 +1391,11 @@ def _archive_source_changed_curriculum_cache(
                 rows = payload.get("skeleton") if isinstance(payload, dict) else None
                 if isinstance(rows, list):
                     route_lessons = [dict(row) for row in rows if isinstance(row, dict)]
+                    if recovery_activity is None:
+                        recovery_activity = _recovery_activity_from_payload(
+                            payload,
+                            invalidate_runtime=refresh_reason == "source_changed",
+                        )
                     break
             except (OSError, json.JSONDecodeError, TypeError):
                 continue
@@ -1212,8 +1415,10 @@ def _archive_source_changed_curriculum_cache(
             {
                 "project_id": int(project_id),
                 "detected_at": datetime.now().astimezone().isoformat(),
+                "refresh_reason": refresh_reason,
                 "changed_files": changed_files,
                 "route_lessons": route_lessons or [],
+                "recovery_activity": recovery_activity or {},
             },
             ensure_ascii=False,
             indent=2,
@@ -1588,6 +1793,10 @@ def load_curriculum(
                     for row in data.get("skeleton", [])
                     if isinstance(row, dict)
                 ],
+                recovery_activity=_recovery_activity_from_payload(
+                    data,
+                    invalidate_runtime=True,
+                ),
             )
             logger.info(
                 "curriculum source changed for project {}: {}",
@@ -1608,14 +1817,20 @@ def load_curriculum(
             else:
                 logger.info("curriculum cache v{} < current v{}, auto-regen",
                             cached_ver, CURRICULUM_PROMPT_VERSION)
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
-                try:
-                    cache_backup_path(project_id).unlink()
-                except OSError:
-                    pass
+                _archive_source_changed_curriculum_cache(
+                    project_id,
+                    [],
+                    route_lessons=[
+                        dict(row)
+                        for row in data.get("skeleton", [])
+                        if isinstance(row, dict)
+                    ],
+                    recovery_activity=_recovery_activity_from_payload(
+                        data,
+                        invalidate_runtime=False,
+                    ),
+                    refresh_reason="prompt_upgrade",
+                )
                 return None
         # 反序列化嵌套结构
         skeleton = [
@@ -1731,7 +1946,28 @@ def load_curriculum(
                 for relative, revision in (data.get("source_revision") or {}).items()
                 if isinstance(revision, dict)
             },
+            recovery_activity=(
+                {
+                    str(lesson_id): [
+                        dict(entry)
+                        for entry in entries
+                        if isinstance(entry, dict)
+                    ]
+                    for lesson_id, entries in data["recovery_activity"].items()
+                    if isinstance(entries, list)
+                }
+                if isinstance(data.get("recovery_activity"), dict)
+                else {}
+            ),
         )
+        for lesson_id, detail in curriculum.details.items():
+            if apply_curriculum_recovery_activity(
+                curriculum,
+                lesson_id,
+                detail,
+            ):
+                clear_curriculum_recovery_activity(curriculum, lesson_id)
+                cache_repaired = True
         if migrating_detail_roles or cache_repaired:
             save_curriculum(curriculum)
         return curriculum
@@ -1755,6 +1991,7 @@ def save_curriculum(c: Curriculum) -> bool:
         "details": {lid: asdict(d) for lid, d in c.details.items()},
         "prefetch_suppressed": sorted(set(c.prefetch_suppressed)),
         "source_revision": c.source_revision,
+        "recovery_activity": c.recovery_activity,
     }
     payload = json.dumps(data, ensure_ascii=False, indent=2)
     backup = cache_backup_path(c.project_id)
