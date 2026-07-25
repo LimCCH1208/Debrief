@@ -657,8 +657,30 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "opened": False,
                 "ready": False,
                 "model_count": 0,
+                "official_protocol_models": {},
                 "error": "",
             }
+            official_protocol_matrix = (
+                ("openai", "sk-debrief-openai-qa", "gpt-5-mini", "openai/gpt-5-mini"),
+                (
+                    "anthropic",
+                    "sk-debrief-anthropic-qa",
+                    "claude-sonnet-4-5",
+                    "anthropic/claude-sonnet-4-5",
+                ),
+                (
+                    "gemini",
+                    "sk-debrief-gemini-qa",
+                    "gemini-2.5-flash",
+                    "gemini/gemini-2.5-flash",
+                ),
+                (
+                    "deepseek",
+                    "sk-debrief-deepseek-qa",
+                    "deepseek-chat",
+                    "deepseek/deepseek-chat",
+                ),
+            )
 
             def finish_initial_model_picker(picker: ModelPickerDialog) -> None:
                 if not picker.isVisible():
@@ -698,6 +720,102 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 capture(picker, "00-model-picker-ready.png")
                 picker._use.click()
 
+            def configure_relay(picker: ModelPickerDialog) -> None:
+                relay_index = picker._provider.findData("relay")
+                if relay_index < 0:
+                    picker_state["error"] = "模型选择页缺少自定义中转站入口"
+                    picker.reject()
+                    return
+                picker._provider.setCurrentIndex(relay_index)
+                picker._api_base.setText(api_base)
+                picker._api_key.setText(api_key)
+                picker._scan.click()
+                QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+
+            def finish_official_protocol(
+                picker: ModelPickerDialog,
+                matrix_index: int,
+            ) -> None:
+                if not picker.isVisible():
+                    return
+                if picker._tasks or not picker._scan.isEnabled():
+                    QTimer.singleShot(
+                        10,
+                        lambda: finish_official_protocol(picker, matrix_index),
+                    )
+                    return
+                provider_id, _key, model_id, routing_model = (
+                    official_protocol_matrix[matrix_index]
+                )
+                match = next(
+                    (
+                        index
+                        for index in range(picker._model_list.count())
+                        if picker._model_list.item(index).data(
+                            Qt.ItemDataRole.UserRole
+                        )
+                        == model_id
+                    ),
+                    -1,
+                )
+                if match < 0:
+                    picker_state["error"] = (
+                        f"{provider_id} 官方协议没有返回指定 QA 模型："
+                        f"{picker._status.text()}"
+                    )
+                    picker.reject()
+                    return
+                picker._model_list.setCurrentRow(match)
+                picker._privacy_consent.setChecked(True)
+                app.processEvents()
+                selected = picker.selected_values()
+                if (
+                    selected.get("provider") != provider_id
+                    or selected.get("model") != routing_model
+                    or int(selected.get("model_max_output_tokens") or 0) != 4096
+                ):
+                    picker_state["error"] = (
+                        f"{provider_id} 官方协议没有生成正确的模型路由"
+                    )
+                    picker.reject()
+                    return
+                protocol_models = picker_state["official_protocol_models"]
+                assert isinstance(protocol_models, dict)
+                protocol_models[provider_id] = routing_model
+                if provider_id == "gemini":
+                    capture(picker, "00-official-provider-ready.png")
+                next_index = matrix_index + 1
+                if next_index < len(official_protocol_matrix):
+                    QTimer.singleShot(
+                        0,
+                        lambda: configure_official_protocol(picker, next_index),
+                    )
+                else:
+                    QTimer.singleShot(0, lambda: configure_relay(picker))
+
+            def configure_official_protocol(
+                picker: ModelPickerDialog,
+                matrix_index: int,
+            ) -> None:
+                provider_id, key, _model_id, _routing_model = (
+                    official_protocol_matrix[matrix_index]
+                )
+                provider_index = picker._provider.findData(provider_id)
+                if provider_index < 0:
+                    picker_state["error"] = (
+                        f"模型选择页缺少 {provider_id} 官方入口"
+                    )
+                    picker.reject()
+                    return
+                picker._provider.setCurrentIndex(provider_index)
+                picker._api_base.setText(api_base)
+                picker._api_key.setText(key)
+                picker._scan.click()
+                QTimer.singleShot(
+                    10,
+                    lambda: finish_official_protocol(picker, matrix_index),
+                )
+
             def configure_initial_model_picker() -> None:
                 picker = next(
                     (
@@ -711,16 +829,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     QTimer.singleShot(10, configure_initial_model_picker)
                     return
                 picker_state["opened"] = True
-                relay_index = picker._provider.findData("relay")
-                if relay_index < 0:
-                    picker_state["error"] = "模型选择页缺少自定义中转站入口"
-                    picker.reject()
-                    return
-                picker._provider.setCurrentIndex(relay_index)
-                picker._api_base.setText(api_base)
-                picker._api_key.setText(api_key)
-                picker._scan.click()
-                QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+                configure_official_protocol(picker, 0)
 
             QTimer.singleShot(0, configure_initial_model_picker)
             window._shell_commands._model_btn.click()
@@ -1887,6 +1996,21 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "evidence_lesson_count": len(evidence_specs),
                             "evidence_reference_count": evidence_reference_count,
                             "initial_model_picker_verified": True,
+                            "official_protocol_matrix_verified": (
+                                picker_state["official_protocol_models"]
+                                == {
+                                    provider_id: routing_model
+                                    for (
+                                        provider_id,
+                                        _key,
+                                        _model_id,
+                                        routing_model,
+                                    ) in official_protocol_matrix
+                                }
+                            ),
+                            "official_protocol_models": dict(
+                                picker_state["official_protocol_models"]
+                            ),
                             "initial_model_catalog_count": int(
                                 picker_state["model_count"]
                             ),

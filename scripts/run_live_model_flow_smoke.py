@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _API_KEY = "sk-debrief-local-qa"
 _EXPECTED_SCREENSHOTS = {
     "00-model-picker-ready.png",
+    "00-official-provider-ready.png",
     "00a-agent-empty-state.png",
     "00b-agent-project-entry.png",
     "00c-course-stream-recovered.png",
@@ -100,6 +101,20 @@ def validate_evidence(
         raise RuntimeError(
             "live model flow did not discover models through both backend and visible picker"
         )
+    official_catalogs = {
+        str(row.get("catalog_provider") or ""): str(row.get("auth_scheme") or "")
+        for row in gets
+        if row.get("catalog_provider")
+    }
+    if official_catalogs != {
+        "openai": "bearer",
+        "anthropic": "x-api-key",
+        "gemini": "x-goog-api-key",
+        "deepseek": "bearer",
+    }:
+        raise RuntimeError(
+            "live model flow did not verify every official provider catalog protocol"
+        )
     if len(posts) < 12:
         raise RuntimeError(
             f"live model flow expected at least 12 streamed model calls, got {len(posts)}"
@@ -153,6 +168,19 @@ def validate_evidence(
     )
     if not report.get("initial_model_picker_verified"):
         raise RuntimeError("live model flow skipped the initial visible model picker")
+    if not report.get("official_protocol_matrix_verified"):
+        raise RuntimeError(
+            "live model flow skipped the official provider protocol matrix"
+        )
+    if report.get("official_protocol_models") != {
+        "openai": "openai/gpt-5-mini",
+        "anthropic": "anthropic/claude-sonnet-4-5",
+        "gemini": "gemini/gemini-2.5-flash",
+        "deepseek": "deepseek/deepseek-chat",
+    }:
+        raise RuntimeError(
+            "live model flow did not preserve official provider model routing"
+        )
     if not report.get("mastery_schedule_restart_verified"):
         raise RuntimeError("live model flow lost mastery or review schedule across restart")
     if int(report.get("mastery_concept_count") or 0) < 1:

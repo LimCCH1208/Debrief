@@ -144,6 +144,17 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         row == {"method": "GET", "path": "/v1/models"}
         for row in rows
     ) >= 2
+    official_catalogs = {
+        row["catalog_provider"]: row["auth_scheme"]
+        for row in rows
+        if row.get("catalog_provider")
+    }
+    assert official_catalogs == {
+        "openai": "bearer",
+        "anthropic": "x-api-key",
+        "gemini": "x-goog-api-key",
+        "deepseek": "bearer",
+    }
     posts = [row for row in rows if row["method"] == "POST"]
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
@@ -229,6 +240,13 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
     assert journey["initial_model_picker_verified"] is True
+    assert journey["official_protocol_matrix_verified"] is True
+    assert journey["official_protocol_models"] == {
+        "openai": "openai/gpt-5-mini",
+        "anthropic": "anthropic/claude-sonnet-4-5",
+        "gemini": "gemini/gemini-2.5-flash",
+        "deepseek": "deepseek/deepseek-chat",
+    }
     assert journey["initial_model_catalog_count"] >= 1
     assert journey["initial_model_provider"] == "relay"
     assert journey["initial_model"] == "openai/debrief-qa-learning"

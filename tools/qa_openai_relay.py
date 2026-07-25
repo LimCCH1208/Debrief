@@ -16,9 +16,22 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 MODEL_ID = "debrief-qa-learning"
+QA_PROVIDER_KEYS = {
+    "openai": "sk-debrief-openai-qa",
+    "anthropic": "sk-debrief-anthropic-qa",
+    "gemini": "sk-debrief-gemini-qa",
+    "deepseek": "sk-debrief-deepseek-qa",
+}
+QA_PROVIDER_MODELS = {
+    "openai": "gpt-5-mini",
+    "anthropic": "claude-sonnet-4-5",
+    "gemini": "gemini-2.5-flash",
+    "deepseek": "deepseek-chat",
+}
 _SYNTHETIC_SOURCE_SECRET = "-".join(
     ("sk", "proj", "debriefsyntheticsource1234567890")
 )
@@ -645,17 +658,37 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         expected = getattr(self.server, "expected_key", "")
         return not expected or self.headers.get("Authorization") == f"Bearer {expected}"
 
+    def _catalog_provider(self) -> tuple[str, str] | None:
+        expected = getattr(self.server, "expected_key", "")
+        authorization = self.headers.get("Authorization")
+        if not expected or authorization == f"Bearer {expected}":
+            return ("relay", "bearer")
+        if authorization == f"Bearer {QA_PROVIDER_KEYS['openai']}":
+            return ("openai", "bearer")
+        if authorization == f"Bearer {QA_PROVIDER_KEYS['deepseek']}":
+            return ("deepseek", "bearer")
+        if (
+            self.headers.get("x-api-key") == QA_PROVIDER_KEYS["anthropic"]
+            and self.headers.get("anthropic-version") == "2023-06-01"
+        ):
+            return ("anthropic", "x-api-key")
+        if self.headers.get("x-goog-api-key") == QA_PROVIDER_KEYS["gemini"]:
+            return ("gemini", "x-goog-api-key")
+        return None
+
     def do_GET(self) -> None:  # noqa: N802 - stdlib HTTP hook
-        if self.path != "/v1/models":
+        path = urlsplit(self.path).path
+        if path != "/v1/models":
             self._send_json(404, {"error": {"message": "not found"}})
             return
-        if not self._authorized():
+        catalog_route = self._catalog_provider()
+        if catalog_route is None:
             self._send_json(401, {"error": {"message": "invalid QA credential"}})
             return
-        self.server.request_log.append({"method": "GET", "path": self.path})
-        self._send_json(
-            200,
-            {
+        provider_id, auth_scheme = catalog_route
+        if provider_id == "relay":
+            self.server.request_log.append({"method": "GET", "path": path})
+            payload = {
                 "object": "list",
                 "data": [
                     {
@@ -665,7 +698,54 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                         "max_tokens": 2048,
                     }
                 ],
-            },
+            }
+        elif provider_id == "gemini":
+            self.server.request_log.append(
+                {
+                    "method": "GET",
+                    "path": path,
+                    "catalog_provider": provider_id,
+                    "auth_scheme": auth_scheme,
+                }
+            )
+            model_id = QA_PROVIDER_MODELS[provider_id]
+            payload = {
+                "models": [
+                    {
+                        "name": f"models/{model_id}",
+                        "baseModelId": model_id,
+                        "displayName": "Gemini QA",
+                        "supportedGenerationMethods": ["generateContent"],
+                        "inputTokenLimit": 32768,
+                        "outputTokenLimit": 4096,
+                    }
+                ]
+            }
+        else:
+            self.server.request_log.append(
+                {
+                    "method": "GET",
+                    "path": path,
+                    "catalog_provider": provider_id,
+                    "auth_scheme": auth_scheme,
+                }
+            )
+            model_id = QA_PROVIDER_MODELS[provider_id]
+            payload = {
+                "data": [
+                    {
+                        "id": model_id,
+                        "display_name": f"{provider_id.title()} QA",
+                        "owned_by": f"{provider_id}-qa",
+                        "max_input_tokens": 32768,
+                        "max_tokens": 4096,
+                    }
+                ],
+                "has_more": False,
+            }
+        self._send_json(
+            200,
+            payload,
         )
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP hook
