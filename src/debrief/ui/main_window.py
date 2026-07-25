@@ -541,6 +541,7 @@ class MainWindow(QMainWindow):
         self._project_epoch = 0
         self._model_epoch = 0
         self._retired_project_workers: list[object] = []
+        self._closing = False
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
         self._freeform_exercise_owner: tuple[int, int | None, int | None] | None = None
@@ -674,7 +675,6 @@ class MainWindow(QMainWindow):
         self._agent_scan_worker: AgentScanWorker | None = None
         self._agent_scan_refresh_pending = False
         self._agent_scan_completed = False
-        self._closing = False
 
         # 启动显示项目记忆入口，历史项目仍由 agent 来源分组呈现.
         # 历史项目通过 agent_view 的 5 张卡片 + 列表能直接找到, 不丢失.
