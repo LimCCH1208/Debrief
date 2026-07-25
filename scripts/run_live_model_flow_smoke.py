@@ -423,7 +423,11 @@ def run_live_model_flow_smoke(
                     ),
                     "QT_QPA_PLATFORM": "offscreen",
                     "LITELLM_LOCAL_MODEL_COST_MAP": "True",
-                    "HOME": str(temp_root),
+                    "HOME": (
+                        str(Path.home())
+                        if use_native_credential_store
+                        else str(temp_root)
+                    ),
                     "USERPROFILE": str(temp_root),
                     "APPDATA": str(temp_root / "AppData" / "Roaming"),
                     "LOCALAPPDATA": str(temp_root / "AppData" / "Local"),

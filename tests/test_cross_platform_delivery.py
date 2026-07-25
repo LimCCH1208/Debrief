@@ -339,6 +339,8 @@ def test_cross_platform_live_model_gate_covers_runtime_and_restart_evidence() ->
         '"10-process-restarted-next-lesson.png"',
     ):
         assert required in source
+    assert "if use_native_credential_store" in source
+    assert "str(Path.home())" in source
 
 
 def test_mac_package_gates_the_mounted_app_with_a_real_project() -> None:
