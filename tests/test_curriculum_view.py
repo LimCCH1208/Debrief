@@ -637,6 +637,32 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_course_map_labels_due_review_as_review_not_next_quest(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "review_due"},
+        {"lesson_id": "l2", "state": "archived"},
+        {"lesson_id": "l3", "state": "archived"},
+    ])
+    view.show_course_map()
+
+    launch = view._quest_map._launch_dock
+    assert launch._eyebrow.text() == "待复习  1/3"
+    assert launch._goal.text().startswith("本次只确认一件事：")
+    assert launch._start_button.text() == "复习第 1 关"
+    assert "到期复习" in launch.accessibleDescription()
+    view.close()
+    app.processEvents()
+
+
 def test_course_map_never_exposes_internal_entry_point_key(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

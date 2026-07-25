@@ -42,6 +42,7 @@ class _DummyCurriculumView:
         self.completion_rejections: list[tuple[str, str]] = []
         self.preserved_regenerations = 0
         self.preserved_regeneration_failures: list[tuple[str, bool]] = []
+        self.review_completions: list[str] = []
 
     def set_project_context(self, project) -> None:
         self.project_context = project
@@ -150,6 +151,9 @@ class _DummyCurriculumView:
 
     def reject_lesson_completion(self, lesson_id: str, message: str) -> None:
         self.completion_rejections.append((lesson_id, message))
+
+    def show_review_completed(self, lesson_id: str) -> None:
+        self.review_completions.append(lesson_id)
 
 
 class _DummyStatusLabel:
@@ -3687,6 +3691,7 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         assert db.get_due_reviews("2099-01-01T00:00:00") == []
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None and node["state"] == "archived"
+        assert mw._curriculum_view.review_completions == ["lesson-1#1"]
     finally:
         db.close()
 

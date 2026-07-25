@@ -2306,8 +2306,21 @@ def run_packaged_live_model_resume_smoke() -> int:
                     raise RuntimeError(
                         "spaced review did not schedule its next recall"
                     )
+                wait_until(
+                    lambda: (
+                        window._curriculum_view._beat_overlay.isVisible()
+                        and window._curriculum_view._beat_overlay.is_blocking_beat()
+                        and getattr(
+                            window._curriculum_view._beat_overlay._beat,
+                            "kind",
+                            "",
+                        )
+                        == "review_complete"
+                    ),
+                    "spaced review completion did not provide a clear return",
+                )
                 capture(window, "17-spaced-review-passed.png")
-                window._curriculum_view._map_btn.click()
+                window._curriculum_view._beat_overlay._continue_button.click()
                 wait_until(
                     lambda: (
                         window._curriculum_view._body_stack.currentWidget()

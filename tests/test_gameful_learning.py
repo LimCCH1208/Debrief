@@ -12,6 +12,7 @@ from debrief.engine.gameful_learning import (
     micro_goal_for,
     project_course_status,
     quest_beat_for_grade,
+    review_settlement_beat,
     state_for_grade,
     review_interval_days,
 )
@@ -183,6 +184,24 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     )
     assert settlement.stage_labels == ("EVIDENCE", "MASTERY", "NEXT ROUTE")
     assert settlement.action_label == "继续下一关"
+
+
+def test_review_settlement_returns_to_map_without_repeating_archive() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    settlement = review_settlement_beat(
+        LessonSpec(
+            id="async",
+            title="理解等待点",
+            concept_refs=["await", "event loop"],
+        )
+    )
+
+    assert settlement.kind == "review_complete"
+    assert settlement.eyebrow == "REVIEW COMPLETE"
+    assert settlement.action_label == "返回课程地图"
+    assert settlement.stage_labels == ("RECALL", "MASTERY", "NEXT REVIEW")
+    assert "归档" not in settlement.action_label
 
 
 def test_quest_story_humanizes_internal_entry_point_key() -> None:

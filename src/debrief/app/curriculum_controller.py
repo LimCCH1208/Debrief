@@ -1942,7 +1942,13 @@ class CurriculumController:
                 logger.exception("关卡反馈状态更新失败, 保留判分结果")
 
         if grade == "correct" and is_review:
-            self._complete_lesson_review(lesson_id)
+            review_completed = self._complete_lesson_review(lesson_id)
+            if (
+                review_completed
+                and interactive
+                and hasattr(mw._curriculum_view, "show_review_completed")
+            ):
+                mw._curriculum_view.show_review_completed(lesson_id)
 
         if interactive and grade in ("wrong", "partial"):
             self._maybe_kick_retry(lesson_id)

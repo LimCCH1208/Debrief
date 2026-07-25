@@ -28,6 +28,7 @@ from ..engine.gameful_learning import (
     lesson_story_beat,
     micro_goal_for,
     quest_beat_for_grade,
+    review_settlement_beat,
 )
 from ..core.model_catalog import model_display_name
 from . import theme
@@ -101,6 +102,7 @@ def _quest_eyebrow_text(value: str) -> str:
     return {
         "MISSION COMPLETE": "本关完成",
         "EVIDENCE LOCKED": "证据已确认",
+        "REVIEW COMPLETE": "复习完成",
     }.get(text, text)
 
 
@@ -114,6 +116,8 @@ def _quest_stage_label(value: str) -> str:
         "MASTERY": "掌握结果",
         "TRANSFER": "迁移验证",
         "NEXT ROUTE": "下一关",
+        "RECALL": "主动回忆",
+        "NEXT REVIEW": "下次复习",
     }.get(str(value or ""), str(value or ""))
 
 
@@ -1933,7 +1937,10 @@ class _QuestLaunchDock(QFrame):
             self.hide()
             return
         primary, secondary, _highlight = _quest_chapter_palette(brief.part)
-        self._eyebrow.setText(f"下一关  {brief.position}/{brief.total}")
+        is_review = brief.state == "review_due"
+        self._eyebrow.setText(
+            f"{'待复习' if is_review else '下一关'}  {brief.position}/{brief.total}"
+        )
         self._eyebrow.setStyleSheet(
             f"color: {primary}; background: transparent; border: none;"
         )
@@ -1941,7 +1948,10 @@ class _QuestLaunchDock(QFrame):
         self._title.setStyleSheet(
             f"color: {theme.FG}; background: transparent; border: none;"
         )
-        self._goal.setText(f"这一关只完成一件事：{brief.micro_goal}")
+        self._goal.setText(
+            f"{'本次只确认一件事' if is_review else '这一关只完成一件事'}："
+            f"{brief.micro_goal}"
+        )
         self._goal.setStyleSheet(
             "color: rgba(226,235,239,205); background: transparent; border: none;"
         )
@@ -1965,7 +1975,8 @@ class _QuestLaunchDock(QFrame):
             f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
         self.setAccessibleDescription(
-            f"第 {brief.position} / {brief.total} 关；{brief.title}；"
+            f"第 {brief.position} / {brief.total} 关"
+            f"{'到期复习' if is_review else ''}；{brief.title}；"
             f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
             f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
         )
@@ -2445,6 +2456,7 @@ class _QuestBeatOverlay(QWidget):
             "story_intro",
             "repair_open",
             "lesson_complete",
+            "review_complete",
         }
         primary, _secondary, _highlight = _quest_beat_palette(beat.tone)
         self._continue_button.setStyleSheet(
@@ -2473,6 +2485,7 @@ class _QuestBeatOverlay(QWidget):
         default_action = {
             "story_intro": "进入关卡",
             "lesson_complete": "查看下一关",
+            "review_complete": "返回课程地图",
             "repair_open": "开始修复",
         }.get(beat.kind, "继续")
         self._continue_button.setText(
@@ -2584,7 +2597,10 @@ class _QuestBeatOverlay(QWidget):
         return True
 
     def visible_settlement_stage_count(self) -> int:
-        if self._beat is None or self._beat.kind != "lesson_complete":
+        if self._beat is None or self._beat.kind not in {
+            "lesson_complete",
+            "review_complete",
+        }:
             return 0
         return sum(
             1
@@ -2753,7 +2769,7 @@ class _QuestBeatOverlay(QWidget):
             stages = (
                 tuple(getattr(self._beat, "stage_labels", ()) or ())
                 or ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
-                if self._beat.kind == "lesson_complete"
+                if self._beat.kind in {"lesson_complete", "review_complete"}
                 else ("OBSERVE", "PREDICT", "VERIFY")
             )
             stage_left = text_left
@@ -2764,7 +2780,7 @@ class _QuestBeatOverlay(QWidget):
                 left = stage_left + stage_width * index
                 stage_tone = (primary, highlight, secondary)[index]
                 stage_progress = 1.0
-                if self._beat.kind == "lesson_complete":
+                if self._beat.kind in {"lesson_complete", "review_complete"}:
                     stage_progress = max(
                         0.0,
                         min(1.0, (p - (0.18 + index * 0.26)) / 0.20),
@@ -5005,6 +5021,15 @@ class CurriculumView(QWidget):
                 next_title=next_spec.title if next_spec is not None else "",
             ),
         )
+
+    def show_review_completed(self, lesson_id: str) -> None:
+        spec = self._find_spec(lesson_id.split("#", 1)[0])
+        if spec is None:
+            return
+        self._pending_map_return = True
+        self._pending_unlock_lesson_id = ""
+        self._beat_overlay.setGeometry(self.rect())
+        self._beat_overlay.play(review_settlement_beat(spec))
 
     def reject_lesson_completion(self, lesson_id: str, message: str) -> None:
         self._completion_rejection = (

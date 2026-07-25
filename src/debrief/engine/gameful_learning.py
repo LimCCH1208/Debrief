@@ -566,6 +566,27 @@ def lesson_settlement_beat(
     )
 
 
+def review_settlement_beat(lesson: object) -> QuestBeat:
+    concepts = [
+        str(value)
+        for value in (getattr(lesson, "concept_refs", []) or [])
+        if value
+    ]
+    learned = " / ".join(lesson_concept_label(value) for value in concepts[:2])
+    learned = learned or "当前代码行为"
+    return QuestBeat(
+        "review_complete",
+        "REVIEW COMPLETE",
+        "这段记忆仍然有效",
+        f"你再次从项目证据推出了「{learned}」。掌握度已更新，下一次复习会按计划出现。",
+        "success",
+        2200,
+        ("主动回忆", learned, "已安排"),
+        ("RECALL", "MASTERY", "NEXT REVIEW"),
+        "返回课程地图",
+    )
+
+
 def current_quest_brief(
     lessons: list[object] | tuple[object, ...],
     states: dict[str, dict] | None = None,
