@@ -3116,6 +3116,19 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_preserves_current_rou
     assert controller._regeneration_fallback_curriculum is curriculum
     assert controller._pending_source_refresh_lessons[0]["id"] == "lesson-1"
     assert mw._curriculum_view.preserved_regenerations == 1
+
+    replacement = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(project),
+        generated_at="2026-07-24T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="旧路线")],
+    )
+    controller.on_skeleton_ok(replacement)
+
+    assert mw._curriculum is replacement
+    assert mw._status_label.text == (
+        "课程已重新编排 · 学习进度和历史记录已保留"
+    )
     db.close()
 
 

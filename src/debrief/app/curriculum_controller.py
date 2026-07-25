@@ -362,6 +362,7 @@ class CurriculumController:
                 save_curriculum,
             )
 
+            regenerated_existing = self._regeneration_fallback_curriculum is not None
             mw._curriculum = build_local_curriculum_outline(
                 mw._project_id,
                 str(mw._project_root),
@@ -374,6 +375,10 @@ class CurriculumController:
             self._sync_game_states()
             if refresh_finalized:
                 self._announce_source_refresh()
+            if regenerated_existing and self._pending_source_refresh_count <= 0:
+                mw._status_label.setText(
+                    "课程已重新编排 · 学习进度和历史记录已保留"
+                )
             self._regeneration_fallback_curriculum = None
             return
         if self._regeneration_fallback_curriculum is not None:
@@ -434,6 +439,7 @@ class CurriculumController:
     def on_skeleton_ok(self, curr) -> None:
         mw = self._mw
         self._pending_model_skeleton = False
+        regenerated_existing = self._regeneration_fallback_curriculum is not None
         from ..engine import curriculum_planner
         curriculum_planner.reconcile_generated_curriculum_evidence(
             curr,
@@ -447,6 +453,10 @@ class CurriculumController:
         self._sync_game_states()
         if refresh_finalized:
             self._announce_source_refresh()
+        if regenerated_existing and self._pending_source_refresh_count <= 0:
+            mw._status_label.setText(
+                "课程已重新编排 · 学习进度和历史记录已保留"
+            )
         self._regeneration_fallback_curriculum = None
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
