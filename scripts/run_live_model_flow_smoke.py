@@ -36,6 +36,7 @@ _EXPECTED_SCREENSHOTS = {
     "07d-project-switch-course.png",
     "07e-original-project-restored.png",
     "08-process-restarted-course-map.png",
+    "08a-in-progress-course-refreshed.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
     "11-part-complete-celebration.png",
@@ -208,6 +209,13 @@ def validate_evidence(
         )
     if not report.get("separate_process_restart_verified"):
         raise RuntimeError("live model flow did not verify a separate-process restart")
+    if (
+        not report.get("partial_course_refresh_verified")
+        or not report.get("partial_course_refresh_evidence_preserved")
+    ):
+        raise RuntimeError(
+            "live model flow did not continue from a refreshed in-progress course"
+        )
     if not report.get("next_quest_entered"):
         raise RuntimeError("live model flow did not enter the unlocked next quest")
     if not report.get("course_evidence_context_verified"):

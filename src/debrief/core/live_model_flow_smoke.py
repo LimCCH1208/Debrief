@@ -2662,6 +2662,74 @@ def run_packaged_live_model_resume_smoke() -> int:
                 raise RuntimeError("separate process did not restore the earned XP")
             capture(window, "08-process-restarted-course-map.png")
 
+            previous_curriculum = window._curriculum
+            xp_before_refresh = int(db.get_learning_progress().get("total_xp") or 0)
+            regen_button = window._curriculum_view._regen_btn
+            if not regen_button.isEnabled():
+                raise RuntimeError(
+                    "in-progress course did not expose route regeneration"
+                )
+            regen_button.click()
+            wait_until(
+                lambda: (
+                    window._curriculum is not previous_curriculum
+                    and not (
+                        window._curriculum_worker
+                        and window._curriculum_worker.isRunning()
+                    )
+                    and len(window._curriculum.skeleton) == 5
+                ),
+                "in-progress course regeneration did not finish",
+                timeout_seconds=60.0,
+            )
+            restored = window._curriculum
+            states = {
+                str(row.get("lesson_id") or ""): row
+                for row in db.list_learning_node_states(project_id)
+            }
+            rows = window._curriculum_view._lesson_rows
+            route = current_quest_brief(restored.skeleton, states)
+            recovered_first_work = restored.recovery_activity.get(first_id, [])
+            if (
+                states.get(first_id, {}).get("state") != "archived"
+                or states.get(second_id, {}).get("state")
+                not in {"available", "observing", "predicting"}
+                or any(
+                    states.get(spec.id, {}).get("state") != "locked-risk"
+                    for spec in restored.skeleton[2:]
+                )
+                or route is None
+                or route.lesson_id != second_id
+                or int(db.get_learning_progress().get("total_xp") or 0)
+                != xp_before_refresh
+                or rows.get(first_id) is None
+                or rows[first_id]._game_state != "archived"
+                or rows.get(second_id) is None
+                or rows[second_id]._game_state == "locked-risk"
+                or not any(
+                    isinstance(entry, dict)
+                    and isinstance(entry.get("exercise"), dict)
+                    and str(entry["exercise"].get("grade") or "") == "correct"
+                    for entry in recovered_first_work
+                )
+            ):
+                raise RuntimeError(
+                    "in-progress course regeneration lost progress, evidence, or next route"
+                )
+            if window._status_label.text() != (
+                "课程已重新编排 · 学习进度和历史记录已保留"
+            ):
+                raise RuntimeError(
+                    "in-progress course regeneration left an ambiguous status"
+                )
+            capture(window, "08a-in-progress-course-refreshed.png")
+            report["partial_course_refresh_verified"] = True
+            report["partial_course_refresh_evidence_preserved"] = True
+            report_path.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+
             rows[second_id].clicked.emit(second_id)
             wait_until(
                 lambda: (
