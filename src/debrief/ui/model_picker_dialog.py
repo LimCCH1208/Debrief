@@ -589,6 +589,35 @@ class ModelPickerDialog(QDialog):
     def _current_provider_id(self) -> str:
         return str(self._provider.currentData() or "auto")
 
+    def _sync_provider_note(self) -> None:
+        provider_id = self._current_provider_id()
+        current_base = self._api_base.text().strip()
+        if provider_id == "auto":
+            if current_base:
+                spec = resolve_provider("auto", current_base)
+                self._provider_note.setText(
+                    f"将根据域名自动识别；当前判断为 {spec.label}，协议为 {spec.protocol}。"
+                )
+            else:
+                self._provider_note.setText(
+                    "请选择官方服务，或填写你自己的中转站 API Base；debrief 不会默认连接任何服务。"
+                )
+            return
+        if provider_id == "relay":
+            self._provider_note.setText(
+                "按 OpenAI 兼容协议读取 /models；若中转站未开放该接口，可手动填写模型。"
+            )
+            return
+        spec = PROVIDERS[provider_id]
+        if current_base.rstrip("/") == spec.default_base.rstrip("/"):
+            self._provider_note.setText(
+                f"官方直连 · {spec.protocol} 协议 · 实时读取当前 Key 可用模型。"
+            )
+        else:
+            self._provider_note.setText(
+                f"{spec.protocol} 协议 · 自定义服务地址 · 实时读取当前 Key 可用模型。"
+            )
+
     def _provider_changed(self) -> None:
         provider_id = self._current_provider_id()
         provider_switched = (
@@ -609,22 +638,12 @@ class ModelPickerDialog(QDialog):
             current_kind = detect_provider(current_base)
             if not current_base or current_kind != provider_id:
                 self._api_base.setText(PROVIDERS[provider_id].default_base)
-        if provider_id == "auto":
-            if current_base:
-                spec = resolve_provider("auto", current_base)
-                self._provider_note.setText(
-                    f"将根据域名自动识别；当前判断为 {spec.label}，协议为 {spec.protocol}。"
-                )
-            else:
-                spec = PROVIDERS["relay"]
-                self._provider_note.setText(
-                    "请选择官方服务，或填写你自己的中转站 API Base；debrief 不会默认连接任何服务。"
-                )
-        elif provider_id == "relay":
-            self._provider_note.setText("按 OpenAI 兼容协议读取 /models；若中转站未开放该接口，可手动填写模型。")
-        else:
-            spec = PROVIDERS[provider_id]
-            self._provider_note.setText(f"官方直连 · {spec.protocol} 协议 · 实时读取当前 Key 可用模型。")
+        spec = (
+            resolve_provider("auto", current_base)
+            if provider_id == "auto" and current_base
+            else PROVIDERS.get(provider_id, PROVIDERS["relay"])
+        )
+        self._sync_provider_note()
         self._resolved_provider = "" if provider_id == "auto" else provider_id
         self._status.setText("等待连接")
         self._route.set_route("idle", spec.label if provider_id == "auto" else self._provider.currentText())
@@ -657,16 +676,7 @@ class ModelPickerDialog(QDialog):
             self._manual_model.clear()
         provider_id = self._current_provider_id()
         self._resolved_provider = "" if provider_id == "auto" else provider_id
-        if provider_id == "auto":
-            if current_base:
-                spec = resolve_provider("auto", current_base)
-                self._provider_note.setText(
-                    f"将根据域名自动识别；当前判断为 {spec.label}，协议为 {spec.protocol}。"
-                )
-            else:
-                self._provider_note.setText(
-                    "请选择官方服务，或填写你自己的中转站 API Base；debrief 不会默认连接任何服务。"
-                )
+        self._sync_provider_note()
         if had_catalog or previous_base:
             self._status.setText("服务地址已更改，请重新读取可用模型")
             self._route.set_route("idle", self._provider.currentText())

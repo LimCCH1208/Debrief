@@ -224,6 +224,32 @@ def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None
         dialog.close()
 
 
+def test_official_provider_note_distinguishes_custom_endpoint(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog({
+        "provider": "gemini",
+        "model": "",
+        "api_base": "https://generativelanguage.googleapis.com/v1beta",
+        "api_key": "gemini-key",
+    })
+    app.processEvents()
+
+    try:
+        assert "官方直连" in dialog._provider_note.text()
+
+        dialog._api_base.setText("https://gemini-relay.example.com/v1")
+        app.processEvents()
+
+        assert "Gemini 协议" in dialog._provider_note.text()
+        assert "自定义服务地址" in dialog._provider_note.text()
+        assert "官方直连" not in dialog._provider_note.text()
+    finally:
+        dialog.close()
+
+
 def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
