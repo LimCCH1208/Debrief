@@ -2316,6 +2316,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                             "",
                         )
                         == "review_complete"
+                        and window._curriculum_view._beat_overlay._continue_button.isVisible()
                     ),
                     "spaced review completion did not provide a clear return",
                 )
