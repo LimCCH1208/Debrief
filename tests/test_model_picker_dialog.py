@@ -108,6 +108,10 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
     app.processEvents()
 
     try:
+        assert dialog._status.text() == "等待输入 API Key"
+        assert dialog._api_key.placeholderText() == "输入 API Key 继续当前课程"
+        assert dialog.focusWidget() is dialog._api_key
+        assert dialog._catalog_empty_title.text() == "输入 API Key"
         assert not dialog._use.isEnabled()
         assert dialog._use.accessibleDescription() == "填写 API Key 后可用"
         dialog._accept_selection()

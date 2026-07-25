@@ -516,18 +516,26 @@ class ModelPickerDialog(QDialog):
         self._provider.setCurrentIndex(provider_index if provider_index >= 0 else 0)
         self._provider.currentIndexChanged.connect(self._provider_changed)
         self._provider_changed()
-        if self._credential_recovery_message and not self._api_key.text().strip():
-            self._api_key.setPlaceholderText("重新输入 API Key 继续当前课程")
-            self._status.setText("等待重新输入 API Key")
+        resumes_saved_route = bool(
+            self._initial_model
+            and self._last_api_base
+            and not self._api_key.text().strip()
+        )
+        if resumes_saved_route:
+            recovering = bool(self._credential_recovery_message)
+            self._api_key.setPlaceholderText(
+                "重新输入 API Key 继续当前课程"
+                if recovering
+                else "输入 API Key 继续当前课程"
+            )
+            self._status.setText(
+                "等待重新输入 API Key" if recovering else "等待输入 API Key"
+            )
             self._set_catalog_state("needs_key")
         else:
             self._set_catalog_state("idle")
         self._sync_use_state()
-        focus_target = (
-            self._api_key
-            if self._credential_recovery_message and not self._api_key.text().strip()
-            else self._provider
-        )
+        focus_target = self._api_key if resumes_saved_route else self._provider
         focus_target.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def uses_provider_model_discovery(self) -> bool:
@@ -882,7 +890,11 @@ class ModelPickerDialog(QDialog):
                 "填写 API Key 后读取服务真正可用的模型；也可以在下方直接填写模型 ID。",
             ),
             "needs_key": (
-                "重新输入 API Key",
+                (
+                    "重新输入 API Key"
+                    if self._credential_recovery_message
+                    else "输入 API Key"
+                ),
                 "连接后会显示当前服务真正可用的模型。已经保留的模型 ID 不会丢失。",
             ),
             "loading": (

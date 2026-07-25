@@ -1077,6 +1077,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 if picker is None:
                     QTimer.singleShot(10, restore_model_key)
                     return
+                if (
+                    picker._status.text() != "等待输入 API Key"
+                    or picker._api_key.placeholderText()
+                    != "输入 API Key 继续当前课程"
+                    or picker.focusWidget() is not picker._api_key
+                ):
+                    raise RuntimeError(
+                        "model recovery picker did not lead with the missing API Key"
+                    )
+                capture(picker, "02c-model-key-required.png")
                 picker._api_key.setText(api_key)
                 picker._use.click()
 
