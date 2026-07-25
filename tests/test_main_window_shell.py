@@ -1380,7 +1380,7 @@ def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> N
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QWidget
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
@@ -1402,6 +1402,27 @@ def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> N
     repaints.clear()
 
     try:
+        updates: list[str] = []
+
+        def reject_repaint() -> None:
+            raise AssertionError("synchronous repaint")
+
+        child = next(
+            item
+            for item in window._shell_commands.findChildren(QWidget)
+            if item.isVisible()
+        )
+        monkeypatch.setattr(window._shell_commands, "repaint", reject_repaint)
+        monkeypatch.setattr(child, "repaint", reject_repaint)
+        monkeypatch.setattr(
+            window._shell_commands,
+            "update",
+            lambda: updates.append("chrome"),
+        )
+        monkeypatch.setattr(child, "update", lambda: updates.append("child"))
+        window._repaint_shell_chrome()
+        assert updates == ["chrome", "child"]
+
         window._curriculum_view._beat_overlay.blocking_changed.emit(False)
         QTest.qWait(50)
         app.processEvents()
@@ -2675,6 +2696,7 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
     window._shell_commands.installEventFilter(command_paint)
     window._app_nav.installEventFilter(nav_paint)
     window._curriculum_view.show_lesson(spec.id)
+    app.processEvents()
     assert command_paint.count >= 1
     assert nav_paint.count >= 1
     app.processEvents()

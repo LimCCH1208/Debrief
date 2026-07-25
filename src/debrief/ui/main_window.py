@@ -901,10 +901,10 @@ class MainWindow(QMainWindow):
             if not chrome.isVisible():
                 continue
             chrome.raise_()
-            chrome.repaint()
+            chrome.update()
             for child in chrome.findChildren(QWidget):
                 if child.isVisible():
-                    child.repaint()
+                    child.update()
 
     def _queue_shell_chrome_repaint(self, _active: bool = False) -> None:
         if self._closing:
