@@ -75,6 +75,51 @@ def test_curriculum_explains_when_a_new_model_needs_to_be_applied(monkeypatch) -
         view.close()
 
 
+def test_course_map_exposes_unmapped_learning_activity_as_read_only_history(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.recovery_activity = {
+        "unmapped:old-entry": [
+            {
+                "source_lesson_title": "旧版程序入口",
+                "exercise": {
+                    "user_answer": "先读取 <main>",
+                    "grade": "partial",
+                    "feedback": "还需要解释调用顺序。",
+                },
+            }
+        ],
+        "l2": [
+            {
+                "source_lesson_title": "仍可映射的关卡",
+                "exercise": {"user_answer": "这条记录会自动恢复"},
+            }
+        ],
+    }
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    app.processEvents()
+
+    try:
+        archive = view._quest_map._recovery_archive
+        assert not archive.isHidden()
+        assert archive._open_button.text() == "查看 1 条"
+        assert "未强行并入新关卡" in archive._body.text()
+        assert "旧版程序入口" in archive._archive_html()
+        assert "先读取 &lt;main&gt;" in archive._archive_html()
+        assert "仍可映射的关卡" not in archive._archive_html()
+        assert "1 条旧作答未映射" in archive.accessibleDescription()
+    finally:
+        view.close()
+
+
 def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -550,6 +550,42 @@ def main() -> None:
     curriculum.show_course_map()
     render(app, curriculum, "01b-curriculum-narrow.png", (1040, 760))
 
+    curriculum_history = CurriculumView()
+    history_fixture = curriculum_fixture(spec, detail)
+    history_fixture.recovery_activity = {
+        "unmapped:legacy-entry": [
+            {
+                "source_lesson_title": "旧版程序入口",
+                "exercise": {
+                    "user_answer": "先从 main.py 找到启动调用，再沿函数调用向下验证。",
+                    "grade": "partial",
+                    "feedback": "方向正确，还需要说明异步任务何时进入事件循环。",
+                },
+            },
+            {
+                "source_lesson_title": "旧版异步任务",
+                "exercise": {
+                    "user_answer": "await 会暂停当前协程，把执行权交回事件循环。",
+                    "grade": "correct",
+                    "feedback": "证据与解释一致。",
+                },
+            },
+        ],
+    }
+    curriculum_history.set_curriculum(history_fixture)
+    curriculum_history.set_game_states([
+        {"lesson_id": "entry-route", "state": "archived"},
+        {"lesson_id": spec.id, "state": "available"},
+        {"lesson_id": "agent-memory", "state": "locked-risk"},
+        {"lesson_id": "error-recovery", "state": "locked-risk"},
+    ])
+    render(
+        app,
+        curriculum_history,
+        "01g-curriculum-history-archive.png",
+        (1400, 920),
+    )
+
     curriculum_recovery = CurriculumView()
     curriculum_recovery.set_curriculum(curriculum_fixture(spec, detail))
     curriculum_recovery.show_lesson_loading(spec.id)

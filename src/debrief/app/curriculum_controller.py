@@ -474,6 +474,13 @@ class CurriculumController:
                 else:
                     lesson.status = "completed"
         pending_activity = self._pending_source_refresh_activity or {}
+        old_titles = {
+            str(_lesson_field(lesson, "id", "") or "").strip(): str(
+                _lesson_field(lesson, "title", "") or ""
+            ).strip()
+            for lesson in old_lessons
+            if str(_lesson_field(lesson, "id", "") or "").strip()
+        }
         for old_lesson_id, entries in pending_activity.items():
             new_lesson_id = mapping.get(old_lesson_id)
             if not new_lesson_id:
@@ -488,9 +495,14 @@ class CurriculumController:
                 if isinstance(entry, dict)
             }
             for entry in entries:
+                entry = dict(entry)
+                entry.setdefault(
+                    "source_lesson_title",
+                    old_titles.get(str(old_lesson_id), ""),
+                )
                 fingerprint = repr(sorted(entry.items()))
                 if fingerprint not in known:
-                    destination.append(dict(entry))
+                    destination.append(entry)
                     known.add(fingerprint)
         logger.info(
             "课程刷新后保留学习状态: lessons={} nodes={} runs={} events={} mastery={} answers={}",

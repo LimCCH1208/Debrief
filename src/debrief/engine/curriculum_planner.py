@@ -598,6 +598,11 @@ def curriculum_recovery_activity(
 ) -> dict[str, list[dict]]:
     """Extract only learner-created state from a course that must be rebuilt."""
     recovered: dict[str, list[dict]] = {}
+    lesson_titles = {
+        str(lesson.id): str(lesson.title or "").strip()
+        for lesson in curriculum.skeleton
+        if str(lesson.id or "").strip()
+    }
     for lesson_id, entries in curriculum.recovery_activity.items():
         if not isinstance(entries, list):
             continue
@@ -606,6 +611,10 @@ def curriculum_recovery_activity(
             if not isinstance(entry, dict):
                 continue
             copied = dict(entry)
+            copied.setdefault(
+                "source_lesson_title",
+                lesson_titles.get(str(lesson_id), ""),
+            )
             if invalidate_runtime:
                 copied["invalidate_runtime"] = True
             copied_entries.append(copied)
@@ -623,6 +632,7 @@ def curriculum_recovery_activity(
             entries.append(
                 {
                     "source_index": index,
+                    "source_lesson_title": lesson_titles.get(str(lesson_id), ""),
                     "invalidate_runtime": bool(invalidate_runtime),
                     "exercise": payload,
                 }
@@ -657,6 +667,11 @@ def _recovery_activity_from_payload(
     invalidate_runtime: bool,
 ) -> dict[str, list[dict]]:
     recovered: dict[str, list[dict]] = {}
+    lesson_titles = {
+        str(lesson.get("id") or ""): str(lesson.get("title") or "").strip()
+        for lesson in (data.get("skeleton") or [])
+        if isinstance(lesson, dict) and str(lesson.get("id") or "").strip()
+    }
     details = data.get("details")
     if not isinstance(details, dict):
         return recovered
@@ -677,6 +692,7 @@ def _recovery_activity_from_payload(
             entries.append(
                 {
                     "source_index": index,
+                    "source_lesson_title": lesson_titles.get(str(lesson_id), ""),
                     "invalidate_runtime": bool(invalidate_runtime),
                     "exercise": payload,
                 }

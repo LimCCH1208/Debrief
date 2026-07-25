@@ -1069,6 +1069,9 @@ def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:
     assert recovered["user_answer"] == "入口先注册路由"
     assert recovered["grade"] == "partial"
     assert recovered["feedback"] == "还需要说明启动调用。"
+    assert notice["recovery_activity"]["lesson-1"][0][
+        "source_lesson_title"
+    ] == "入口复盘"
 
 
 def test_source_change_recovery_restores_answer_without_reusing_old_teaching(

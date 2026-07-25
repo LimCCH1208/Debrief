@@ -1,6 +1,7 @@
 """Step 2f: 项目复盘路线 view — 左 sidebar (lesson list) + 主区 (LessonPage)."""
 from __future__ import annotations
 
+import html
 import math
 from pathlib import Path
 
@@ -12,8 +13,9 @@ from PySide6.QtGui import (
     QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
+    QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout,
+    QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
@@ -2172,6 +2174,169 @@ class _DailyQuestPulse(QFrame):
         painter.end()
 
 
+class _RecoveryArchivePanel(QFrame):
+    """Visible, read-only access to learner work that no longer maps to a lesson."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._entries: list[dict] = []
+        self.setFixedHeight(104)
+        self.setAccessibleName("历史学习记录")
+        self.setStyleSheet("background: transparent; border: none;")
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(3)
+        self._eyebrow = QLabel("课程刷新记录")
+        self._eyebrow.setFont(_ui_font(8, QFont.Weight.DemiBold))
+        self._title = QLabel("历史学习记录")
+        self._title.setFont(_ui_font(12, QFont.Weight.Bold))
+        self._body = QLabel("")
+        self._body.setFont(_ui_font(10))
+        self._body.setWordWrap(True)
+        for label in (self._eyebrow, self._title, self._body):
+            label.setStyleSheet("background: transparent; border: none;")
+        self._eyebrow.setStyleSheet(
+            "color: rgba(183,170,132,190); background: transparent; border: none;"
+        )
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; border: none;"
+        )
+        self._body.setStyleSheet(
+            "color: rgba(198,211,217,150); background: transparent; border: none;"
+        )
+        copy.addWidget(self._eyebrow)
+        copy.addWidget(self._title)
+        copy.addWidget(self._body)
+
+        self._open_button = QPushButton("查看记录")
+        self._open_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._open_button.setAccessibleName("查看历史学习记录")
+        self._open_button.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background: rgba(255,255,255,4); "
+            "border: 1px solid rgba(183,170,132,52); padding: 7px 12px; "
+            "font-size: 12px; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(183,170,132,14); "
+            "border-color: rgba(183,170,132,92); }"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self._open_button.clicked.connect(self._open_archive)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 11, 14, 12)
+        layout.setSpacing(16)
+        layout.addLayout(copy, 1)
+        layout.addWidget(self._open_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.hide()
+
+    def set_entries(self, entries: list[dict]) -> None:
+        self._entries = [dict(entry) for entry in entries if isinstance(entry, dict)]
+        count = len(self._entries)
+        self.setVisible(bool(count))
+        if not count:
+            self.setAccessibleDescription("")
+            return
+        self._body.setText(
+            f"{count} 条旧作答未强行并入新关卡，答案与反馈仍完整保留。"
+        )
+        self._open_button.setText(f"查看 {count} 条")
+        self.setAccessibleDescription(
+            f"{count} 条旧作答未映射到新课程；可以查看原答案和反馈"
+        )
+
+    def _open_archive(self) -> None:
+        if not self._entries:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("历史学习记录")
+        dialog.setModal(True)
+        dialog.resize(680, 520)
+        dialog.setAccessibleName("历史学习记录详情")
+        dialog.setStyleSheet(
+            f"QDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
+            f"QTextBrowser {{ background: {theme.WORKSPACE_PANEL}; color: {theme.FG}; "
+            "border: 1px solid rgba(255,255,255,16); padding: 16px; }}"
+        )
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(22, 20, 22, 20)
+        layout.setSpacing(14)
+        title = QLabel("课程刷新前的学习记录")
+        title.setFont(_ui_font(18, QFont.Weight.Bold))
+        title.setStyleSheet("background: transparent; border: none;")
+        summary = QLabel(
+            "这些答案无法可靠对应到新关卡，因此只作为历史保留，不会影响当前进度。"
+        )
+        summary.setWordWrap(True)
+        summary.setStyleSheet(
+            "color: rgba(198,211,217,170); background: transparent; border: none;"
+        )
+        browser = QTextBrowser()
+        browser.setOpenExternalLinks(False)
+        browser.setHtml(self._archive_html())
+        close_button = QPushButton("返回课程")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.clicked.connect(dialog.accept)
+        close_button.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background: {theme.BG_ELEVATED}; "
+            "border: 1px solid rgba(255,255,255,28); padding: 8px 16px; "
+            "font-size: 13px; font-weight: 700; }"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        layout.addWidget(title)
+        layout.addWidget(summary)
+        layout.addWidget(browser, 1)
+        layout.addWidget(close_button, 0, Qt.AlignmentFlag.AlignRight)
+        dialog.exec()
+
+    def _archive_html(self) -> str:
+        grade_labels = {
+            "correct": "已掌握",
+            "partial": "部分正确",
+            "wrong": "需要修复",
+        }
+        sections: list[str] = []
+        for index, entry in enumerate(self._entries, 1):
+            exercise = entry.get("exercise")
+            if not isinstance(exercise, dict):
+                continue
+            title = str(entry.get("source_lesson_title") or "旧课程关卡").strip()
+            answer = str(exercise.get("user_answer") or "未记录文字答案").strip()
+            grade = grade_labels.get(
+                str(exercise.get("grade") or "").strip().lower(),
+                str(exercise.get("grade") or "未判定").strip(),
+            )
+            feedback = str(exercise.get("feedback") or "没有模型反馈").strip()
+            runtime = str(exercise.get("runtime_error") or "").strip()
+            runtime_html = (
+                f"<p style='color:#9CAAA8'>{html.escape(runtime)}</p>"
+                if runtime else ""
+            )
+            sections.append(
+                "<section style='margin-bottom:22px'>"
+                f"<p style='color:#B7AA84'>记录 {index:02d}</p>"
+                f"<h3 style='color:#F2F3EF'>{html.escape(title)}</h3>"
+                f"<p><b>原答案</b><br>{html.escape(answer)}</p>"
+                f"<p><b>当时判定</b><br>{html.escape(grade)}</p>"
+                f"<p><b>当时反馈</b><br>{html.escape(feedback)}</p>"
+                f"{runtime_html}</section>"
+            )
+        return "".join(sections)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        field = QLinearGradient(rect.topLeft(), rect.topRight())
+        field.setColorAt(0.0, QColor(183, 170, 132, 10))
+        field.setColorAt(0.52, QColor(12, 15, 15, 198))
+        field.setColorAt(1.0, QColor(183, 170, 132, 3))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+        painter.setPen(QPen(QColor(183, 170, 132, 52), 0.7))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.end()
+
+
 class _CourseQuestMap(QWidget):
     """A scrollable course route: one clear path, large nodes, restrained motion."""
 
@@ -2198,6 +2363,7 @@ class _CourseQuestMap(QWidget):
         self._daily_pulse = _DailyQuestPulse(self)
         self._launch_dock = _QuestLaunchDock(self)
         self._launch_dock.lesson_requested.connect(self.lesson_clicked)
+        self._recovery_archive = _RecoveryArchivePanel(self)
 
     def set_lessons(self, lessons: list[LessonSpec]) -> None:
         for node in self._nodes.values():
@@ -2240,6 +2406,17 @@ class _CourseQuestMap(QWidget):
         }
         self._daily_pulse.set_progress(self._daily_quest, animate=animate)
         self.update()
+
+    def set_recovery_activity(self, recovery_activity: dict[str, list[dict]]) -> None:
+        entries = [
+            entry
+            for lesson_id, lesson_entries in recovery_activity.items()
+            if str(lesson_id).startswith("unmapped:")
+            for entry in lesson_entries
+            if isinstance(entry, dict)
+        ]
+        self._recovery_archive.set_entries(entries)
+        self._layout_nodes()
 
     def set_visual_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
@@ -2314,6 +2491,7 @@ class _CourseQuestMap(QWidget):
         detail_width = max(300, width - detail_left - 54)
         self._launch_dock.setGeometry(detail_left, 150, detail_width, 128)
         self._daily_pulse.move(detail_left, 294)
+        self._recovery_archive.setGeometry(detail_left, 392, detail_width, 104)
         for index, node in enumerate(self._nodes.values()):
             node.move(54, 142 + index * 124)
 
@@ -4100,6 +4278,7 @@ class CurriculumView(QWidget):
         self._quest_map.set_active_lesson(None)
         self._quest_map.set_states({})
         self._quest_map.set_lessons([])
+        self._quest_map.set_recovery_activity({})
         self._set_sidebar_state(
             "等待项目接入",
             "导入项目后，这里会生成按顺序解锁的课程地图。",
@@ -4460,6 +4639,7 @@ class CurriculumView(QWidget):
         self._refresh_sidebar()
         self._quest_map.set_lessons(curr.skeleton)
         self._quest_map.set_states(self._game_states)
+        self._quest_map.set_recovery_activity(curr.recovery_activity)
         if replacing_course or not self._active_lesson_id:
             self.show_course_map()
         self._regen_btn.setEnabled(True)
