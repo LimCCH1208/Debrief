@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import threading
 from datetime import date, datetime, timedelta
@@ -234,8 +235,12 @@ class DB:
         """Atomically retain the latest two verified, committed database snapshots."""
         current_path, previous_path = self._snapshot_paths(self.path)
         temporary_path = self.path.with_name(f"{self.path.name}.recovery.tmp")
+        previous_temporary_path = self.path.with_name(
+            f"{self.path.name}.recovery.prev.tmp"
+        )
         with self._lock:
             temporary_path.unlink(missing_ok=True)
+            previous_temporary_path.unlink(missing_ok=True)
             try:
                 backup = sqlite3.connect(temporary_path)
                 try:
@@ -249,7 +254,12 @@ class DB:
                         "database recovery snapshot verification failed"
                     )
                 if self._snapshot_is_valid(current_path):
-                    os.replace(current_path, previous_path)
+                    shutil.copy2(current_path, previous_temporary_path)
+                    if not self._snapshot_is_valid(previous_temporary_path):
+                        raise sqlite3.DatabaseError(
+                            "previous database recovery snapshot verification failed"
+                        )
+                    os.replace(previous_temporary_path, previous_path)
                 else:
                     current_path.unlink(missing_ok=True)
                 os.replace(temporary_path, current_path)
@@ -260,6 +270,7 @@ class DB:
                 self._snapshot_total_changes = self._conn.total_changes
             except (OSError, sqlite3.Error):
                 temporary_path.unlink(missing_ok=True)
+                previous_temporary_path.unlink(missing_ok=True)
                 raise
         logger.debug("database recovery snapshot updated: {}", current_path)
         return current_path

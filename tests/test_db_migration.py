@@ -184,6 +184,36 @@ def test_resilient_open_keeps_two_verified_recovery_snapshots(tmp_path) -> None:
         previous.close()
 
 
+def test_recovery_snapshot_publish_never_removes_current_path(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    path = tmp_path / "debrief.db"
+    database = db_module.DB.open_resilient(path)
+    current_path = tmp_path / "debrief.db.recovery.bak"
+    database.upsert_project("/first", "first")
+    database.create_recovery_snapshot()
+    assert current_path.is_file()
+    database.upsert_project("/second", "second")
+    real_replace = db_module.os.replace
+    observed_current_publish: list[bool] = []
+
+    def replace_without_gap(source, destination) -> None:
+        if Path(destination) == current_path:
+            observed_current_publish.append(current_path.is_file())
+        real_replace(source, destination)
+
+    monkeypatch.setattr(db_module.os, "replace", replace_without_gap)
+    try:
+        database.create_recovery_snapshot()
+    finally:
+        database.close()
+
+    assert observed_current_publish == [True]
+
+
 def test_recovery_snapshot_refresh_skips_unchanged_database(tmp_path) -> None:
     from debrief.data.db import DB
 
