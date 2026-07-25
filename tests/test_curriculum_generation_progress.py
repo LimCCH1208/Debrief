@@ -24,6 +24,60 @@ class _StreamingRouter:
             yield chunk
 
 
+def test_truncated_short_skeleton_is_repaired_before_it_can_be_persisted(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    project = tmp_path / "partial-course"
+    project.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    partial = (
+        '{"lessons":['
+        '{"id":"lesson_01","title":"入口","part":1,"concept_refs":[]},'
+        '{"id":"lesson_02","title":"状态","part":1,"concept_refs":[]}'
+    )
+    repaired = (
+        '{"lessons":['
+        '{"id":"lesson_01","title":"入口","part":1,"concept_refs":[]},'
+        '{"id":"lesson_02","title":"状态","part":1,"concept_refs":[]},'
+        '{"id":"lesson_03","title":"路线","part":2,"concept_refs":[]}'
+        "]}"
+    )
+
+    class _RepairRouter:
+        config = _FakeConfig()
+
+        def __init__(self) -> None:
+            self.outputs = [partial, repaired]
+            self.calls = 0
+
+        async def ask_with_messages(self, *_args, **_kwargs):
+            self.calls += 1
+            yield self.outputs.pop(0)
+
+    router = _RepairRouter()
+
+    from debrief.engine.curriculum_planner import generate_skeleton
+
+    curriculum = asyncio.run(
+        generate_skeleton(
+            router,
+            project_id=41,
+            project_path=str(project),
+            concepts=[{"name": "variable", "kind": "syntax"}],
+            persist=False,
+        )
+    )
+
+    assert curriculum is not None
+    assert router.calls == 2
+    assert [lesson.id for lesson in curriculum.skeleton] == [
+        "lesson_01",
+        "lesson_02",
+        "lesson_03",
+    ]
+
+
 def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     project = tmp_path / "quant-lab"

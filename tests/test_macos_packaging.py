@@ -96,9 +96,10 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     live_model_gate = Path(
         "scripts/run-live-model-flow-smoke.sh"
     ).read_text(encoding="utf-8")
-    assert '!= 12' in live_model_gate
+    assert '!= 9' in live_model_gate
     assert '"first_course_generation_recovery_verified"' in live_model_gate
-    assert '"00c-course-generation-recovery.png"' in live_model_gate
+    assert '"first_course_partial_stream_recovery_verified"' in live_model_gate
+    assert '"00c-course-stream-recovered.png"' in live_model_gate
     assert "check-new-macos-crashes.py" in build_script
     assert "--process debrief-exercise-worker" in build_script
     assert "native-crash-gate.json" in build_script

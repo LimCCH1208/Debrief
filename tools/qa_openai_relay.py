@@ -697,12 +697,20 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                     prompt_contains = str(
                         failure_rule.get("prompt_contains") or ""
                     )
+                    failure_mode = str(failure_rule.get("mode") or "http")
+                    failure_status = int(
+                        failure_rule.get("status_code") or 503
+                    )
                 else:
                     remaining = int(failure_rule)
                     prompt_contains = ""
+                    failure_mode = "http"
+                    failure_status = 503
             except (OSError, TypeError, ValueError):
                 remaining = 0
                 prompt_contains = ""
+                failure_mode = "http"
+                failure_status = 503
             should_fail = remaining > 0 and (
                 not prompt_contains or prompt_contains in prompt
             )
@@ -713,6 +721,8 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                             {
                                 "remaining": remaining - 1,
                                 "prompt_contains": prompt_contains,
+                                "mode": failure_mode,
+                                "status_code": failure_status,
                             },
                             ensure_ascii=False,
                         ),
@@ -728,13 +738,21 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "max_tokens": payload.get("max_tokens"),
                 "stream": bool(payload.get("stream")),
                 "message_count": len(messages) if isinstance(messages, list) else 0,
-                "status": 503 if should_fail else 200,
+                "status": (
+                    200
+                    if should_fail and failure_mode == "partial_stream"
+                    else failure_status if should_fail else 200
+                ),
+                "failure_mode": failure_mode if should_fail else "",
                 "retry_request": retry_request,
                 "runtime_evidence": "来源：debrief 本地安全沙箱" in prompt,
             }
         )
-        if should_fail:
-            self._send_json(503, {"error": {"message": "injected QA outage"}})
+        if should_fail and failure_mode == "http":
+            self._send_json(
+                failure_status,
+                {"error": {"message": "injected QA outage"}},
+            )
             return
         response = _response_for_payload(payload)
         if not payload.get("stream"):
@@ -762,6 +780,12 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
+        if should_fail and failure_mode == "partial_stream":
+            first_event_end = body.find(b"\n\n") + 2
+            self.wfile.write(body[:first_event_end])
+            self.wfile.flush()
+            self.close_connection = True
+            return
         self.wfile.write(body)
 
     def log_message(self, _format: str, *_args: Any) -> None:

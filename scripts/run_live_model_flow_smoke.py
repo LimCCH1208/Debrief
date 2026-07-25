@@ -24,7 +24,7 @@ _EXPECTED_SCREENSHOTS = {
     "00-model-picker-ready.png",
     "00a-agent-empty-state.png",
     "00b-agent-project-entry.png",
-    "00c-course-generation-recovery.png",
+    "00c-course-stream-recovered.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",
@@ -101,8 +101,14 @@ def validate_evidence(
         for row in posts
     ):
         raise RuntimeError("live model flow did not exercise SSE messages")
-    if sum(row.get("status") == 503 for row in posts) != 12:
-        raise RuntimeError("live model flow did not exhaust all four visible retry paths")
+    if sum(row.get("status") == 503 for row in posts) != 9:
+        raise RuntimeError("live model flow did not exhaust the three HTTP retry paths")
+    if sum(
+        row.get("status") == 200
+        and row.get("failure_mode") == "partial_stream"
+        for row in posts
+    ) != 1:
+        raise RuntimeError("live model flow did not interrupt one partial course stream")
     successful_repairs = [
         row
         for row in posts
@@ -120,6 +126,8 @@ def validate_evidence(
     )
     if not report.get("initial_model_picker_verified"):
         raise RuntimeError("live model flow skipped the initial visible model picker")
+    if not report.get("first_course_partial_stream_recovery_verified"):
+        raise RuntimeError("live model flow skipped partial course stream recovery")
     if int(report.get("initial_model_catalog_count") or 0) < 1:
         raise RuntimeError("live model flow model picker did not render a live catalog")
     if (

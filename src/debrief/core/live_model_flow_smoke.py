@@ -38,6 +38,8 @@ def _arm_qa_relay_failures(
     *,
     count: int,
     prompt_contains: str = "",
+    mode: str = "http",
+    status_code: int = 503,
 ) -> None:
     """Arm the loopback QA relay through its isolated local control file."""
     _qa_relay_base(api_base)
@@ -46,10 +48,15 @@ def _arm_qa_relay_failures(
         raise RuntimeError("DEBRIEF_QA_FAILURE_FILE is required for outage acceptance")
     control = Path(control_value).expanduser()
     control.parent.mkdir(parents=True, exist_ok=True)
-    if prompt_contains:
+    if prompt_contains or mode != "http" or status_code != 503:
         control.write_text(
             json.dumps(
-                {"remaining": count, "prompt_contains": prompt_contains},
+                {
+                    "remaining": count,
+                    "prompt_contains": prompt_contains,
+                    "mode": mode,
+                    "status_code": status_code,
+                },
                 ensure_ascii=False,
             ),
             encoding="utf-8",
@@ -787,31 +794,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             capture(window, "00b-agent-project-entry.png")
             _arm_qa_relay_failures(
                 api_base,
-                count=3,
+                count=1,
                 prompt_contains="你是 debrief 的课程地图生成引擎",
+                mode="partial_stream",
             )
             course_entry.click()
-            wait_until(
-                lambda: (
-                    window._project_id is not None
-                    and window._project_root is not None
-                    and window._project_root.resolve() == project.resolve()
-                    and window._import_worker is None
-                    and window._curriculum is None
-                    and window._curriculum_worker is not None
-                    and not window._curriculum_worker.isRunning()
-                    and window._curriculum_ctrl._pending_model_skeleton
-                    and window._curriculum_view._regen_btn.isEnabled()
-                ),
-                "first course generation failure did not expose a retryable route",
-                timeout_seconds=150.0 if configured_project else 30.0,
-            )
-            if window._curriculum_view._progress.format() != "需处理":
-                raise RuntimeError(
-                    "first course generation failure did not explain its recovery state"
-                )
-            capture(window, "00c-course-generation-recovery.png")
-            window._curriculum_view._regen_btn.click()
             wait_until(
                 lambda: (
                     window._project_id is not None
@@ -824,10 +811,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                         window._curriculum_worker is None
                         or not window._curriculum_worker.isRunning()
                     )
+                    and not window._curriculum_ctrl._pending_model_skeleton
                 ),
-                "Agent project entry did not import and render a complete course map",
+                "partial course stream did not recover into a complete course map",
                 timeout_seconds=150.0 if configured_project else 30.0,
             )
+            capture(window, "00c-course-stream-recovered.png")
             project_id = int(window._project_id)
             if db.get_project_by_path(str(project.resolve())) is None:
                 raise RuntimeError("Agent project entry did not persist its local index")
@@ -1768,6 +1757,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                                 config.get("model_max_output_tokens", 0) or 0
                             ),
                             "first_course_generation_recovery_verified": True,
+                            "first_course_partial_stream_recovery_verified": True,
                             "native_credential_store_requested": (
                                 _qa_uses_native_credential_store()
                             ),

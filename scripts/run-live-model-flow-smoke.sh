@@ -96,8 +96,14 @@ if any(row.get("model") != "debrief-qa-learning" for row in posts):
     raise SystemExit("live model flow smoke changed the selected model")
 if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 for row in posts):
     raise SystemExit("live model flow smoke did not exercise SSE messages")
-if sum(row.get("status") == 503 for row in posts) != 12:
-    raise SystemExit("live model flow smoke did not exhaust all four visible retry paths")
+if sum(row.get("status") == 503 for row in posts) != 9:
+    raise SystemExit("live model flow smoke did not exhaust the three HTTP retry paths")
+if sum(
+    row.get("status") == 200
+    and row.get("failure_mode") == "partial_stream"
+    for row in posts
+) != 1:
+    raise SystemExit("live model flow smoke did not interrupt one partial course stream")
 successful_repairs = [
     row for row in posts
     if row.get("retry_request") and row.get("status") == 200
@@ -109,6 +115,8 @@ if not any(row.get("runtime_evidence") for row in successful_repairs):
 report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
 if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"]:
     raise SystemExit("live model flow did not preserve a mastery receipt")
+if not report.get("first_course_partial_stream_recovery_verified"):
+    raise SystemExit("live model flow did not verify partial course stream recovery")
 if not report.get("transfer_verified") or not report.get("transfer_scenario"):
     raise SystemExit("live model flow did not persist verified transfer evidence")
 if not report.get("same_process_restart_verified"):
@@ -135,7 +143,7 @@ if not report.get("background_prefetch_status_settled"):
     raise SystemExit("background lesson prefetch status did not settle")
 screenshots = Path(sys.argv[3])
 expected = {
-    "00c-course-generation-recovery.png",
+    "00c-course-stream-recovered.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "02b-model-key-recovery.png",

@@ -2614,13 +2614,56 @@ async def _try_skeleton_one(
     return data, raw
 
 
-def _skeleton_payload_issues(data: dict | None) -> list[str]:
+def _raw_contains_complete_json_object(raw: str) -> bool:
+    """Return whether raw contains one syntactically complete JSON object."""
+    source = str(raw or "")
+    first = source.find("{")
+    if first < 0:
+        return False
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(first, len(source)):
+        char = source[index]
+        if escape:
+            escape = False
+            continue
+        if char == "\\" and in_string:
+            escape = True
+            continue
+        if char == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return isinstance(
+                        json.loads(source[first:index + 1]),
+                        dict,
+                    )
+                except json.JSONDecodeError:
+                    return False
+    return False
+
+
+def _skeleton_payload_issues(
+    data: dict | None,
+    *,
+    raw: str = "",
+) -> list[str]:
     if data is None:
         return []
     lessons = data.get("lessons")
     if not isinstance(lessons, list) or not lessons:
         return ["lessons 必须是非空数组"]
     issues: list[str] = []
+    if len(lessons) < 3 and raw and not _raw_contains_complete_json_object(raw):
+        issues.append("课程地图输出中途截断，不能把残缺关卡写入学习路线")
     for index, lesson in enumerate(lessons, start=1):
         if not isinstance(lesson, dict):
             issues.append(f"lesson {index} 不是对象")
@@ -2694,7 +2737,7 @@ async def generate_skeleton(
         model=primary_model,
         stage="skeleton",
         required_keys=("lessons",),
-        semantic_issues=_skeleton_payload_issues(data),
+        semantic_issues=_skeleton_payload_issues(data, raw=raw),
     )
     if not report.passed:
         _dump_raw_for_debug("skeleton_primary", primary_model, raw)
@@ -2725,7 +2768,7 @@ async def generate_skeleton(
             model=retry_model,
             stage="skeleton",
             required_keys=("lessons",),
-            semantic_issues=_skeleton_payload_issues(data),
+            semantic_issues=_skeleton_payload_issues(data, raw=raw2),
         )
         if not retry_report.passed:
             _dump_raw_for_debug("skeleton_repair", retry_model, raw2)
