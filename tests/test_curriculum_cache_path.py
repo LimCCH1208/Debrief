@@ -5,6 +5,63 @@ import os
 from pathlib import Path
 
 
+def test_save_curriculum_reports_failure_when_both_cache_writes_fail(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=900,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="entry", title="程序入口")],
+    )
+
+    def fail_write(_path, _payload) -> None:
+        raise OSError("injected disk failure")
+
+    monkeypatch.setattr(curriculum_planner, "_atomic_write_text", fail_write)
+
+    assert curriculum_planner.save_curriculum(curriculum) is False
+
+
+def test_save_curriculum_succeeds_when_backup_remains_recoverable(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        load_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=901,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="entry", title="程序入口")],
+    )
+    real_write = curriculum_planner._atomic_write_text
+
+    def fail_primary(path, payload) -> None:
+        if Path(path) == cache_path(curriculum.project_id):
+            raise OSError("injected primary failure")
+        real_write(path, payload)
+
+    monkeypatch.setattr(curriculum_planner, "_atomic_write_text", fail_primary)
+
+    assert curriculum_planner.save_curriculum(curriculum) is True
+    assert cache_backup_path(curriculum.project_id).is_file()
+    restored = load_curriculum(curriculum.project_id)
+    assert restored is not None
+    assert restored.skeleton[0].title == "程序入口"
+
+
 def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         cache_backup_path,

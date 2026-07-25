@@ -2965,6 +2965,77 @@ def test_knowledge_concept_action_opens_exact_project_evidence(monkeypatch, tmp_
         assert window._current_ctx.line == 2
         assert window._current_ctx.line_text == "second = 2"
         assert window._status_label.text() == "已定位 异步任务 · worker.py 第 2 行"
+        assert not window._repair_ribbon.has_course_return()
+    finally:
+        window.close()
+        db.close()
+
+
+def test_course_concept_evidence_click_returns_to_same_course_map(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-entry",
+        title="程序从哪里开始运行",
+        status="current",
+        concept_refs=["程序入口"],
+        user_code_refs=[CodeRef(file="main.py", lines=[1])],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[spec],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._curriculum_view.set_curriculum(curriculum)
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._show_knowledge_tree()
+        app.processEvents()
+        assert window._knowledge_tree_view._back_btn.text() == "返回课程闯关"
+
+        action = window._knowledge_tree_view._inspector._lens._action_button
+        assert action.isEnabled()
+        action.click()
+        app.processEvents()
+
+        assert window._stack.currentWidget() is window._split_view
+        assert window._code_panel.current_file_rel() == "main.py"
+        assert window._repair_ribbon.has_course_return()
+        assert window._repair_ribbon._return_button.text() == "返回课程闯关"
+
+        window._repair_ribbon._return_button.click()
+        app.processEvents()
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._curriculum_view._body_stack.currentWidget() is (
+            window._curriculum_view._map_scroll
+        )
+        assert window._curriculum_view._active_lesson_id is None
     finally:
         window.close()
         db.close()

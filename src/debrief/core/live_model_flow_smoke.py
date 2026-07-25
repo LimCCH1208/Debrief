@@ -920,7 +920,25 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "concept ledger did not retain the course page as its return destination",
             )
             capture(window, "01a-concept-ledger-from-course.png")
-            window._knowledge_tree_view._back_btn.click()
+            concept_action = (
+                window._knowledge_tree_view._inspector._lens._action_button
+            )
+            if not concept_action.isEnabled():
+                raise RuntimeError(
+                    "concept ledger did not expose the selected concept evidence action"
+                )
+            concept_action.click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is window._split_view
+                    and window._repair_ribbon._return_button.isVisible()
+                    and window._repair_ribbon._return_button.text()
+                    == "返回课程闯关"
+                ),
+                "concept evidence did not retain a visible return to the course map",
+            )
+            capture(window, "01a2-concept-evidence-return.png")
+            window._repair_ribbon._return_button.click()
             wait_until(
                 lambda: (
                     window._stack.currentWidget() is course_page
@@ -928,7 +946,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     is window._curriculum_view._map_scroll
                     and window._curriculum_view._active_lesson_id is None
                 ),
-                "concept ledger did not return to the same course map",
+                "concept evidence did not return to the same course map",
             )
 
             first_row = window._curriculum_view._lesson_rows.get(first_id)
@@ -1880,6 +1898,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
+                            "knowledge_evidence_return_to_course_verified": True,
                             "native_credential_store_requested": (
                                 _qa_uses_native_credential_store()
                             ),

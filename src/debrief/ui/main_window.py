@@ -1960,6 +1960,11 @@ class MainWindow(QMainWindow):
         if not is_safe_project_file(self._project_root, evidence_path):
             self._status_label.setText(f"{concept_name} 的原始代码文件已移动或删除。")
             return
+        returns_to_course = (
+            self._knowledge_return_page is self._curriculum_view
+            and self._knowledge_return_project_id == self._project_id
+        )
+        self._repair_ribbon.clear_course_return()
         self._show_split_view()
         self._toggle_evidence_tool("review")
         line = self._code_panel.open_file(
@@ -1969,6 +1974,31 @@ class MainWindow(QMainWindow):
         if line is None:
             self._status_label.setText(f"{concept_name} 的原始代码文件暂时无法读取。")
             return
+        if returns_to_course:
+            active_lesson_id = (
+                self._current_lesson_id
+                or getattr(self._curriculum_view, "_active_lesson_id", None)
+            )
+            active_spec = (
+                next(
+                    (
+                        spec
+                        for spec in getattr(self._curriculum, "skeleton", ())
+                        if spec.id == active_lesson_id
+                    ),
+                    None,
+                )
+                if active_lesson_id
+                else None
+            )
+            self._repair_ribbon.set_course_return(
+                active_spec.title if active_spec is not None else "课程闯关",
+                button_text=(
+                    "返回当前关卡"
+                    if active_spec is not None
+                    else "返回课程闯关"
+                ),
+            )
         self._status_label.setText(
             f"已定位 {concept_name} · {evidence_path.name} 第 {line} 行"
         )

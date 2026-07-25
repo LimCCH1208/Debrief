@@ -1042,9 +1042,10 @@ def test_runtime_course_cache_failure_blocks_progress_after_database_receipt(
         details={"lesson-1": LessonDetail(exercises=[exercise])},
     )
 
-    def save_curriculum(_curriculum) -> None:
+    def save_curriculum(_curriculum) -> bool | None:
         if exercise.runtime_status == "passed":
-            raise OSError("disk full")
+            return False
+        return None
 
     monkeypatch.setattr(curriculum_planner, "save_curriculum", save_curriculum)
     persisted: list[tuple] = []
@@ -3800,6 +3801,133 @@ def test_submitted_answer_is_cached_before_grade_worker_finishes(monkeypatch, tm
     restored = curriculum_planner.load_curriculum(7)
     assert restored is not None
     assert restored.details["lesson-1"].exercises[0].user_answer == "先等待，再接住结果"
+
+
+def test_submit_does_not_start_grading_when_answer_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app import workers
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    started: list[bool] = []
+
+    class _UnexpectedGradeWorker:
+        def __init__(self, *args, **kwargs) -> None:
+            started.append(True)
+
+    monkeypatch.setattr(workers, "GradeWorker", _UnexpectedGradeWorker)
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise()
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+
+    controller = CurriculumController(mw)
+    controller.on_exercise_submitted("lesson-1#0", "先等待，再接住结果")
+
+    assert exercise.user_answer == "先等待，再接住结果"
+    assert started == []
+    assert mw._grade_workers == {}
+    assert mw._curriculum_view.learning_events == []
+    assert mw._curriculum_view.grade_failures == [
+        (
+            "lesson-1#0",
+            "当前答案仍在输入框，但没有安全写入磁盘，暂不继续判分。"
+            "请检查磁盘空间或应用数据目录权限后重新提交。",
+        )
+    ]
+    assert mw._status_label.text == "答案未保存 · 当前关卡未推进"
+
+
+def test_submit_without_model_does_not_claim_saved_when_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    exercise = Exercise()
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_submitted("lesson-1#0", "我的答案")
+
+    assert exercise.user_answer == "我的答案"
+    assert controller._pending_model_submission is None
+    assert mw._curriculum_view.model_required == []
+    assert mw._curriculum_view.grade_failures
+    assert mw._status_label.text == "答案未保存 · 当前关卡未推进"
+
+
+def test_grade_result_does_not_advance_when_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(user_answer="我的答案")
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    progress: list[tuple] = []
+    controller._record_grade_progress = lambda *args, **kwargs: progress.append(args)
+
+    controller.on_grade_ok("lesson-1#0", "correct", "判断正确")
+
+    assert exercise.grade == ""
+    assert exercise.feedback == ""
+    assert exercise.graded_at == ""
+    assert mw._curriculum_view.applied == []
+    assert progress == []
+    assert mw._curriculum_view.grade_failures == [
+        (
+            "lesson-1#0",
+            "模型已经返回结果，但判分记录没有安全写入磁盘，"
+            "本次不会计入进度。请检查磁盘空间或应用数据目录权限后重新判分。",
+        )
+    ]
+    assert mw._status_label.text == "判分结果未保存 · 学习进度未推进"
 
 
 def test_retry_continues_after_support_level_reaches_cap(monkeypatch) -> None:

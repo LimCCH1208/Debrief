@@ -233,9 +233,14 @@ def test_repair_context_ribbon_stays_static(monkeypatch) -> None:
 
         returned = []
         ribbon.return_requested.connect(lambda: returned.append(True))
-        ribbon.set_course_return("理解异步等待")
+        ribbon.set_course_return(
+            "理解异步等待",
+            button_text="返回课程闯关",
+        )
         app.processEvents()
         assert ribbon.has_course_return()
+        assert ribbon._return_button.text() == "返回课程闯关"
+        assert ribbon._return_button.accessibleName() == "返回课程闯关"
         assert "理解异步等待" in ribbon._return_button.toolTip()
         ribbon._return_button.click()
         assert returned == [True]

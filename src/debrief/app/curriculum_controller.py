@@ -1121,9 +1121,13 @@ class CurriculumController:
                 )
                 return
         try:
-            curriculum_planner.save_curriculum(self._mw._curriculum)
+            runtime_saved = curriculum_planner.save_curriculum(
+                self._mw._curriculum
+            )
         except Exception:
             logger.exception("关卡运行状态缓存保存失败: {}", lesson_key)
+            runtime_saved = False
+        if runtime_saved is False:
             self._handle_runtime_persistence_failure(
                 lesson_key,
                 exercise,
@@ -1226,7 +1230,19 @@ class CurriculumController:
             except AttributeError:
                 pass
             from ..engine import curriculum_planner
-            curriculum_planner.save_curriculum(mw._curriculum)
+            try:
+                answer_saved = curriculum_planner.save_curriculum(mw._curriculum)
+            except Exception:
+                logger.exception("提交答案前课程缓存写入失败: {}", lesson_key)
+                answer_saved = False
+            if answer_saved is False:
+                message = (
+                    "当前答案仍在输入框，但没有安全写入磁盘，暂不继续判分。"
+                    "请检查磁盘空间或应用数据目录权限后重新提交。"
+                )
+                mw._curriculum_view.show_grade_failed(lesson_key, message)
+                mw._status_label.setText("答案未保存 · 当前关卡未推进")
+                return
             self._persist_waiting_model_submission(lid, idx)
             self._pending_model_submission = (lesson_key, user_answer)
             self._pending_model_retry_key = None
@@ -1240,6 +1256,24 @@ class CurriculumController:
         existing = mw._grade_workers.get(lesson_key)
         if worker_is_active(existing):
             logger.info("lesson_key {} 已有判分任务排队或运行, 跳过重复提交", lesson_key)
+            return
+        try:
+            exercise.user_answer = user_answer
+        except AttributeError:
+            pass
+        from ..engine import curriculum_planner
+        try:
+            answer_saved = curriculum_planner.save_curriculum(mw._curriculum)
+        except Exception:
+            logger.exception("提交答案前课程缓存写入失败: {}", lesson_key)
+            answer_saved = False
+        if answer_saved is False:
+            message = (
+                "当前答案仍在输入框，但没有安全写入磁盘，暂不继续判分。"
+                "请检查磁盘空间或应用数据目录权限后重新提交。"
+            )
+            mw._curriculum_view.show_grade_failed(lesson_key, message)
+            mw._status_label.setText("答案未保存 · 当前关卡未推进")
             return
         # A learner's visible grading request outranks speculative generation
         # for later lessons. This keeps provider retries and rate limits tied to
@@ -1266,13 +1300,6 @@ class CurriculumController:
             except Exception:
                 logger.exception("关卡会话写入失败, 保留答题主流程")
         self._show_learning_event("answer_submitted", support_level=self._retry_count.get(lid, 0))
-        # Task C: 记下用户答案, 后续 retry prompt 需要它
-        try:
-            exercise.user_answer = user_answer
-        except AttributeError:
-            pass
-        from ..engine import curriculum_planner
-        curriculum_planner.save_curriculum(mw._curriculum)
         worker_key = lesson_key
         from .workers import GradeWorker
         w = GradeWorker(mw._router, worker_key, exercise, user_answer)
@@ -1681,15 +1708,35 @@ class CurriculumController:
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
-        mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
         exercise = self._exercise_for_key(lesson_id)
+        previous_grade = str(getattr(exercise, "grade", "") or "")
+        previous_feedback = str(getattr(exercise, "feedback", "") or "")
+        previous_graded_at = str(getattr(exercise, "graded_at", "") or "")
         if exercise is not None:
             exercise.grade = grade
             exercise.feedback = feedback
             exercise.graded_at = datetime.now().astimezone().isoformat(timespec="seconds")
         from ..engine import curriculum_planner
+        grade_saved: bool | None = None
         if mw._curriculum:
-            curriculum_planner.save_curriculum(mw._curriculum)
+            try:
+                grade_saved = curriculum_planner.save_curriculum(mw._curriculum)
+            except Exception:
+                logger.exception("判分结果课程缓存写入失败: {}", lesson_id)
+                grade_saved = False
+        if grade_saved is False:
+            if exercise is not None:
+                exercise.grade = previous_grade
+                exercise.feedback = previous_feedback
+                exercise.graded_at = previous_graded_at
+            mw._curriculum_view.show_grade_failed(
+                lesson_id,
+                "模型已经返回结果，但判分记录没有安全写入磁盘，"
+                "本次不会计入进度。请检查磁盘空间或应用数据目录权限后重新判分。",
+            )
+            mw._status_label.setText("判分结果未保存 · 学习进度未推进")
+            return
+        mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
 
         from ..engine.gameful_learning import checkpoint_runtime_verified
 

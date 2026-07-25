@@ -1740,7 +1740,8 @@ def load_curriculum(
         return None
 
 
-def save_curriculum(c: Curriculum) -> None:
+def save_curriculum(c: Curriculum) -> bool:
+    """Persist the course to at least one recoverable cache copy."""
     _ensure_curriculum_source_revision(c)
     data = {
         "project_id": c.project_id,
@@ -1758,19 +1759,29 @@ def save_curriculum(c: Curriculum) -> None:
     payload = json.dumps(data, ensure_ascii=False, indent=2)
     backup = cache_backup_path(c.project_id)
     primary = cache_path(c.project_id)
+    backup_saved = False
+    primary_saved = False
     try:
         _atomic_write_text(backup, payload)
+        backup_saved = True
     except OSError as e:
         logger.warning("save curriculum backup failed: {}", e)
     try:
         _atomic_write_text(primary, payload)
+        primary_saved = True
     except OSError as e:
         logger.warning("save curriculum primary failed: {}", e)
-        return
+    if not (backup_saved or primary_saved):
+        logger.error(
+            "save curriculum failed for both primary and backup: project_id={}",
+            c.project_id,
+        )
+        return False
     try:
         cache_discard_path(c.project_id).unlink(missing_ok=True)
     except OSError as e:
         logger.warning("clear curriculum discard marker failed: {}", e)
+    return True
 
 
 # =============== 项目元信息收集 ===============

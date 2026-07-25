@@ -73,8 +73,16 @@ class RepairContextRibbon(QFrame):
         self._update_accessibility()
         self.update()
 
-    def set_course_return(self, lesson_title: str) -> None:
+    def set_course_return(
+        self,
+        lesson_title: str,
+        *,
+        button_text: str = "返回当前关卡",
+    ) -> None:
         title = (lesson_title or "当前关卡").strip()
+        label = (button_text or "返回当前关卡").strip()
+        self._return_button.setText(label)
+        self._return_button.setAccessibleName(label)
         self._return_button.setToolTip(f"返回课程关卡：{title}")
         self._return_button.setAccessibleDescription(f"返回课程关卡：{title}")
         self._return_button.show()
