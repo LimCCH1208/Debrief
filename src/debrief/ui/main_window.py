@@ -904,10 +904,14 @@ class MainWindow(QMainWindow):
                     child.repaint()
 
     def _queue_shell_chrome_repaint(self, _active: bool = False) -> None:
-        if not self._closing:
-            # Let the overlay visibility change settle before repainting native
-            # child controls; frozen Qt builds can otherwise capture the old frame.
-            self._shell_chrome_repaint_timer.start(16)
+        if self._closing:
+            return
+        if theme.reduce_motion_enabled():
+            self._repaint_shell_chrome()
+            return
+        # Let the overlay visibility change settle before repainting native
+        # child controls; frozen Qt builds can otherwise capture the old frame.
+        self._shell_chrome_repaint_timer.start(16)
 
     # ------------------ Drag & Drop ------------------
 
