@@ -38,6 +38,12 @@ _EXPECTED_SCREENSHOTS = {
     "08-process-restarted-course-map.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
+    "11-part-complete-celebration.png",
+    "12-lesson-02-settlement.png",
+    "13-course-complete-celebration.png",
+    "14-course-complete-settlement.png",
+    "14a-complete-course-map.png",
+    "15-process-restarted-complete-course.png",
 }
 
 
@@ -215,6 +221,29 @@ def validate_evidence(
         raise RuntimeError("background lesson prefetch was not visibly scoped")
     if not report.get("background_prefetch_status_settled"):
         raise RuntimeError("background lesson prefetch status did not settle")
+    if (
+        not report.get("full_course_completed")
+        or int(report.get("completed_lesson_count") or 0) != 5
+        or len(report.get("completed_lesson_ids") or []) != 5
+    ):
+        raise RuntimeError("live model flow did not complete all five quests")
+    if (
+        not report.get("course_complete_settlement_verified")
+        or not report.get("course_complete_map_verified")
+        or not report.get("course_complete_separate_restart_verified")
+        or not report.get("course_complete_route_closed_verified")
+    ):
+        raise RuntimeError(
+            "live model flow did not preserve the completed course across restart"
+        )
+    if (
+        int(report.get("course_total_xp") or 0) < 150
+        or int(report.get("course_mastery_concept_count") or 0) < 5
+        or not report.get("course_review_schedule_verified")
+    ):
+        raise RuntimeError(
+            "completed course lost XP, mastery, or review schedule evidence"
+        )
 
     missing = sorted(
         name for name in _EXPECTED_SCREENSHOTS if not (screenshot_dir / name).is_file()
@@ -470,6 +499,7 @@ def run_live_model_flow_smoke(
                 if real_project is not None:
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
                 _run_app(executable, "--live-model-flow-smoke", env)
+                _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)
                 journey = json.loads(journey_report.read_text(encoding="utf-8"))

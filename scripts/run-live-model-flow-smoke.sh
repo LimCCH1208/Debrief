@@ -80,6 +80,17 @@ QT_QPA_PLATFORM=offscreen \
 LITELLM_LOCAL_MODEL_COST_MAP=True \
 "$APP" --live-model-flow-resume-smoke
 
+DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
+DEBRIEF_QA_RELAY_KEY="$API_KEY" \
+DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_QA_JOURNEY_REPORT="$JOURNEY_REPORT" \
+DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+LITELLM_LOCAL_MODEL_COST_MAP=True \
+"$APP" --live-model-flow-resume-smoke
+
 .venv/bin/python - "$REQUEST_LOG" "$JOURNEY_REPORT" "$SCREENSHOT_DIR" <<'PY'
 import json
 import sys
@@ -157,6 +168,25 @@ if not report.get("background_prefetch_status_scoped"):
     raise SystemExit("background lesson prefetch was not visibly scoped")
 if not report.get("background_prefetch_status_settled"):
     raise SystemExit("background lesson prefetch status did not settle")
+if (
+    not report.get("full_course_completed")
+    or int(report.get("completed_lesson_count") or 0) != 5
+    or len(report.get("completed_lesson_ids") or []) != 5
+):
+    raise SystemExit("live model flow did not complete all five quests")
+if (
+    not report.get("course_complete_settlement_verified")
+    or not report.get("course_complete_map_verified")
+    or not report.get("course_complete_separate_restart_verified")
+    or not report.get("course_complete_route_closed_verified")
+):
+    raise SystemExit("completed course did not survive a separate-process restart")
+if (
+    int(report.get("course_total_xp") or 0) < 150
+    or int(report.get("course_mastery_concept_count") or 0) < 5
+    or not report.get("course_review_schedule_verified")
+):
+    raise SystemExit("completed course lost XP, mastery, or review schedule evidence")
 screenshots = Path(sys.argv[3])
 expected = {
     "00c-course-stream-recovered.png",
@@ -169,6 +199,12 @@ expected = {
     "08-process-restarted-course-map.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
+    "11-part-complete-celebration.png",
+    "12-lesson-02-settlement.png",
+    "13-course-complete-celebration.png",
+    "14-course-complete-settlement.png",
+    "14a-complete-course-map.png",
+    "15-process-restarted-complete-course.png",
 }
 missing = sorted(name for name in expected if not (screenshots / name).is_file())
 if missing:

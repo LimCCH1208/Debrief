@@ -1932,7 +1932,10 @@ def run_packaged_live_model_resume_smoke() -> int:
 
     from debrief.data.db import DB
     from debrief.engine import curriculum_planner
-    from debrief.engine.gameful_learning import current_quest_brief
+    from debrief.engine.gameful_learning import (
+        checkpoint_progress,
+        current_quest_brief,
+    )
     from debrief.ui.main_window import MainWindow
     from debrief.ui.onboarding_overlay import OnboardingOverlay
 
@@ -1971,6 +1974,20 @@ def run_packaged_live_model_resume_smoke() -> int:
         app.processEvents()
         if not window.grab().save(str(screenshot_root / name)):
             raise RuntimeError(f"failed to capture resumed UI quest evidence: {name}")
+
+    def submit(widget, answer: str) -> None:
+        if widget._mcq_buttons:
+            choice = answer.strip().upper()
+            index = ord(choice[0]) - ord("A") if choice else -1
+            if not (0 <= index < len(widget._mcq_buttons)):
+                raise RuntimeError(f"invalid resumed UI smoke MCQ answer: {answer}")
+            widget._mcq_buttons[index].setChecked(True)
+        else:
+            if widget._answer_input is None:
+                raise RuntimeError("resumed UI smoke exercise has no answer control")
+            widget._answer_input.setText(answer)
+        widget._submit_btn.click()
+        app.processEvents()
 
     with patch.dict(
         os.environ,
@@ -2033,6 +2050,69 @@ def run_packaged_live_model_resume_smoke() -> int:
                 str(row.get("lesson_id") or ""): row
                 for row in db.list_learning_node_states(project_id)
             }
+            if report.get("full_course_completed"):
+                if restored is None or any(
+                    spec.status != "completed" for spec in restored.skeleton
+                ):
+                    raise RuntimeError(
+                        "separate process lost the completed five-quest course"
+                    )
+                if any(
+                    states.get(spec.id, {}).get("state") != "archived"
+                    for spec in restored.skeleton
+                ):
+                    raise RuntimeError(
+                        "separate process lost an archived course node"
+                    )
+                if any(
+                    overlay.isVisible()
+                    for overlay in window._curriculum_view.findChildren(
+                        OnboardingOverlay
+                    )
+                ):
+                    raise RuntimeError(
+                        "completed course repeated onboarding after restart"
+                    )
+                rows = window._curriculum_view._lesson_rows
+                if any(
+                    rows.get(spec.id) is None
+                    or rows[spec.id]._game_state != "archived"
+                    for spec in restored.skeleton
+                ):
+                    raise RuntimeError(
+                        "separate process did not render the completed course map"
+                    )
+                if current_quest_brief(restored.skeleton, states) is not None:
+                    raise RuntimeError(
+                        "completed course still exposed an unfinished next route"
+                    )
+                persisted_xp = int(db.get_learning_progress().get("total_xp") or 0)
+                if persisted_xp != int(report.get("course_total_xp") or 0):
+                    raise RuntimeError(
+                        "separate process changed the completed course XP"
+                    )
+                mastery_rows = {
+                    str(row.get("concept_name") or ""): row
+                    for row in db.get_user_knowledge_for_tree()
+                }
+                if len(mastery_rows) < int(
+                    report.get("course_mastery_concept_count") or 0
+                ):
+                    raise RuntimeError(
+                        "separate process lost completed course mastery"
+                    )
+                capture(window, "15-process-restarted-complete-course.png")
+                report["course_complete_separate_restart_verified"] = True
+                report["course_complete_route_closed_verified"] = True
+                report["native_credential_store_separate_process_verified"] = (
+                    _qa_uses_native_credential_store()
+                )
+                report_path.write_text(
+                    json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                print("live model completed-course restart smoke passed")
+                return 0
             if restored is None or restored.skeleton[0].status != "completed":
                 raise RuntimeError("separate process lost the completed first quest")
             expected_suppressed = {
@@ -2115,6 +2195,242 @@ def run_packaged_live_model_resume_smoke() -> int:
                 for lesson_id in window._lesson_workers
             ):
                 raise RuntimeError("separate process repeated a suppressed lesson prefetch")
+
+            completed_lesson_ids: list[str] = []
+            remaining_specs = list(window._curriculum.skeleton[1:])
+            for lesson_position, spec in enumerate(remaining_specs, start=2):
+                lesson_id = spec.id
+                if lesson_position > 2:
+                    wait_until(
+                        lambda lesson_id=lesson_id: (
+                            window._curriculum_view._active_lesson_id == lesson_id
+                            and window._curriculum_view._beat_overlay.is_blocking_beat()
+                            and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                        ),
+                        f"course journey did not open lesson {lesson_position}",
+                    )
+                    beat = window._curriculum_view._beat_overlay._beat
+                    if beat is None or beat.kind != "story_intro":
+                        raise RuntimeError(
+                            f"lesson {lesson_position} skipped its story introduction"
+                        )
+                    window._curriculum_view._beat_overlay._continue_button.click()
+                wait_until(
+                    lambda lesson_id=lesson_id: (
+                        window._curriculum_view._active_lesson_id == lesson_id
+                        and lesson_id in window._curriculum.details
+                        and len(
+                            window._curriculum_view._lesson_page._exercise_widgets
+                        )
+                        >= 2
+                    ),
+                    f"course journey could not enter lesson {lesson_position}",
+                )
+                detail = window._curriculum.details[lesson_id]
+                if [
+                    exercise.checkpoint_role for exercise in detail.exercises[:2]
+                ] != ["understanding", "transfer"]:
+                    raise RuntimeError(
+                        f"lesson {lesson_position} lost its checkpoint contract"
+                    )
+                lesson_page = window._curriculum_view._lesson_page
+                teaching_gate = lesson_page._teaching_gate
+                if (
+                    teaching_gate is None
+                    or not teaching_gate.isVisibleTo(lesson_page._content)
+                    or any(
+                        widget.isVisibleTo(lesson_page._content)
+                        for widget in lesson_page._exercise_widgets
+                    )
+                ):
+                    raise RuntimeError(
+                        f"lesson {lesson_position} exposed assessment before teaching"
+                    )
+                lesson_page._cockpit._primary_button.click()
+                app.processEvents()
+                teaching_gate._start_button.click()
+                wait_until(
+                    lambda: (
+                        lesson_page._teaching_complete
+                        and not teaching_gate.isVisibleTo(lesson_page._content)
+                        and lesson_page._exercise_widgets[0].isVisibleTo(
+                            lesson_page._content
+                        )
+                        and lesson_page._exercise_widgets[0]._submit_btn.isEnabled()
+                    ),
+                    f"lesson {lesson_position} did not finish its teaching gate",
+                )
+                for checkpoint_index, exercise in enumerate(
+                    detail.exercises[:2]
+                ):
+                    widget = lesson_page._exercise_widgets[checkpoint_index]
+                    submit(widget, exercise.expected_output)
+                    wait_until(
+                        lambda exercise=exercise, widget=widget: (
+                            exercise.grade == "correct"
+                            and widget._execution_theatre._trace is not None
+                            and widget._execution_theatre._trace.grade == "correct"
+                        ),
+                        (
+                            f"lesson {lesson_position} checkpoint "
+                            f"{checkpoint_index + 1} did not pass"
+                        ),
+                    )
+                    if checkpoint_index == 0:
+                        widget._submit_btn.click()
+                        wait_until(
+                            lambda: (
+                                lesson_page._exercise_widgets[1].isVisibleTo(
+                                    lesson_page._content
+                                )
+                                and lesson_page._exercise_widgets[1]._submit_btn.isEnabled()
+                            ),
+                            (
+                                f"lesson {lesson_position} did not advance "
+                                "to its transfer checkpoint"
+                            ),
+                        )
+                wait_until(
+                    lambda: (
+                        checkpoint_progress(detail.exercises).complete
+                        and lesson_page._action_dock._next_btn.isEnabled()
+                    ),
+                    f"lesson {lesson_position} did not enable settlement",
+                )
+                lesson_page._action_dock._next_btn.click()
+                wait_until(
+                    lambda lesson_id=lesson_id: (
+                        next(
+                            item
+                            for item in window._curriculum.skeleton
+                            if item.id == lesson_id
+                        ).status
+                        == "completed"
+                        and window._curriculum_view._beat_overlay.is_blocking_beat()
+                        and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                    ),
+                    f"lesson {lesson_position} did not expose settlement",
+                )
+                course_complete = lesson_position == len(
+                    window._curriculum.skeleton
+                )
+                if window._quest_celebration.isVisible():
+                    if lesson_position == 2:
+                        capture(window, "11-part-complete-celebration.png")
+                    elif course_complete:
+                        capture(window, "13-course-complete-celebration.png")
+                    window._quest_celebration.dismiss()
+                    app.processEvents()
+                settlement = window._curriculum_view._beat_overlay._beat
+                expected_action = (
+                    "查看完成路线" if course_complete else "继续下一关"
+                )
+                if (
+                    settlement is None
+                    or settlement.kind != "lesson_complete"
+                    or settlement.action_label != expected_action
+                ):
+                    raise RuntimeError(
+                        f"lesson {lesson_position} rendered the wrong settlement action"
+                    )
+                latest_states = {
+                    str(row.get("lesson_id") or ""): row
+                    for row in db.list_learning_node_states(project_id)
+                }
+                completed_prefix = window._curriculum.skeleton[:lesson_position]
+                if any(
+                    latest_states.get(item.id, {}).get("state") != "archived"
+                    for item in completed_prefix
+                ):
+                    raise RuntimeError(
+                        f"lesson {lesson_position} did not archive its completed prefix"
+                    )
+                later_specs = window._curriculum.skeleton[lesson_position:]
+                if later_specs:
+                    if (
+                        latest_states.get(later_specs[0].id, {}).get("state")
+                        != "available"
+                    ):
+                        raise RuntimeError(
+                            f"lesson {lesson_position} did not unlock only its next node"
+                        )
+                    if any(
+                        latest_states.get(item.id, {}).get("state")
+                        != "locked-risk"
+                        for item in later_specs[1:]
+                    ):
+                        raise RuntimeError(
+                            f"lesson {lesson_position} unlocked later nodes out of order"
+                        )
+                quest_run = db.get_learning_quest_run(project_id, lesson_id) or {}
+                if quest_run.get("beat") != "lesson_complete":
+                    raise RuntimeError(
+                        f"lesson {lesson_position} did not persist its completion receipt"
+                    )
+                if lesson_position == 2:
+                    capture(window, "12-lesson-02-settlement.png")
+                elif course_complete:
+                    capture(window, "14-course-complete-settlement.png")
+                completed_lesson_ids.append(lesson_id)
+                window._curriculum_view._beat_overlay._continue_button.click()
+                if course_complete:
+                    wait_until(
+                        lambda: (
+                            window._curriculum_view._body_stack.currentWidget()
+                            is window._curriculum_view._map_scroll
+                            and window._curriculum_view._active_lesson_id is None
+                            and all(
+                                row._game_state == "archived"
+                                for row in window._curriculum_view._lesson_rows.values()
+                            )
+                        ),
+                        "completed course did not return to its archived map",
+                    )
+                    capture(window, "14a-complete-course-map.png")
+
+            final_curriculum = curriculum_planner.load_curriculum(project_id)
+            final_states = {
+                str(row.get("lesson_id") or ""): row
+                for row in db.list_learning_node_states(project_id)
+            }
+            if final_curriculum is None or any(
+                spec.status != "completed" for spec in final_curriculum.skeleton
+            ):
+                raise RuntimeError("five-quest journey did not persist course completion")
+            if current_quest_brief(final_curriculum.skeleton, final_states) is not None:
+                raise RuntimeError("completed five-quest journey retained a next route")
+            if completed_lesson_ids != [
+                spec.id for spec in final_curriculum.skeleton[1:]
+            ]:
+                raise RuntimeError("five-quest journey completed lessons out of order")
+            course_concepts = list(dict.fromkeys(
+                concept
+                for spec in final_curriculum.skeleton
+                for concept in spec.concept_refs
+                if concept
+            ))
+            knowledge_by_name = {
+                str(row.get("concept_name") or ""): row
+                for row in db.get_user_knowledge_for_tree()
+            }
+            for concept_name in course_concepts:
+                row = knowledge_by_name.get(concept_name)
+                if (
+                    row is None
+                    or int(row.get("mastery_level") or 0) <= 0
+                    or not str(row.get("last_practiced_at") or "")
+                    or not str(row.get("next_review_due_at") or "")
+                ):
+                    raise RuntimeError(
+                        f"completed course lost review evidence for {concept_name}"
+                    )
+            course_total_xp = int(
+                db.get_learning_progress().get("total_xp") or 0
+            )
+            if course_total_xp < int(report.get("xp") or 0) + 120:
+                raise RuntimeError("five-quest journey did not award each remaining quest")
+            if int(window._total_xp or 0) != course_total_xp:
+                raise RuntimeError("completed course UI and database XP diverged")
             if not window.shutdown_startup_workers(wait_ms=30000):
                 raise RuntimeError("separate-process workers did not stop cleanly")
 
@@ -2129,6 +2445,18 @@ def run_packaged_live_model_resume_smoke() -> int:
             report["native_credential_store_separate_process_verified"] = (
                 _qa_uses_native_credential_store()
             )
+            report["full_course_completed"] = True
+            report["completed_lesson_ids"] = [
+                spec.id for spec in final_curriculum.skeleton
+            ]
+            report["completed_lesson_count"] = len(final_curriculum.skeleton)
+            report["course_complete_settlement_verified"] = True
+            report["course_complete_map_verified"] = True
+            report["course_total_xp"] = course_total_xp
+            report["course_mastery_concept_count"] = len(course_concepts)
+            report["course_review_schedule_verified"] = True
+            report["course_complete_separate_restart_verified"] = False
+            report["course_complete_route_closed_verified"] = False
             report_path.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
