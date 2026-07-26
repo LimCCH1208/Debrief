@@ -541,6 +541,7 @@ class AppNavigationRail(QFrame):
         self._current_key = "agent"
         self._buttons: dict[str, QToolButton] = {}
         self._syncing_current = False
+        self._pressed_checked_key: str | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(320)
@@ -696,10 +697,26 @@ class AppNavigationRail(QFrame):
         button.toggled.connect(
             lambda checked, view_key=key: self._on_button_toggled(view_key, checked)
         )
+        button.pressed.connect(
+            lambda view_key=key, target=button:
+            self._on_button_pressed(view_key, target.isChecked())
+        )
+        button.clicked.connect(
+            lambda checked=False, view_key=key: self._on_button_clicked(view_key, checked)
+        )
         return button
 
     def _on_button_toggled(self, key: str, checked: bool) -> None:
         if checked and not self._syncing_current:
+            self.view_selected.emit(key)
+
+    def _on_button_pressed(self, key: str, checked: bool) -> None:
+        self._pressed_checked_key = key if checked else None
+
+    def _on_button_clicked(self, key: str, checked: bool) -> None:
+        repeated = checked and self._pressed_checked_key == key
+        self._pressed_checked_key = None
+        if repeated and not self._syncing_current:
             self.view_selected.emit(key)
 
     def _button_qss(self) -> str:

@@ -4111,6 +4111,99 @@ def test_grade_result_does_not_advance_when_cache_write_fails(
     assert mw._status_label.text == "判分结果未保存 · 学习进度未推进"
 
 
+def test_generated_lesson_is_not_published_when_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    previous = LessonDetail(content_md="旧课程")
+    recovery = [{
+        "source_index": 0,
+        "exercise": {
+            "checkpoint_role": "understanding",
+            "user_answer": "先找入口",
+        },
+    }]
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": previous},
+        recovery_activity={"lesson-1": recovery},
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_detail_ok(
+        "lesson-1",
+        LessonDetail(
+            content_md="新课程",
+            exercises=[Exercise(checkpoint_role="understanding")],
+        ),
+    )
+
+    assert mw._curriculum.details["lesson-1"] is previous
+    assert mw._curriculum.recovery_activity["lesson-1"] == recovery
+    assert mw._curriculum_view.shown_lessons == []
+    assert len(mw._curriculum_view.lesson_errors) == 1
+    assert "没有安全写入磁盘" in mw._curriculum_view.lesson_errors[0][1]
+
+
+def test_generated_repair_is_rolled_back_when_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    original = Exercise(
+        grade="wrong",
+        checkpoint_role="understanding",
+        concept_refs=["await"],
+    )
+    detail = LessonDetail(exercises=[original])
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-25T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": detail},
+    )
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    controller.on_retry_ok(
+        "lesson-1#0",
+        Exercise(type="predict_output", intro="修复题"),
+    )
+
+    assert detail.exercises == [original]
+    assert controller._retry_count["lesson-1"] == 0
+    assert controller._pending_model_retry_key == "lesson-1#0"
+    assert mw._curriculum_view.retry_failures == [(
+        "lesson-1",
+        "修复题已经生成，但没有安全写入磁盘。"
+        "当前答案和错题证据仍然保留，可以重试。",
+    )]
+    assert mw._status_label.text == "修复题未保存 · 当前错题证据已保留"
+
+
 def test_retry_continues_after_support_level_reaches_cap(monkeypatch) -> None:
     from debrief.app import workers
     from debrief.app.curriculum_controller import CurriculumController

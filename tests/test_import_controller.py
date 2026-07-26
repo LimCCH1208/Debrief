@@ -94,9 +94,29 @@ class _Recorder:
 class _Transition:
     def __init__(self) -> None:
         self.aborted = []
+        self.begun = []
+
+    def begin(self, path: Path, *, previous_path: Path | None = None) -> None:
+        self.begun.append((path, previous_path))
 
     def abort(self, message: str) -> None:
         self.aborted.append(message)
+
+
+class _ProjectContextRecorder:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def set_project_context(self, *paths) -> None:
+        self.calls.append(paths)
+
+
+class _RepairRibbonRecorder:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def set_project(self, path, concept_count: int = 0) -> None:
+        self.calls.append((path, concept_count))
 
 
 class _FailingCurriculumController:
@@ -475,6 +495,54 @@ def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path)
     assert "不会重新扫描" in issues[0][2]["recovery"]
     assert issues[0][2]["failed_step"] == 2
     assert controller._pending_import_root is None
+
+
+def test_failed_import_restores_the_active_project_presentation(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+    current = tmp_path / "current"
+    failed = tmp_path / "failed"
+    for root in (current, failed):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+
+    mw = _MainWindow()
+    mw._project_root = current
+    mw._concepts = [{"name": "entry"}]
+    mw._curriculum_view = _ProjectContextRecorder()
+    mw._repair_ribbon = _RepairRibbonRecorder()
+    mw._project_transition = _Transition()
+    controller = ImportController(mw)
+    issues = []
+    controller._show_project_issue = lambda *args, **kwargs: issues.append((args, kwargs))
+
+    controller.import_project(failed)
+    worker = _ImportWorker.instances[0]
+    assert mw._curriculum_view.calls[-1] == (failed, current)
+    assert mw._repair_ribbon.calls[-1] == (failed, 0)
+
+    worker.finished_err.emit("scan failed")
+    worker.running = False
+    worker.finished.emit()
+    app.processEvents()
+
+    assert mw._project_root == current
+    assert mw._curriculum_view.calls[-1] == (current,)
+    assert mw._repair_ribbon.calls[-1] == (current, 1)
+    assert mw._project_transition.aborted == ["项目导入失败"]
+    assert issues[0][0][0] == "项目接入失败"
+    assert mw._status_label.text == (
+        "current 仍是当前项目 · 新项目接入失败，可重新选择"
+    )
 
 
 def test_debt_generation_waits_when_api_key_has_no_model(monkeypatch) -> None:

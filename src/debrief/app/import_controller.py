@@ -358,17 +358,31 @@ class ImportController:
             self._pending_import_root = None
 
     def on_import_err(self, msg: str) -> None:
-        if hasattr(self._mw, "_project_transition"):
-            self._mw._project_transition.abort("项目导入失败")
+        mw = self._mw
+        if hasattr(mw, "_project_transition"):
+            mw._project_transition.abort("项目导入失败")
+        active_root = mw._project_root
+        if hasattr(mw, "_curriculum_view"):
+            mw._curriculum_view.set_project_context(active_root)
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_project(
+                active_root,
+                len(getattr(mw, "_concepts", [])) if active_root is not None else 0,
+            )
         self._show_project_issue(
             "项目接入失败",
             msg,
-            path_text=str(self._pending_import_root or self._mw._project_root or ""),
+            path_text=str(self._pending_import_root or active_root or ""),
             recovery="项目没有写入复盘路线。可以重新拖入文件夹，或回到 agent 入口选择另一条项目记忆。",
             failed_step=2,
         )
         self._pending_import_root = None
-        self._mw._status_label.setText("导入失败")
+        if active_root is not None:
+            mw._status_label.setText(
+                f"{active_root.name} 仍是当前项目 · 新项目接入失败，可重新选择"
+            )
+        else:
+            mw._status_label.setText("项目接入失败 · 尚未切换当前项目")
 
     def latest_project(self) -> dict | None:
         rows = self._mw._db.list_projects()

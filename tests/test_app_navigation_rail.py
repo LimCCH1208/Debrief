@@ -115,8 +115,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
 
         rail.set_current("agent")
         assert seen == ["curriculum", "calendar"]
+        rail._buttons["agent"].click()
+        assert seen == ["curriculum", "calendar", "agent"]
         rail._buttons["knowledge"].setChecked(True)
-        assert seen == ["curriculum", "calendar", "knowledge"]
+        assert seen == ["curriculum", "calendar", "agent", "knowledge"]
 
         assert rail._context_label.text() == "demo-app"
     finally:

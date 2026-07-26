@@ -1055,6 +1055,10 @@ class CurriculumController:
         if mw._curriculum is not None:
             from ..engine import curriculum_planner
 
+            missing = object()
+            previous_detail = mw._curriculum.details.get(lesson_id, missing)
+            recovery_present = lesson_id in mw._curriculum.recovery_activity
+            recovery_snapshot = mw._curriculum.recovery_activity.get(lesson_id)
             recovered_activity = (
                 curriculum_planner.apply_curriculum_recovery_activity(
                     mw._curriculum,
@@ -1063,13 +1067,32 @@ class CurriculumController:
                 )
             )
             mw._curriculum.details[lesson_id] = detail
-            saved = curriculum_planner.save_curriculum(mw._curriculum)
-            if saved is not False and recovered_activity:
+            if recovered_activity:
                 curriculum_planner.clear_curriculum_recovery_activity(
                     mw._curriculum,
                     lesson_id,
                 )
-                curriculum_planner.save_curriculum(mw._curriculum)
+            try:
+                saved = curriculum_planner.save_curriculum(mw._curriculum)
+            except Exception:
+                logger.exception("课程节点缓存写入失败: {}", lesson_id)
+                saved = False
+            if saved is False:
+                if previous_detail is missing:
+                    mw._curriculum.details.pop(lesson_id, None)
+                else:
+                    mw._curriculum.details[lesson_id] = previous_detail
+                if recovery_present:
+                    mw._curriculum.recovery_activity[lesson_id] = recovery_snapshot
+                else:
+                    mw._curriculum.recovery_activity.pop(lesson_id, None)
+                self.on_lesson_detail_err(
+                    lesson_id,
+                    "课程内容已经生成，但没有安全写入磁盘。"
+                    "请检查磁盘空间或应用数据目录权限后重试；当前位置仍然保留。",
+                    "storage",
+                )
+                return
         self._set_prefetch_suppressed(lesson_id, False)
         mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:
@@ -2239,9 +2262,8 @@ class CurriculumController:
             source_index = int(idx_text)
         except ValueError:
             source_index = 0
-        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
-        if not detail.exercises and exercises:
-            detail.exercises = list(exercises)
+        previous_exercises = detail.exercises
+        exercises = list(detail.exercises or ([detail.exercise] if detail.exercise else []))
         if 0 <= source_index < len(exercises):
             parent = exercises[source_index]
             inherited = getattr(parent, "repair_for", None)
@@ -2254,15 +2276,18 @@ class CurriculumController:
                     getattr(concept_source, "concept_refs", None) or []
                 )
         new_exercise.checkpoint_role = "repair"
-        # append 到 exercises 列表
-        try:
-            detail.exercises.append(new_exercise)
-        except AttributeError:
-            # 老缓存可能 exercises 是 None, 兜一下
-            detail.exercises = [new_exercise]
-        # 持久化
+        detail.exercises = [*exercises, new_exercise]
         from ..engine import curriculum_planner
-        curriculum_planner.save_curriculum(mw._curriculum)
+
+        try:
+            saved = curriculum_planner.save_curriculum(mw._curriculum)
+        except Exception:
+            logger.exception("修复题缓存写入失败: {}", lesson_key)
+            saved = False
+        if saved is False:
+            detail.exercises = previous_exercises
+            self.on_retry_err(lesson_key, "修复题缓存写入失败", storage_failure=True)
+            return
         logger.info("retry exercise 追加到 {} (现在 {} 道题)",
                     lesson_id, len(detail.exercises))
         # 用户还在该 lesson 才刷新 UI; 否则只缓存
@@ -2278,7 +2303,13 @@ class CurriculumController:
             except Exception:
                 logger.exception("refresh_lesson 失败 (静默)")
 
-    def on_retry_err(self, lesson_key: str, err: str) -> None:
+    def on_retry_err(
+        self,
+        lesson_key: str,
+        err: str,
+        *,
+        storage_failure: bool = False,
+    ) -> None:
         """Task C: LLM 出新题挂了, 不打断用户, 显示复盘提示."""
         mw = self._mw
         lesson_id = lesson_key.split("#")[0]
@@ -2307,14 +2338,26 @@ class CurriculumController:
                 if hasattr(mw._curriculum_view, "show_retry_failed"):
                     mw._curriculum_view.show_retry_failed(
                         lesson_id,
-                        "模型连接中断，当前答案和错题证据已经保留。",
+                        (
+                            "修复题已经生成，但没有安全写入磁盘。"
+                            "当前答案和错题证据仍然保留，可以重试。"
+                            if storage_failure
+                            else "模型连接中断，当前答案和错题证据已经保留。"
+                        ),
                     )
                 mw._curriculum_view.show_retry_capped(
                     lesson_id,
-                    "新题暂时没有生成成功。当前题目证据还在，可以先把执行顺序和结果去向拆开。",
+                    (
+                        "修复题暂未保存。请检查磁盘空间或应用数据目录权限后重试。"
+                        if storage_failure
+                        else "新题暂时没有生成成功。当前题目证据还在，"
+                        "可以先把执行顺序和结果去向拆开。"
+                    ),
                 )
             except Exception:
                 logger.exception("show_retry_capped 失败 (静默)")
+        if storage_failure:
+            mw._status_label.setText("修复题未保存 · 当前错题证据已保留")
 
     def on_grade_err(self, lesson_id: str, err: str) -> None:
         base_lesson = lesson_id.split("#", 1)[0]
