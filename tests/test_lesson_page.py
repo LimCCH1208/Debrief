@@ -453,6 +453,53 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
         page.close()
 
 
+def test_interrupted_grade_resumes_directly_at_checkpoint_without_false_retry_copy(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(900, 620)
+    page.show_lesson(
+        LessonSpec(id="lesson-interrupted", title="恢复中断判分"),
+        LessonDetail(
+            content_md="## 课程讲解\n这段讲解在中断前已经完成。",
+            exercises=[
+                Exercise(type="describe_state", intro="程序会先执行哪一步？")
+            ],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        exercise = page._exercise_widgets[0]
+        assert not exercise.isVisibleTo(page._content)
+
+        page.show_grade_failure(
+            "lesson-interrupted#0",
+            "上次待判答案未能从旧课程缓存恢复。请在当前检查点重新作答。",
+        )
+        app.processEvents()
+
+        assert page._teaching_complete
+        assert page._teaching_gate is not None
+        assert not page._teaching_gate.isVisibleTo(page._content)
+        assert exercise.isVisibleTo(page._content)
+        assert exercise._submit_btn.text() == "提交验证"
+        assert exercise._submit_btn.accessibleName() == "提交例题答案"
+        assert exercise._grade_node.text() == "待作答"
+        assert "请在当前检查点重新作答" in exercise._feedback_view.toPlainText()
+        assert exercise.answer_has_focus()
+    finally:
+        page.close()
+
+
 def test_lesson_primary_action_stays_in_compact_main_viewport(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint

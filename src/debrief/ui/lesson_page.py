@@ -2703,24 +2703,30 @@ class PredictOutputWidget(_SourceFieldFrame):
         """Restore the answer controls when the model failed to grade."""
         self._answered = False
         self._grade = ""
+        answer_available = bool(
+            (self._answer_input is not None and self._answer_input.text().strip())
+            or any(option.isChecked() for option in self._mcq_buttons)
+        )
         if self._answer_input is not None:
             self._answer_input.setEnabled(True)
             self._answer_input.setFocus(Qt.FocusReason.OtherFocusReason)
         for option in self._mcq_buttons:
             option.setEnabled(True)
         self._submit_btn.setEnabled(True)
-        self._submit_btn.setText("重新判分")
-        self._submit_btn.setAccessibleName("重新提交当前答案判分")
+        self._submit_btn.setText("重新判分" if answer_available else "提交验证")
+        self._submit_btn.setAccessibleName(
+            "重新提交当前答案判分" if answer_available else "提交例题答案"
+        )
         gi = self._grade_indicator
         if gi is not None:
             gi.stop()
             gi.setParent(None)
             gi.deleteLater()
             self._grade_indicator = None
-        self._grade_node.setText("待重试")
+        self._grade_node.setText("待重试" if answer_available else "待作答")
         self._grade_node.setStyleSheet(self._status_node_qss(theme.DEBT_RISK))
         if self._answer_slot is not None:
-            self._answer_slot.set_state("error")
+            self._answer_slot.set_state("error" if answer_available else "idle")
         safe_message = html.escape((message or "判分模型暂时不可用，当前答案已经保留。").strip())
         self._last_feedback_html = (
             f"<div style='color:{theme.FG_DIM}; font-size:13px; line-height:1.55;'>"
@@ -4529,8 +4535,14 @@ class LessonPage(QWidget):
             lesson_id, index = lesson_key, 0
         if lesson_id != self._lesson_id or not (0 <= index < len(self._exercise_widgets)):
             return
+        self._teaching_complete = True
+        self._sync_checkpoint_surface()
+        if self._stepper is not None:
+            self._stepper.set_step(1)
+        if self._cockpit is not None:
+            self._cockpit.set_stage(1)
         self._exercise_widgets[index].show_grading_failure(message)
-        self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
+        self._focus_stage(1)
 
     def show_runtime_save_failure(self, lesson_key: str, message: str) -> None:
         if "#" in lesson_key:
