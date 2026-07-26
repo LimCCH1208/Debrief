@@ -145,6 +145,28 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
         connection.close()
 
 
+def curriculum_cache_snapshot(data_root: Path) -> dict[str, dict[str, Any]]:
+    """Fingerprint curriculum cache files without recording their contents."""
+    curriculum_root = data_root.expanduser().resolve() / "curriculum"
+    if not curriculum_root.is_dir():
+        return {}
+    snapshot: dict[str, dict[str, Any]] = {}
+    for path in sorted(curriculum_root.rglob("curriculum_*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        digest = hashlib.sha256()
+        byte_count = 0
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+                byte_count += len(chunk)
+        snapshot[path.relative_to(curriculum_root).as_posix()] = {
+            "bytes": byte_count,
+            "sha256": digest.hexdigest(),
+        }
+    return snapshot
+
+
 def assess_database_change(
     before: Mapping[str, Any],
     after: Mapping[str, Any],
@@ -338,6 +360,11 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     source_before = database_snapshot(source_database)
     _write_json(output / "source-pre-run-state.json", source_before)
+    source_curriculum_before = curriculum_cache_snapshot(source)
+    _write_json(
+        output / "source-pre-run-curriculum-cache.json",
+        source_curriculum_before,
+    )
     marker = output / "crash-gate.marker"
     failures: list[str] = []
     runtime_log = ""
@@ -345,6 +372,9 @@ def main() -> int:
     copy_after: dict[str, Any] = {}
     copy_change: dict[str, Any] = {}
     source_after: dict[str, Any] = {}
+    copy_curriculum_before: dict[str, dict[str, Any]] = {}
+    copy_curriculum_after: dict[str, dict[str, Any]] = {}
+    source_curriculum_after: dict[str, dict[str, Any]] = {}
     exit_code: int | None = None
     provider_count: int | None = None
     project_count: int | None = None
@@ -372,6 +402,11 @@ def main() -> int:
         copied_database = copied_state / "temp" / "debrief.db"
         copy_before = database_snapshot(copied_database, immutable=False)
         _write_json(output / "copy-pre-run-state.json", copy_before)
+        copy_curriculum_before = curriculum_cache_snapshot(copied_state)
+        _write_json(
+            output / "copy-pre-run-curriculum-cache.json",
+            copy_curriculum_before,
+        )
         marker.touch()
 
         environment, removed_environment_keys = sanitized_environment(os.environ)
@@ -429,13 +464,27 @@ def main() -> int:
             allowed_added_nullable_columns=_ALLOWED_ADDED_NULLABLE_COLUMNS,
         )
         _write_json(output / "copy-change-assessment.json", copy_change)
+        copy_curriculum_after = curriculum_cache_snapshot(copied_state)
+        _write_json(
+            output / "copy-post-run-curriculum-cache.json",
+            copy_curriculum_after,
+        )
 
     source_after = database_snapshot(source_database)
     _write_json(output / "source-post-run-state.json", source_after)
+    source_curriculum_after = curriculum_cache_snapshot(source)
+    _write_json(
+        output / "source-post-run-curriculum-cache.json",
+        source_curriculum_after,
+    )
     if not copy_change.get("data_unchanged", False):
         failures.append("copied database user data changed during bounded startup")
+    if copy_curriculum_before != copy_curriculum_after:
+        failures.append("copied curriculum cache changed during bounded startup")
     if source_before != source_after:
         failures.append("source database changed during isolated audit")
+    if source_curriculum_before != source_curriculum_after:
+        failures.append("source curriculum cache changed during isolated audit")
     residual_processes = _running_processes()
     if residual_processes:
         failures.append("debrief process remained after bounded startup")
@@ -463,6 +512,9 @@ def main() -> int:
         "schema_version": 1,
         "app_build": build,
         "app_version": version,
+        "copy_curriculum_cache_unchanged": (
+            copy_curriculum_before == copy_curriculum_after
+        ),
         "copy_database_data_unchanged": bool(copy_change.get("data_unchanged")),
         "copy_database_unchanged": copy_before == copy_after,
         "copy_schema_change": copy_change,
@@ -479,6 +531,9 @@ def main() -> int:
         "passed": not failures,
         "residual_processes": residual_processes,
         "run_seconds": args.run_seconds,
+        "source_curriculum_cache_unchanged": (
+            source_curriculum_before == source_curriculum_after
+        ),
         "source_database_unchanged": source_before == source_after,
     }
     _write_json(output / "report.json", report)

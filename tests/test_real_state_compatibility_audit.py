@@ -59,6 +59,55 @@ def test_database_snapshot_reads_an_immutable_database_without_sidecars(
     assert not database.with_name("debrief.db-wal").exists()
 
 
+def test_curriculum_cache_snapshot_tracks_only_curriculum_cache_files(
+    tmp_path: Path,
+) -> None:
+    curriculum = tmp_path / "curriculum"
+    outdated = curriculum / "outdated"
+    outdated.mkdir(parents=True)
+    current = curriculum / "curriculum_9.json"
+    current.write_text('{"course": "current"}\n', encoding="utf-8")
+    archived = outdated / "curriculum_9.json.bak.20260726-source-changed"
+    archived.write_text('{"course": "old"}\n', encoding="utf-8")
+    (curriculum / "dump_skeleton_model.txt").write_text(
+        "provider output",
+        encoding="utf-8",
+    )
+    (tmp_path / "config.json").write_text("unrelated", encoding="utf-8")
+
+    snapshot = MODULE.curriculum_cache_snapshot(tmp_path)
+
+    assert sorted(snapshot) == [
+        "curriculum_9.json",
+        "outdated/curriculum_9.json.bak.20260726-source-changed",
+    ]
+    assert snapshot["curriculum_9.json"]["bytes"] == current.stat().st_size
+    assert len(snapshot["curriculum_9.json"]["sha256"]) == 64
+
+
+def test_curriculum_cache_snapshot_detects_content_and_path_changes(
+    tmp_path: Path,
+) -> None:
+    curriculum = tmp_path / "curriculum"
+    curriculum.mkdir()
+    cache = curriculum / "curriculum_1.json"
+    cache.write_text("before", encoding="utf-8")
+    before = MODULE.curriculum_cache_snapshot(tmp_path)
+
+    cache.write_text("after", encoding="utf-8")
+    changed = MODULE.curriculum_cache_snapshot(tmp_path)
+    cache.rename(curriculum / "curriculum_2.json")
+    renamed = MODULE.curriculum_cache_snapshot(tmp_path)
+
+    assert changed != before
+    assert renamed != changed
+    assert sorted(renamed) == ["curriculum_2.json"]
+
+
+def test_curriculum_cache_snapshot_handles_missing_directory(tmp_path: Path) -> None:
+    assert MODULE.curriculum_cache_snapshot(tmp_path) == {}
+
+
 def test_sanitized_environment_removes_provider_credentials() -> None:
     environment, removed = MODULE.sanitized_environment({
         "PATH": "/usr/bin",
