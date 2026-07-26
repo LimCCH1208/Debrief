@@ -352,6 +352,9 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert gate.accessibleName() == "继续第 1 关: demo"
         assert gate.text() == "继续第 1 关"
         assert "demo" in gate.accessibleDescription()
+        assert gate.minimumWidth() >= 154
+        assert gate.minimumHeight() >= 44
+        assert dock.minimumWidth() >= 178
         assert not gate.uses_source_ports()
         assert gate.uses_open_command()
         gate.click()

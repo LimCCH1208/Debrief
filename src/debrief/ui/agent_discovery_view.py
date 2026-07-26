@@ -3677,8 +3677,8 @@ class _DiagnosisActionGate(QToolButton):
     def __init__(self, project_title: str, learning_state: dict | None = None, parent=None):
         super().__init__(parent)
         self._display_text, _status, detail = _course_entry_copy(learning_state)
-        self.setMinimumHeight(38)
-        self.setMaximumHeight(42)
+        self.setMinimumSize(154, 44)
+        self.setMaximumHeight(46)
         self.setText(self._display_text)
         self.setAccessibleName(f"{self._display_text}: {project_title}")
         self.setAccessibleDescription(f"{detail}; 打开 {project_title} 的课程学习状态")
@@ -3700,7 +3700,7 @@ class _DiagnosisActionGate(QToolButton):
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.48))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 25, rect.bottom() - 3.0))
         font = QFont()
-        font.setPointSize(10)
+        font.setPointSize(12)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 194))
@@ -3733,7 +3733,7 @@ class _DiagnosisReadinessDock(QFrame):
         super().__init__(parent)
         _action_label, learning_label, learning_detail = _course_entry_copy(learning_state)
         self.setObjectName("DiagnosisReadinessDock")
-        self.setMinimumWidth(138)
+        self.setMinimumWidth(178)
         self.setAccessibleName("复盘路线准备舱")
         self.setAccessibleDescription(
             f"{learning_label}; {learning_detail}; 预计修复 {max(1, len(order))} 类知识缺口; "
