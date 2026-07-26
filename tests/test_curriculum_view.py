@@ -696,6 +696,7 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     assert launch._start_button.text() == "继续第 2 关"
     assert "1 处证据" in launch._meta.text()
     assert "范围已经缩小" in launch.accessibleDescription()
+    assert view._handoff_rail._next_step == "继续第 2 关"
 
     launch._start_button.click()
     assert opened == ["l2"]
@@ -726,8 +727,40 @@ def test_course_map_labels_due_review_as_review_not_next_quest(monkeypatch) -> N
     assert launch._goal.text().startswith("本次只确认一件事：")
     assert launch._start_button.text() == "复习第 1 关"
     assert "到期复习" in launch.accessibleDescription()
+    assert view._handoff_rail._next_step == "复习第 1 关"
+    assert "下一步 复习第 1 关" in view._handoff_rail.accessibleDescription()
+    assert "下一步: 复习第 1 关" in view._handoff_rail.toolTip()
     view.close()
     app.processEvents()
+
+
+def test_completed_course_handoff_does_not_claim_there_is_a_next_quest(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    for spec in curriculum.skeleton:
+        spec.status = "completed"
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": spec.id, "state": "archived"}
+        for spec in curriculum.skeleton
+    ])
+    view.show_course_map()
+
+    try:
+        assert view._handoff_rail._next_step == "课程完成"
+        assert "下一步 课程完成" in view._handoff_rail.accessibleDescription()
+        assert "下一步: 课程完成" in view._handoff_rail.toolTip()
+    finally:
+        view.close()
+        app.processEvents()
 
 
 def test_course_map_never_exposes_internal_entry_point_key(monkeypatch) -> None:
@@ -1798,6 +1831,7 @@ def test_project_handoff_rail_keeps_long_project_identity_readable(monkeypatch) 
         "/tmp/quant-New-project-2",
         "/tmp/previous-research-project",
     )
+    rail.set_next_step("继续第 12 关")
     rail.show()
     app.processEvents()
 
@@ -1805,6 +1839,7 @@ def test_project_handoff_rail_keeps_long_project_identity_readable(monkeypatch) 
         assert rail.sizePolicy().horizontalPolicy().name == "Expanding"
         assert "quant-New-project-2" in rail.accessibleDescription()
         assert "previous-research-project" in rail.toolTip()
+        assert "继续第 12 关" in rail.accessibleDescription()
         display_name, value_width = rail._display_value(
             "quant-New-project-2",
             available_width=rail.width() - 1,

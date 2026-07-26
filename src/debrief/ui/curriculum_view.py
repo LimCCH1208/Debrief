@@ -428,6 +428,7 @@ class _ProjectHandoffRail(QFrame):
         super().__init__(parent)
         self._current_path: Path | None = None
         self._previous_path: Path | None = None
+        self._next_step = "等待路线"
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(84)
@@ -457,15 +458,25 @@ class _ProjectHandoffRail(QFrame):
             previous = self._previous_path
         self._current_path = current
         self._previous_path = previous
+        self._sync_accessible_copy()
+        self.update()
+
+    def set_next_step(self, next_step: str) -> None:
+        self._next_step = (next_step or "等待路线").strip()
+        self._sync_accessible_copy()
+        self.update()
+
+    def _sync_accessible_copy(self) -> None:
+        current = self._current_path
+        previous = self._previous_path
         current_name = _path_name(current)
         previous_name = _path_name(previous) if previous else "项目记忆"
         self.setAccessibleDescription(
-            f"上一项目 {previous_name}；当前课程 {current_name}；下一步 下一关"
+            f"上一项目 {previous_name}；当前课程 {current_name}；下一步 {self._next_step}"
         )
         self.setToolTip(
-            f"上一项目: {previous_name}\n当前课程: {current_name}\n下一步: 下一关"
+            f"上一项目: {previous_name}\n当前课程: {current_name}\n下一步: {self._next_step}"
         )
-        self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -525,7 +536,7 @@ class _ProjectHandoffRail(QFrame):
         nodes = [
             ("项目", _path_name(self._previous_path) if self._previous_path else "项目记忆", left),
             ("当前课程", _path_name(self._current_path), mid),
-            ("下一步", "下一关", right),
+            ("下一步", self._next_step, right),
         ]
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.72))
@@ -4307,6 +4318,7 @@ class CurriculumView(QWidget):
         self._quest_map.set_states({})
         self._quest_map.set_lessons([])
         self._quest_map.set_recovery_activity({})
+        self._handoff_rail.set_next_step("等待路线")
         self._set_sidebar_state(
             "等待项目接入",
             "导入项目后，这里会生成按顺序解锁的课程地图。",
@@ -4327,12 +4339,32 @@ class CurriculumView(QWidget):
             self._title_label.setText("课程闯关")
             self._project_caption.setText("等待项目接入")
             self._handoff_rail.set_paths(None)
+            self._handoff_rail.set_next_step("等待路线")
             return
 
         self._title_label.setText(_path_name(current))
         self._project_caption.setText(str(current))
         self._project_caption.setToolTip(str(current))
         self._handoff_rail.set_paths(current, previous)
+        self._sync_handoff_route()
+
+    def _sync_handoff_route(self) -> None:
+        if self._curriculum is None:
+            self._handoff_rail.set_next_step("等待路线")
+            return
+        brief = current_quest_brief(
+            self._curriculum.skeleton,
+            self._game_states,
+        )
+        if brief is None:
+            label = "课程完成"
+        elif brief.state == "review_due":
+            label = f"复习第 {brief.position} 关"
+        elif brief.state == "available":
+            label = f"开始第 {brief.position} 关"
+        else:
+            label = f"继续第 {brief.position} 关"
+        self._handoff_rail.set_next_step(label)
 
     def show_generating(self, msg: str | None = None) -> None:
         self._map_btn.hide()
@@ -4689,6 +4721,7 @@ class CurriculumView(QWidget):
         if next_states == self._game_states:
             return
         self._game_states = next_states
+        self._sync_handoff_route()
         self._quest_map.set_states(self._game_states)
         for lesson_id, row in self._lesson_rows.items():
             state = self._game_states.get(lesson_id)
@@ -4711,6 +4744,7 @@ class CurriculumView(QWidget):
     def update_game_state(self, lesson_id: str, state: dict) -> None:
         base = lesson_id.split("#", 1)[0]
         self._game_states[base] = dict(state)
+        self._sync_handoff_route()
         self._quest_map.set_states(self._game_states)
         row = self._lesson_rows.get(base)
         if row:
@@ -5119,6 +5153,7 @@ class CurriculumView(QWidget):
         spec = self._find_spec(lesson_id)
         if spec:
             spec.status = "completed"
+        self._sync_handoff_route()
         self._refresh_sidebar()
 
     def _open_lesson(self, lesson_id: str, *, play_story: bool = True) -> None:
