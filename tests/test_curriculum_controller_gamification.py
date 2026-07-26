@@ -3833,6 +3833,72 @@ def test_interrupted_grade_restores_answer_as_retryable(tmp_path) -> None:
         db.close()
 
 
+def test_waiting_model_grade_without_cached_answer_requires_reentry(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise()])},
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="observing",
+        checkpoint_index=1,
+        micro_goal="等待模型判分",
+    )
+    db.upsert_learning_quest_run(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        beat="waiting_model_grade",
+        checkpoint_index=1,
+    )
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.on_lesson_open_requested("lesson-1")
+
+        state = db.get_learning_node_state(mw._project_id, "lesson-1")
+        run = db.get_learning_quest_run(mw._project_id, "lesson-1")
+        assert state is not None and state["state"] == "predicting"
+        assert run is not None and run["beat"] == "grading_interrupted"
+        assert mw._curriculum_view.grade_failures == [
+            (
+                "lesson-1#0",
+                "上次待判答案未能从旧课程缓存恢复。"
+                "请在当前检查点重新作答。",
+            )
+        ]
+
+        mw._curriculum_view.grade_failures.clear()
+        controller.on_lesson_open_requested("lesson-1")
+        assert mw._curriculum_view.grade_failures == [
+            (
+                "lesson-1#0",
+                "上次待判答案未能从旧课程缓存恢复。"
+                "请在当前检查点重新作答。",
+            )
+        ]
+    finally:
+        db.close()
+
+
 def test_pending_repair_is_resumed_but_existing_unanswered_repair_is_not_duplicated() -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec

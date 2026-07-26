@@ -689,6 +689,7 @@ class CurriculumController:
         support_level = 0
         restored_state = ""
         interrupted_grade_key: str | None = None
+        interrupted_grade_answer_available = False
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
@@ -701,7 +702,12 @@ class CurriculumController:
                     support_level = max(0, int(row.get("support_level") or 0))
                 elif (
                     restored_state == "validating"
-                    or str(run.get("beat") or "") in {"validating", "grading_interrupted"}
+                    or str(run.get("beat") or "")
+                    in {
+                        self._WAITING_MODEL_GRADE_BEAT,
+                        "validating",
+                        "grading_interrupted",
+                    }
                 ):
                     support_level = max(0, int(row.get("support_level") or 0))
                     checkpoint_index = max(
@@ -713,6 +719,21 @@ class CurriculumController:
                         ),
                     )
                     interrupted_grade_key = f"{lesson_id}#{checkpoint_index - 1}"
+                    detail = (
+                        self._mw._curriculum.details.get(lesson_id)
+                        if self._mw._curriculum is not None
+                        else None
+                    )
+                    exercises = []
+                    if detail is not None:
+                        exercises = detail.exercises or (
+                            [detail.exercise] if detail.exercise else []
+                        )
+                    exercise_index = checkpoint_index - 1
+                    interrupted_grade_answer_available = bool(
+                        0 <= exercise_index < len(exercises)
+                        and str(exercises[exercise_index].user_answer or "").strip()
+                    )
             except Exception:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
         self._retry_count[lesson_id] = support_level
@@ -752,7 +773,14 @@ class CurriculumController:
             if hasattr(mw_view, "show_grade_failed"):
                 mw_view.show_grade_failed(
                     interrupted_grade_key,
-                    "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+                    (
+                        "上次判分因应用退出而中断。答案已经保留，请重新判分。"
+                        if interrupted_grade_answer_available
+                        else (
+                            "上次待判答案未能从旧课程缓存恢复。"
+                            "请在当前检查点重新作答。"
+                        )
+                    ),
                 )
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
