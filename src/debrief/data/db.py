@@ -18,6 +18,10 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def _now_precise() -> str:
+    return datetime.now().isoformat(timespec="microseconds")
+
+
 def _resolve_schema_path() -> Path:
     """PyInstaller frozen 时 __file__ 指 _MEIPASS, schema.sql 被打到 debrief/data/schema.sql。"""
     import sys
@@ -2373,7 +2377,7 @@ class DB:
                     stderr,
                     exit_code,
                     elapsed_ms,
-                    _now(),
+                    _now_precise(),
                 ),
             )
             return int(cur.lastrowid)
@@ -2431,7 +2435,7 @@ class DB:
                         stderr,
                         exit_code,
                         elapsed_ms,
-                        _now(),
+                        _now_precise(),
                     ),
                 )
                 attempt_id = int(attempt_cursor.lastrowid)
@@ -2464,6 +2468,35 @@ class DB:
                 (int(project_id), int(project_id), safe_limit),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def latest_exercise_attempt(
+        self,
+        project_id: int,
+        lesson_id: str,
+        code: str,
+        *,
+        not_before: str,
+    ) -> dict | None:
+        """Return the newest exact runtime receipt for one started checkpoint run."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT ea.id, ea.session_id, "
+                "COALESCE(ea.project_id, s.project_id) AS project_id, "
+                "ea.lesson_id, ea.code, ea.stdout, ea.stderr, ea.exit_code, "
+                "ea.elapsed_ms, ea.ts, s.file_path, s.line "
+                "FROM exercise_attempt ea "
+                "LEFT JOIN session s ON s.id = ea.session_id "
+                "WHERE COALESCE(ea.project_id, s.project_id) = ? "
+                "AND ea.lesson_id = ? AND ea.code = ? AND ea.ts >= ? "
+                "ORDER BY ea.ts DESC, ea.id DESC LIMIT 1",
+                (
+                    int(project_id),
+                    str(lesson_id),
+                    str(code),
+                    str(not_before),
+                ),
+            ).fetchone()
+            return dict(row) if row is not None else None
 
     def close(self) -> None:
         self._stop_recovery_snapshot_loop()

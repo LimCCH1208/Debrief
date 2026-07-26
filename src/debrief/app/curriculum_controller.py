@@ -333,6 +333,7 @@ class CurriculumController:
                     mw._curriculum, mw._concepts or [],
                 ):
                     curriculum_planner.save_curriculum(mw._curriculum)
+                self._reconcile_runtime_receipts()
                 mw._curriculum_view.set_curriculum(mw._curriculum)
                 self._sync_game_states()
                 self._reconcile_cached_grade_progress()
@@ -1186,6 +1187,79 @@ class CurriculumController:
         exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
         return exercises[index] if 0 <= index < len(exercises) else None
 
+    def _reconcile_runtime_receipts(self) -> None:
+        """Recover a completed run committed just before the app stopped."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or mw._curriculum is None:
+            return
+        recovered: list[tuple[object, tuple]] = []
+        from ..engine import curriculum_planner
+
+        for spec in mw._curriculum.skeleton:
+            detail = mw._curriculum.details.get(spec.id)
+            if detail is None:
+                continue
+            exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+            for index, exercise in enumerate(exercises):
+                if str(exercise.runtime_status or "").lower() != "interrupted":
+                    continue
+                started_at = str(getattr(exercise, "runtime_started_at", "") or "")
+                if not started_at:
+                    continue
+                lesson_key = f"{spec.id}#{index}"
+                try:
+                    receipt = mw._db.latest_exercise_attempt(
+                        mw._project_id,
+                        lesson_key,
+                        str(exercise.code or ""),
+                        not_before=started_at,
+                    )
+                except Exception:
+                    logger.exception("关卡运行回执恢复查询失败: {}", lesson_key)
+                    continue
+                if (
+                    receipt is None
+                    or receipt.get("exit_code") is None
+                    or int(receipt["exit_code"]) != 0
+                    or str(receipt.get("stderr") or "").strip()
+                ):
+                    continue
+                recovered.append((
+                    exercise,
+                    (
+                        exercise.runtime_status,
+                        exercise.runtime_stdout,
+                        exercise.runtime_error,
+                        exercise.runtime_exit_code,
+                        exercise.runtime_elapsed_ms,
+                    ),
+                ))
+                curriculum_planner.record_runtime_evidence(
+                    exercise,
+                    stdout=str(receipt.get("stdout") or ""),
+                    stderr="",
+                    exit_code=0,
+                    elapsed_ms=int(receipt.get("elapsed_ms") or 0),
+                )
+        if not recovered:
+            return
+        try:
+            saved = curriculum_planner.save_curriculum(mw._curriculum)
+        except Exception:
+            logger.exception("恢复后的关卡运行状态无法写入课程缓存")
+            saved = False
+        if saved is False:
+            for exercise, previous in recovered:
+                (
+                    exercise.runtime_status,
+                    exercise.runtime_stdout,
+                    exercise.runtime_error,
+                    exercise.runtime_exit_code,
+                    exercise.runtime_elapsed_ms,
+                ) = previous
+            return
+        logger.info("已从 SQLite 恢复 {} 条关卡运行回执", len(recovered))
+
     def on_exercise_runtime_started(
         self,
         lesson_key: str,
@@ -1216,6 +1290,7 @@ class CurriculumController:
         exercise.runtime_error = ""
         exercise.runtime_exit_code = None
         exercise.runtime_elapsed_ms = 0
+        exercise.runtime_started_at = datetime.now().isoformat(timespec="microseconds")
         from ..engine import curriculum_planner
         curriculum_planner.save_curriculum(self._mw._curriculum)
 

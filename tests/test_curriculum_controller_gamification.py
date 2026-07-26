@@ -1257,6 +1257,123 @@ def test_runtime_course_cache_failure_blocks_progress_after_database_receipt(
     assert "lesson-1#0" not in controller._runtime_project_tokens
 
 
+def test_interrupted_runtime_recovers_exact_success_receipt(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project("/project", "project")
+    db.record_exercise_attempt(
+        None,
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        project_id=project_id,
+        lesson_id="lesson-1#0",
+    )
+    exercise = Exercise(
+        code="print(4)",
+        grade="correct",
+        runtime_status="interrupted",
+        runtime_started_at="2000-01-01T00:00:00",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path="/project",
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    saved: list[str] = []
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: saved.append(exercise.runtime_status),
+    )
+
+    try:
+        CurriculumController(mw)._reconcile_runtime_receipts()
+    finally:
+        db.close()
+
+    assert exercise.runtime_status == "passed"
+    assert exercise.runtime_stdout == "4"
+    assert exercise.runtime_exit_code == 0
+    assert saved == ["passed"]
+
+
+def test_interrupted_runtime_does_not_reuse_receipt_from_an_older_run(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project("/project", "project")
+    db.record_exercise_attempt(
+        None,
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        project_id=project_id,
+        lesson_id="lesson-1#0",
+    )
+    exercise = Exercise(
+        code="print(4)",
+        grade="correct",
+        runtime_status="interrupted",
+        runtime_started_at="2099-01-01T00:00:00",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path="/project",
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: None,
+    )
+
+    try:
+        CurriculumController(mw)._reconcile_runtime_receipts()
+    finally:
+        db.close()
+
+    assert exercise.runtime_status == "interrupted"
+    assert exercise.runtime_exit_code is None
+
+
 def test_invalidated_runtime_instance_is_discarded(monkeypatch) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine import curriculum_planner

@@ -77,6 +77,7 @@ class Exercise:
     runtime_error: str = ""
     runtime_exit_code: int | None = None
     runtime_elapsed_ms: int = 0
+    runtime_started_at: str = ""
 
 
 @dataclass

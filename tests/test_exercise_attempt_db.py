@@ -105,3 +105,47 @@ def test_runtime_receipt_rejects_session_owned_by_another_project(tmp_path) -> N
         database.close()
 
     assert attempts == []
+
+
+def test_latest_runtime_receipt_requires_exact_run_identity(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    database = DB(tmp_path / "debrief.db")
+    try:
+        project_id = database.upsert_project("/project", "project")
+        database.record_exercise_attempt(
+            None,
+            "print(4)",
+            "4\n",
+            "",
+            0,
+            9,
+            project_id=project_id,
+            lesson_id="lesson-1#0",
+        )
+
+        exact = database.latest_exercise_attempt(
+            project_id,
+            "lesson-1#0",
+            "print(4)",
+            not_before="2000-01-01T00:00:00",
+        )
+        wrong_code = database.latest_exercise_attempt(
+            project_id,
+            "lesson-1#0",
+            "print(5)",
+            not_before="2000-01-01T00:00:00",
+        )
+        future_run = database.latest_exercise_attempt(
+            project_id,
+            "lesson-1#0",
+            "print(4)",
+            not_before="2099-01-01T00:00:00",
+        )
+    finally:
+        database.close()
+
+    assert exact is not None
+    assert exact["stdout"] == "4\n"
+    assert wrong_code is None
+    assert future_run is None

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import platform
 import subprocess
 import sys
-import platform
+import time
 from contextlib import nullcontext
-from threading import Event, Timer
 from pathlib import Path
+from threading import Event, Timer
 
 import pytest
 
@@ -44,6 +45,34 @@ def test_macos_profile_denies_by_default_and_only_writes_to_work_dir(tmp_path) -
     assert '(literal "/Applications")' in profile
     assert '(subpath "/Applications")' not in profile
     assert '(subpath "/Users")' not in profile
+
+
+def test_source_macos_profile_does_not_expose_the_repository(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", False, raising=False)
+    executable = Path(sys.executable).resolve()
+    profile = exercise_sandbox.macos_sandbox_profile(executable, tmp_path)
+    repository = Path(exercise_sandbox.__file__).resolve().parents[3]
+
+    assert f'(subpath "{repository}")' not in profile
+    assert f'(subpath "{tmp_path.resolve()}")' in profile
+
+
+def test_source_macos_command_stages_worker_inside_private_directory(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", False, raising=False)
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Darwin")
+    script = tmp_path / "exercise.py"
+    script.write_text("print(4)\n", encoding="utf-8")
+
+    command = exercise_sandbox.build_exercise_command(script, tmp_path)
+
+    staged_worker = tmp_path / "exercise_worker.py"
+    assert staged_worker.is_file()
+    assert staged_worker.read_bytes() == Path(exercise_sandbox.__file__).read_bytes()
+    assert str(staged_worker) in command
+    assert str(Path(exercise_sandbox.__file__).resolve()) not in command
 
 
 def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch, tmp_path) -> None:
@@ -274,6 +303,29 @@ def test_parent_runner_fails_closed_when_macos_sandbox_cannot_start(monkeypatch)
 
     assert result.exit_code == 125
     assert result.stderr.startswith("sandbox-exec:")
+
+
+def test_parent_runner_enforces_the_declared_timeout_without_hidden_grace(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "build_exercise_command",
+        lambda _script_path, _work_dir: [
+            sys.executable,
+            "-I",
+            "-c",
+            "import time; time.sleep(30)",
+        ],
+    )
+    started = time.monotonic()
+
+    result = exercise_sandbox.run_exercise_code("print('wait')", timeout=0.1)
+
+    elapsed = time.monotonic() - started
+    assert result.exit_code == -1
+    assert "超过 0.1s 超时" in result.stderr
+    assert elapsed < 0.8
 
 
 def test_parent_runner_cancels_active_child(monkeypatch) -> None:

@@ -206,7 +206,6 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
         read_roots.extend((
             Path(sys.prefix).resolve(),
             Path(sys.base_prefix).resolve(),
-            Path(__file__).resolve().parents[3],
         ))
         metadata_paths = [
             path
@@ -242,18 +241,32 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
 """
 
 
+def _stage_source_worker(work_dir: Path) -> Path:
+    """Copy the standalone source worker into the sandbox-private directory."""
+    worker_path = work_dir.resolve() / "exercise_worker.py"
+    worker_path.write_bytes(Path(__file__).resolve().read_bytes())
+    worker_path.chmod(0o600)
+    return worker_path
+
+
 def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
     """Return the platform command for the isolated worker, failing closed."""
     executable = _exercise_worker_executable()
+    system = platform.system().lower()
     if getattr(sys, "frozen", False):
         worker = [str(executable), "--run", str(script_path)]
+    elif system == "darwin":
+        source_worker = _stage_source_worker(work_dir)
+        worker = [
+            str(executable), "-I", str(source_worker),
+            "--worker", str(script_path),
+        ]
     else:
         worker = [
             str(executable), "-I", str(Path(__file__).resolve()),
             "--worker", str(script_path),
         ]
 
-    system = platform.system().lower()
     if system == "linux":
         return _linux_bubblewrap_command(script_path, work_dir)
     if system != "darwin":
@@ -272,9 +285,17 @@ def build_sandbox_probe_command(
 ) -> list[str]:
     """Return the release-only worker that proves file and network denial."""
     executable = _exercise_worker_executable()
+    system = platform.system().lower()
     if getattr(sys, "frozen", False):
         worker = [
             str(executable), "--probe", str(sentinel_path),
+            str(max(0, int(network_probe_port))),
+        ]
+    elif system == "darwin":
+        source_worker = _stage_source_worker(work_dir)
+        worker = [
+            str(executable), "-I", str(source_worker),
+            "--probe-worker", str(sentinel_path),
             str(max(0, int(network_probe_port))),
         ]
     else:
@@ -283,7 +304,6 @@ def build_sandbox_probe_command(
             "--probe-worker", str(sentinel_path),
             str(max(0, int(network_probe_port))),
         ]
-    system = platform.system().lower()
     if system == "linux":
         return _linux_bubblewrap_command(
             sentinel_path,
@@ -360,7 +380,7 @@ def _wait_for_process(
     stop_event: Event | None,
     stderr_path: Path,
 ) -> int:
-    deadline = time.monotonic() + timeout + 1.0
+    deadline = time.monotonic() + max(0.0, timeout)
     while process.poll() is None:
         if stop_event is not None and stop_event.wait(0.05):
             _stop_process(process)
