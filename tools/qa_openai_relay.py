@@ -273,13 +273,18 @@ _LESSON_BLUEPRINTS = {
 
 def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
     blueprint = _LESSON_BLUEPRINTS[lesson_id]
-    examples = "\n\n".join(
-        f"例子 {index}：{setup}。执行后，{result}。你可以这样判断："
-        f"先{first}，再{second}，所以能得到这个结果。"
-        for index, (setup, result, first, second) in enumerate(
-            blueprint["examples"], start=1
+    example_rows = []
+    for index, (setup, result, first, second) in enumerate(
+        blueprint["examples"], start=1
+    ):
+        result = result.removeprefix("执行后，").removeprefix("执行后,")
+        first = first.removeprefix("先")
+        second = second.removeprefix("再")
+        example_rows.append(
+            f"例子 {index}：{setup}。执行后，{result}。你可以这样判断："
+            f"先{first}，再{second}，所以能得到这个结果。"
         )
-    )
+    examples = "\n\n".join(example_rows)
     project_section = (
         "\n\n## 4. 把这条判断带回你的项目\n"
         "回到自己的项目时，先寻找能观察到这条规则的入口或结果，再用本关的判断方法解释它。"

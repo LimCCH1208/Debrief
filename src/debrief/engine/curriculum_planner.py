@@ -439,6 +439,16 @@ def lesson_detail_quality_issues(
     content = detail.content_md.strip()
     core_exercises = _core_lesson_exercises(detail)
     issues: list[str] = []
+    obvious_repetitions = (
+        "执行后，执行后",
+        "你可以这样判断：你可以这样判断",
+        "先先",
+        "再再",
+        "然后然后",
+        "所以所以",
+    )
+    if any(marker in content for marker in obvious_repetitions):
+        issues.append("课程正文出现明显的机械重复表达")
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
     required_sections = (

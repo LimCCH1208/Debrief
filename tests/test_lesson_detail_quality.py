@@ -220,6 +220,27 @@ def test_quality_gate_checks_each_example_instead_of_global_marker_counts() -> N
     assert "三个递进示例没有逐一解释结果是怎样推出来的" in issues
 
 
+def test_quality_gate_rejects_obvious_mechanical_repetition() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "执行后，result 装的是 fetch 返回的值。",
+        "执行后，执行后，result 装的是 fetch 返回的值。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "课程正文出现明显的机械重复表达" in issues
+
+
 def test_quality_gate_rejects_answer_only_explanations() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

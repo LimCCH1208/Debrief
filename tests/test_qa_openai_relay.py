@@ -111,6 +111,10 @@ def test_qa_relay_lessons_pass_the_same_beginner_quality_gate_as_production() ->
             concept_refs=lesson["concept_refs"],
         )
         assert lesson_detail_quality_issues(detail, spec) == []
+        assert not any(
+            marker in detail.content_md
+            for marker in ("执行后，执行后", "先先", "再再")
+        )
 
     assert LESSON_RESPONSES["lesson_01"] == LESSON_RESPONSE
     assert len({row["content_md"] for row in LESSON_RESPONSES.values()}) == 5
