@@ -133,6 +133,7 @@ class CurriculumController:
         self._visible_generation_status_key: tuple[str, str] | None = None
         self._pending_model_submission: tuple[str, str] | None = None
         self._pending_model_retry_key: str | None = None
+        self._pending_interrupted_grade_keys: dict[str, str] = {}
         self._pending_model_skeleton = False
         # Task C: lesson_id -> 已经重出过几道题 (per lesson, 非 per exercise)
         self._retry_count: dict[str, int] = {}
@@ -164,6 +165,7 @@ class CurriculumController:
         self._visible_generation_status_key = None
         self._pending_model_submission = None
         self._pending_model_retry_key = None
+        self._pending_interrupted_grade_keys.clear()
         self._pending_model_skeleton = False
         self._retry_count.clear()
         self._pending_runtime_retry_keys.clear()
@@ -689,7 +691,6 @@ class CurriculumController:
         support_level = 0
         restored_state = ""
         interrupted_grade_key: str | None = None
-        interrupted_grade_answer_available = False
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
@@ -719,21 +720,6 @@ class CurriculumController:
                         ),
                     )
                     interrupted_grade_key = f"{lesson_id}#{checkpoint_index - 1}"
-                    detail = (
-                        self._mw._curriculum.details.get(lesson_id)
-                        if self._mw._curriculum is not None
-                        else None
-                    )
-                    exercises = []
-                    if detail is not None:
-                        exercises = detail.exercises or (
-                            [detail.exercise] if detail.exercise else []
-                        )
-                    exercise_index = checkpoint_index - 1
-                    interrupted_grade_answer_available = bool(
-                        0 <= exercise_index < len(exercises)
-                        and str(exercises[exercise_index].user_answer or "").strip()
-                    )
             except Exception:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
         self._retry_count[lesson_id] = support_level
@@ -769,19 +755,9 @@ class CurriculumController:
         )
         self.kick_lesson_detail(lesson_id, prefetch=False)
         if interrupted_grade_key is not None:
-            mw_view = self._mw._curriculum_view
-            if hasattr(mw_view, "show_grade_failed"):
-                mw_view.show_grade_failed(
-                    interrupted_grade_key,
-                    (
-                        "上次判分因应用退出而中断。答案已经保留，请重新判分。"
-                        if interrupted_grade_answer_available
-                        else (
-                            "上次待判答案未能从旧课程缓存恢复。"
-                            "请在当前检查点重新作答。"
-                        )
-                    ),
-                )
+            self._pending_interrupted_grade_keys[lesson_id] = interrupted_grade_key
+            if detail_was_ready:
+                self._show_pending_interrupted_grade(lesson_id)
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
         # QThread.start() can return just before isRunning() becomes true. If
@@ -808,6 +784,40 @@ class CurriculumController:
             )
         except Exception:
             logger.exception("恢复中断判分会话失败, 保留可重新提交状态")
+
+    def _show_pending_interrupted_grade(self, lesson_id: str) -> None:
+        lesson_key = self._pending_interrupted_grade_keys.get(lesson_id)
+        if lesson_key is None or self._mw._curriculum is None:
+            return
+        detail = self._mw._curriculum.details.get(lesson_id)
+        if detail is None:
+            return
+        try:
+            exercise_index = int(lesson_key.rsplit("#", 1)[1])
+        except (IndexError, ValueError):
+            exercise_index = 0
+        exercises = detail.exercises or (
+            [detail.exercise] if detail.exercise else []
+        )
+        answer_available = bool(
+            0 <= exercise_index < len(exercises)
+            and str(exercises[exercise_index].user_answer or "").strip()
+        )
+        view = self._mw._curriculum_view
+        if not hasattr(view, "show_grade_failed"):
+            return
+        self._pending_interrupted_grade_keys.pop(lesson_id, None)
+        view.show_grade_failed(
+            lesson_key,
+            (
+                "上次判分因应用退出而中断。答案已经保留，请重新判分。"
+                if answer_available
+                else (
+                    "上次待判答案未能从旧课程缓存恢复。"
+                    "请在当前检查点重新作答。"
+                )
+            ),
+        )
 
     def _resume_pending_repair(self, lesson_id: str) -> None:
         mw = self._mw
@@ -1165,6 +1175,7 @@ class CurriculumController:
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
             mw._curriculum_view.show_lesson(lesson_id)
+            self._show_pending_interrupted_grade(lesson_id)
         else:
             logger.info(
                 "lesson {} 生成完成但用户已切到 {}, 静默缓存",
