@@ -591,8 +591,9 @@ def test_freeform_exercise_result_is_discarded_after_project_switch() -> None:
         _project_epoch=7,
         _project_id=11,
         _current_session_id=23,
+        _current_ctx=None,
         _freeform_exercise_owner=None,
-        _persist_exercise_attempt=lambda *args: persisted.append(args),
+        _persist_exercise_attempt=lambda *args, **_kwargs: persisted.append(args),
     )
 
     MainWindow._on_freeform_exercise_started(window, "print(4)")
@@ -616,8 +617,9 @@ def test_freeform_exercise_result_uses_its_starting_session() -> None:
         _project_epoch=7,
         _project_id=11,
         _current_session_id=23,
+        _current_ctx=None,
         _freeform_exercise_owner=None,
-        _persist_exercise_attempt=lambda *args: persisted.append(args),
+        _persist_exercise_attempt=lambda *args, **_kwargs: persisted.append(args),
     )
 
     MainWindow._on_freeform_exercise_started(window, "print(4)")
@@ -627,6 +629,65 @@ def test_freeform_exercise_result_uses_its_starting_session() -> None:
     )
 
     assert persisted == [(23, "print(4)", "4\n", "", 0, 12, 11)]
+
+
+def test_freeform_exercise_result_keeps_its_starting_code_location() -> None:
+    from types import SimpleNamespace
+
+    from debrief.ui.main_window import MainWindow
+    from debrief.util.line_context import LineContext
+
+    persisted: list[tuple[tuple, dict]] = []
+    window = SimpleNamespace(
+        _project_epoch=7,
+        _project_id=11,
+        _current_session_id=23,
+        _current_ctx=LineContext("src/first.py", 7, "print(4)"),
+        _freeform_exercise_owner=None,
+        _persist_exercise_attempt=(
+            lambda *args, **kwargs: persisted.append((args, kwargs))
+        ),
+    )
+
+    MainWindow._on_freeform_exercise_started(window, "print(4)")
+    window._current_ctx = LineContext("src/second.py", 19, "print(5)")
+    MainWindow._on_freeform_exercise_finished(
+        window, "print(4)", "4\n", "", 0, 12
+    )
+
+    assert persisted == [
+        (
+            (23, "print(4)", "4\n", "", 0, 12, 11),
+            {"file_path": "src/first.py", "line": 7},
+        )
+    ]
+
+
+def test_freeform_exercise_does_not_claim_a_location_selected_after_start() -> None:
+    from types import SimpleNamespace
+
+    from debrief.ui.main_window import MainWindow
+    from debrief.util.line_context import LineContext
+
+    persisted: list[dict] = []
+    window = SimpleNamespace(
+        _project_epoch=7,
+        _project_id=11,
+        _current_session_id=23,
+        _current_ctx=None,
+        _freeform_exercise_owner=None,
+        _persist_exercise_attempt=(
+            lambda *_args, **kwargs: persisted.append(kwargs)
+        ),
+    )
+
+    MainWindow._on_freeform_exercise_started(window, "print(4)")
+    window._current_ctx = LineContext("src/later.py", 21, "print(5)")
+    MainWindow._on_freeform_exercise_finished(
+        window, "print(4)", "4\n", "", 0, 12
+    )
+
+    assert persisted == [{"file_path": None, "line": None}]
 
 
 def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(

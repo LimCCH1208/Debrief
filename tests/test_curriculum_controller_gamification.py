@@ -193,6 +193,7 @@ class _DummyMainWindow:
         self._curriculum_worker = None
         self._project_root = None
         self._concepts = []
+        self._current_ctx = None
         self.shown_page = None
 
     def _show_page(self, page) -> None:
@@ -946,7 +947,7 @@ def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None
     )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     attempts = []
-    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    mw._on_exercise_finished = lambda *args, **_kwargs: attempts.append(args)
     controller = CurriculumController(mw)
     controller.on_exercise_runtime_started("lesson-1#0")
 
@@ -994,7 +995,7 @@ def test_runtime_receipt_from_previous_course_route_is_discarded(monkeypatch) ->
     )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     attempts = []
-    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    mw._on_exercise_finished = lambda *args, **_kwargs: attempts.append(args)
     controller = CurriculumController(mw)
     controller.on_exercise_runtime_started("lesson-1#0", "old-route-run")
 
@@ -1046,7 +1047,7 @@ def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
     )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     attempts: list[tuple] = []
-    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    mw._on_exercise_finished = lambda *args, **_kwargs: attempts.append(args)
     controller = CurriculumController(mw)
 
     controller.on_exercise_runtime_started("lesson-1#0", "old-run")
@@ -1067,6 +1068,48 @@ def test_stale_runtime_instance_cannot_consume_current_lesson_receipt(
     assert exercise.runtime_stdout == "4"
     assert attempts == [("print(4)", "4\n", "", 0, 9, "lesson-1#0")]
     assert "lesson-1#0" not in controller._runtime_project_tokens
+
+
+def test_runtime_receipt_keeps_its_starting_code_location(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+    from debrief.util.line_context import LineContext
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._current_ctx = LineContext("src/first.py", 7, "print(4)")
+    exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: None)
+    attempts: list[tuple[tuple, dict]] = []
+    mw._on_exercise_finished = (
+        lambda *args, **kwargs: attempts.append((args, kwargs)) or True
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "location-run")
+    mw._current_ctx = LineContext("src/second.py", 19, "print(5)")
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9, "location-run"
+    )
+
+    assert attempts == [
+        (
+            ("print(4)", "4\n", "", 0, 9, "lesson-1#0"),
+            {"file_path": "src/first.py", "line": 7},
+        )
+    ]
 
 
 def test_runtime_receipt_database_failure_blocks_progress_and_requires_rerun(
@@ -1101,7 +1144,7 @@ def test_runtime_receipt_database_failure_blocks_progress_and_requires_rerun(
         "save_curriculum",
         lambda _curriculum: saved_statuses.append(exercise.runtime_status),
     )
-    mw._on_exercise_finished = lambda *_args: False
+    mw._on_exercise_finished = lambda *_args, **_kwargs: False
     controller = CurriculumController(mw)
     progress: list[str] = []
     controller._record_grade_progress = (
@@ -1172,7 +1215,9 @@ def test_runtime_course_cache_failure_blocks_progress_after_database_receipt(
 
     monkeypatch.setattr(curriculum_planner, "save_curriculum", save_curriculum)
     persisted: list[tuple] = []
-    mw._on_exercise_finished = lambda *args: persisted.append(args) or True
+    mw._on_exercise_finished = (
+        lambda *args, **_kwargs: persisted.append(args) or True
+    )
     controller = CurriculumController(mw)
     progress: list[str] = []
     controller._record_grade_progress = (
@@ -1233,7 +1278,7 @@ def test_invalidated_runtime_instance_is_discarded(monkeypatch) -> None:
     )
     monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
     attempts: list[tuple] = []
-    mw._on_exercise_finished = lambda *args: attempts.append(args)
+    mw._on_exercise_finished = lambda *args, **_kwargs: attempts.append(args)
     controller = CurriculumController(mw)
 
     controller.on_exercise_runtime_started("lesson-1#0", "retired-run")

@@ -141,7 +141,12 @@ class CurriculumController:
         self._pending_runtime_retry_keys: set[str] = set()
         self._runtime_project_tokens: dict[
             str,
-            tuple[str, tuple[int, int | None, str], int],
+            tuple[
+                str,
+                tuple[int, int | None, str],
+                int,
+                tuple[str | None, int | None],
+            ],
         ] = {}
         self._pending_review_lessons: set[str] = set()
         self._progress_workers: dict[str, object] = {}
@@ -1166,10 +1171,22 @@ class CurriculumController:
         exercise = self._exercise_for_key(lesson_key)
         if exercise is None:
             return
+        context = getattr(self._mw, "_current_ctx", None)
+        file_path = (
+            str(getattr(context, "file_rel", "") or "") or None
+            if context is not None
+            else None
+        )
+        line = (
+            int(getattr(context, "line", 0) or 0) or None
+            if context is not None
+            else None
+        )
         self._runtime_project_tokens[lesson_key] = (
             str(runtime_token or "legacy"),
             self._current_project_token(),
             self._curriculum_epoch,
+            (file_path, line),
         )
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
@@ -1222,6 +1239,8 @@ class CurriculumController:
                 exit_code,
                 elapsed_ms,
                 lesson_key,
+                file_path=active[3][0],
+                line=active[3][1],
             )
             if persisted is False:
                 self._handle_runtime_persistence_failure(

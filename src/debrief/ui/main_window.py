@@ -62,6 +62,7 @@ from .visual_helpers import (
 
 
 _TAGLINE_REFRESH_BATCH_SIZE = 3
+_EXERCISE_CONTEXT_UNSET = object()
 
 
 def _notify_accessibility_page_change(
@@ -544,7 +545,9 @@ class MainWindow(QMainWindow):
         self._closing = False
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
-        self._freeform_exercise_owner: tuple[int, int | None, int | None] | None = None
+        self._freeform_exercise_owner: (
+            tuple[int, int | None, int | None, str | None, int | None] | None
+        ) = None
         self._current_ctx: LineContext | None = None
         self._current_lesson_id: str | None = None  # Task A: 跟踪用户当前看的 lesson, lesson worker 完成时判断是否抢焦点
 
@@ -2004,11 +2007,22 @@ class MainWindow(QMainWindow):
         )
 
     # ------------------ v0.2: 练习区落库 ------------------
+    def _exercise_context_snapshot(self) -> tuple[str | None, int | None]:
+        context = self._current_ctx
+        if context is None:
+            return None, None
+        file_path = str(getattr(context, "file_rel", "") or "") or None
+        line = int(getattr(context, "line", 0) or 0) or None
+        return file_path, line
+
     def _on_freeform_exercise_started(self, _code: str) -> None:
+        file_path, line = MainWindow._exercise_context_snapshot(self)
         self._freeform_exercise_owner = (
             self._project_epoch,
             self._project_id,
             self._current_session_id,
+            file_path,
+            line,
         )
 
     def _on_freeform_exercise_finished(
@@ -2024,7 +2038,7 @@ class MainWindow(QMainWindow):
         if owner is None:
             logger.warning("忽略缺少项目所有权的自由练习结果")
             return
-        project_epoch, project_id, session_id = owner
+        project_epoch, project_id, session_id, file_path, line = owner
         if project_epoch != self._project_epoch or project_id != self._project_id:
             logger.info("丢弃已切换项目的自由练习结果")
             return
@@ -2036,6 +2050,8 @@ class MainWindow(QMainWindow):
             exit_code,
             elapsed_ms,
             project_id,
+            file_path=file_path,
+            line=line,
         )
 
     def _on_exercise_finished(
@@ -2046,6 +2062,9 @@ class MainWindow(QMainWindow):
         exit_code: int,
         elapsed_ms: int,
         lesson_id: str | None = None,
+        *,
+        file_path: str | None | object = _EXERCISE_CONTEXT_UNSET,
+        line: int | None | object = _EXERCISE_CONTEXT_UNSET,
     ) -> bool:
         return self._persist_exercise_attempt(
             self._current_session_id,
@@ -2056,6 +2075,8 @@ class MainWindow(QMainWindow):
             elapsed_ms,
             self._project_id,
             lesson_id,
+            file_path=file_path,
+            line=line,
         )
 
     def _persist_exercise_attempt(
@@ -2068,21 +2089,18 @@ class MainWindow(QMainWindow):
         elapsed_ms: int,
         project_id: int | None = None,
         lesson_id: str | None = None,
+        *,
+        file_path: str | None | object = _EXERCISE_CONTEXT_UNSET,
+        line: int | None | object = _EXERCISE_CONTEXT_UNSET,
     ) -> bool:
         try:
             if project_id is None:
                 project_id = self._project_id
-            context = self._current_ctx
-            file_path = (
-                str(getattr(context, "file_rel", "") or "") or None
-                if context is not None
-                else None
-            )
-            line = (
-                int(getattr(context, "line", 0) or 0) or None
-                if context is not None
-                else None
-            )
+            current_file_path, current_line = self._exercise_context_snapshot()
+            if file_path is _EXERCISE_CONTEXT_UNSET:
+                file_path = current_file_path
+            if line is _EXERCISE_CONTEXT_UNSET:
+                line = current_line
             if project_id is not None:
                 session_id, _attempt_id = self._db.record_exercise_attempt(
                     session_id,
