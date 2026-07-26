@@ -715,9 +715,9 @@ def test_uncached_current_quest_routes_directly_to_model_recovery(monkeypatch) -
     curriculum = _sample_curriculum()
     view = CurriculumView()
     opened: list[str] = []
-    recovery: list[bool] = []
+    recovery: list[str] = []
     view.lesson_open_requested.connect(opened.append)
-    view.model_setup_requested.connect(lambda: recovery.append(True))
+    view.lesson_model_setup_requested.connect(recovery.append)
     view.set_model_ready(False)
     view.set_curriculum(curriculum)
     view.set_game_states([
@@ -736,9 +736,11 @@ def test_uncached_current_quest_routes_directly_to_model_recovery(monkeypatch) -
     launch._start_button.click()
     app.processEvents()
 
-    assert opened == ["l2"]
-    assert recovery == [True]
+    assert opened == []
+    assert recovery == ["l2"]
     assert view.needs_model_setup()
+    assert view._body_stack.currentWidget() is view._map_scroll
+    assert view._active_lesson_id is None
     assert not view._beat_overlay.isVisible()
     view.close()
     app.processEvents()

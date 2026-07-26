@@ -984,6 +984,13 @@ class CurriculumController:
             return
         self.show_curriculum()
 
+    def prepare_lesson_model_recovery(self, lesson_id: str) -> None:
+        """Remember a map quest without opening its unavailable lesson surface."""
+        self._pending_model_lesson_id = lesson_id
+        self._pending_model_submission = None
+        self._pending_model_retry_key = None
+        self._pending_model_skeleton = False
+
     def _find_persisted_model_submission(
         self,
         preferred_lesson_id: str | None = None,

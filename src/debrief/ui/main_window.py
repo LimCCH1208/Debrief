@@ -660,6 +660,9 @@ class MainWindow(QMainWindow):
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
         self._curriculum_view.regenerate_requested.connect(self._curriculum_ctrl.regenerate_curriculum)
         self._curriculum_view.model_setup_requested.connect(self._open_model_picker)
+        self._curriculum_view.lesson_model_setup_requested.connect(
+            self._open_model_picker_for_lesson
+        )
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
         self._curriculum_view._beat_overlay.blocking_changed.connect(
@@ -1080,6 +1083,10 @@ class MainWindow(QMainWindow):
             self._import_ctrl.kick_debt_generation()
         finally:
             picker.deleteLater()
+
+    def _open_model_picker_for_lesson(self, lesson_id: str) -> None:
+        self._curriculum_ctrl.prepare_lesson_model_recovery(lesson_id)
+        self._open_model_picker()
 
     def _model_route_tuple(self) -> tuple[str, str, str]:
         return (

@@ -3976,6 +3976,7 @@ class CurriculumView(QWidget):
     ask_chat = Signal(str)
     regenerate_requested = Signal()
     model_setup_requested = Signal()
+    lesson_model_setup_requested = Signal(str)
     # Step 2m: 段落 inline review — 传 (lesson_title, lesson_content_md, paragraph_text, question, widget)
     inline_review_submitted = Signal(str, str, str, str, object)
 
@@ -5235,8 +5236,12 @@ class CurriculumView(QWidget):
             return
         if self._lesson_requires_model(lesson_id):
             self._model_setup_required = True
-            self.lesson_open_requested.emit(lesson_id)
-            QTimer.singleShot(0, self.model_setup_requested.emit)
+            QTimer.singleShot(
+                0,
+                lambda lesson_id=lesson_id: self.lesson_model_setup_requested.emit(
+                    lesson_id
+                ),
+            )
             return
         self._set_active_lesson(lesson_id)
         self._show_lesson_workspace()
