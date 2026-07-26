@@ -256,6 +256,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["failed_prefetch_not_repeated"] is True
     assert journey["initial_model_picker_verified"] is True
     assert journey["official_protocol_matrix_verified"] is True
+    assert journey["compatible_endpoint_identity_verified"] is True
     assert journey["official_protocol_models"] == {
         "openai": "openai/gpt-5-mini",
         "anthropic": "anthropic/claude-sonnet-4-5",

@@ -186,6 +186,10 @@ def validate_evidence(
         raise RuntimeError(
             "live model flow skipped the official provider protocol matrix"
         )
+    if not report.get("compatible_endpoint_identity_verified"):
+        raise RuntimeError(
+            "live model flow mislabeled a compatible endpoint as official"
+        )
     if report.get("official_protocol_models") != {
         "openai": "openai/gpt-5-mini",
         "anthropic": "anthropic/claude-sonnet-4-5",

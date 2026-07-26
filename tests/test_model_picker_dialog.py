@@ -246,6 +246,7 @@ def test_official_provider_note_distinguishes_custom_endpoint(monkeypatch) -> No
         assert "Gemini 协议" in dialog._provider_note.text()
         assert "自定义服务地址" in dialog._provider_note.text()
         assert "官方直连" not in dialog._provider_note.text()
+        assert dialog._route.route_snapshot()["provider"] == "Gemini 协议服务"
     finally:
         dialog.close()
 

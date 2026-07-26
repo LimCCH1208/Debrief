@@ -663,6 +663,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "ready": False,
                 "model_count": 0,
                 "official_protocol_models": {},
+                "compatible_endpoint_identity_verified": False,
                 "error": "",
             }
             official_protocol_matrix = (
@@ -788,6 +789,20 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 assert isinstance(protocol_models, dict)
                 protocol_models[provider_id] = routing_model
                 if provider_id == "gemini":
+                    route_provider = str(
+                        picker._route.route_snapshot().get("provider") or ""
+                    )
+                    if (
+                        route_provider != "Gemini 协议服务"
+                        or "自定义服务地址" not in picker._provider_note.text()
+                        or "官方直连" in picker._provider_note.text()
+                    ):
+                        picker_state["error"] = (
+                            "自定义 Gemini 协议端点被误报为官方直连"
+                        )
+                        picker.reject()
+                        return
+                    picker_state["compatible_endpoint_identity_verified"] = True
                     capture(picker, "00-official-provider-ready.png")
                 next_index = matrix_index + 1
                 if next_index < len(official_protocol_matrix):
@@ -2106,6 +2121,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                                         routing_model,
                                     ) in official_protocol_matrix
                                 }
+                            ),
+                            "compatible_endpoint_identity_verified": bool(
+                                picker_state[
+                                    "compatible_endpoint_identity_verified"
+                                ]
                             ),
                             "official_protocol_models": dict(
                                 picker_state["official_protocol_models"]

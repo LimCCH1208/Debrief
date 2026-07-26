@@ -10,6 +10,7 @@ from debrief.core.model_catalog import (
     models_endpoint,
     model_display_name,
     parse_model_response,
+    provider_connection_name,
     provider_model_name,
     runtime_api_base,
     routing_model_name,
@@ -23,6 +24,22 @@ def test_detects_official_hosts_and_relay() -> None:
     assert detect_provider("https://generativelanguage.googleapis.com/v1beta") == "gemini"
     assert detect_provider("https://api.deepseek.com/v1") == "deepseek"
     assert detect_provider("https://relay.example.com/v1") == "relay"
+
+
+def test_connection_name_does_not_call_compatible_relays_official() -> None:
+    assert provider_connection_name("gemini", "") == "Gemini 官方"
+    assert provider_connection_name(
+        "gemini",
+        "https://gemini-relay.example.com/v1",
+    ) == "Gemini 协议服务"
+    assert provider_connection_name(
+        "anthropic",
+        "https://claude-relay.example.com/v1",
+    ) == "Claude 协议服务"
+    assert provider_connection_name(
+        "relay",
+        "https://relay.example.com/v1",
+    ) == "自定义中转站"
 
 
 def test_builds_models_endpoint_from_chat_api_base() -> None:
@@ -189,11 +206,37 @@ def test_catalog_discovers_models_with_selected_protocol() -> None:
     result = ModelCatalog(session).discover("auto", "https://api.deepseek.com/v1", "sk-local")
 
     assert result.provider_id == "deepseek"
+    assert result.provider_name == "DeepSeek 官方"
     assert result.protocol == "OpenAI 兼容"
     assert result.models[0].routing_model == "deepseek/deepseek-v4-flash"
     assert session.calls[0][0] == "https://api.deepseek.com/v1/models"
     assert session.calls[0][1]["headers"]["Authorization"] == "Bearer sk-local"
     assert session.calls[0][1]["allow_redirects"] is False
+
+
+def test_catalog_labels_custom_provider_protocol_endpoint_as_compatible() -> None:
+    session = _Session(
+        _Response(
+            200,
+            {
+                "models": [
+                    {
+                        "name": "models/gemini-2.5-flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ]
+            },
+        )
+    )
+
+    result = ModelCatalog(session).discover(
+        "gemini",
+        "https://gemini-relay.example.com/v1",
+        "gem-key",
+    )
+
+    assert result.provider_id == "gemini"
+    assert result.provider_name == "Gemini 协议服务"
 
 
 def test_catalog_reads_all_gemini_model_pages() -> None:

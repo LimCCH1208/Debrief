@@ -44,6 +44,7 @@ from ..core.model_catalog import (
     ModelDiscoveryError,
     ModelOption,
     detect_provider,
+    provider_connection_name,
     provider_model_name,
     resolve_provider,
     routing_model_name,
@@ -589,6 +590,15 @@ class ModelPickerDialog(QDialog):
     def _current_provider_id(self) -> str:
         return str(self._provider.currentData() or "auto")
 
+    def _connection_label(self) -> str:
+        try:
+            return provider_connection_name(
+                self._resolved_provider or self._current_provider_id(),
+                self._api_base.text(),
+            )
+        except ModelDiscoveryError:
+            return self._provider.currentText()
+
     def _sync_provider_note(self) -> None:
         provider_id = self._current_provider_id()
         current_base = self._api_base.text().strip()
@@ -638,15 +648,10 @@ class ModelPickerDialog(QDialog):
             current_kind = detect_provider(current_base)
             if not current_base or current_kind != provider_id:
                 self._api_base.setText(PROVIDERS[provider_id].default_base)
-        spec = (
-            resolve_provider("auto", current_base)
-            if provider_id == "auto" and current_base
-            else PROVIDERS.get(provider_id, PROVIDERS["relay"])
-        )
         self._sync_provider_note()
         self._resolved_provider = "" if provider_id == "auto" else provider_id
         self._status.setText("等待连接")
-        self._route.set_route("idle", spec.label if provider_id == "auto" else self._provider.currentText())
+        self._route.set_route("idle", self._connection_label())
         self._set_catalog_state("idle")
         self._sync_privacy_scope()
         self._sync_use_state()
@@ -679,7 +684,7 @@ class ModelPickerDialog(QDialog):
         self._sync_provider_note()
         if had_catalog or previous_base:
             self._status.setText("服务地址已更改，请重新读取可用模型")
-            self._route.set_route("idle", self._provider.currentText())
+            self._route.set_route("idle", self._connection_label())
             self._set_catalog_state(
                 "idle",
                 "服务地址已经变化。请重新读取该服务真正可用的模型，或填写新的模型 ID。",
@@ -693,7 +698,7 @@ class ModelPickerDialog(QDialog):
             self._search.clear()
             self._sync_model_list_focus()
             self._status.setText("API Key 已更改，请重新读取可用模型")
-            self._route.set_route("idle", self._provider.currentText())
+            self._route.set_route("idle", self._connection_label())
             self._set_catalog_state(
                 "idle",
                 "当前密钥可用的模型可能不同，请重新读取模型目录。手动填写的模型 ID 已保留。",
@@ -729,14 +734,14 @@ class ModelPickerDialog(QDialog):
         api_key = self._api_key.text().strip()
         if not api_base:
             self._status.setText("请先填写 API Base")
-            self._route.set_route("error", self._provider.currentText())
+            self._route.set_route("error", self._connection_label())
             self._set_catalog_state("error", "先填写模型服务地址，再读取它提供的模型。")
             return
         if not api_key:
             self._status.setText(
                 self._credential_recovery_message or "请先填写 API Key"
             )
-            self._route.set_route("error", self._provider.currentText())
+            self._route.set_route("error", self._connection_label())
             self._set_catalog_state("needs_key")
             return
         self._discovery_serial += 1
@@ -747,7 +752,7 @@ class ModelPickerDialog(QDialog):
         self._scan.setText("停止读取")
         self._scan.setAccessibleName("停止读取模型目录")
         self._status.setText("正在识别服务并读取模型…")
-        self._route.set_route("scanning", self._provider.currentText())
+        self._route.set_route("scanning", self._connection_label())
         self._clear_model_list()
         self._sync_model_list_focus()
         self._set_catalog_state("loading")
@@ -788,7 +793,7 @@ class ModelPickerDialog(QDialog):
         self._restore_scan_command()
         if not silent:
             self._status.setText("已停止读取。可以修改连接信息或直接填写模型名称。")
-            self._route.set_route("idle", self._provider.currentText())
+            self._route.set_route("idle", self._connection_label())
             self._set_catalog_state(
                 "idle",
                 "模型目录读取已停止；手动填写的模型 ID 不会丢失。",
@@ -833,7 +838,7 @@ class ModelPickerDialog(QDialog):
     @Slot(str)
     def _apply_discovery_error(self, message: str) -> None:
         self._status.setText(message)
-        self._route.set_route("error", self._provider.currentText())
+        self._route.set_route("error", self._connection_label())
         self._set_catalog_state("error")
         self._set_connection_inputs_enabled(True)
         self._restore_scan_command()
@@ -968,13 +973,13 @@ class ModelPickerDialog(QDialog):
             self._status.setText(
                 self._credential_recovery_message or "请先填写 API Key"
             )
-            self._route.set_route("error", self._provider.currentText())
+            self._route.set_route("error", self._connection_label())
             return
         try:
             validate_api_base(self._api_base.text())
         except ModelDiscoveryError as exc:
             self._status.setText(str(exc))
-            self._route.set_route("error", self._provider.currentText())
+            self._route.set_route("error", self._connection_label())
             return
         if not self._privacy_consent.isChecked():
             self._status.setText("请先确认项目数据的发送范围")

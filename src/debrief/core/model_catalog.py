@@ -119,6 +119,17 @@ def resolve_provider(provider_id: str, api_base: str) -> ProviderSpec:
     return PROVIDERS.get(selected, PROVIDERS["relay"])
 
 
+def provider_connection_name(provider_id: str, api_base: str) -> str:
+    """Describe the endpoint without calling a compatible relay official."""
+    provider = resolve_provider(provider_id, api_base)
+    if provider.id == "relay":
+        return provider.label
+    base = validate_api_base(api_base or provider.default_base)
+    if base.rstrip("/") == provider.default_base.rstrip("/"):
+        return provider.label
+    return f"{provider.label.removesuffix(' 官方')} 协议服务"
+
+
 def models_endpoint(provider_id: str, api_base: str) -> str:
     provider = resolve_provider(provider_id, api_base)
     base = validate_api_base(api_base or provider.default_base)
@@ -296,7 +307,7 @@ class ModelCatalog:
         )
         return DiscoveryResult(
             provider_id=provider.id,
-            provider_name=provider.label,
+            provider_name=provider_connection_name(provider.id, base),
             protocol=provider.protocol,
             endpoint=endpoint,
             models=parse_model_response(provider.id, base, payload),
