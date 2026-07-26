@@ -3755,7 +3755,14 @@ async def grade_exercise(
     # 先做最简字符串相等兜底, 之后用 LLM 精判
     ua = (user_answer or "").strip()
     ea = (exercise.expected_output or "").strip()
-    if ua == ea:
+    grading_answer = ua
+    grading_expected = ea
+    if exercise.type == "predict_output":
+        grading_expected = grading_expected.replace("\r\n", "\n")
+        grading_answer = grading_answer.replace("\r\n", "\n")
+        if "\n" in grading_expected:
+            grading_answer = grading_answer.replace("\\n", "\n")
+    if grading_answer == grading_expected:
         _emit_progress(
             progress,
             task="grade",
@@ -3768,9 +3775,9 @@ async def grade_exercise(
     language = profile_for_language(exercise.language)
     # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
     # 主流编程语言都不能把中文引号 / 中文逗号当作代码标点。
-    ua_norm = _normalize_cn_punct(ua)
-    ea_norm = _normalize_cn_punct(ea)
-    if ua_norm == ea_norm and ua != ua_norm:
+    ua_norm = _normalize_cn_punct(grading_answer)
+    ea_norm = _normalize_cn_punct(grading_expected)
+    if ua_norm == ea_norm and grading_answer != ua_norm:
         problems = _detect_cn_punct(ua)
         _emit_progress(
             progress,
@@ -3792,7 +3799,7 @@ async def grade_exercise(
         code_fence=language.code_fence,
         language_name=language.name,
         expected_output=ea,
-        user_answer=ua,
+        user_answer=grading_answer,
     )
     from .teaching_policy import teaching_voice_block
     prompt = teaching_voice_block(surface="练习判分反馈") + "\n\n" + prompt
