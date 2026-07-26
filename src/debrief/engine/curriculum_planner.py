@@ -1704,6 +1704,27 @@ def _ground_generated_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> b
     return _ground_cached_lesson_detail(detail, spec)
 
 
+def _repair_obvious_prose_repetitions(detail: LessonDetail) -> bool:
+    """Repair only unambiguous legacy generation artifacts in cached prose."""
+    content = str(detail.content_md or "")
+    repaired = content
+    replacements = (
+        ("执行后，执行后，", "执行后，"),
+        ("执行后，执行后", "执行后"),
+        ("你可以这样判断：你可以这样判断：", "你可以这样判断："),
+        ("先先", "先"),
+        ("再再", "再"),
+        ("然后然后", "然后"),
+        ("所以所以", "所以"),
+    )
+    for duplicate, replacement in replacements:
+        repaired = repaired.replace(duplicate, replacement)
+    if repaired == content:
+        return False
+    detail.content_md = repaired
+    return True
+
+
 def _repair_unanswered_reused_transfer(
     detail: LessonDetail,
     spec: LessonSpec,
@@ -1920,6 +1941,8 @@ def load_curriculum(
             spec = specs_by_id.get(lesson_id)
             if spec is None:
                 continue
+            if _repair_obvious_prose_repetitions(detail):
+                cache_repaired = True
             if _backfill_cached_exercise_concept_refs(detail, spec):
                 cache_repaired = True
             if _ground_cached_lesson_detail(detail, spec):

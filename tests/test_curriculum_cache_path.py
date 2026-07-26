@@ -955,6 +955,56 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     ]
 
 
+def test_cache_repairs_repetitive_prose_without_losing_learning_activity(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=251,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步等待", status="completed")],
+        details={"lesson-1": LessonDetail(
+            content_md=(
+                "## 3. 用法逐步拆\n"
+                "例子 1：等待任务。执行后，执行后，结果返回。"
+                "你可以这样判断：先先找任务，再再看接收位置。"
+            ),
+            exercises=[Exercise(
+                checkpoint_role="understanding",
+                user_answer="等待结果后继续",
+                grade="correct",
+            )],
+        )},
+    )
+    save_curriculum(curriculum)
+
+    loaded = load_curriculum(251)
+
+    assert loaded is not None
+    detail = loaded.details["lesson-1"]
+    assert "执行后，执行后" not in detail.content_md
+    assert "先先" not in detail.content_md
+    assert "再再" not in detail.content_md
+    assert detail.exercises[0].user_answer == "等待结果后继续"
+    assert detail.exercises[0].grade == "correct"
+    persisted = json.loads(cache_path(251).read_text(encoding="utf-8"))
+    assert "执行后，执行后" not in persisted["details"]["lesson-1"]["content_md"]
+    assert persisted["details"]["lesson-1"]["exercises"][0]["user_answer"] == (
+        "等待结果后继续"
+    )
+
+
 def test_cache_never_replaces_an_answered_transfer_checkpoint(
     monkeypatch, tmp_path,
 ) -> None:
