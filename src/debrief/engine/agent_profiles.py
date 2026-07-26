@@ -133,7 +133,12 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "agent-first IDE 轨迹",
         "ide",
         ("antigravity.png",),
-        memory_roots=("~/.antigravity", "~/Library/Application Support/Antigravity", "~/Library/Application Support/Google/Antigravity"),
+        memory_roots=(
+            "~/.antigravity",
+            "~/.gemini/antigravity",
+            "~/Library/Application Support/Antigravity",
+            "~/Library/Application Support/Google/Antigravity",
+        ),
     ),
     AgentProfile(
         "windsurf",

@@ -71,6 +71,45 @@ def test_installed_generic_agent_without_sessions_reports_no_local_records(
     assert not info.has_local_records
 
 
+def test_gemini_cli_does_not_claim_nested_antigravity_records(
+    monkeypatch, tmp_path
+) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "antigravity-lab"
+    project.mkdir(parents=True)
+    (project / "main.py").write_text("print('ok')\n", encoding="utf-8")
+    gemini_root = home / ".gemini"
+    (gemini_root / "config").mkdir(parents=True)
+    (gemini_root / "settings.json").write_text("{}", encoding="utf-8")
+    (gemini_root / "config" / "config.json").write_text("{}", encoding="utf-8")
+    antigravity_root = gemini_root / "antigravity"
+    antigravity_root.mkdir()
+    (antigravity_root / "conversation.pbtxt").write_text(
+        f'workspace_path: "{project}"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+
+    gemini = agent_discovery.discover_generic_agent(
+        profile_for_agent("gemini_cli"),
+        max_files=12,
+    )
+    antigravity = agent_discovery.discover_generic_agent(
+        profile_for_agent("antigravity"),
+        max_files=12,
+    )
+
+    assert gemini is not None
+    assert gemini.projects == []
+    assert not gemini.has_local_records
+    assert antigravity is not None
+    assert [item.path for item in antigravity.projects] == [str(project)]
+    assert antigravity.has_local_records
+    traces = agent_discovery.find_project_trace_files(project)
+    assert traces["antigravity"] == [antigravity_root / "conversation.pbtxt"]
+    assert "gemini_cli" not in traces
+
+
 def test_generic_trace_scan_prunes_system_generated_directories(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     project = home / "Documents" / "gemini-lab"

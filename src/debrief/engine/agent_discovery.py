@@ -372,6 +372,7 @@ _POSIX_PATH_RE = re.compile(
 )
 _GENERIC_MEMORY_SUFFIXES = {
     ".jsonl", ".json", ".code-workspace", ".log", ".txt", ".md", ".yaml", ".yml",
+    ".pbtxt",
 }
 _GENERIC_PATH_KEYS = {
     "cwd",
@@ -396,6 +397,16 @@ _GENERIC_PATH_KEYS = {
 }
 _GENERIC_TRACE_SKIP_DIRS = {"cache", "caches", ".system_generated"}
 _GENERIC_TRACE_MAX_DIRECTORIES = 512
+_PROFILE_TRACE_EXCLUDED_DIRS = {
+    "gemini_cli": frozenset({"antigravity"}),
+}
+_PROFILE_TRACE_EXCLUDED_FILES = {
+    "gemini_cli": frozenset({
+        "config.json",
+        "mcp_config.json",
+        "settings.json",
+    }),
+}
 _PROJECT_EVIDENCE_NAMES = (
     "pyproject.toml",
     "package.json",
@@ -582,7 +593,12 @@ def _is_local_path_candidate(raw: str, path: Path) -> bool:
     return True
 
 
-def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
+def _iter_memory_files(
+    root: Path,
+    max_files: int = 260,
+    *,
+    excluded_directory_names: frozenset[str] = frozenset(),
+) -> list[Path]:
     if root.is_file():
         return [root] if _is_safe_trace_file(root.parent, root) else []
     files: list[Path] = []
@@ -598,7 +614,10 @@ def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
             current = Path(current_dir)
             traversable: list[str] = []
             for name in dirnames:
-                if _is_generic_ignored_directory(name):
+                if (
+                    _is_generic_ignored_directory(name)
+                    or name.casefold() in excluded_directory_names
+                ):
                     continue
                 try:
                     if (current / name).is_symlink():
@@ -629,6 +648,25 @@ def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
         return []
     files.sort(key=_mtime_float, reverse=True)
     return files[:max_files]
+
+
+def _iter_profile_memory_files(
+    profile: AgentProfile,
+    root: Path,
+    *,
+    max_files: int,
+) -> list[Path]:
+    excluded_dirs = _PROFILE_TRACE_EXCLUDED_DIRS.get(profile.id, frozenset())
+    excluded_files = _PROFILE_TRACE_EXCLUDED_FILES.get(profile.id, frozenset())
+    return [
+        path
+        for path in _iter_memory_files(
+            root,
+            max_files=max_files,
+            excluded_directory_names=excluded_dirs,
+        )
+        if path.name.casefold() not in excluded_files
+    ]
 
 
 def _profile_memory_roots(profile: AgentProfile) -> list[tuple[Path, bool]]:
@@ -775,7 +813,11 @@ def _scan_generic_profile_projects(
             direct = _generic_project_for_path(str(root))
             if direct is not None and _is_discoverable_user_project(direct):
                 project_mtimes[str(direct)] = max(project_mtimes.get(str(direct), 0.0), _mtime_float(root))
-        for file_path in _iter_memory_files(root, max_files=max_files):
+        for file_path in _iter_profile_memory_files(
+            profile,
+            root,
+            max_files=max_files,
+        ):
             saw_record = True
             if cancelled and cancelled():
                 break
@@ -875,7 +917,11 @@ def find_generic_trace_files(
         if not root.exists():
             continue
         direct_match = configured and _same_project_path(root, target)
-        for file_path in _iter_memory_files(root, max_files=max_files):
+        for file_path in _iter_profile_memory_files(
+            profile,
+            root,
+            max_files=max_files,
+        ):
             key = str(file_path)
             if key in seen:
                 continue
