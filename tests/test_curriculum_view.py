@@ -1406,6 +1406,7 @@ def test_uncached_lesson_key_recovery_uses_precise_action_copy(monkeypatch) -> N
         assert view._progress.format() == "等待 API Key"
         assert view._lesson_page._state_action_button is not None
         assert view._lesson_page._state_action_button.text() == "重新验证 API Key"
+        assert view._lesson_page._state_action_button.width() >= 210
         assert (
             view._lesson_page._state_action_button.parent().accessibleName()
             == "API Key 需要重新验证"

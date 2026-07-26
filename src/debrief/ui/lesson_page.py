@@ -4611,6 +4611,7 @@ class LessonPage(QWidget):
         row.addLayout(copy, 1)
 
         self._state_action_button = _LessonCommandButton(action_text, mode="start")
+        self._state_action_button.setMinimumWidth(210)
         self._state_action_button.setAccessibleName(action_text)
         self._state_action_button.clicked.connect(self.state_action_requested.emit)
         row.addWidget(
@@ -4650,6 +4651,8 @@ class LessonPage(QWidget):
         copy.addWidget(body_label)
         if action_text:
             self._state_action_button = _LessonCommandButton(action_text, mode="start")
+            if "API Key" in action_text:
+                self._state_action_button.setMinimumWidth(210)
             self._state_action_button.setAccessibleName(action_text)
             self._state_action_button.clicked.connect(self.state_action_requested.emit)
             copy.addWidget(self._state_action_button, 0, Qt.AlignmentFlag.AlignLeft)
