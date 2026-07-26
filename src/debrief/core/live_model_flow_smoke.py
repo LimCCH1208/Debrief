@@ -3028,6 +3028,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                 raise RuntimeError("separate process repeated a suppressed lesson prefetch")
 
             completed_lesson_ids: list[str] = []
+            semantic_await_grade_verified = False
             remaining_specs = list(window._curriculum.skeleton[1:])
             for lesson_position, spec in enumerate(remaining_specs, start=2):
                 lesson_id = spec.id
@@ -3095,7 +3096,19 @@ def run_packaged_live_model_resume_smoke() -> int:
                     detail.exercises[:2]
                 ):
                     widget = lesson_page._exercise_widgets[checkpoint_index]
-                    submit(widget, exercise.expected_output)
+                    answer = exercise.expected_output
+                    if (
+                        checkpoint_index == 0
+                        and "await" in {
+                            str(concept).strip().casefold()
+                            for concept in spec.concept_refs
+                        }
+                    ):
+                        answer = (
+                            "await 会暂停当前异步任务，等右侧任务的结果回来"
+                            "交给接收变量，再从下一步继续。"
+                        )
+                    submit(widget, answer)
                     wait_until(
                         lambda exercise=exercise, widget=widget: (
                             exercise.grade == "correct"
@@ -3107,6 +3120,12 @@ def run_packaged_live_model_resume_smoke() -> int:
                             f"{checkpoint_index + 1} did not pass"
                         ),
                     )
+                    if answer != exercise.expected_output:
+                        if exercise.user_answer != answer:
+                            raise RuntimeError(
+                                "semantic await answer was not preserved after grading"
+                            )
+                        semantic_await_grade_verified = True
                     if checkpoint_index == 0:
                         widget._submit_btn.click()
                         wait_until(
@@ -3286,6 +3305,9 @@ def run_packaged_live_model_resume_smoke() -> int:
             report["course_total_xp"] = course_total_xp
             report["course_mastery_concept_count"] = len(course_concepts)
             report["course_review_schedule_verified"] = True
+            report["semantic_await_grade_verified"] = (
+                semantic_await_grade_verified
+            )
             report["course_complete_separate_restart_verified"] = False
             report["course_complete_route_closed_verified"] = False
             report_path.write_text(

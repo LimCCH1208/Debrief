@@ -298,6 +298,10 @@ def validate_evidence(
         or len(report.get("completed_lesson_ids") or []) != 5
     ):
         raise RuntimeError("live model flow did not complete all five quests")
+    if not report.get("semantic_await_grade_verified"):
+        raise RuntimeError(
+            "live model flow did not accept the semantic await explanation"
+        )
     if (
         not report.get("course_complete_settlement_verified")
         or not report.get("course_complete_map_verified")
