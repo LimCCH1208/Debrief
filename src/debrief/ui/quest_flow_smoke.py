@@ -1,11 +1,33 @@
 """Frozen-App smoke for the course quest interaction contract."""
 from __future__ import annotations
 
+import os
+from functools import wraps
+from tempfile import TemporaryDirectory
 
+
+def _with_isolated_data_dir(run):
+    """Keep packaged UI smoke state out of the user's real data directory."""
+    @wraps(run)
+    def isolated():
+        previous_data_dir = os.environ.get("DEBRIEF_DATA_DIR")
+        with TemporaryDirectory(prefix="debrief-quest-flow-smoke-") as raw:
+            os.environ["DEBRIEF_DATA_DIR"] = raw
+            try:
+                return run()
+            finally:
+                if previous_data_dir is None:
+                    os.environ.pop("DEBRIEF_DATA_DIR", None)
+                else:
+                    os.environ["DEBRIEF_DATA_DIR"] = previous_data_dir
+
+    return isolated
+
+
+@_with_isolated_data_dir
 def run_packaged_quest_flow_smoke() -> int:
     import hashlib
     import json
-    import os
     from pathlib import Path
     import time
 
