@@ -87,6 +87,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
     monkeypatch.setenv("DEBRIEF_QA_RELAY_KEY", api_key)
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.35")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.35")
+    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.35")
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
     journey_report = tmp_path / "journey.json"
     backend_report = tmp_path / "backend-journey.json"
     real_project = tmp_path / "real-project"
@@ -160,6 +164,13 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
     assert sum(row.get("status") == 503 for row in posts) == 9
+    assert sum(row.get("status") == 429 for row in posts) == 3
+    assert sum(
+        row.get("status") == 0
+        and row.get("failure_mode") == "timeout"
+        for row in posts
+    ) == 3
+    assert sum(row.get("status") == 401 for row in posts) == 2
     assert sum(
         row.get("status") == 200
         and row.get("failure_mode") == "partial_stream"
@@ -204,6 +215,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["restart_resume_entry_verified"] is True
     assert journey["same_process_restart_verified"] is True
     assert journey["model_key_recovery_verified"] is True
+    assert journey["grade_rate_limit_recovery_verified"] is True
+    assert journey["grade_timeout_recovery_verified"] is True
+    assert journey["grade_authentication_recovery_verified"] is True
+    assert journey["retry_authentication_recovery_verified"] is True
     assert journey["separate_process_restart_verified"] is True
     assert journey["partial_course_refresh_verified"] is True
     assert journey["partial_course_refresh_evidence_preserved"] is True

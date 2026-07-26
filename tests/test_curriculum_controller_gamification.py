@@ -2657,6 +2657,60 @@ def test_retry_error_uses_replay_assist_language() -> None:
     assert controller._pending_model_retry_key == "lesson-1#0"
 
 
+def test_retry_authentication_error_waits_for_model_revalidation() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    controller.on_retry_err(
+        "lesson-1#0",
+        "API Key 无效，或当前账号没有使用该模型的权限。",
+        "authentication",
+    )
+
+    assert controller._retry_count["lesson-1"] == 0
+    assert controller._pending_model_retry_key == "lesson-1#0"
+    assert mw._curriculum_view.retry_failures == []
+    assert mw._curriculum_view.model_required == [
+        (
+            "lesson-1",
+            "当前答案和错题证据已经保存。重新验证 API Key 或更换模型后，"
+            "debrief 会自动继续生成修复题。",
+        )
+    ]
+    assert mw._curriculum_view.model_required_options == [
+        {
+            "title": "API Key 需要重新验证",
+            "action_text": "重新验证 API Key",
+            "progress_text": "等待 API Key",
+        }
+    ]
+    assert mw._status_label.text == "修复题待生成 · 等待重新验证 API Key"
+
+
+def test_retry_timeout_error_preserves_specific_recovery_reason() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    controller.on_retry_err(
+        "lesson-1#0",
+        "模型响应超时，自动重试后仍未完成。",
+        "timeout",
+    )
+
+    assert mw._curriculum_view.retry_failures == [
+        (
+            "lesson-1",
+            "模型没有在规定时间内完成修复题，当前答案和错题证据已经保留。",
+        )
+    ]
+
+
 def test_retry_error_rolls_back_persisted_support_and_resumes_after_model_setup(
     tmp_path,
 ) -> None:
@@ -2756,6 +2810,59 @@ def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
             "判分暂未完成：timeout。当前答案已经保留，可以重新判分。",
         )
     ]
+
+
+def test_grade_authentication_error_preserves_answer_for_model_revalidation() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(user_answer="入口先读取项目")],
+            )
+        },
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_grade_err(
+        "lesson-1#0",
+        "API Key 无效，或当前账号没有使用该模型的权限。",
+        "authentication",
+    )
+
+    assert controller._pending_model_submission == (
+        "lesson-1#0",
+        "入口先读取项目",
+    )
+    assert controller._pending_model_retry_key is None
+    assert controller._pending_model_lesson_id == "lesson-1"
+    assert mw._curriculum_view.grade_failures == []
+    assert mw._curriculum_view.model_required == [
+        (
+            "lesson-1",
+            "当前答案已经保存。重新验证 API Key 或更换模型后，"
+            "debrief 会自动继续判分。",
+        )
+    ]
+    assert mw._curriculum_view.model_required_options == [
+        {
+            "title": "API Key 需要重新验证",
+            "action_text": "重新验证 API Key",
+            "progress_text": "等待 API Key",
+        }
+    ]
+    assert mw._status_label.text == "当前答案已保存 · 等待重新验证 API Key"
 
 
 def test_grade_transport_error_remains_retryable_after_restart(tmp_path) -> None:

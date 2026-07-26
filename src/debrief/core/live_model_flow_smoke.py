@@ -47,6 +47,7 @@ def _arm_qa_relay_failures(
     prompt_contains: str = "",
     mode: str = "http",
     status_code: int = 503,
+    delay_seconds: float = 0.0,
 ) -> None:
     """Arm the loopback QA relay through its isolated local control file."""
     _qa_relay_base(api_base)
@@ -55,7 +56,7 @@ def _arm_qa_relay_failures(
         raise RuntimeError("DEBRIEF_QA_FAILURE_FILE is required for outage acceptance")
     control = Path(control_value).expanduser()
     control.parent.mkdir(parents=True, exist_ok=True)
-    if prompt_contains or mode != "http" or status_code != 503:
+    if prompt_contains or mode != "http" or status_code != 503 or delay_seconds:
         control.write_text(
             json.dumps(
                 {
@@ -63,6 +64,7 @@ def _arm_qa_relay_failures(
                     "prompt_contains": prompt_contains,
                     "mode": mode,
                     "status_code": status_code,
+                    "delay_seconds": delay_seconds,
                 },
                 ensure_ascii=False,
             ),
@@ -586,7 +588,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         {
             "APPDATA": str(ui_data_root / "appdata"),
             "DEBRIEF_DATA_DIR": str(ui_data_root),
-            "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
+            "DEBRIEF_LLM_TOTAL_TIMEOUT": "0.35",
+            "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT": "0.35",
+            "DEBRIEF_LLM_IDLE_TIMEOUT": "0.35",
+            "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0",
         },
     ):
         configured_project = os.environ.get("DEBRIEF_QA_PROJECT_PATH", "").strip()
@@ -1194,12 +1199,54 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("UI quest did not explain that the failed answer was preserved")
             capture(window, "02-network-retry.png")
 
-            # Exercise the exact installed-app recovery route: the answer is
-            # persisted while credentials are unavailable, then the real model
-            # picker restores the same grade without replacing the course map.
-            config.set("api_key", "")
-            if window._router.config.api_key:
-                raise RuntimeError("UI quest did not remove the active model credential")
+            _arm_qa_relay_failures(
+                api_base,
+                count=3,
+                prompt_contains="练习判分反馈",
+                status_code=429,
+            )
+            submit(first_widget, network_answer)
+            wait_until(
+                lambda: (
+                    first_widget._submit_btn.text() == "重新判分"
+                    and "模型服务请求较多"
+                    in first_widget._feedback_view.toPlainText()
+                ),
+                "UI quest did not expose a retryable rate-limit state",
+            )
+            if window._curriculum_view.needs_model_setup():
+                raise RuntimeError("rate limiting incorrectly required model setup")
+            capture(window, "02a-rate-limit-retry.png")
+
+            _arm_qa_relay_failures(
+                api_base,
+                count=3,
+                prompt_contains="练习判分反馈",
+                mode="timeout",
+                delay_seconds=0.8,
+            )
+            submit(first_widget, network_answer)
+            wait_until(
+                lambda: (
+                    first_widget._submit_btn.text() == "重新判分"
+                    and "模型响应超时"
+                    in first_widget._feedback_view.toPlainText()
+                ),
+                "UI quest did not expose a retryable timeout state",
+            )
+            if window._curriculum_view.needs_model_setup():
+                raise RuntimeError("model timeout incorrectly required model setup")
+            capture(window, "02b-timeout-retry.png")
+
+            # Exercise the installed-app authentication recovery route: a 401
+            # preserves the answer and resumes it only after the model picker
+            # has revalidated the selected route.
+            _arm_qa_relay_failures(
+                api_base,
+                count=1,
+                prompt_contains="练习判分反馈",
+                status_code=401,
+            )
             submit(first_widget, network_answer)
             wait_until(
                 lambda: (
@@ -1207,14 +1254,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     and window._curriculum_ctrl._pending_model_submission
                     == (f"{first_id}#0", network_answer)
                 ),
-                "UI quest did not preserve the answer while waiting for a model",
+                "UI quest did not preserve the answer after authentication failure",
             )
             waiting_run = db.get_learning_quest_run(project_id, first_id) or {}
             if waiting_run.get("beat") != "waiting_model_grade":
                 raise RuntimeError("UI quest did not persist its waiting-model grade state")
-            capture(window, "02b-model-key-recovery.png")
+            capture(window, "02c-model-key-recovery.png")
 
-            def restore_model_key() -> None:
+            revalidation_state = {"scan_started": False}
+
+            def revalidate_model_key() -> None:
                 picker = next(
                     (
                         widget
@@ -1224,29 +1273,33 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     None,
                 )
                 if picker is None:
-                    QTimer.singleShot(10, restore_model_key)
+                    QTimer.singleShot(10, revalidate_model_key)
                     return
-                if (
-                    picker._status.text() != "等待输入 API Key"
-                    or picker._api_key.placeholderText()
-                    != "输入 API Key 继续当前课程"
-                    or picker.focusWidget() is not picker._api_key
-                ):
-                    raise RuntimeError(
-                        "model recovery picker did not lead with the missing API Key"
-                    )
-                capture(picker, "02c-model-key-required.png")
-                picker._api_key.setText(api_key)
+                if not revalidation_state["scan_started"]:
+                    if picker._api_key.text() != api_key:
+                        raise RuntimeError(
+                            "authentication recovery picker lost the existing API Key"
+                        )
+                    revalidation_state["scan_started"] = True
+                    picker._scan.click()
+                    QTimer.singleShot(10, revalidate_model_key)
+                    return
+                if picker._tasks or not picker._use.isEnabled():
+                    QTimer.singleShot(10, revalidate_model_key)
+                    return
+                capture(picker, "02d-model-key-revalidated.png")
                 picker._use.click()
 
             action = window._curriculum_view._lesson_page._state_action_button
-            if action is None or action.text() != "选择复盘模型":
-                raise RuntimeError("UI quest did not expose the real model recovery action")
-            QTimer.singleShot(0, restore_model_key)
+            if action is None or action.text() != "重新验证 API Key":
+                raise RuntimeError(
+                    "UI quest did not expose an explicit API Key revalidation action"
+                )
+            QTimer.singleShot(0, revalidate_model_key)
             action.click()
             wait_until(
                 lambda: detail.exercises[0].grade == "correct",
-                "UI quest did not resume the saved grade after model setup",
+                "UI quest did not resume the saved grade after API Key revalidation",
             )
             if window._curriculum_view.needs_model_setup():
                 raise RuntimeError("UI quest remained stuck on model recovery after saving")
@@ -1271,6 +1324,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             second_widget = window._curriculum_view._lesson_page._exercise_widgets[1]
             runtime_expected = bool(second_widget._runtime_eligible)
             wrong_answer = "A" if missed.expected_output.strip().upper() != "A" else "B"
+            _arm_qa_relay_failures(
+                api_base,
+                count=1,
+                prompt_contains="错题再练",
+                status_code=401,
+            )
             submit(second_widget, wrong_answer)
             wait_until(
                 lambda: (
@@ -1318,6 +1377,46 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or missed.runtime_stdout
             ):
                 raise RuntimeError("UI quest persisted a false non-Python runtime receipt")
+            wait_until(
+                lambda: (
+                    window._curriculum_view.needs_model_setup()
+                    and window._curriculum_ctrl._pending_model_retry_key
+                    == f"{first_id}#1"
+                ),
+                "UI quest did not preserve repair generation after authentication failure",
+            )
+            retry_action = window._curriculum_view._lesson_page._state_action_button
+            if retry_action is None or retry_action.text() != "重新验证 API Key":
+                raise RuntimeError(
+                    "repair recovery did not expose API Key revalidation"
+                )
+            retry_revalidation_state = {"scan_started": False}
+
+            def revalidate_retry_model_key() -> None:
+                picker = next(
+                    (
+                        widget
+                        for widget in app.topLevelWidgets()
+                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                    ),
+                    None,
+                )
+                if picker is None:
+                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    return
+                if not retry_revalidation_state["scan_started"]:
+                    retry_revalidation_state["scan_started"] = True
+                    picker._scan.click()
+                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    return
+                if picker._tasks or not picker._use.isEnabled():
+                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    return
+                capture(picker, "02e-repair-model-revalidated.png")
+                picker._use.click()
+
+            QTimer.singleShot(0, revalidate_retry_model_key)
+            retry_action.click()
             wait_until(
                 lambda: (
                     len(detail.exercises) >= 3
@@ -2021,6 +2120,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
+                            "grade_rate_limit_recovery_verified": True,
+                            "grade_timeout_recovery_verified": True,
+                            "grade_authentication_recovery_verified": True,
+                            "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,
                             "native_credential_store_requested": (

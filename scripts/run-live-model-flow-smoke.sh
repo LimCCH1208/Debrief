@@ -131,6 +131,16 @@ if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 f
     raise SystemExit("live model flow smoke did not exercise SSE messages")
 if sum(row.get("status") == 503 for row in posts) != 9:
     raise SystemExit("live model flow smoke did not exhaust the three HTTP retry paths")
+if sum(row.get("status") == 429 for row in posts) != 3:
+    raise SystemExit("live model flow smoke did not exhaust the rate-limit retry path")
+if sum(
+    row.get("status") == 0
+    and row.get("failure_mode") == "timeout"
+    for row in posts
+) != 3:
+    raise SystemExit("live model flow smoke did not exhaust the pure-timeout retry path")
+if sum(row.get("status") == 401 for row in posts) != 2:
+    raise SystemExit("live model flow smoke did not verify both authentication recovery paths")
 if sum(
     row.get("status") == 200
     and row.get("failure_mode") == "partial_stream"
@@ -168,6 +178,16 @@ if not report.get("restart_resume_entry_verified"):
     raise SystemExit("live model flow skipped the explicit restart resume entry")
 if not report.get("model_key_recovery_verified"):
     raise SystemExit("live model flow did not restore a waiting grade through the real model picker")
+if not all(
+    report.get(key)
+    for key in (
+        "grade_rate_limit_recovery_verified",
+        "grade_timeout_recovery_verified",
+        "grade_authentication_recovery_verified",
+        "retry_authentication_recovery_verified",
+    )
+):
+    raise SystemExit("live model flow skipped a classified model recovery path")
 if not report.get("first_course_generation_recovery_verified"):
     raise SystemExit("live model flow skipped first-course generation failure recovery")
 if not report.get("mastery_schedule_restart_verified"):

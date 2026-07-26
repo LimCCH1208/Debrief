@@ -787,16 +787,21 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                     failure_status = int(
                         failure_rule.get("status_code") or 503
                     )
+                    failure_delay = float(
+                        failure_rule.get("delay_seconds") or 0.0
+                    )
                 else:
                     remaining = int(failure_rule)
                     prompt_contains = ""
                     failure_mode = "http"
                     failure_status = 503
+                    failure_delay = 0.0
             except (OSError, TypeError, ValueError):
                 remaining = 0
                 prompt_contains = ""
                 failure_mode = "http"
                 failure_status = 503
+                failure_delay = 0.0
             should_fail = remaining > 0 and (
                 not prompt_contains or prompt_contains in prompt
             )
@@ -809,6 +814,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                                 "prompt_contains": prompt_contains,
                                 "mode": failure_mode,
                                 "status_code": failure_status,
+                                "delay_seconds": failure_delay,
                             },
                             ensure_ascii=False,
                         ),
@@ -827,6 +833,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "status": (
                     200
                     if should_fail and failure_mode == "partial_stream"
+                    else 0 if should_fail and failure_mode == "timeout"
                     else failure_status if should_fail else 200
                 ),
                 "failure_mode": failure_mode if should_fail else "",
@@ -851,6 +858,16 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 failure_status,
                 {"error": {"message": "injected QA outage"}},
             )
+            return
+        if should_fail and failure_mode == "timeout":
+            time.sleep(max(0.0, failure_delay))
+            try:
+                self._send_json(
+                    504,
+                    {"error": {"message": "injected QA timeout"}},
+                )
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             return
         response = _response_for_payload(payload)
         if not payload.get("stream"):

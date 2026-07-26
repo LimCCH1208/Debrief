@@ -898,6 +898,7 @@ class CurriculumController:
         message: str,
         *,
         status: str,
+        revalidation_required: bool = False,
     ) -> None:
         """Present one coherent waiting state across the lesson and app shell."""
         recovery_reader = getattr(self._mw._cfg, "api_key_recovery_message", None)
@@ -906,7 +907,7 @@ class CurriculumController:
             if callable(recovery_reader)
             else ""
         )
-        if recovery_message:
+        if recovery_message or revalidation_required:
             resumed_message = message.replace(
                 "选择官方 API 或中转站模型后",
                 "重新验证 API Key 后",
@@ -916,7 +917,11 @@ class CurriculumController:
             )
             self._mw._curriculum_view.show_lesson_model_required(
                 lesson_id,
-                f"{recovery_message}\n\n{resumed_message}",
+                (
+                    f"{recovery_message}\n\n{resumed_message}"
+                    if recovery_message
+                    else resumed_message
+                ),
                 title="API Key 需要重新验证",
                 action_text="重新验证 API Key",
                 progress_text="等待 API Key",
@@ -1545,7 +1550,11 @@ class CurriculumController:
         )
         w.finished_err.connect(
             lambda failed_lesson_id, error, worker=w: self._dispatch_grade_worker(
-                worker, self.on_grade_err, failed_lesson_id, error
+                worker,
+                self.on_grade_err,
+                failed_lesson_id,
+                error,
+                self._worker_error_kind(worker),
             )
         )
         mw._grade_workers[worker_key] = w
@@ -2296,7 +2305,11 @@ class CurriculumController:
         )
         w.finished_err.connect(
             lambda failed_lesson_key, error, worker=w: self._dispatch_project_worker(
-                worker, self.on_retry_err, failed_lesson_key, error
+                worker,
+                self.on_retry_err,
+                failed_lesson_key,
+                error,
+                self._worker_error_kind(worker),
             )
         )
         self._retry_workers[lesson_key] = w
@@ -2382,6 +2395,7 @@ class CurriculumController:
         self,
         lesson_key: str,
         err: str,
+        error_kind: str = "",
         *,
         storage_failure: bool = False,
     ) -> None:
@@ -2410,14 +2424,36 @@ class CurriculumController:
         # 只在用户还在该 lesson 时提示
         if lesson_id == mw._current_lesson_id:
             try:
+                if self._requires_model_setup(error_kind, err):
+                    self._show_lesson_model_required(
+                        lesson_id,
+                        "当前答案和错题证据已经保存。重新验证 API Key 或更换模型后，"
+                        "debrief 会自动继续生成修复题。",
+                        status="修复题待生成 · 等待重新验证 API Key",
+                        revalidation_required=True,
+                    )
+                    return
                 if hasattr(mw._curriculum_view, "show_retry_failed"):
+                    if error_kind == "rate_limit":
+                        failure_message = (
+                            "模型服务当前请求较多，当前答案和错题证据已经保留。"
+                        )
+                    elif error_kind == "timeout":
+                        failure_message = (
+                            "模型没有在规定时间内完成修复题，"
+                            "当前答案和错题证据已经保留。"
+                        )
+                    else:
+                        failure_message = (
+                            "模型连接中断，当前答案和错题证据已经保留。"
+                        )
                     mw._curriculum_view.show_retry_failed(
                         lesson_id,
                         (
                             "修复题已经生成，但没有安全写入磁盘。"
                             "当前答案和错题证据仍然保留，可以重试。"
                             if storage_failure
-                            else "模型连接中断，当前答案和错题证据已经保留。"
+                            else failure_message
                         ),
                     )
                 mw._curriculum_view.show_retry_capped(
@@ -2434,7 +2470,12 @@ class CurriculumController:
         if storage_failure:
             mw._status_label.setText("修复题未保存 · 当前错题证据已保留")
 
-    def on_grade_err(self, lesson_id: str, err: str) -> None:
+    def on_grade_err(
+        self,
+        lesson_id: str,
+        err: str,
+        error_kind: str = "",
+    ) -> None:
         base_lesson = lesson_id.split("#", 1)[0]
         try:
             checkpoint_index = int(lesson_id.split("#", 1)[1]) + 1 if "#" in lesson_id else 1
@@ -2450,6 +2491,24 @@ class CurriculumController:
             base_lesson,
             checkpoint_index=checkpoint_index,
         )
+        if self._requires_model_setup(error_kind, err):
+            exercise = self._exercise_for_key(lesson_id)
+            answer = str(getattr(exercise, "user_answer", "") or "")
+            self._persist_waiting_model_submission(
+                base_lesson,
+                checkpoint_index - 1,
+            )
+            self._pending_model_submission = (lesson_id, answer)
+            self._pending_model_retry_key = None
+            self._pending_model_lesson_id = base_lesson
+            self._show_lesson_model_required(
+                base_lesson,
+                "当前答案已经保存。重新验证 API Key 或更换模型后，"
+                "debrief 会自动继续判分。",
+                status="当前答案已保存 · 等待重新验证 API Key",
+                revalidation_required=True,
+            )
+            return
         reason = (err or "模型暂时不可用").strip().rstrip("。")
         message = f"判分暂未完成：{reason}。当前答案已经保留，可以重新判分。"
         if hasattr(self._mw._curriculum_view, "show_grade_failed"):
