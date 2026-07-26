@@ -3126,6 +3126,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                                 "semantic await answer was not preserved after grading"
                             )
                         semantic_await_grade_verified = True
+                        capture(window, "12a-semantic-await-grade.png")
                     if checkpoint_index == 0:
                         widget._submit_btn.click()
                         wait_until(

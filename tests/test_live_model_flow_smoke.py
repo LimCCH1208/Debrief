@@ -226,6 +226,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["full_course_completed"] is True
     assert journey["completed_lesson_count"] == 5
     assert len(journey["completed_lesson_ids"]) == 5
+    assert journey["semantic_await_grade_verified"] is True
     assert journey["course_complete_settlement_verified"] is True
     assert journey["course_complete_map_verified"] is True
     assert journey["course_complete_separate_restart_verified"] is True

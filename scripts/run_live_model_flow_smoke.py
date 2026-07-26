@@ -46,6 +46,7 @@ _EXPECTED_SCREENSHOTS = {
     "10-process-restarted-next-lesson.png",
     "11-part-complete-celebration.png",
     "12-lesson-02-settlement.png",
+    "12a-semantic-await-grade.png",
     "13-course-complete-celebration.png",
     "14-course-complete-settlement.png",
     "14a-complete-course-map.png",
