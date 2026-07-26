@@ -7,7 +7,13 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from debrief.core.llm_router import LLMConfig, LLMRouter
+from debrief.core.llm_router import (
+    LLMConfig,
+    LLMRedirectBlocked,
+    LLMRouter,
+    _build_no_redirect_client,
+    _get_litellm,
+)
 from debrief.core.outbound_privacy import (
     CURRENT_REMOTE_DATA_CONSENT_VERSION,
     RemoteDataConsentRequired,
@@ -74,6 +80,51 @@ def test_litellm_uses_the_pinned_local_cost_catalog_by_default(monkeypatch) -> N
     assert os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] == "True"
 
 
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [
+        ("relay", "openai/local-model"),
+        ("openai", "openai/gpt-5-mini"),
+        ("deepseek", "deepseek/deepseek-chat"),
+        ("anthropic", "anthropic/claude-sonnet-4-5"),
+        ("gemini", "gemini/gemini-2.5-flash"),
+    ],
+)
+def test_supported_provider_transports_disable_redirects(
+    provider: str,
+    model: str,
+) -> None:
+    endpoint = {
+        "relay": "https://relay.example.com/v1",
+        "openai": "https://api.openai.com/v1",
+        "deepseek": "https://api.deepseek.com/v1",
+        "anthropic": "https://api.anthropic.com/v1",
+        "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    }[provider]
+
+    async def exercise() -> None:
+        client, close = _build_no_redirect_client(
+            _get_litellm(),
+            _consented_config(
+                model=model,
+                provider=provider,
+                api_key="secret",
+                api_base=endpoint,
+                data_endpoint=endpoint,
+            ),
+            data_endpoint=endpoint,
+            timeout=5.0,
+        )
+        assert client is not None
+        assert close is not None
+        http_client = getattr(client, "client", None) or getattr(client, "_client", None)
+        assert http_client is not None
+        assert http_client.follow_redirects is False
+        await close()
+
+    asyncio.run(exercise())
+
+
 def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     captured: dict = {}
 
@@ -100,6 +151,26 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     asyncio.run(consume())
 
     assert captured["timeout"] == 17.0
+
+
+def test_llm_router_explains_blocked_provider_redirect(monkeypatch) -> None:
+    async def fake_completion(**kwargs):
+        raise _HTTPError(307)
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(
+            [{"role": "user", "content": "hello"}]
+        ):
+            pass
+
+    with pytest.raises(LLMRedirectBlocked, match="已阻止自动跳转"):
+        asyncio.run(consume())
 
 
 def test_router_snapshots_wait_for_cancelled_stream_to_close_before_next_request(

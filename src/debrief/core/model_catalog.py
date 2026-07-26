@@ -376,7 +376,11 @@ class ModelCatalog:
         timeout: float,
         params: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]:
-        request_kwargs: dict[str, Any] = {"headers": headers, "timeout": timeout}
+        request_kwargs: dict[str, Any] = {
+            "headers": headers,
+            "timeout": timeout,
+            "allow_redirects": False,
+        }
         if params is not None:
             request_kwargs["params"] = dict(params)
         try:
@@ -384,6 +388,11 @@ class ModelCatalog:
         except requests.RequestException as exc:
             raise ModelDiscoveryError("无法连接模型服务，请检查地址、网络或中转站状态") from exc
         status = int(getattr(response, "status_code", 0) or 0)
+        if 300 <= status < 400:
+            raise ModelDiscoveryError(
+                "模型服务要求跳转。请填写跳转后的最终 API Base；"
+                "为保护 API Key，debrief 不会自动携带密钥跳转。"
+            )
         if status in {401, 403}:
             raise ModelDiscoveryError("API Key 无效，或当前账号没有读取模型的权限")
         if status == 404:

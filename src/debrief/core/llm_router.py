@@ -13,11 +13,11 @@ import os
 import threading
 from dataclasses import dataclass, replace
 from types import ModuleType
-from typing import AsyncIterator, Callable
+from typing import AsyncIterator, Awaitable, Callable
 
 from loguru import logger
 
-from .model_catalog import validate_api_base
+from .model_catalog import resolve_provider, validate_api_base
 from .outbound_privacy import (
     RemoteDataConsentRequired,
     require_remote_data_consent,
@@ -27,6 +27,7 @@ from .outbound_privacy import (
 
 _LITELLM: ModuleType | None = None
 RetryCallback = Callable[[dict], None]
+TransportClose = Callable[[], Awaitable[None]]
 
 _TRANSIENT_STATUS_CODES = {408, 409, 425, 429, 500, 502, 503, 504}
 _TRANSIENT_EXCEPTION_NAMES = {
@@ -55,6 +56,10 @@ class LLMStreamTimeout(TimeoutError):
         self.emitted_content = emitted_content
 
 
+class LLMRedirectBlocked(RuntimeError):
+    """A provider redirect that was stopped before credentials or source moved."""
+
+
 class _RequestCoordinator:
     """Serialize provider calls shared by the main router and all snapshots."""
 
@@ -81,6 +86,36 @@ def _get_litellm() -> ModuleType:
         litellm.suppress_debug_info = True
         _LITELLM = litellm
     return _LITELLM
+
+
+def _build_no_redirect_client(
+    litellm_module: ModuleType,
+    config: "LLMConfig",
+    *,
+    data_endpoint: str,
+    timeout: float,
+) -> tuple[object | None, TransportClose | None]:
+    """Create one event-loop-bound transport for the supported provider."""
+    if not isinstance(litellm_module, ModuleType) or litellm_module.__name__ != "litellm":
+        return None, None
+
+    provider = resolve_provider(config.provider, data_endpoint)
+    from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler
+
+    handler = AsyncHTTPHandler(timeout=timeout)
+    handler.client.follow_redirects = False
+    if provider.id in {"openai", "relay"}:
+        from openai import AsyncOpenAI
+
+        client = AsyncOpenAI(
+            api_key=config.api_key or "__debrief_missing_key__",
+            base_url=config.api_base or data_endpoint,
+            http_client=handler.client,
+            max_retries=0,
+        )
+        return client, handler.close
+
+    return handler, handler.close
 
 
 def _get_thinking_extra_body(model: str) -> dict | None:
@@ -326,10 +361,19 @@ class LLMRouter:
 
         while True:
             response = None
+            transport_close: TransportClose | None = None
             emitted_content = False
             failure: Exception | None = None
             try:
                 litellm = _get_litellm()
+                client, transport_close = _build_no_redirect_client(
+                    litellm,
+                    self.config,
+                    data_endpoint=data_endpoint,
+                    timeout=total_timeout_s,
+                )
+                if client is not None:
+                    kwargs["client"] = client
                 loop = asyncio.get_running_loop()
                 total_deadline = loop.time() + total_timeout_s
                 try:
@@ -396,9 +440,29 @@ class LLMRouter:
                         )
                     except Exception as exc:
                         logger.warning("关闭 LLM 流失败: {}", exc)
+                kwargs.pop("client", None)
+                if transport_close is not None:
+                    try:
+                        await asyncio.wait_for(
+                            transport_close(),
+                            timeout=_stream_close_timeout_seconds(),
+                        )
+                    except TimeoutError:
+                        logger.warning(
+                            "关闭模型网络连接超时；连接已从当前任务解除"
+                        )
+                    except Exception as exc:
+                        logger.warning("关闭模型网络连接失败: {}", exc)
 
             if failure is None:
                 return
+
+            status_code = _exception_status_code(failure)
+            if status_code is not None and 300 <= status_code < 400:
+                raise LLMRedirectBlocked(
+                    "模型服务要求跳转。请在设置中填写跳转后的最终 API Base；"
+                    "为保护 API Key 和项目代码，debrief 已阻止自动跳转。"
+                ) from failure
 
             failure_kind = _transient_failure_kind(failure)
             if emitted_content or failure_kind is None or attempt >= max_attempts:

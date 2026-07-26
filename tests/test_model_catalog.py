@@ -193,6 +193,7 @@ def test_catalog_discovers_models_with_selected_protocol() -> None:
     assert result.models[0].routing_model == "deepseek/deepseek-v4-flash"
     assert session.calls[0][0] == "https://api.deepseek.com/v1/models"
     assert session.calls[0][1]["headers"]["Authorization"] == "Bearer sk-local"
+    assert session.calls[0][1]["allow_redirects"] is False
 
 
 def test_catalog_reads_all_gemini_model_pages() -> None:
@@ -354,3 +355,18 @@ def test_catalog_explains_missing_models_endpoint() -> None:
         ModelCatalog(_Session(_Response(404, {}))).discover(
             "relay", "https://relay.example.com/v1", "secret"
         )
+
+
+@pytest.mark.parametrize("provider_id", ["relay", "anthropic", "gemini"])
+def test_catalog_never_forwards_api_key_through_redirects(provider_id: str) -> None:
+    session = _Session(_Response(307, {"location": "https://other.example.com/models"}))
+
+    with pytest.raises(ModelDiscoveryError, match="不会自动携带密钥跳转"):
+        ModelCatalog(session).discover(
+            provider_id,
+            "https://relay.example.com/v1",
+            "secret",
+        )
+
+    assert len(session.calls) == 1
+    assert session.calls[0][1]["allow_redirects"] is False

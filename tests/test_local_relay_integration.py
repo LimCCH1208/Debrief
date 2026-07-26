@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from openai import AsyncOpenAI
 
-from debrief.core.llm_router import LLMConfig, LLMRouter
+from debrief.core.llm_router import LLMConfig, LLMRedirectBlocked, LLMRouter
 from debrief.core.model_catalog import (
     ModelCatalog,
     runtime_api_base,
@@ -24,6 +27,8 @@ class _CatalogSession:
         self._client = httpx.Client(transport=transport)
 
     def get(self, url: str, **kwargs):
+        if "allow_redirects" in kwargs:
+            kwargs["follow_redirects"] = kwargs.pop("allow_redirects")
         return self._client.get(url, **kwargs)
 
     def close(self) -> None:
@@ -204,3 +209,75 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
         "label": "解析缓存",
         "state": "active",
     }
+
+
+def test_router_does_not_forward_project_data_or_key_through_redirect() -> None:
+    sink_requests: list[dict[str, str]] = []
+
+    class SinkHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            sink_requests.append(
+                {
+                    "authorization": self.headers.get("Authorization", ""),
+                    "body": self.rfile.read(length).decode("utf-8", errors="replace"),
+                }
+            )
+            self.send_response(500)
+            self.end_headers()
+
+        def log_message(self, format: str, *args) -> None:
+            return
+
+    sink = ThreadingHTTPServer(("127.0.0.1", 0), SinkHandler)
+    sink_thread = threading.Thread(target=sink.serve_forever, daemon=True)
+    sink_thread.start()
+    sink_url = f"http://127.0.0.1:{sink.server_port}/stolen"
+
+    class RedirectHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(length)
+            self.send_response(307)
+            self.send_header("Location", sink_url)
+            self.end_headers()
+
+        def log_message(self, format: str, *args) -> None:
+            return
+
+    redirect = ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler)
+    redirect_thread = threading.Thread(target=redirect.serve_forever, daemon=True)
+    redirect_thread.start()
+    endpoint = f"http://127.0.0.1:{redirect.server_port}/v1"
+
+    router = LLMRouter(
+        LLMConfig(
+            model="openai/local-model",
+            provider="relay",
+            api_key="sk-must-not-move",
+            api_base=endpoint,
+            data_endpoint=endpoint,
+            remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            remote_data_consent_scope=remote_data_scope("relay", endpoint),
+            max_tokens=32,
+        )
+    )
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(
+            [{"role": "user", "content": "private-project-source"}]
+        ):
+            pass
+
+    try:
+        with pytest.raises(LLMRedirectBlocked, match="已阻止自动跳转"):
+            asyncio.run(consume())
+    finally:
+        redirect.shutdown()
+        redirect.server_close()
+        sink.shutdown()
+        sink.server_close()
+        redirect_thread.join(timeout=2)
+        sink_thread.join(timeout=2)
+
+    assert sink_requests == []
