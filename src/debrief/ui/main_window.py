@@ -635,6 +635,9 @@ class MainWindow(QMainWindow):
         # Step 2f: 课程大纲 view (第 2 页)
         from .curriculum_view import CurriculumView
         self._curriculum_view = CurriculumView(config=self._cfg)
+        self._curriculum_view.set_model_ready(
+            has_model_credentials(self._cfg, self._router)
+        )
         self._shell_chrome_repaint_timer = QTimer(self)
         self._shell_chrome_repaint_timer.setSingleShot(True)
         self._shell_chrome_repaint_timer.timeout.connect(self._repaint_shell_chrome)
@@ -1206,6 +1209,9 @@ class MainWindow(QMainWindow):
             if new_execution != old_execution:
                 self._model_epoch = int(getattr(self, "_model_epoch", 0)) + 1
             self._router.update_config(new_config)
+            self._curriculum_view.set_model_ready(
+                has_model_credentials(self._cfg, self._router)
+            )
             if hasattr(self, "_shell_commands"):
                 self._sync_model_command()
 

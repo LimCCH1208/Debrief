@@ -971,8 +971,16 @@ class CurriculumController:
             self._maybe_kick_retry(retry_key)
             return
         if lesson_id and self._mw._curriculum is not None:
-            self._mw._curriculum_view.show_lesson_loading(lesson_id)
-            self.on_lesson_open_requested(lesson_id)
+            view = self._mw._curriculum_view
+            set_model_ready = getattr(view, "set_model_ready", None)
+            if callable(set_model_ready):
+                set_model_ready(self._has_model_credentials())
+            resume_lesson = getattr(view, "resume_lesson_after_model_setup", None)
+            if callable(resume_lesson):
+                resume_lesson(lesson_id)
+            else:
+                view.show_lesson_loading(lesson_id)
+                self.on_lesson_open_requested(lesson_id)
             return
         self.show_curriculum()
 

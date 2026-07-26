@@ -705,6 +705,80 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_uncached_current_quest_routes_directly_to_model_recovery(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    view = CurriculumView()
+    opened: list[str] = []
+    recovery: list[bool] = []
+    view.lesson_open_requested.connect(opened.append)
+    view.model_setup_requested.connect(lambda: recovery.append(True))
+    view.set_model_ready(False)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived", "micro_goal": "保持这条记忆"},
+        {"lesson_id": "l2", "state": "available", "micro_goal": "开始这条路径"},
+        {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
+    ])
+    view.show_course_map()
+
+    launch = view._quest_map._launch_dock
+    assert launch._start_button.text() == "验证模型后继续第 2 关"
+    assert launch._start_button.width() == 196
+    assert "需要先恢复复盘模型" in launch.accessibleDescription()
+    assert view._handoff_rail._next_step == "验证模型后继续第 2 关"
+
+    launch._start_button.click()
+    app.processEvents()
+
+    assert opened == ["l2"]
+    assert recovery == [True]
+    assert view.needs_model_setup()
+    assert not view._beat_overlay.isVisible()
+    view.close()
+    app.processEvents()
+
+
+def test_cached_current_quest_remains_available_without_model(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(content_md="已缓存课程内容。")
+    view = CurriculumView()
+    opened: list[str] = []
+    recovery: list[bool] = []
+    view.lesson_open_requested.connect(opened.append)
+    view.model_setup_requested.connect(lambda: recovery.append(True))
+    view.set_model_ready(False)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    view.show_course_map()
+
+    launch = view._quest_map._launch_dock
+    assert launch._start_button.text() == "开始第 2 关"
+    launch._start_button.click()
+    app.processEvents()
+
+    assert opened == ["l2"]
+    assert recovery == []
+    view.close()
+    app.processEvents()
+
+
 def test_course_map_labels_due_review_as_review_not_next_quest(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

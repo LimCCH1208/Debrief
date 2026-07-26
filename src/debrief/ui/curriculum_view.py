@@ -1903,6 +1903,7 @@ class _QuestLaunchDock(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._brief = None
+        self._model_required = False
         self._phase = 0.0
         self.setMinimumHeight(128)
         self.setMaximumHeight(128)
@@ -1976,8 +1977,21 @@ class _QuestLaunchDock(QFrame):
         self._meta.setStyleSheet(
             "color: rgba(188,202,208,150); background: transparent; border: none;"
         )
-        self._start_button.setText(brief.action_label)
-        self._start_button.setAccessibleName(brief.action_label)
+        action_label = (
+            f"验证模型后继续第 {brief.position} 关"
+            if self._model_required
+            else brief.action_label
+        )
+        self._start_button.setText(action_label)
+        self._start_button.setAccessibleName(action_label)
+        self._start_button.setIcon(
+            load_icon(
+                "settings" if self._model_required else "play",
+                14,
+                "#D8DEDC",
+            )
+        )
+        self._start_button.setFixedWidth(196 if self._model_required else 140)
         self._start_button.setStyleSheet(
             f"QPushButton {{ color: {theme.FG}; background-color: rgba(17,20,19,246); "
             "border: 1px solid rgba(156,170,168,72); padding: 8px 14px; "
@@ -1992,10 +2006,18 @@ class _QuestLaunchDock(QFrame):
             f"{'到期复习' if is_review else ''}；{brief.title}；"
             f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
             f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
+            + ("；当前关卡需要先恢复复盘模型" if self._model_required else "")
         )
         self.show()
         self.raise_()
         self.update()
+
+    def set_model_required(self, required: bool) -> None:
+        required = bool(required)
+        if required == self._model_required:
+            return
+        self._model_required = required
+        self.set_brief(self._brief)
 
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase or 0.0) % 1.0
@@ -2382,6 +2404,7 @@ class _CourseQuestMap(QWidget):
         self._lessons: list[LessonSpec] = []
         self._nodes: dict[str, _QuestMapNode] = {}
         self._states: dict[str, dict] = {}
+        self._model_required_lesson_id = ""
         self._active_lesson_id: str | None = None
         self._daily_quest = {"completed": 0, "target": 1, "done": False, "current_streak": 0}
         self._phase = 0.0
@@ -2426,6 +2449,10 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(row.get("state") or "available"))
         self._sync_launch_dock()
         self.update()
+
+    def set_model_required_lesson(self, lesson_id: str | None) -> None:
+        self._model_required_lesson_id = str(lesson_id or "")
+        self._sync_launch_dock()
 
     def set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id
@@ -2531,7 +2558,14 @@ class _CourseQuestMap(QWidget):
             node.move(54, 142 + index * 124)
 
     def _sync_launch_dock(self) -> None:
-        self._launch_dock.set_brief(current_quest_brief(self._lessons, self._states))
+        brief = current_quest_brief(self._lessons, self._states)
+        self._launch_dock.set_model_required(
+            bool(
+                brief is not None
+                and brief.lesson_id == self._model_required_lesson_id
+            )
+        )
+        self._launch_dock.set_brief(brief)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -3960,6 +3994,7 @@ class CurriculumView(QWidget):
         self._active_lesson_id: str | None = None
         self._lesson_error_route: _LessonRepairRoute | None = None
         self._model_setup_required = False
+        self._model_ready = True
         self._celebrated_parts: set[int] = set()
         self._pending_map_return = False
         self._pending_unlock_lesson_id = ""
@@ -4316,6 +4351,7 @@ class CurriculumView(QWidget):
         self._beat_overlay.reset()
         self._quest_map.set_active_lesson(None)
         self._quest_map.set_states({})
+        self._quest_map.set_model_required_lesson(None)
         self._quest_map.set_lessons([])
         self._quest_map.set_recovery_activity({})
         self._handoff_rail.set_next_step("等待路线")
@@ -4358,6 +4394,8 @@ class CurriculumView(QWidget):
         )
         if brief is None:
             label = "课程完成"
+        elif self._lesson_requires_model(brief.lesson_id):
+            label = f"验证模型后继续第 {brief.position} 关"
         elif brief.state == "review_due":
             label = f"复习第 {brief.position} 关"
         elif brief.state == "available":
@@ -4365,6 +4403,31 @@ class CurriculumView(QWidget):
         else:
             label = f"继续第 {brief.position} 关"
         self._handoff_rail.set_next_step(label)
+
+    def set_model_ready(self, ready: bool) -> None:
+        self._model_ready = bool(ready)
+        self._sync_model_requirement()
+
+    def _lesson_requires_model(self, lesson_id: str) -> bool:
+        return bool(
+            not self._model_ready
+            and self._curriculum is not None
+            and lesson_id not in self._curriculum.details
+        )
+
+    def _sync_model_requirement(self) -> None:
+        brief = (
+            current_quest_brief(self._curriculum.skeleton, self._game_states)
+            if self._curriculum is not None
+            else None
+        )
+        required_lesson_id = (
+            brief.lesson_id
+            if brief is not None and self._lesson_requires_model(brief.lesson_id)
+            else None
+        )
+        self._quest_map.set_model_required_lesson(required_lesson_id)
+        self._sync_handoff_route()
 
     def show_generating(self, msg: str | None = None) -> None:
         self._map_btn.hide()
@@ -4706,6 +4769,7 @@ class CurriculumView(QWidget):
         self._quest_map.set_lessons(curr.skeleton)
         self._quest_map.set_states(self._game_states)
         self._quest_map.set_recovery_activity(curr.recovery_activity)
+        self._sync_model_requirement()
         if replacing_course or not self._active_lesson_id:
             self.show_course_map()
         self._regen_btn.setEnabled(True)
@@ -4723,6 +4787,7 @@ class CurriculumView(QWidget):
         self._game_states = next_states
         self._sync_handoff_route()
         self._quest_map.set_states(self._game_states)
+        self._sync_model_requirement()
         for lesson_id, row in self._lesson_rows.items():
             state = self._game_states.get(lesson_id)
             if state:
@@ -4746,6 +4811,7 @@ class CurriculumView(QWidget):
         self._game_states[base] = dict(state)
         self._sync_handoff_route()
         self._quest_map.set_states(self._game_states)
+        self._sync_model_requirement()
         row = self._lesson_rows.get(base)
         if row:
             row.set_game_state(
@@ -5037,6 +5103,7 @@ class CurriculumView(QWidget):
         if not spec or not detail:
             return
         self._model_setup_required = False
+        self._sync_model_requirement()
         self._lesson_error_route = None
         self._sync_ambient_timer()
         self._regen_btn.setEnabled(True)
@@ -5166,6 +5233,11 @@ class CurriculumView(QWidget):
             message = f"「{spec.title}」将在前一关完成后解锁。先完成当前高亮关卡。"
             self.show_learning_event("lesson_opened", message)
             return
+        if self._lesson_requires_model(lesson_id):
+            self._model_setup_required = True
+            self.lesson_open_requested.emit(lesson_id)
+            QTimer.singleShot(0, self.model_setup_requested.emit)
+            return
         self._set_active_lesson(lesson_id)
         self._show_lesson_workspace()
         position = next(
@@ -5184,6 +5256,13 @@ class CurriculumView(QWidget):
             self.show_lesson_loading(lesson_id)
         self.lesson_open_requested.emit(lesson_id)
         self._publish_accessible_sections_changed()
+
+    def resume_lesson_after_model_setup(self, lesson_id: str) -> None:
+        """Return a recovered model route to the exact quest entry beat."""
+        # Model setup closes a modal dialog. Defer the story by one event-loop
+        # turn so the recovered quest becomes the visible, focused surface in
+        # frozen Qt builds as well as in source runs.
+        QTimer.singleShot(0, lambda: self._open_lesson(lesson_id))
 
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id

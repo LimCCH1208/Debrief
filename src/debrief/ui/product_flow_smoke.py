@@ -555,8 +555,17 @@ def run_packaged_product_flow_smoke() -> int:
                 if window._curriculum_view._active_lesson_id is not None:
                     raise RuntimeError("course entry opened a lesson without an explicit user action")
 
+                resumed_lessons: list[tuple[str, bool]] = []
+                window._curriculum_ctrl.kick_lesson_detail = (
+                    lambda lesson_id, *, prefetch: resumed_lessons.append((lesson_id, prefetch))
+                )
+                window._curriculum_ctrl.prefetch_ahead = lambda *args, **kwargs: None
                 quest_nodes[first_lesson_id].click()
                 app.processEvents()
+                wait_until(
+                    lambda: resumed_lessons == [(first_lesson_id, False)],
+                    "model recovery quest resume",
+                )
                 if window._curriculum_view._active_lesson_id != first_lesson_id:
                     raise RuntimeError("course map did not open the selected first quest")
                 if (
@@ -564,13 +573,33 @@ def run_packaged_product_flow_smoke() -> int:
                     is window._curriculum_view._map_scroll
                 ):
                     raise RuntimeError("selected first quest remained hidden behind the course map")
+                if _SmokeModelPicker.opened != 1:
+                    raise RuntimeError("course quest did not open the unified model picker")
+                if resumed_lessons != [(first_lesson_id, False)]:
+                    raise RuntimeError("model setup did not resume the exact pending quest")
+                if window._curriculum_view.needs_model_setup():
+                    raise RuntimeError("course quest remained stuck on the model-required panel")
+                if config.get("model") != "openai/smoke-teaching-model":
+                    raise RuntimeError("selected teaching model was not persisted")
+                if window._router.config.api_key != "sk-smoke-only":
+                    raise RuntimeError("selected teaching credentials did not reach the model router")
+                beat_overlay = window._curriculum_view._beat_overlay
+                wait_for_ui(100)
+                app.processEvents()
+                if (
+                    not beat_overlay.is_blocking_beat()
+                    or not beat_overlay._continue_button.isVisible()
+                ):
+                    raise RuntimeError("model recovery did not return to the quest story")
+                beat_overlay._continue_button.click()
+                app.processEvents()
 
                 locked_lesson_id = window._curriculum.skeleton[1].id
                 window._curriculum_view._open_lesson(locked_lesson_id)
                 app.processEvents()
                 if window._current_lesson_id != first_lesson_id:
                     raise RuntimeError("locked quest changed the active lesson")
-                if window._curriculum_ctrl._pending_model_lesson_id != first_lesson_id:
+                if window._curriculum_ctrl._pending_model_lesson_id is not None:
                     raise RuntimeError("locked quest started lesson generation")
                 if (
                     window._curriculum_view._body_stack.currentWidget()
@@ -607,17 +636,11 @@ def run_packaged_product_flow_smoke() -> int:
 
                 window._app_nav._buttons["curriculum"].click()
                 app.processEvents()
-                resumed_lessons: list[tuple[str, bool]] = []
-                window._curriculum_ctrl.kick_lesson_detail = (
-                    lambda lesson_id, *, prefetch: resumed_lessons.append((lesson_id, prefetch))
-                )
-                window._curriculum_ctrl.prefetch_ahead = lambda *args, **kwargs: None
                 active_row = window._curriculum_view._lesson_rows.get(first_lesson_id)
                 if active_row is None:
                     raise RuntimeError("current lesson row disappeared after route navigation")
                 active_row.clicked.emit(first_lesson_id)
                 app.processEvents()
-                beat_overlay = window._curriculum_view._beat_overlay
                 wait_for_ui(100)
                 app.processEvents()
                 if (
@@ -627,25 +650,8 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("quest entry did not wait for explicit story confirmation")
                 beat_overlay._continue_button.click()
                 app.processEvents()
-                if window._curriculum_ctrl._pending_model_lesson_id != first_lesson_id:
-                    raise RuntimeError("first quest did not preserve its pending model resume target")
                 if tuple(window._curriculum_view._lesson_rows) != original_lesson_ids:
                     raise RuntimeError("model recovery replaced the visible course map")
-                action = window._curriculum_view._lesson_page._state_action_button
-                if action is None or action.text() != "选择复盘模型":
-                    raise RuntimeError("first quest did not expose the direct model selection action")
-                action.click()
-                app.processEvents()
-                if _SmokeModelPicker.opened != 1:
-                    raise RuntimeError("course quest did not open the unified model picker")
-                if resumed_lessons != [(first_lesson_id, False)]:
-                    raise RuntimeError("model setup did not resume the exact pending quest")
-                if window._curriculum_view.needs_model_setup():
-                    raise RuntimeError("course quest remained stuck on the model-required panel")
-                if config.get("model") != "openai/smoke-teaching-model":
-                    raise RuntimeError("selected teaching model was not persisted")
-                if window._router.config.api_key != "sk-smoke-only":
-                    raise RuntimeError("selected teaching credentials did not reach the model router")
 
                 first_spec = window._curriculum.skeleton[0]
                 evidence = CodeRef(
