@@ -2092,6 +2092,40 @@ def test_quest_beat_uses_plain_chinese_labels_and_neutral_graphite_field(monkeyp
     host.close()
 
 
+def test_blocking_quest_beat_first_frame_keeps_visible_content(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 02 / 05", "验证恢复顺序",
+            "先读证据，再完成最小实验。", "focus", 1800,
+        ),
+    )
+    app.processEvents()
+    image = overlay.grab().toImage()
+    content_pixels = sum(
+        1
+        for y in range(12, image.height() - 12, 2)
+        for x in range(12, image.width() - 12, 2)
+        if image.pixelColor(x, y).lightness() >= 80
+    )
+
+    assert overlay._animation.startValue() == 0.0
+    assert content_pixels >= 500
+    host.close()
+
+
 def test_blocking_quest_beat_publishes_native_accessibility_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

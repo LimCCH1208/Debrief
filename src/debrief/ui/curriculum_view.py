@@ -2703,6 +2703,10 @@ class _QuestBeatOverlay(QWidget):
             Qt.WidgetAttribute.WA_TransparentForMouseEvents,
             not self._blocking,
         )
+        self._animation.stop()
+        self._animation.setStartValue(0.0)
+        self._animation.setEndValue(1.0)
+        self._set_progress(0.0)
         self.raise_()
         self.show()
         QAccessible.updateAccessibility(
@@ -2716,8 +2720,6 @@ class _QuestBeatOverlay(QWidget):
             760, max(420, int(beat.duration_ms * 0.34)),
         )
         self._animation.setDuration(duration)
-        self._animation.setStartValue(0.0)
-        self._animation.setEndValue(1.0)
         self._animation.start()
 
     def _set_progress(self, value) -> None:
@@ -2851,6 +2853,8 @@ class _QuestBeatOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p = self._progress
         fade = max(0.0, min(1.0, p / 0.42))
+        if self._blocking:
+            fade = max(0.52, fade)
         primary, secondary, highlight = _quest_beat_palette(self._beat.tone)
         if self._blocking:
             backdrop = QLinearGradient(0.0, 0.0, float(self.width()), float(self.height()))

@@ -118,6 +118,9 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
 def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     source = Path("scripts/package-mac-qa.sh").read_text(encoding="utf-8")
     idle_gate = Path("scripts/check-mac-app-idle.py").read_text(encoding="utf-8")
+    quest_smoke = Path("src/debrief/ui/quest_flow_smoke.py").read_text(
+        encoding="utf-8",
+    )
 
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke' in source
     assert 'fail "mounted DMG quest flow smoke failed"' in source
@@ -125,6 +128,8 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/report.json" ]]' in source
     assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/06-settlement.png" ]]' in source
     assert '[[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-opened.png" ]]' in source
+    assert "quest motion screenshot has no visible content" in quest_smoke
+    assert '"visible_content_pixels": visible_content_pixels' in quest_smoke
     assert '"quest_motion_gate": true' in source
     assert '"quest_motion_audit_dir": "%s"' in source
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke' in source

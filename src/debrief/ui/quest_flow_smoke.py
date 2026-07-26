@@ -34,6 +34,7 @@ def run_packaged_quest_flow_smoke() -> int:
     audit_dir_raw = os.environ.get("DEBRIEF_QA_QUEST_MOTION_DIR", "").strip()
     audit_dir = Path(audit_dir_raw).expanduser().resolve() if audit_dir_raw else None
     screenshots: dict[str, str] = {}
+    visible_content_pixels: dict[str, int] = {}
     if audit_dir is not None:
         audit_dir.mkdir(parents=True, exist_ok=True)
 
@@ -53,7 +54,20 @@ def run_packaged_quest_flow_smoke() -> int:
         image = widget.grab()
         if not image.save(str(path)) or path.stat().st_size < 10_000:
             raise RuntimeError(f"quest motion screenshot was not preserved: {name}")
+        rendered = image.toImage()
+        content_pixels = sum(
+            1
+            for y in range(12, image.height() - 12, 2)
+            for x in range(12, image.width() - 12, 2)
+            if rendered.pixelColor(x, y).lightness() >= 80
+        )
+        if content_pixels < 500:
+            raise RuntimeError(
+                f"quest motion screenshot has no visible content: "
+                f"{name} ({content_pixels} pixels)"
+            )
         screenshots[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        visible_content_pixels[name] = content_pixels
 
     host = QWidget()
     host.resize(1100, 720)
@@ -166,6 +180,12 @@ def run_packaged_quest_flow_smoke() -> int:
         "next quest direct open",
     )
     capture(view, "07-next-quest-opened.png")
+    wait_until(
+        lambda: view._beat_overlay._continue_button.isVisible(),
+        "next quest action",
+    )
+    if view._beat_overlay._continue_button.text() != "进入关卡":
+        raise RuntimeError("next quest did not expose its explicit entry action")
 
     view.set_daily_quest(
         {"completed": 1, "target": 1, "done": True, "current_streak": 3},
@@ -270,6 +290,7 @@ def run_packaged_quest_flow_smoke() -> int:
             ],
             "hidden_visual_work": active_after_hide,
             "screenshots": screenshots,
+            "visible_content_pixels": visible_content_pixels,
         }
         (audit_dir / "report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n",
