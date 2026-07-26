@@ -79,6 +79,61 @@ def test_qa_relay_follows_current_grading_and_repair_contracts() -> None:
     ) == []
 
 
+def test_qa_relay_accepts_a_semantically_correct_await_explanation() -> None:
+    response = _response_for_payload(
+        {
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "你是【debrief 练习校准伙伴】\n"
+                    "预期答案: `await 会等待任务结果，再从下一步继续`\n\n"
+                    "【用户答案】\n"
+                    "await 会暂停当前异步任务，等右侧任务的结果回来交给接收变量，"
+                    "再从下一步继续。\n\n"
+                    "【练习校准铁律】"
+                ),
+            }]
+        }
+    )
+
+    payload = json.loads(response)
+    assert payload["grade"] == "correct"
+
+
+def test_qa_relay_retry_keeps_async_evidence_in_the_code() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    response = _response_for_payload(
+        {
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "你是【debrief 复盘伙伴】\n"
+                    "【低挫败支持档位 1】第一次再练。\n"
+                    "你要围绕同一个知识目标换一份代码证据。\n"
+                    'type = "describe_state"\n'
+                    "【本次修复题必须继续验证的本关概念 token】\n"
+                    "async, await\n"
+                ),
+            }]
+        }
+    )
+
+    payload = json.loads(response)
+    assert retry_exercise_quality_issues(
+        payload,
+        Exercise(
+            type="describe_state",
+            intro="await 后程序从哪里继续？",
+            code="trace = await read_history()",
+            concept_refs=["async", "await"],
+        ),
+        expected_type="describe_state",
+        retry_level=1,
+        lesson_concepts=["async", "await"],
+    ) == []
+
+
 def test_qa_relay_lessons_pass_the_same_beginner_quality_gate_as_production() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

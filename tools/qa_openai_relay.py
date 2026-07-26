@@ -437,6 +437,15 @@ def _grade_response(prompt: str) -> str:
     normalized_expected = expected.casefold().rstrip("。.!！")
     normalized_answer = answer.casefold().rstrip("。.!！")
     correct = bool(normalized_expected and normalized_answer == normalized_expected)
+    if (
+        not correct
+        and "await" in normalized_expected
+        and "await" in normalized_answer
+    ):
+        correct = all(
+            marker in normalized_answer
+            for marker in ("结果", "继续")
+        ) and any(marker in normalized_answer for marker in ("等", "等待"))
     payload = {
         "grade": "correct" if correct else "wrong",
         "feedback": (
@@ -519,6 +528,23 @@ def _retry_response(prompt: str) -> str:
     response["concept_refs"] = concept_refs[:1] or ["entry_point"]
     concept = response["concept_refs"][0]
     concept_key = re.sub(r"[\s_-]+", "", concept.casefold())
+    if concept_key in {"async", "await", "异步任务"}:
+        response.update(
+            {
+                "intro": "只看 await 这一行：任务完成后，status 会保存什么状态？",
+                "code": (
+                    "async def load_status():\n"
+                    "    return 'ready'\n"
+                    "status = await load_status()"
+                ),
+                "expected_output": "load_status 完成后，status 保存 ready",
+                "hint": "先看 await 右侧任务返回什么，再看等号左侧谁接结果。",
+                "explanation": (
+                    "先运行 async 定义的 load_status 任务，再由 await 等到 ready；"
+                    "然后把结果交给 status，所以当前任务可以带着 ready 继续。"
+                ),
+            }
+        )
     if exercise_type == "predict_output" and concept_key == "entrypoint":
         response.update(
             {
