@@ -101,6 +101,18 @@ def _repair(*, complete: bool = False) -> Exercise:
     )
 
 
+def _pending_grade() -> Exercise:
+    return Exercise(
+        type="predict_output",
+        intro="执行完这两行后，result 保存什么？",
+        code="task = create_task(load_trace())\nresult = await task",
+        expected_output="load_trace 返回的结果",
+        hint="创建任务和等待结果是两个动作。",
+        explanation="先创建 task，再由 await 等它完成，所以 result 接住 load_trace 的返回值。",
+        user_answer="load_trace 返回的结果",
+    )
+
+
 def _capture(app: QApplication, page: LessonPage, path: Path) -> Image.Image:
     page.resize(*SIZE)
     page.show()
@@ -165,6 +177,23 @@ def main(output: Path) -> None:
     )
     _capture(app, interrupted, output / "03-repair-generation-recovery.png")
     interrupted.close()
+
+    grade_interrupted = LessonPage()
+    grade_interrupted.show_lesson(spec, LessonDetail(
+        content_md=_content(),
+        user_code_refs=spec.user_code_refs,
+        exercises=[_pending_grade()],
+    ))
+    grade_interrupted.show_grade_failure(
+        "async-repair#0",
+        "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+    )
+    _capture(
+        app,
+        grade_interrupted,
+        output / "04-grade-crash-recovery.png",
+    )
+    grade_interrupted.close()
 
     repaired = LessonPage()
     repaired.show_lesson(spec, LessonDetail(

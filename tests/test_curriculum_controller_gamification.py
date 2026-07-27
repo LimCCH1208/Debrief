@@ -2924,6 +2924,266 @@ def test_grade_transport_error_remains_retryable_after_restart(tmp_path) -> None
     db.close()
 
 
+def _kill_child_after_ready(
+    script: str,
+    *,
+    args: list[str],
+    ready_path: Path,
+) -> int:
+    import os
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    src_path = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = os.pathsep.join(
+        item
+        for item in (src_path, env.get("PYTHONPATH", ""))
+        if item
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, *args],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+    )
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if ready_path.is_file():
+            break
+        if process.poll() is not None:
+            raise AssertionError(
+                f"crash fixture exited before checkpoint: {process.returncode}"
+            )
+        time.sleep(0.02)
+    else:
+        process.kill()
+        process.wait(timeout=5)
+        raise AssertionError("crash fixture never reached the durable checkpoint")
+    project_id = int(ready_path.read_text(encoding="utf-8"))
+    process.kill()
+    process.wait(timeout=5)
+    assert process.returncode != 0
+    return project_id
+
+
+def test_force_kill_after_answer_cache_recovers_missing_grading_intent(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+
+    data_dir = tmp_path / "data"
+    db_path = tmp_path / "debrief.sqlite3"
+    project_path = tmp_path / "project"
+    project_path.mkdir()
+    ready_path = tmp_path / "answer-ready"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    script = """
+import sys
+import time
+from pathlib import Path
+from debrief.data.db import DB
+from debrief.engine.curriculum_planner import (
+    Curriculum,
+    Exercise,
+    LessonDetail,
+    LessonSpec,
+    save_curriculum,
+)
+
+db_path, project_path, ready_path = map(Path, sys.argv[1:4])
+db = DB(db_path)
+project_id = db.upsert_project(str(project_path), "project")
+curriculum = Curriculum(
+    project_id=project_id,
+    project_path=str(project_path),
+    generated_at="2026-07-27T22:00:00",
+    skeleton=[LessonSpec(id="lesson-1", title="异步入口", status="current")],
+    details={
+        "lesson-1": LessonDetail(
+            exercises=[Exercise(user_answer="入口先读取配置")]
+        )
+    },
+)
+assert save_curriculum(curriculum)
+ready_path.write_text(str(project_id), encoding="utf-8")
+time.sleep(60)
+"""
+    project_id = _kill_child_after_ready(
+        script,
+        args=[str(db_path), str(project_path), str(ready_path)],
+        ready_path=ready_path,
+    )
+
+    db = DB(db_path)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project_path
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.show_curriculum()
+
+        assert mw._current_lesson_id == "lesson-1"
+        assert mw._curriculum_view.grade_failures == [
+            (
+                "lesson-1#0",
+                "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+            )
+        ]
+        assert (
+            mw._curriculum.details["lesson-1"].exercises[0].user_answer
+            == "入口先读取配置"
+        )
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
+        state = db.get_learning_node_state(project_id, "lesson-1")
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert state is not None and state["state"] == "predicting"
+        assert run is not None and run["beat"] == "grading_interrupted"
+    finally:
+        db.close()
+
+
+def test_persisted_answer_is_not_recovered_while_grade_callback_is_pending() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-27T22:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口", status="current")],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(user_answer="入口先读取配置")]
+            )
+        },
+    )
+    mw._grade_workers["lesson-1#0"] = SimpleNamespace(
+        _debrief_request_pending=True,
+        isRunning=lambda: False,
+    )
+    controller = CurriculumController(mw)
+
+    assert controller._find_persisted_ungraded_submission() is None
+
+
+def test_force_kill_after_grade_commit_repairs_derivatives_without_duplicate_xp(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+
+    data_dir = tmp_path / "data"
+    db_path = tmp_path / "debrief.sqlite3"
+    project_path = tmp_path / "project"
+    project_path.mkdir()
+    ready_path = tmp_path / "grade-ready"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    script = """
+import sys
+import time
+from pathlib import Path
+from debrief.data.db import DB
+from debrief.engine import learning_progress
+from debrief.engine.curriculum_planner import (
+    Curriculum,
+    Exercise,
+    LessonDetail,
+    LessonSpec,
+    save_curriculum,
+)
+
+db_path, project_path, ready_path = map(Path, sys.argv[1:4])
+db = DB(db_path)
+project_id = db.upsert_project(str(project_path), "project")
+graded_at = "2026-07-27T22:05:00+08:00"
+curriculum = Curriculum(
+    project_id=project_id,
+    project_path=str(project_path),
+    generated_at="2026-07-27T22:00:00",
+    skeleton=[
+        LessonSpec(
+            id="lesson-1",
+            title="异步入口",
+            status="current",
+            concept_refs=["异步任务"],
+        )
+    ],
+    details={
+        "lesson-1": LessonDetail(
+            exercises=[
+                Exercise(
+                    user_answer="入口先读取配置",
+                    grade="correct",
+                    feedback="证据成立",
+                    graded_at=graded_at,
+                    concept_refs=["异步任务"],
+                )
+            ]
+        )
+    },
+)
+assert save_curriculum(curriculum)
+learning_progress.record_grade(
+    db,
+    project_id=project_id,
+    lesson_key="lesson-1#0",
+    grade="correct",
+    occurred_at=graded_at,
+)
+ready_path.write_text(str(project_id), encoding="utf-8")
+time.sleep(60)
+"""
+    project_id = _kill_child_after_ready(
+        script,
+        args=[str(db_path), str(project_path), str(ready_path)],
+        ready_path=ready_path,
+    )
+
+    db = DB(db_path)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project_path
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.show_curriculum()
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert db.get_mastery_level("异步任务") == 1
+        state = db.get_learning_node_state(project_id, "lesson-1")
+        run = db.get_learning_quest_run(project_id, "lesson-1")
+        assert state is not None and state["state"] == "verified"
+        assert run is not None and run["beat"] == "checkpoint_clear"
+        assert run["correct_chain"] == 1
+    finally:
+        db.close()
+
+    reopened = DB(db_path)
+    try:
+        assert len(reopened.list_learning_events()) == 1
+        assert reopened.get_learning_progress()["total_xp"] == 10
+        assert reopened.get_mastery_level("异步任务") == 1
+    finally:
+        reopened.close()
+
+
 def test_lesson_generation_error_can_resume_after_changing_model() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

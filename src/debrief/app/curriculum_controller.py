@@ -344,6 +344,14 @@ class CurriculumController:
                     self.on_lesson_open_requested(
                         pending_submission[0].split("#", 1)[0]
                     )
+                else:
+                    interrupted_submission = (
+                        self._find_persisted_ungraded_submission()
+                    )
+                    if interrupted_submission is not None:
+                        self.on_lesson_open_requested(
+                            interrupted_submission[0].split("#", 1)[0]
+                        )
                 return
             self.kick_off_skeleton_worker()
         except Exception as e:
@@ -690,7 +698,14 @@ class CurriculumController:
             return
         support_level = 0
         restored_state = ""
-        interrupted_grade_key: str | None = None
+        interrupted_submission = self._find_persisted_ungraded_submission(
+            lesson_id
+        )
+        interrupted_grade_key = (
+            interrupted_submission[0]
+            if interrupted_submission is not None
+            else None
+        )
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
@@ -1060,6 +1075,46 @@ class CurriculumController:
             answer = str(exercises[index].user_answer or "")
             if answer:
                 return f"{lesson_id}#{index}", answer
+        return None
+
+    def _find_persisted_ungraded_submission(
+        self,
+        preferred_lesson_id: str | None = None,
+    ) -> tuple[str, str] | None:
+        """Recover the narrow crash window after answer save but before DB intent."""
+        mw = self._mw
+        if not mw._curriculum:
+            return None
+        lesson_ids = [
+            spec.id
+            for spec in mw._curriculum.skeleton
+            if str(spec.status or "") != "completed"
+        ]
+        preferred = (preferred_lesson_id or "").split("#", 1)[0]
+        if preferred in lesson_ids:
+            lesson_ids.remove(preferred)
+            lesson_ids.insert(0, preferred)
+        for lesson_id in lesson_ids:
+            detail = mw._curriculum.details.get(lesson_id)
+            if detail is None:
+                continue
+            exercises = detail.exercises or (
+                [detail.exercise] if detail.exercise else []
+            )
+            for index, exercise in enumerate(exercises):
+                answer = str(getattr(exercise, "user_answer", "") or "").strip()
+                grade = str(getattr(exercise, "grade", "") or "").strip()
+                lesson_key = f"{lesson_id}#{index}"
+                worker = mw._grade_workers.get(lesson_key)
+                if (
+                    answer
+                    and not grade
+                    and not worker_is_active(worker)
+                    and not bool(
+                        getattr(worker, "_debrief_request_pending", False)
+                    )
+                ):
+                    return lesson_key, answer
         return None
 
     def _persist_waiting_model_submission(self, lesson_id: str, index: int) -> None:
