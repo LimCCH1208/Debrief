@@ -687,6 +687,36 @@ class SystemKeyringSecretStore:
         except (ImportError, OSError, RuntimeError, TypeError, ValueError):
             logger.exception("系统凭据存储初始化失败")
 
+    def _call_backend(
+        self,
+        operation: Callable[[], Any],
+        *,
+        action: str,
+    ) -> tuple[bool, Any]:
+        completed = threading.Event()
+        result: dict[str, Any] = {}
+
+        def invoke() -> None:
+            try:
+                result["value"] = operation()
+            except Exception as exc:
+                result["error"] = exc
+            finally:
+                completed.set()
+
+        threading.Thread(
+            target=invoke,
+            name=f"debrief-system-keyring-{action}",
+            daemon=True,
+        ).start()
+        if not completed.wait(self._read_timeout_seconds):
+            logger.warning("系统凭据存储{}超时，继续使用当前会话配置", action)
+            return False, None
+        if "error" in result:
+            logger.warning("系统凭据存储{}失败，继续使用当前会话配置", action)
+            return False, None
+        return True, result.get("value")
+
     @property
     def available(self) -> bool:
         return self._backend is not None
@@ -702,32 +732,16 @@ class SystemKeyringSecretStore:
     def read(self) -> str:
         if self._backend is None:
             return ""
-        completed = threading.Event()
-        result: dict[str, Any] = {}
-
-        def read_keyring() -> None:
-            try:
-                result["value"] = self._backend.get_password(
-                    self.service,
-                    self.account,
-                )
-            except Exception as exc:
-                result["error"] = exc
-            finally:
-                completed.set()
-
-        threading.Thread(
-            target=read_keyring,
-            name="debrief-system-keyring-read",
-            daemon=True,
-        ).start()
-        if not completed.wait(self._read_timeout_seconds):
-            logger.warning("系统凭据存储读取超时，跳过本次自动恢复")
+        succeeded, value = self._call_backend(
+            lambda: self._backend.get_password(
+                self.service,
+                self.account,
+            ),
+            action="读取",
+        )
+        if not succeeded:
             return ""
-        if "error" in result:
-            logger.warning("系统凭据存储读取失败，继续使用当前会话配置")
-            return ""
-        return str(result.get("value") or "").rstrip("\r\n")
+        return str(value or "").rstrip("\r\n")
 
     def write(self, value: str) -> bool:
         secret = (value or "").strip()
@@ -735,22 +749,27 @@ class SystemKeyringSecretStore:
             return self.delete()
         if self._backend is None:
             return False
-        try:
-            self._backend.set_password(self.service, self.account, secret)
-        except Exception:
-            logger.warning("系统凭据存储写入失败，API Key 仅保留在当前会话")
-            return False
-        return True
+        succeeded, _ = self._call_backend(
+            lambda: self._backend.set_password(
+                self.service,
+                self.account,
+                secret,
+            ),
+            action="写入",
+        )
+        return succeeded
 
     def delete(self) -> bool:
         if self._backend is None:
             return False
-        try:
-            self._backend.delete_password(self.service, self.account)
-        except Exception:
-            logger.warning("系统凭据存储清理失败")
-            return False
-        return True
+        succeeded, _ = self._call_backend(
+            lambda: self._backend.delete_password(
+                self.service,
+                self.account,
+            ),
+            action="清理",
+        )
+        return succeeded
 
 
 def _default_secret_store() -> MacKeychainSecretStore | SystemKeyringSecretStore | None:

@@ -5,6 +5,7 @@ import ctypes
 import json
 import subprocess
 import threading
+import time
 
 import pytest
 
@@ -641,6 +642,36 @@ def test_system_keyring_read_timeout_does_not_block_app_startup() -> None:
 
     try:
         assert store.read() == ""
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize("operation", ["write", "delete"])
+def test_system_keyring_mutation_timeout_does_not_block_model_settings(
+    operation: str,
+) -> None:
+    release = threading.Event()
+
+    class _BlockedBackend:
+        def set_password(self, service: str, account: str, value: str):
+            release.wait(1)
+
+        def delete_password(self, service: str, account: str):
+            release.wait(1)
+
+    store = SystemKeyringSecretStore(
+        backend=_BlockedBackend(),
+        read_timeout_seconds=0.05,
+        platform_name="linux",
+    )
+
+    try:
+        started = time.monotonic()
+        if operation == "write":
+            assert not store.write("sk-session-only")
+        else:
+            assert not store.delete()
+        assert time.monotonic() - started < 0.3
     finally:
         release.set()
 
