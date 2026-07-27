@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from dataclasses import dataclass
 
 
@@ -22,6 +23,45 @@ class _StreamingRouter:
         self.calls.append(call)
         for chunk in self._chunks:
             yield chunk
+
+
+def test_model_parse_diagnostic_is_private_redacted_bounded_and_retained(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.engine import curriculum_planner
+
+    secret = "sk-proj-" + "a" * 32
+    raw = (
+        f"API_KEY={secret}\n"
+        "/Users/private-user/secret-project/app.py\n"
+        + "x" * (curriculum_planner._MAX_DEBUG_DUMP_CHARS + 100)
+    )
+    created = [
+        curriculum_planner._dump_raw_for_debug(
+            "..\\skeleton/primary",
+            "..\\..\\relay/model",
+            raw,
+        )
+        for _ in range(curriculum_planner._MAX_DEBUG_DUMP_FILES + 2)
+    ]
+
+    assert all(path is not None for path in created)
+    root = tmp_path / "data" / "curriculum"
+    dumps = sorted(root.glob("dump_*.txt"))
+    assert len(dumps) == curriculum_planner._MAX_DEBUG_DUMP_FILES
+    assert all(path.parent == root for path in dumps)
+    assert all("\\" not in path.name and "/" not in path.name for path in dumps)
+    latest = max(dumps, key=lambda path: path.stat().st_mtime_ns)
+    content = latest.read_text(encoding="utf-8")
+    assert secret not in content
+    assert "/Users/private-user" not in content
+    assert "<redacted:" in content
+    assert "truncated=true" in content
+    assert "[diagnostic truncated at 16 KB]" in content
+    assert len(content) < curriculum_planner._MAX_DEBUG_DUMP_CHARS + 500
+    if os.name != "nt":
+        assert latest.stat().st_mode & 0o777 == 0o600
 
 
 def test_truncated_short_skeleton_is_repaired_before_it_can_be_persisted(

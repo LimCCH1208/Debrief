@@ -25,6 +25,7 @@ from loguru import logger
 
 from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
+from ..core.outbound_privacy import redact_model_text
 from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
 from .project_scanner import (
@@ -46,6 +47,10 @@ from .teaching_harness import (
 
 
 # =============== 数据结构 ===============
+
+_MAX_DEBUG_DUMP_CHARS = 16 * 1024
+_MAX_DEBUG_DUMP_FILES = 8
+
 
 @dataclass
 class CodeRef:
@@ -2939,15 +2944,44 @@ def _recover_truncated_json(s: str) -> str | None:
 # =============== 阶段 A: 生成骨架 ===============
 
 def _dump_raw_for_debug(stage: str, model: str, raw: str) -> Path | None:
-    """LLM 输出解析挂了时, dump 到平台课程缓存目录让我们能复盘."""
+    """Persist one bounded, redacted model diagnostic after a parse failure."""
     try:
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe_model = model.replace("/", "-")
-        p = _appdata() / f"dump_{stage}_{safe_model}_{ts}.txt"
-        p.write_text(raw, encoding="utf-8")
-        logger.warning("raw LLM 输出已 dump 到: {}", p)
+        root = _appdata()
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        safe_stage = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(stage)).strip(".-")
+        safe_model = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(model)).strip(".-")
+        safe_stage = safe_stage[:48] or "generation"
+        safe_model = safe_model[:80] or "model"
+        redacted, report = redact_model_text(str(raw or ""))
+        truncated = len(redacted) > _MAX_DEBUG_DUMP_CHARS
+        excerpt = redacted[:_MAX_DEBUG_DUMP_CHARS]
+        if truncated:
+            excerpt = excerpt.rstrip() + "\n[diagnostic truncated at 16 KB]"
+        payload = (
+            f"stage={safe_stage}\n"
+            f"model={safe_model}\n"
+            f"original_chars={len(str(raw or ''))}\n"
+            f"redactions={report.total}\n"
+            f"truncated={str(truncated).lower()}\n\n"
+            f"{excerpt}"
+        )
+        p = root / f"dump_{safe_stage}_{safe_model}_{ts}.txt"
+        _atomic_write_text(p, payload)
+        if os.name != "nt":
+            p.chmod(0o600)
+        dumps = sorted(
+            root.glob("dump_*.txt"),
+            key=lambda candidate: candidate.stat().st_mtime_ns,
+            reverse=True,
+        )
+        for stale in dumps[_MAX_DEBUG_DUMP_FILES:]:
+            try:
+                stale.unlink()
+            except OSError as exc:
+                logger.warning("remove stale model diagnostic failed: {}", exc)
+        logger.warning("模型解析诊断已安全写入: {}", p)
         return p
-    except OSError:
+    except (OSError, ValueError):
         return None
 
 
