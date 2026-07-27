@@ -426,6 +426,88 @@ def test_catalog_does_not_follow_relay_pagination_metadata() -> None:
     assert "params" not in session.calls[0][1]
 
 
+@pytest.mark.parametrize("status", [429, 503])
+def test_catalog_retries_transient_status_and_recovers(monkeypatch, status: int) -> None:
+    delays = []
+    monkeypatch.setattr(
+        "debrief.core.model_catalog.time.sleep",
+        lambda seconds: delays.append(seconds),
+    )
+    session = _SequenceSession(
+        [
+            _Response(status, {}),
+            _Response(200, {"data": [{"id": "recovered-model"}]}),
+        ]
+    )
+
+    result = ModelCatalog(session).discover(
+        "relay",
+        "https://relay.example.com/v1",
+        "secret",
+    )
+
+    assert [model.model_id for model in result.models] == ["recovered-model"]
+    assert len(session.calls) == 2
+    assert delays == [0.15]
+
+
+def test_catalog_retries_transient_status_at_most_three_times(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "debrief.core.model_catalog.time.sleep",
+        lambda _seconds: None,
+    )
+    session = _SequenceSession(
+        [
+            _Response(503, {}),
+            _Response(503, {}),
+            _Response(503, {}),
+        ]
+    )
+
+    with pytest.raises(ModelDiscoveryError, match="自动重试后仍未恢复"):
+        ModelCatalog(session).discover(
+            "relay",
+            "https://relay.example.com/v1",
+            "secret",
+        )
+
+    assert len(session.calls) == 3
+
+
+def test_catalog_retries_transient_status_during_official_pagination(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "debrief.core.model_catalog.time.sleep",
+        lambda _seconds: None,
+    )
+    session = _SequenceSession(
+        [
+            _Response(
+                200,
+                {
+                    "models": [{"name": "models/gemini-first"}],
+                    "nextPageToken": "page-two",
+                },
+            ),
+            _Response(503, {}),
+            _Response(
+                200,
+                {
+                    "models": [{"name": "models/gemini-second"}],
+                },
+            ),
+        ]
+    )
+
+    result = ModelCatalog(session).discover("gemini", "", "gem-key")
+
+    assert [model.model_id for model in result.models] == [
+        "gemini-first",
+        "gemini-second",
+    ]
+    assert session.calls[1][1]["params"]["pageToken"] == "page-two"
+    assert session.calls[2][1]["params"]["pageToken"] == "page-two"
+
+
 @pytest.mark.parametrize("status", [401, 403])
 def test_catalog_returns_safe_auth_error(status: int) -> None:
     with pytest.raises(ModelDiscoveryError, match="API Key"):

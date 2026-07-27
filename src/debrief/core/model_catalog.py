@@ -12,7 +12,10 @@ import requests
 
 
 _MAX_DISCOVERY_PAGES = 20
+_MAX_DISCOVERY_ATTEMPTS = 3
 _DEFAULT_DISCOVERY_TOTAL_TIMEOUT = 20.0
+_TRANSIENT_DISCOVERY_STATUS_CODES = {408, 429, 500, 502, 503, 504}
+_DISCOVERY_RETRY_DELAYS = (0.15, 0.3)
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _RESOURCE_PATH_SUFFIXES = (
     "/chat/completions",
@@ -344,7 +347,8 @@ class ModelCatalog:
             return self._request_payload(
                 endpoint,
                 headers,
-                timeout=self._remaining_timeout(timeout, deadline),
+                timeout=timeout,
+                deadline=deadline,
             )
 
         collection_key = "models" if provider_id == "gemini" else "data"
@@ -360,7 +364,8 @@ class ModelCatalog:
             payload = self._request_payload(
                 endpoint,
                 headers,
-                timeout=self._remaining_timeout(timeout, deadline),
+                timeout=timeout,
+                deadline=deadline,
                 params=params,
             )
             page_rows = payload.get(collection_key)
@@ -403,44 +408,78 @@ class ModelCatalog:
         headers: Mapping[str, str],
         *,
         timeout: float,
+        deadline: float,
         params: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]:
-        request_kwargs: dict[str, Any] = {
-            "headers": headers,
-            "timeout": timeout,
-            "allow_redirects": False,
-        }
-        if (urlparse(endpoint).hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}:
-            # A loopback model service must not be diverted through a desktop
-            # HTTP proxy, which otherwise turns a healthy local relay into a
-            # misleading 502 response.
-            request_kwargs["proxies"] = {
-                "http": None,
-                "https": None,
-                "all": None,
+        for attempt in range(1, _MAX_DISCOVERY_ATTEMPTS + 1):
+            request_kwargs: dict[str, Any] = {
+                "headers": headers,
+                "timeout": self._remaining_timeout(timeout, deadline),
+                "allow_redirects": False,
             }
-        if params is not None:
-            request_kwargs["params"] = dict(params)
-        try:
-            response = self._session.get(endpoint, **request_kwargs)
-        except requests.RequestException as exc:
-            raise ModelDiscoveryError("无法连接模型服务，请检查地址、网络或中转站状态") from exc
-        status = int(getattr(response, "status_code", 0) or 0)
-        if 300 <= status < 400:
+            if (urlparse(endpoint).hostname or "").lower() in _LOOPBACK_HOSTS:
+                # A loopback model service must not be diverted through a desktop
+                # HTTP proxy, which otherwise turns a healthy local relay into a
+                # misleading 502 response.
+                request_kwargs["proxies"] = {
+                    "http": None,
+                    "https": None,
+                    "all": None,
+                }
+            if params is not None:
+                request_kwargs["params"] = dict(params)
+            try:
+                response = self._session.get(endpoint, **request_kwargs)
+            except requests.RequestException as exc:
+                raise ModelDiscoveryError(
+                    "无法连接模型服务，请检查地址、网络或中转站状态"
+                ) from exc
+            status = int(getattr(response, "status_code", 0) or 0)
+            if (
+                status in _TRANSIENT_DISCOVERY_STATUS_CODES
+                and attempt < _MAX_DISCOVERY_ATTEMPTS
+            ):
+                self._wait_before_retry(attempt, deadline)
+                continue
+            if 300 <= status < 400:
+                raise ModelDiscoveryError(
+                    "模型服务要求跳转。请填写跳转后的最终 API Base；"
+                    "为保护 API Key，debrief 不会自动携带密钥跳转。"
+                )
+            if status in {401, 403}:
+                raise ModelDiscoveryError("API Key 无效，或当前账号没有读取模型的权限")
+            if status == 404:
+                raise ModelDiscoveryError("该地址没有提供模型列表接口，可以改用手动模型名称")
+            if status == 429:
+                raise ModelDiscoveryError(
+                    "模型服务请求较多，自动重试后仍未恢复。"
+                    "可以稍后重试，或直接填写模型名称继续。"
+                )
+            if status in _TRANSIENT_DISCOVERY_STATUS_CODES:
+                raise ModelDiscoveryError(
+                    "模型服务暂时不可用，自动重试后仍未恢复。"
+                    "可以稍后重试，或直接填写模型名称继续。"
+                )
+            if status >= 400:
+                raise ModelDiscoveryError(f"模型服务返回 HTTP {status}")
+            try:
+                payload = response.json()
+            except (TypeError, ValueError) as exc:
+                raise ModelDiscoveryError("模型服务返回的不是有效 JSON") from exc
+            if not isinstance(payload, Mapping):
+                raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
+            return payload
+
+        raise ModelDiscoveryError("模型服务暂时不可用，请稍后重试")
+
+    @staticmethod
+    def _wait_before_retry(attempt: int, deadline: float) -> None:
+        delay = _DISCOVERY_RETRY_DELAYS[
+            min(attempt - 1, len(_DISCOVERY_RETRY_DELAYS) - 1)
+        ]
+        remaining = deadline - time.monotonic()
+        if remaining <= delay:
             raise ModelDiscoveryError(
-                "模型服务要求跳转。请填写跳转后的最终 API Base；"
-                "为保护 API Key，debrief 不会自动携带密钥跳转。"
+                "读取模型目录超时。可以重试，或直接填写模型名称继续。"
             )
-        if status in {401, 403}:
-            raise ModelDiscoveryError("API Key 无效，或当前账号没有读取模型的权限")
-        if status == 404:
-            raise ModelDiscoveryError("该地址没有提供模型列表接口，可以改用手动模型名称")
-        if status >= 400:
-            raise ModelDiscoveryError(f"模型服务返回 HTTP {status}")
-        try:
-            payload = response.json()
-        except (TypeError, ValueError) as exc:
-            raise ModelDiscoveryError("模型服务返回的不是有效 JSON") from exc
-        if not isinstance(payload, Mapping):
-            raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
-        return payload
+        time.sleep(delay)
