@@ -5,6 +5,7 @@ import html
 import math
 from pathlib import Path
 from typing import Callable
+from weakref import ref
 
 from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
@@ -33,7 +34,6 @@ from ..engine.gameful_learning import (
     quest_beat_for_grade,
     review_settlement_beat,
 )
-from .qt_lifecycle import schedule_owned_callback
 from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
@@ -5466,16 +5466,20 @@ class CurriculumView(QWidget):
         # frozen Qt builds as well as in source runs.
         project_context_epoch = self._project_context_epoch
         curriculum = self._curriculum
+        view_ref = ref(self)
 
         def resume_if_current() -> None:
+            view = view_ref()
+            if view is None:
+                return
             if (
-                project_context_epoch != self._project_context_epoch
-                or curriculum is not self._curriculum
+                project_context_epoch != view._project_context_epoch
+                or curriculum is not view._curriculum
             ):
                 return
-            self._open_lesson(lesson_id)
+            view._open_lesson(lesson_id)
 
-        schedule_owned_callback(self, 0, resume_if_current)
+        QTimer.singleShot(0, resume_if_current)
 
     def resume_course_lesson(self, lesson_id: str) -> None:
         """Open the exact persisted quest selected from the home resume entry."""
