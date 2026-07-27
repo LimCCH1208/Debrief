@@ -508,7 +508,7 @@ class _ProjectHandoffRail(QFrame):
         value_width = (
             min(220.0, max(160.0, available_width * 0.46))
             if active
-            else min(96.0, max(70.0, available_width * 0.20))
+            else min(112.0, max(96.0, available_width * 0.24))
         )
         value_font = _mono_font(
             10,

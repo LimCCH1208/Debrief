@@ -2020,6 +2020,13 @@ def test_project_handoff_rail_keeps_long_project_identity_readable(monkeypatch) 
         )
         assert display_name == "quant-New-project-2"
         assert value_width >= 160
+        next_step, next_step_width = rail._display_value(
+            "继续第 12 关",
+            available_width=rail.width() - 1,
+            active=False,
+        )
+        assert next_step == "继续第 12 关"
+        assert next_step_width >= 96
         assert rail.grab().size().width() == 340
     finally:
         rail.close()
