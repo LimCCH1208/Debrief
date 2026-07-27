@@ -792,11 +792,18 @@ class _ConceptFocusLens(QWidget):
         label = "选择概念" if self._empty else _repair_action_button_label(self._level)
         self._action_button.setText(label)
         self._action_button.setEnabled(not self._empty)
-        self._action_button.setAccessibleName("开始概念练习")
-        self._action_button.setAccessibleDescription(
-            f"{self._next_action}; {self._why}; 练后结果 {self._unlock}"
-        )
-        self._action_button.setToolTip(f"{self._next_action} · {self._why} · 练后会 {self._unlock}")
+        self._action_button.setAccessibleName(label)
+        if self._empty:
+            description = "先从左侧选择一个概念"
+            tooltip = description
+        else:
+            description = (
+                f"打开 {self._concept} 的课程代码证据；"
+                f"当前学习建议：{self._next_action}；{self._why}"
+            )
+            tooltip = f"打开 {self._concept} 的课程代码证据"
+        self._action_button.setAccessibleDescription(description)
+        self._action_button.setToolTip(tooltip)
         reactor_rect = QRectF(self.rect()).adjusted(18, 78, -18, -92)
         center = QPointF(reactor_rect.center().x(), reactor_rect.top() + reactor_rect.height() * 0.42)
         width = min(148, max(116, int(self.width() * 0.38)))
@@ -2322,13 +2329,7 @@ def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
 
 
 def _repair_action_button_label(level: int) -> str:
-    if level <= 0:
-        return "复盘证据"
-    if level == 1:
-        return "开始练习"
-    if level == 2:
-        return "无提示复盘"
-    return "轻复盘"
+    return "查看概念证据"
 
 
 def _source_count(row: dict) -> int:

@@ -71,9 +71,9 @@ def test_knowledge_tree_level_falls_back_to_mastery_text() -> None:
 def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
     row = {"source_projects": "[1, 2]", "parent_concept": "函数"}
 
-    assert _repair_action_button_label(0) == "复盘证据"
-    assert _repair_action_button_label(1) == "开始练习"
-    assert _repair_action_button_label(3) == "轻复盘"
+    assert _repair_action_button_label(0) == "查看概念证据"
+    assert _repair_action_button_label(1) == "查看概念证据"
+    assert _repair_action_button_label(3) == "查看概念证据"
     assert _repair_action_copy(row, 0) == (
         "先复盘 1 条项目证据",
         "把陌生概念接到 2 个项目",
@@ -227,8 +227,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not view._inspector._lens._action_button.uses_source_port()
         assert view._inspector._lens._action_button.uses_unboxed_command_glyph()
         assert view._inspector._lens._action_button.uses_open_command_surface()
-        assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
-        assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
+        assert view._inspector._lens._action_button.text() == "查看概念证据"
+        assert view._inspector._lens._action_button.accessibleName() == "查看概念证据"
+        assert "打开" in view._inspector._lens._action_button.accessibleDescription()
+        assert "课程代码证据" in view._inspector._lens._action_button.accessibleDescription()
         assert "#F1F3F5" not in view._inspector._lens._action_button.styleSheet()
         assert "#FFFFFF" not in view._inspector._lens._action_button.styleSheet()
         triggered: list[bool] = []
