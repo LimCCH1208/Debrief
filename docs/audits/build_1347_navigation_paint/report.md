@@ -20,11 +20,13 @@ also requires the global navigation to repaint during page changes.
 
 - `01-before-partial-navigation.png`: incomplete initial navigation frame
 - `02-after-complete-navigation.png`: all five project routes remain visible
+- `03-installed-concept-ledger.jpeg`: physical Build 1347 click-through with real user data
 - Installed-bundle live model flow: passed against the real debrief project
 - Cross-platform live model flow: passed
 - Native crash gate: passed
 - Foreground motion idle gate: 2.019% of one CPU core, 0.016 MB RSS growth
 
-Installation is intentionally pending while the existing installed app process
-is open. The atomic installer correctly refused to overwrite a live PyInstaller
-bundle.
+Build 1347 was atomically installed at `/Applications/debrief.app` after the
+previous process exited normally. The physical course-to-concept-ledger
+transition kept all five project routes visible and retained the explicit
+return-to-course action.
