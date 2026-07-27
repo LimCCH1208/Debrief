@@ -1,0 +1,33 @@
+{
+  "app_build": "1390",
+  "app_version": "0.1.0",
+  "copy_curriculum_cache_unchanged": true,
+  "copy_database_data_unchanged": true,
+  "copy_database_unchanged": true,
+  "copy_schema_change": {
+    "added_tables": [],
+    "changed_tables": [],
+    "data_unchanged": true,
+    "expected_empty_tables_added": [],
+    "expected_nullable_columns_added": {},
+    "populated_added_tables": [],
+    "removed_tables": [],
+    "unexpected_added_tables": []
+  },
+  "discovery": {
+    "project_count": 15,
+    "provider_count": 9,
+    "seconds": 0.17
+  },
+  "environment_credential_keys_removed": 0,
+  "exit_code": 0,
+  "failures": [],
+  "native_crash_gate_passed": true,
+  "network_denied_by_seatbelt": true,
+  "passed": true,
+  "residual_processes": [],
+  "run_seconds": 8.0,
+  "schema_version": 1,
+  "source_curriculum_cache_unchanged": true,
+  "source_database_unchanged": true
+}
