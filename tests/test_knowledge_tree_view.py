@@ -341,6 +341,11 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         assert row["domain"] == "当前课程"
         assert row["file_path"] == "main.py"
         assert row["line"] == 14
+        assert view._summary.text().startswith(
+            "当前课程 1 个概念 · 项目索引 2 项"
+        )
+        assert "当前课程 1 个概念" in view._overview.accessibleDescription()
+        assert "项目索引 2 项" in view._overview.accessibleDescription()
         assert "当前焦点：程序入口" in view.accessibleDescription()
         assert "entry_point" not in view.accessibleDescription()
 

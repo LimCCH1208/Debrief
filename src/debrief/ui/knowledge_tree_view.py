@@ -433,7 +433,13 @@ class _KnowledgeOverview(QFrame):
         super().__init__(parent)
         self.setObjectName("knowledgeOverview")
         self.setAccessibleName("知识复盘总览")
-        self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
+        self._metrics = {
+            "total": 0,
+            "course_total": 0,
+            "learning": 0,
+            "mastered": 0,
+            "domains": 0,
+        }
         self._focus: dict[str, object] | None = None
         self.setMinimumHeight(144)
         self.setMaximumHeight(154)
@@ -448,6 +454,7 @@ class _KnowledgeOverview(QFrame):
     def set_metrics(self, metrics: dict[str, int]) -> None:
         self._metrics = {
             "total": int(metrics.get("total", 0)),
+            "course_total": int(metrics.get("course_total", 0)),
             "learning": int(metrics.get("learning", 0)),
             "mastered": int(metrics.get("mastered", 0)),
             "domains": int(metrics.get("domains", 0)),
@@ -479,6 +486,7 @@ class _KnowledgeOverview(QFrame):
 
     def _sync_accessible_description(self) -> None:
         total = self._metrics.get("total", 0)
+        course_total = self._metrics.get("course_total", 0)
         mastered = self._metrics.get("mastered", 0)
         learning = self._metrics.get("learning", 0)
         domains = self._metrics.get("domains", 0)
@@ -490,10 +498,17 @@ class _KnowledgeOverview(QFrame):
                 f"{self._focus['status']}, {self._focus['source']}, "
                 f"练后结果 {self._focus['result']}"
             )
-        self.setAccessibleDescription(
-            f"{total} 个概念, {learning} 个复盘中, "
-            f"{mastered} 个已固化, {domains} 个领域, 固化率 {rate}%{focus}"
-        )
+        if course_total:
+            summary = (
+                f"当前课程 {course_total} 个概念, 项目索引 {total} 项, "
+                f"{learning} 个复盘中, {mastered} 个已固化"
+            )
+        else:
+            summary = (
+                f"{total} 个概念, {learning} 个复盘中, "
+                f"{mastered} 个已固化, {domains} 个领域, 固化率 {rate}%"
+            )
+        self.setAccessibleDescription(f"{summary}{focus}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -504,12 +519,22 @@ class _KnowledgeOverview(QFrame):
         _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=9)
 
         total = self._metrics.get("total", 0)
+        course_total = self._metrics.get("course_total", 0)
         learning = self._metrics.get("learning", 0)
         mastered = self._metrics.get("mastered", 0)
         domains = self._metrics.get("domains", 0)
         rate = int(round((mastered / total) * 100)) if total else 0
 
-        self._paint_hero_copy(painter, rect, total, learning, mastered, domains, rate)
+        self._paint_hero_copy(
+            painter,
+            rect,
+            total,
+            course_total,
+            learning,
+            mastered,
+            domains,
+            rate,
+        )
         painter.end()
 
     def _paint_hero_copy(
@@ -517,6 +542,7 @@ class _KnowledgeOverview(QFrame):
         painter: QPainter,
         rect: QRectF,
         total: int,
+        course_total: int,
         learning: int,
         mastered: int,
         domains: int,
@@ -559,10 +585,19 @@ class _KnowledgeOverview(QFrame):
         rate_font.setPointSize(11)
         painter.setFont(rate_font)
         painter.setPen(QColor(theme.FG_DIM))
+        summary = (
+            f"当前课程 {course_total} 个概念 · 项目索引 {total} 项 · "
+            f"{learning} 复盘中 · {mastered} 已固化"
+            if course_total
+            else (
+                f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · "
+                f"{mastered} 已固化 · {rate}% 固化率"
+            )
+        )
         painter.drawText(
             QRectF(rect.left() + 18, rect.bottom() - 21, rect.width() * 0.48, 15),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · {mastered} 已固化 · {rate}% 固化率",
+            summary,
         )
 
     def _paint_outcome_trace(self, painter: QPainter, rect: QRectF) -> None:
@@ -1868,7 +1903,9 @@ class KnowledgeTreeView(QWidget):
                 self._select_preferred_concept(preferred_concepts)
             return
         self._tree.clear()
-        self._overview.set_metrics(_atlas_metrics(rows))
+        metrics = _atlas_metrics(rows)
+        metrics["course_total"] = len(curriculum_context)
+        self._overview.set_metrics(metrics)
         if not rows:
             self._tree.hide()
             self._empty_ledger.show()
@@ -1896,7 +1933,17 @@ class KnowledgeTreeView(QWidget):
         mastered = sum(1 for r in rows if _level_from_row(r) >= 3)
         learning = sum(1 for r in rows if 0 < _level_from_row(r) < 3)
         domains = len({(r.get("domain") or "未分类").strip() or "未分类" for r in rows})
-        self._summary.setText(f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · {mastered} 已固化")
+        course_total = len(curriculum_context)
+        if course_total:
+            self._summary.setText(
+                f"当前课程 {course_total} 个概念 · 项目索引 {total} 项 · "
+                f"{learning} 复盘中 · {mastered} 已固化"
+            )
+        else:
+            self._summary.setText(
+                f"{total} 个概念 · {domains} 个领域 · "
+                f"{learning} 复盘中 · {mastered} 已固化"
+            )
         self._tree.setAccessibleDescription(
             f"按领域分组的 {total} 个概念，{learning} 个复盘中，{mastered} 个已固化"
         )
