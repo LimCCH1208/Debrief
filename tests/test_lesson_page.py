@@ -406,7 +406,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
 
         page.apply_grade_indexed(0, "correct", "答对了", "main", "入口已确认")
         assert page._stepper._current == 1
-        assert page._exercise_widgets[0]._submit_btn.text() == "进入归档"
+        assert page._exercise_widgets[0]._submit_btn.text() == "完成本关"
         page._exercise_widgets[0]._submit_btn.click()
         assert page._stepper._current == 2
         assert page._stepper._caption.text() == "当前检查点: 归档当前复盘节点"
@@ -1239,7 +1239,7 @@ def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(mon
 
     page.apply_grade_indexed(0, "correct", "第一项通过", "", "")
     assert page._active_exercise_index == 0
-    assert page._exercise_widgets[0]._submit_btn.text() == "继续下一项"
+    assert page._exercise_widgets[0]._submit_btn.text() == "进入迁移验证"
     page._exercise_widgets[0]._submit_btn.click()
 
     assert page._active_exercise_index == 1
@@ -1248,7 +1248,7 @@ def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(mon
     assert not page._action_dock.isVisibleTo(page._content)
 
     page.apply_grade_indexed(1, "correct", "第二项通过", "", "")
-    assert page._exercise_widgets[1]._submit_btn.text() == "进入归档"
+    assert page._exercise_widgets[1]._submit_btn.text() == "完成本关"
     page._exercise_widgets[1]._submit_btn.click()
 
     assert page._active_exercise_index is None

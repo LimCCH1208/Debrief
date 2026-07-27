@@ -5010,9 +5010,23 @@ class LessonPage(QWidget):
             from ..engine.gameful_learning import checkpoint_progress
 
             progress = checkpoint_progress(exercises)
-            self._exercise_widgets[idx].set_continue_label(
-                "进入归档" if progress.complete else "继续下一项"
-            )
+            if progress.complete:
+                next_action = "完成本关"
+            else:
+                next_exercise = (
+                    exercises[idx + 1]
+                    if idx + 1 < len(exercises)
+                    else None
+                )
+                next_role = str(
+                    getattr(next_exercise, "checkpoint_role", "") or ""
+                ).strip().casefold()
+                next_action = (
+                    "进入迁移验证"
+                    if next_role == "transfer"
+                    else "继续下一项"
+                )
+            self._exercise_widgets[idx].set_continue_label(next_action)
 
     def _update_completion_gate(self) -> None:
         detail = self._current_detail

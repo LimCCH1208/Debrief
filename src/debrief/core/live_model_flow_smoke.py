@@ -3185,6 +3185,19 @@ def run_packaged_live_model_resume_smoke() -> int:
                             f"{checkpoint_index + 1} did not pass"
                         ),
                     )
+                    expected_next_action = (
+                        "完成本关"
+                        if checkpoint_index == len(detail.exercises[:2]) - 1
+                        else "进入迁移验证"
+                    )
+                    if widget._submit_btn.text() != expected_next_action:
+                        raise RuntimeError(
+                            "UI quest did not name the next learning action: "
+                            f"expected={expected_next_action!r}, "
+                            f"actual={widget._submit_btn.text()!r}"
+                        )
+                    if lesson_position == 2 and checkpoint_index == 0:
+                        capture(window, "12b-checkpoint-clear-feedback.png")
                     if answer != exercise.expected_output:
                         if exercise.user_answer != answer:
                             raise RuntimeError(
