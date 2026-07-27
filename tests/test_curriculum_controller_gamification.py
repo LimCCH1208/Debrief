@@ -2333,11 +2333,11 @@ def test_lesson_completion_rejects_settlement_when_progress_write_fails(
         assert mw._curriculum_view.completion_rejections == [
             (
                 "lesson-1",
-                "学习记录保存失败，当前关卡尚未归档。请重试完成本关。",
+                "关卡结算保存失败，尚未写入部分进度。请重试完成本关。",
             )
         ]
         assert mw._status_label.text == (
-            "学习记录保存失败，当前关卡尚未归档。请重试完成本关。"
+            "关卡结算保存失败，尚未写入部分进度。请重试完成本关。"
         )
     finally:
         db.close()
@@ -2374,16 +2374,17 @@ def test_lesson_completion_rejects_settlement_when_route_state_write_fails(
     try:
         CurriculumController(mw).on_lesson_completed("lesson-1")
 
-        assert len(db.list_learning_events()) == 1
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
+        assert db.get_learning_node_state(mw._project_id, "lesson-1") is None
         assert mw._curriculum_view.completion_rejections == [
             (
                 "lesson-1",
-                "学习成果已保留，但课程路线保存失败。请重试完成本关。",
+                "关卡结算保存失败，尚未写入部分进度。请重试完成本关。",
             )
         ]
-        run = db.get_learning_quest_run(mw._project_id, "lesson-1") or {}
-        assert run.get("beat") == "lesson_complete"
-        assert db.get_mastery_level("程序入口") == 2
+        assert db.get_learning_quest_run(mw._project_id, "lesson-1") is None
+        assert db.get_mastery_level("程序入口") == 0
     finally:
         db.close()
 
@@ -2430,10 +2431,12 @@ def test_lesson_completion_retries_mastery_without_duplicate_progress(
         controller.on_lesson_completed("lesson-1")
 
         assert db.get_mastery_level("程序入口") == 0
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
         assert db.get_learning_node_state(mw._project_id, "lesson-1") is None
         assert mw._curriculum_view.completion_rejections[-1] == (
             "lesson-1",
-            "学习成果已保留，但概念进度保存失败。请重试完成本关。",
+            "关卡结算保存失败，尚未写入部分进度。请重试完成本关。",
         )
 
         controller.on_lesson_completed("lesson-1")
@@ -2447,6 +2450,111 @@ def test_lesson_completion_retries_mastery_without_duplicate_progress(
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None and node["state"] == "archived"
         assert mw._curriculum.skeleton[0].status == "completed"
+    finally:
+        db.close()
+
+
+def test_lesson_completion_recovers_from_durable_state_when_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="入口",
+            status="current",
+            concept_refs=["程序入口"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            grade="correct",
+            concept_refs=["程序入口"],
+        )])},
+    )
+    assert curriculum_planner.save_curriculum(mw._curriculum)
+
+    def fail_cache_write(_curriculum):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        fail_cache_write,
+    )
+    try:
+        controller = CurriculumController(mw)
+        controller.on_lesson_completed("lesson-1")
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_learning_progress()["total_xp"] > 0
+        assert db.get_mastery_level("程序入口") == 2
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None and node["state"] == "archived"
+
+        mw._curriculum.skeleton[0].status = "current"
+        assert controller._reconcile_durable_lesson_completions()
+        assert mw._curriculum.skeleton[0].status == "completed"
+    finally:
+        db.close()
+
+
+def test_grade_progress_worker_does_not_write_after_project_switch_stop(
+    monkeypatch, tmp_path,
+) -> None:
+    import threading
+
+    from debrief.app.workers import GradeProgressWorker
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "old-project"), "old-project")
+    original_record_grade = learning_progress.record_grade
+    worker = GradeProgressWorker(
+        db,
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        feedback="正确",
+    )
+    write_started = threading.Event()
+    allow_write = threading.Event()
+
+    def stop_before_write(worker_db, **kwargs):
+        write_started.set()
+        assert allow_write.wait(timeout=5)
+        return original_record_grade(worker_db, **kwargs)
+
+    monkeypatch.setattr(
+        learning_progress,
+        "record_grade",
+        stop_before_write,
+    )
+    try:
+        worker.start()
+        assert write_started.wait(timeout=5)
+        worker.request_stop()
+        allow_write.set()
+        assert worker.wait(5000)
+
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
     finally:
         db.close()
 

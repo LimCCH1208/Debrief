@@ -341,6 +341,7 @@ class CurriculumController:
                         else {}
                     )
             if mw._curriculum is not None and mw._curriculum.skeleton:
+                self._reconcile_durable_lesson_completions()
                 if curriculum_planner.bind_curriculum_evidence(
                     mw._curriculum, mw._concepts or [],
                 ):
@@ -2783,63 +2784,88 @@ class CurriculumController:
                 "学习记录尚未连接本地数据库，请重试完成本关。",
             )
             return
-        try:
-            from ..engine.learning_progress import record_lesson_completed
-
-            award = record_lesson_completed(
-                mw._db,
-                project_id=mw._project_id,
-                lesson_id=lesson_id,
-            )
-            mw._total_xp = int(award.progress.get("total_xp", 0))
-        except Exception:
-            logger.exception("课程完成进度写入失败, 保留当前关卡")
-            self._reject_lesson_completion(
-                lesson_base,
-                "学习记录保存失败，当前关卡尚未归档。请重试完成本关。",
-            )
-            return
-        if (
-            not self._ensure_lesson_checkpoint_mastery(lesson_base)
-            or not self._advance_lesson_mastery(lesson_base, completed=True)
-        ):
-            self._reject_lesson_completion(
-                lesson_base,
-                "学习成果已保留，但概念进度保存失败。请重试完成本关。",
-            )
-            return
-        try:
-            current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_base) or {}
-            mw._db.upsert_learning_quest_run(
-                project_id=mw._project_id,
-                lesson_id=lesson_base,
-                beat="lesson_complete",
-                checkpoint_index=int(current_run.get("checkpoint_index") or 0),
-                correct_chain=int(current_run.get("correct_chain") or 0),
-                best_chain=int(current_run.get("best_chain") or 0),
-                mistakes=int(current_run.get("mistakes") or 0),
-            )
-        except Exception:
-            logger.exception("关卡结算状态写入失败, 保留当前关卡")
-            self._reject_lesson_completion(
-                lesson_base,
-                "学习成果已保留，但结算位置保存失败。请重试完成本关。",
-            )
-            return
-        if not self._persist_game_state(lesson_id, "archived"):
-            self._reject_lesson_completion(
-                lesson_base,
-                "学习成果已保留，但课程路线保存失败。请重试完成本关。",
-            )
-            return
         completed_spec = next(
             (item for item in mw._curriculum.skeleton if item.id == lesson_base),
             None,
         )
-        if completed_spec is not None:
-            completed_spec.status = "completed"
+        if completed_spec is None:
+            self._reject_lesson_completion(
+                lesson_base,
+                "当前关卡已经不在这条课程路线中，请返回课程地图后重试。",
+            )
+            return
         try:
-            curriculum_planner.save_curriculum(mw._curriculum)
+            from ..engine.gameful_learning import micro_goal_for
+            from ..engine.learning_progress import record_lesson_completed
+
+            goal = micro_goal_for("archived")
+            with mw._db.write_transaction():
+                award = record_lesson_completed(
+                    mw._db,
+                    project_id=mw._project_id,
+                    lesson_id=lesson_id,
+                )
+                if (
+                    not self._ensure_lesson_checkpoint_mastery(lesson_base)
+                    or not self._advance_lesson_mastery(
+                        lesson_base,
+                        completed=True,
+                    )
+                ):
+                    raise RuntimeError("lesson mastery settlement failed")
+                current_run = (
+                    mw._db.get_learning_quest_run(
+                        mw._project_id,
+                        lesson_base,
+                    )
+                    or {}
+                )
+                mw._db.upsert_learning_quest_run(
+                    project_id=mw._project_id,
+                    lesson_id=lesson_base,
+                    beat="lesson_complete",
+                    checkpoint_index=int(
+                        current_run.get("checkpoint_index") or 0
+                    ),
+                    correct_chain=int(current_run.get("correct_chain") or 0),
+                    best_chain=int(current_run.get("best_chain") or 0),
+                    mistakes=int(current_run.get("mistakes") or 0),
+                )
+                mw._db.upsert_learning_node_state(
+                    project_id=mw._project_id,
+                    lesson_id=lesson_base,
+                    part=completed_spec.part,
+                    state=goal.state,
+                    support_level=goal.support_level,
+                    checkpoint_index=0,
+                    micro_goal=goal.label,
+                )
+        except Exception:
+            logger.exception("关卡原子结算失败, 已回滚并保留当前关卡")
+            self._reject_lesson_completion(
+                lesson_base,
+                "关卡结算保存失败，尚未写入部分进度。请重试完成本关。",
+            )
+            return
+
+        mw._total_xp = int(award.progress.get("total_xp", 0))
+        completed_spec.status = "completed"
+        if hasattr(mw._curriculum_view, "update_game_state"):
+            mw._curriculum_view.update_game_state(
+                lesson_base,
+                {
+                    "lesson_id": lesson_base,
+                    "state": goal.state,
+                    "support_level": goal.support_level,
+                    "checkpoint_index": 0,
+                    "micro_goal": goal.label,
+                },
+            )
+        try:
+            if not curriculum_planner.save_curriculum(mw._curriculum):
+                logger.warning(
+                    "课程完成后的路线缓存未写入, 继续使用数据库进度"
+                )
         except Exception:
             logger.exception("课程完成后的路线缓存写入失败, 继续使用数据库进度")
         self._sync_shell_learning_state(
@@ -2848,6 +2874,36 @@ class CurriculumController:
             else None,
         )
         self._sync_game_states()
+
+    def _reconcile_durable_lesson_completions(self) -> bool:
+        """Restore course-cache completion flags from authoritative SQLite state."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return False
+        archived = {
+            str(row.get("lesson_id") or "")
+            for row in mw._db.list_learning_node_states(mw._project_id)
+            if str(row.get("state") or "") == "archived"
+        }
+        changed = False
+        for spec in mw._curriculum.skeleton:
+            if spec.id in archived and spec.status != "completed":
+                spec.status = "completed"
+                changed = True
+        if not changed:
+            return False
+        try:
+            from ..engine import curriculum_planner
+
+            if not curriculum_planner.save_curriculum(mw._curriculum):
+                logger.warning(
+                    "已从 SQLite 恢复完成关卡，但课程缓存暂未写回"
+                )
+        except Exception:
+            logger.exception(
+                "已从 SQLite 恢复完成关卡，但课程缓存暂未写回"
+            )
+        return True
 
     def _reject_lesson_completion(self, lesson_id: str, message: str) -> None:
         view = self._mw._curriculum_view

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Callable
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ def record_grade(
     grade: str,
     occurred_at: str | None = None,
     busy_timeout_ms: int | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> ProgressAward:
     normalized = (grade or "").strip().lower()
     if normalized not in GRADE_XP:
@@ -82,6 +84,8 @@ def record_grade(
     }
     if busy_timeout_ms is not None:
         event_kwargs["busy_timeout_ms"] = max(0, int(busy_timeout_ms))
+    if cancelled is not None:
+        event_kwargs["cancelled"] = cancelled
     result = db.record_learning_event(
         **event_kwargs,
     )

@@ -1,4 +1,8 @@
+import os
 import sqlite3
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -38,6 +42,87 @@ def test_learning_event_is_deduplicated_and_persisted(tmp_path) -> None:
         assert len(reopened.list_learning_events()) == 1
     finally:
         reopened.close()
+
+
+def test_cancelled_grade_rolls_back_event_and_xp(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    checks = 0
+
+    def cancelled() -> bool:
+        nonlocal checks
+        checks += 1
+        return checks >= 2
+
+    try:
+        project_id = _create_project(db, tmp_path)
+        with pytest.raises(InterruptedError):
+            record_grade(
+                db,
+                project_id=project_id,
+                lesson_key="lesson-cancelled#0",
+                grade="correct",
+                cancelled=cancelled,
+            )
+
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
+    finally:
+        db.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGKILL recovery is a POSIX lifecycle test")
+def test_lesson_settlement_rolls_back_when_process_is_killed(tmp_path) -> None:
+    path = tmp_path / "debrief.sqlite3"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).parents[1] / "src")
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys,time; "
+                "from pathlib import Path; "
+                "from debrief.data.db import DB; "
+                "from debrief.engine.learning_progress import record_lesson_completed; "
+                "db=DB(Path(sys.argv[1])); "
+                "pid=db.upsert_project('/project','project'); "
+                "db.upsert_user_concept_v3('entry_point',0,source_project_id=pid); "
+                "tx=db.write_transaction(); tx.__enter__(); "
+                "record_lesson_completed(db,project_id=pid,lesson_id='lesson-1'); "
+                "db.apply_mastery_evidence_batch("
+                "project_id=pid,lesson_id='lesson-1',concepts=['entry_point'],"
+                "outcome='lesson_completed'); "
+                "db.upsert_learning_quest_run("
+                "project_id=pid,lesson_id='lesson-1',beat='lesson_complete'); "
+                "db.upsert_learning_node_state("
+                "project_id=pid,lesson_id='lesson-1',part=1,state='archived'); "
+                "print(pid,flush=True); time.sleep(30)"
+            ),
+            str(path),
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    assert child.stdout is not None
+    project_id = int(child.stdout.readline().strip())
+    child.kill()
+    child.wait(timeout=5)
+
+    db = DB(path)
+    try:
+        assert db.list_learning_events() == []
+        assert db.get_learning_progress()["total_xp"] == 0
+        assert db.get_mastery_level("entry_point") == 0
+        assert db.get_learning_quest_run(project_id, "lesson-1") is None
+        assert db.get_learning_node_state(project_id, "lesson-1") is None
+        assert db._conn.execute(
+            "SELECT COUNT(*) FROM mastery_evidence"
+        ).fetchone()[0] == 0
+        assert db._conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        db.close()
 
 
 def test_wrong_answer_records_evidence_without_rewarding_failure(tmp_path) -> None:

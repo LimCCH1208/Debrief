@@ -373,6 +373,7 @@ class GradeProgressWorker(QThread):
                 lesson_key=self._lesson_key,
                 grade=self._grade,
                 occurred_at=self._occurred_at,
+                cancelled=self.isInterruptionRequested,
             )
             if not self.isInterruptionRequested():
                 self.finished_ok.emit(

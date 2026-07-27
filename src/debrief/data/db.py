@@ -6,6 +6,7 @@ import os
 import shutil
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import monotonic
@@ -213,6 +214,22 @@ class DB:
         if rows != ["ok"]:
             detail = "; ".join(rows[:3]) or "no result"
             raise sqlite3.DatabaseError(f"database integrity check failed: {detail}")
+
+    @contextmanager
+    def write_transaction(self):
+        """Join or own one immediate transaction on the shared connection."""
+        with self._lock:
+            owns_transaction = not self._conn.in_transaction
+            if owns_transaction:
+                self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+                if owns_transaction:
+                    self._conn.execute("COMMIT")
+            except BaseException:
+                if owns_transaction and self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
 
     @staticmethod
     def _snapshot_paths(path: Path) -> tuple[Path, Path]:
@@ -1626,7 +1643,9 @@ class DB:
         inserted: list[str] = []
 
         with self._lock:
-            self._conn.execute("BEGIN IMMEDIATE")
+            owns_transaction = not self._conn.in_transaction
+            if owns_transaction:
+                self._conn.execute("BEGIN IMMEDIATE")
             try:
                 for name in names:
                     evidence_key = (
@@ -1767,9 +1786,10 @@ class DB:
                     )
                     inserted.append(name)
                     levels[name] = new_level
-                self._conn.execute("COMMIT")
+                if owns_transaction:
+                    self._conn.execute("COMMIT")
             except BaseException:
-                if self._conn.in_transaction:
+                if owns_transaction and self._conn.in_transaction:
                     self._conn.execute("ROLLBACK")
                 raise
         return {"inserted": inserted, "levels": levels}
@@ -1964,6 +1984,7 @@ class DB:
         grade: str | None = None,
         occurred_at: str | None = None,
         busy_timeout_ms: int | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> dict:
         """Insert one evidence-backed event and update aggregate progress once."""
         kind = (event_type or "").strip()
@@ -1975,6 +1996,8 @@ class DB:
         event_day = date.fromisoformat(timestamp[:10])
 
         with self._lock:
+            if cancelled is not None and cancelled():
+                raise InterruptedError("learning event persistence was cancelled")
             previous_busy_timeout = None
             if busy_timeout_ms is not None:
                 previous_busy_timeout = int(
@@ -1984,7 +2007,9 @@ class DB:
                     f"PRAGMA busy_timeout = {max(0, int(busy_timeout_ms))}"
                 )
             try:
-                self._conn.execute("BEGIN IMMEDIATE")
+                owns_transaction = not self._conn.in_transaction
+                if owns_transaction:
+                    self._conn.execute("BEGIN IMMEDIATE")
                 try:
                     cur = self._conn.execute(
                         "INSERT OR IGNORE INTO learning_event "
@@ -2047,9 +2072,14 @@ class DB:
                                 timestamp,
                             ),
                         )
-                    self._conn.execute("COMMIT")
+                    if cancelled is not None and cancelled():
+                        raise InterruptedError(
+                            "learning event persistence was cancelled"
+                        )
+                    if owns_transaction:
+                        self._conn.execute("COMMIT")
                 except Exception:
-                    if self._conn.in_transaction:
+                    if owns_transaction and self._conn.in_transaction:
                         self._conn.execute("ROLLBACK")
                     raise
             finally:
