@@ -12,7 +12,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy, QSplitter, QStyle,
-    QStyledItemDelegate, QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget,
+    QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeView, QVBoxLayout,
+    QWidget,
 )
 
 from pygments import lex
@@ -2021,6 +2022,24 @@ class CodePanel(QWidget):
         title_box.addWidget(self._file_label)
         header_layout.addLayout(title_box, 1)
 
+        self._index_toggle = QToolButton(self)
+        self._index_toggle.setText("索引")
+        self._index_toggle.setCheckable(True)
+        self._index_toggle.setChecked(False)
+        self._index_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._index_toggle.setToolTip("展开代码文件索引")
+        self._index_toggle.setAccessibleName("展开代码文件索引")
+        self._index_toggle.setMinimumHeight(30)
+        self._index_toggle.setStyleSheet(
+            "QToolButton { background: transparent; border: none; "
+            f"color: {theme.FG_DIM}; padding: 4px 7px; font-size: 12px; }}"
+            f"QToolButton:hover {{ color: {theme.FG}; }}"
+            f"QToolButton:checked {{ color: {theme.FG}; border-bottom: 1px solid {theme.FG_FAINT}; }}"
+            f"QToolButton:focus {{ color: {theme.FG}; border-bottom: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self._index_toggle.toggled.connect(self.set_index_visible)
+        header_layout.addWidget(self._index_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+
         self._header_evidence = QFrame()
         self._header_evidence.setObjectName("CodeHeaderEvidenceIndex")
         self._header_evidence.setStyleSheet("QFrame#CodeHeaderEvidenceIndex { background: transparent; border: none; }")
@@ -2087,6 +2106,7 @@ class CodePanel(QWidget):
         self._splitter.setStretchFactor(0, 0)
         self._splitter.setStretchFactor(1, 1)
         self._splitter.setSizes([190, 650])
+        self._tree_shell.hide()
 
         layout.addWidget(self._splitter, 100)
 
@@ -2103,6 +2123,36 @@ class CodePanel(QWidget):
             "等待代码证据接入",
             "打开项目后，debrief 会把代码文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
         )
+        self._sync_compact_header()
+
+    def set_index_visible(self, visible: bool) -> None:
+        """Reveal the project tree on demand without shrinking the default code view."""
+        show_index = bool(visible and self._tree_model is not None)
+        self._tree_shell.setVisible(show_index)
+        if show_index:
+            self._splitter.setSizes([210, max(420, self._splitter.width() - 210)])
+        if self._index_toggle.isChecked() != show_index:
+            self._index_toggle.blockSignals(True)
+            self._index_toggle.setChecked(show_index)
+            self._index_toggle.blockSignals(False)
+        action = "收起代码文件索引" if show_index else "展开代码文件索引"
+        self._index_toggle.setToolTip(action)
+        self._index_toggle.setAccessibleName(action)
+
+    def index_is_visible(self) -> bool:
+        return self._tree_shell.isVisible()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._sync_compact_header()
+
+    def _sync_compact_header(self) -> None:
+        width = self.width()
+        compact = width < 820
+        very_compact = width < 650
+        self._route_strip.setVisible(not compact)
+        self._symbol_metric.setVisible(not compact)
+        self._line_metric.setVisible(not very_compact)
 
     def uses_code_evidence_plane(self) -> bool:
         return False
@@ -2302,6 +2352,7 @@ class CodePanel(QWidget):
         first = first_code_file(root)
         if first:
             self.open_file(first)
+            self.set_index_visible(False)
         else:
             self._show_evidence_intake(
                 "这个项目暂未找到代码证据",
@@ -2321,6 +2372,7 @@ class CodePanel(QWidget):
         self._tree.setModel(None)
         self._project_root = None
         self._current_file = None
+        self.set_index_visible(False)
         self._header_evidence.hide()
         self._splitter.hide()
         self._show_evidence_intake(

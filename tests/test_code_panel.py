@@ -174,6 +174,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert not panel._empty_field.isVisible()
         assert panel._header_evidence.isVisible()
         assert panel._splitter.isVisible()
+        assert not panel.index_is_visible()
+        assert panel._index_toggle.toolTip() == "展开代码文件索引"
         assert panel.current_file_rel() == "app.py"
         assert panel._file_label.text() == "app.py"
         assert panel._line_metric.text() == "2 行"
@@ -199,6 +201,13 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._tree_shell.uses_rotating_wire_geometry()
         assert panel._tree_shell.uses_cursor_scale_micro_symbols()
         assert panel._tree_shell.uses_minimal_index_symbols()
+        panel._index_toggle.click()
+        app.processEvents()
+        assert panel.index_is_visible()
+        assert panel._index_toggle.toolTip() == "收起代码文件索引"
+        panel._index_toggle.click()
+        app.processEvents()
+        assert not panel.index_is_visible()
         assert isinstance(panel._code_shell, _CodeViewportShell)
         assert panel._code_shell.accessibleName() == "代码证据视口"
         assert "app.py" in panel._code_shell.accessibleDescription()
@@ -218,6 +227,13 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert not panel.uses_black_field_lumen()
         assert panel.uses_segment_endpoint_language()
         assert panel.uses_quiet_learning_editor_surface()
+        assert not panel._route_strip.isVisible()
+        assert not panel._symbol_metric.isVisible()
+        assert panel._line_metric.isVisible()
+        panel.resize(900, 520)
+        app.processEvents()
+        assert panel._route_strip.isVisible()
+        assert panel._symbol_metric.isVisible()
         assert not panel.uses_micro_motion_details()
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
