@@ -1239,7 +1239,7 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802 - Qt override
         base = super().sizeHint(option, index)
-        return QSize(base.width(), 34)
+        return QSize(base.width(), 36)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         opt = QStyleOptionViewItem(option)
@@ -1277,14 +1277,14 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 13)
 
         label_font = QFont()
-        label_font.setPointSize(11)
+        label_font.setPointSize(12)
         label_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if selected else "#D9DEE3"))
         label = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, int(label_rect.width()))
         painter.drawText(label_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
 
-        meta_font = QFont("Menlo", 9)
+        meta_font = QFont("Menlo", 10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta = "路径分支" if is_dir else "代码证据"
@@ -1571,7 +1571,7 @@ class _FileEvidenceIndexShell(QFrame):
         _paint_source_port(painter, mark, active=True, engaged=True)
 
         label_font = QFont()
-        label_font.setPointSize(9)
+        label_font.setPointSize(10)
         label_font.setWeight(QFont.Weight.DemiBold)
         label_font.setBold(True)
         painter.setFont(label_font)
@@ -1883,7 +1883,7 @@ class _CodeViewportShell(QFrame):
         _paint_source_port(painter, mark, active=True, engaged=True)
 
         label_font = QFont()
-        label_font.setPointSize(9)
+        label_font.setPointSize(10)
         label_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -2055,7 +2055,7 @@ class CodePanel(QWidget):
         self._tree.setStyleSheet(
             "QTreeView { background: transparent; "
             "border: none; padding: 6px; color: rgba(242,242,247,218); }"
-            f"QTreeView::item {{ padding: 0; height: 34px; }}"
+            f"QTreeView::item {{ padding: 0; height: 36px; }}"
             "QTreeView::item:hover { background: transparent; }"
             f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
             "QTreeView { show-decoration-selected: 0; }"

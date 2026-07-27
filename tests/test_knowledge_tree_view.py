@@ -132,6 +132,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._overview.accessibleName() == "知识复盘总览"
         assert view._overview.uses_pixel_title_language()
         assert view._overview.minimumHeight() >= 110
+        assert view._overview.maximumHeight() <= 154
         assert view._summary.objectName() == "knowledgeHeroSummary"
         assert not view._summary.isVisible()
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)

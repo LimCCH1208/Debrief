@@ -257,7 +257,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._tree.maximumWidth() == 320
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert "QTreeView::branch { background: transparent; image: none; border: none; }" in panel._tree.styleSheet()
-        assert "height: 34px" in panel._tree.styleSheet()
+        assert "height: 36px" in panel._tree.styleSheet()
         assert panel._tree.indentation() == 10
         assert panel._tree.uniformRowHeights()
         assert panel._tree.currentIndex().isValid()
