@@ -3620,6 +3620,74 @@ def test_project_worker_result_is_discarded_after_model_epoch_changes(tmp_path) 
     assert delivered == []
 
 
+def test_local_progress_result_survives_model_epoch_change(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 4
+    mw._model_epoch = 2
+    mw._project_id = 1
+    mw._project_root = project
+    controller = CurriculumController(mw)
+
+    class _Worker:
+        pass
+
+    worker = _Worker()
+    worker._debrief_progress_key = "lesson-1#0:correct"
+    controller._stamp_project_worker(worker)
+    controller._progress_workers[worker._debrief_progress_key] = worker
+    delivered: list[str] = []
+
+    mw._model_epoch = 3
+    controller._dispatch_grade_progress_worker(
+        worker,
+        delivered.append,
+        "saved",
+    )
+
+    assert delivered == ["saved"]
+    assert controller._progress_workers == {}
+
+
+def test_local_progress_result_is_discarded_after_project_change(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_epoch = 4
+    mw._model_epoch = 2
+    mw._project_id = 1
+    mw._project_root = first
+    controller = CurriculumController(mw)
+
+    class _Worker:
+        pass
+
+    worker = _Worker()
+    worker._debrief_progress_key = "lesson-1#0:correct"
+    controller._stamp_project_worker(worker)
+    controller._progress_workers[worker._debrief_progress_key] = worker
+    delivered: list[str] = []
+
+    mw._project_epoch = 5
+    mw._project_id = 2
+    mw._project_root = second
+    controller._dispatch_grade_progress_worker(
+        worker,
+        delivered.append,
+        "stale",
+    )
+
+    assert delivered == []
+    assert controller._progress_workers == {}
+
+
 def test_project_worker_result_is_discarded_after_curriculum_epoch_changes(
     tmp_path,
 ) -> None:

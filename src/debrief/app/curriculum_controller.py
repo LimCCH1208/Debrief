@@ -208,6 +208,20 @@ class CurriculumController:
             == self._curriculum_epoch
         )
 
+    def _progress_worker_is_current(self, worker) -> bool:
+        """Accept local progress writes across model-only configuration changes."""
+        mw = self._mw
+        return (
+            int(getattr(worker, "_debrief_project_epoch", -1))
+            == int(getattr(mw, "_project_epoch", 0))
+            and getattr(worker, "_debrief_project_id", None)
+            == getattr(mw, "_project_id", None)
+            and str(getattr(worker, "_debrief_project_root", ""))
+            == str(getattr(mw, "_project_root", "") or "")
+            and int(getattr(worker, "_debrief_curriculum_epoch", -1))
+            == self._curriculum_epoch
+        )
+
     def _dispatch_project_worker(self, worker, callback, *args) -> None:
         if not self._project_worker_is_current(worker):
             logger.info("丢弃已切换项目的 {} 结果", type(worker).__name__)
@@ -1841,8 +1855,8 @@ class CurriculumController:
         key = str(getattr(worker, "_debrief_progress_key", "") or "")
         if key and self._progress_workers.get(key) is worker:
             self._progress_workers.pop(key, None)
-        if not self._project_worker_is_current(worker):
-            logger.info("丢弃已切换项目的学习进度补写结果")
+        if not self._progress_worker_is_current(worker):
+            logger.info("丢弃已切换项目或课程的学习进度补写结果")
             return
         callback(*args)
 

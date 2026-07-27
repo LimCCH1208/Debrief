@@ -1223,6 +1223,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     prefetch = _Task(user_facing=False)
     grade = _Task(answer="42")
     retry = _Task()
+    progress = _Task()
     debt = _Task()
     daily = _Task()
     chat_panel = _ChatPanel()
@@ -1232,6 +1233,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
         (),
         {
             "_retry_workers": {"lesson-1#0": retry},
+            "_progress_workers": {"lesson-1#0:correct": progress},
             "_pending_model_skeleton": False,
             "_pending_model_submission": None,
             "_pending_model_retry_key": None,
@@ -1270,6 +1272,8 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert controller._retry_workers == {}
+    assert controller._progress_workers == {"lesson-1#0:correct": progress}
+    assert not progress.stop_requested
     assert set(window._retired_project_workers) == {
         lesson, prefetch, grade, retry, debt, daily,
     }
