@@ -3094,7 +3094,7 @@ class _StepperBar(QFrame):
     ]
 
     CAPTIONS = [
-        "当前检查点: 理解复盘路线与项目证据",
+        "当前：阅读本节讲解 · 完成后选择“验证”",
         "当前检查点: 先确认理解，再完成迁移",
         "当前检查点: 归档当前复盘节点",
     ]
@@ -3133,8 +3133,8 @@ class _StepperBar(QFrame):
         self._caption = QLabel("")
         self._caption.setMinimumHeight(16)
         self._caption.setStyleSheet(
-            f"color: {theme.FG_FAINT}; background: transparent; "
-            "font-size: 10px; padding-left: 2px; padding-top: 1px;"
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "font-size: 12px; padding-left: 2px; padding-top: 1px;"
         )
         root.addWidget(self._caption)
         self._apply_active(0)
@@ -4831,7 +4831,11 @@ class LessonPage(QWidget):
         """Move through the lesson like a mission without hiding its full content."""
         target: QWidget | None
         if stage <= 0:
-            target = self._paragraph_widgets[0] if self._paragraph_widgets else self._cockpit
+            target = (
+                self._stepper
+                or (self._paragraph_widgets[0] if self._paragraph_widgets else None)
+                or self._cockpit
+            )
         elif stage == 1:
             if not self._teaching_complete and self._teaching_gate is not None:
                 target = self._teaching_gate

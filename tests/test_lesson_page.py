@@ -17,8 +17,12 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
 
     try:
         assert stepper.accessibleName() == "复盘节点检查点"
-        assert stepper.accessibleDescription() == "当前检查点: 理解复盘路线与项目证据"
-        assert stepper._caption.text() == "当前检查点: 理解复盘路线与项目证据"
+        assert stepper.accessibleDescription() == (
+            "当前：阅读本节讲解 · 完成后选择“验证”"
+        )
+        assert stepper._caption.text() == (
+            "当前：阅读本节讲解 · 完成后选择“验证”"
+        )
         assert isinstance(stepper._nodes[0]._port, _CheckpointSourcePort)
         assert stepper._nodes[0].accessibleName() == "复盘检查点 01: 理解"
         assert stepper._nodes[0]._port.accessibleName() == "复盘检查点端口 01"
@@ -502,7 +506,8 @@ def test_interrupted_grade_resumes_directly_at_checkpoint_without_false_retry_co
 
 def test_lesson_primary_action_stays_in_compact_main_viewport(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
@@ -530,13 +535,41 @@ def test_lesson_primary_action_stays_in_compact_main_viewport(monkeypatch) -> No
         assert button.text() == "从头学习"
         assert not page._exercise_widgets[0].isVisibleTo(page._content)
 
-        button.click()
+        QTest.mouseClick(
+            button,
+            Qt.MouseButton.LeftButton,
+            pos=button.rect().center(),
+        )
         app.processEvents()
         assert page._scroll.verticalScrollBar().value() > 0
+        stepper_top = page._stepper.mapTo(page._scroll.viewport(), QPoint(0, 0)).y()
+        assert page._stepper.isVisibleTo(page._scroll.viewport())
+        assert 0 <= stepper_top < page._scroll.viewport().height()
+        assert page._stepper._caption.text() == (
+            "当前：阅读本节讲解 · 完成后选择“验证”"
+        )
         assert page._paragraph_widgets[0].isVisibleTo(page._content)
         assert not page._exercise_widgets[0].hasFocus()
 
-        page._teaching_gate._start_button.click()
+        validate_node = page._stepper._nodes[1]
+        QTest.mouseClick(
+            validate_node,
+            Qt.MouseButton.LeftButton,
+            pos=validate_node.rect().center(),
+        )
+        app.processEvents()
+        gate_top = page._teaching_gate.mapTo(
+            page._scroll.viewport(),
+            QPoint(0, 0),
+        ).y()
+        assert page._teaching_gate.isVisibleTo(page._scroll.viewport())
+        assert 0 <= gate_top < page._scroll.viewport().height()
+
+        QTest.mouseClick(
+            page._teaching_gate._start_button,
+            Qt.MouseButton.LeftButton,
+            pos=page._teaching_gate._start_button.rect().center(),
+        )
         app.processEvents()
         assert page._exercise_widgets[0].answer_has_focus()
     finally:
