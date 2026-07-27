@@ -5,6 +5,7 @@
 - Installed app: `/Applications/debrief.app`
 - Build: `1403`
 - Source commit: `8a4b04af128e207f0a52fc74fbe4815f34de412f`
+- Audit-gate commit: `8f328a860b11922464bb00dd994f5434d6b04170`
 - Real project: `/Users/a1-6/Documents/debrief`
 - The current course can teach `pathlib.Path` and let the learner verify
   lexical path operations in the isolated exercise sandbox.
@@ -39,6 +40,12 @@
   immutable read-only URI. It refuses a pending WAL or rollback journal rather
   than silently auditing stale database pages.
 - Real-project audit and delivery regression tests: `39 passed`
+- Installed Build 1403 real-state compatibility:
+  - discovered `9` Agent providers and `15` projects in `0.17s`
+  - source database and curriculum cache remained unchanged
+  - isolated copy database data and curriculum cache remained unchanged
+  - Seatbelt denied network access
+  - `10s` run left no residual process and no native crash report
 
 ## Artifact
 
@@ -50,6 +57,8 @@
 - `01-pathlib-exercise-passed.png`
 - `real-project-flow/real-project-course.png`
 - `real-project-flow/report.json`
+- `real-state-compatibility/report.json`
+- `real-state-compatibility/native-crash-gate.json`
 - The desktop was locked during final capture, so this screenshot is a
   deterministic offscreen render of the production exercise component using
   the real sandbox result. The installed frozen worker was verified separately
