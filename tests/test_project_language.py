@@ -175,12 +175,20 @@ def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_p
         {"file_path": "src/main.ts", "line": 1, "name": "start", "kind": "async_def"},
         {"file_path": "tests/test_router.ts", "line": 12, "name": "testRoute", "kind": "call"},
         {"file_path": "tests/test_store.ts", "line": 9, "name": "testStore", "kind": "call"},
+        {"file_path": "tools/qa_relay.ts", "line": 7, "name": "QAHandler", "kind": "class_def"},
+        {"file_path": "scripts/check_release.ts", "line": 3, "name": "ReleaseCheck", "kind": "class_def"},
+        {"file_path": "installer/worker.ts", "line": 4, "name": "InstallerWorker", "kind": "class_def"},
     ])
 
     curriculum = build_local_curriculum_outline(19, str(project), concepts)
 
     project_lessons = [lesson for lesson in curriculum.skeleton if lesson.part == 2]
     assert len(project_lessons) == 8
+    assert all(
+        ref.file.startswith("src/")
+        for lesson in project_lessons
+        for ref in lesson.user_code_refs
+    )
     assert len(curriculum.skeleton) == 12
     assert any(
         lesson.title == "用测试与错误路径验证项目行为"
@@ -189,6 +197,35 @@ def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_p
     )
     assert curriculum.skeleton[-1].part == 4
     assert curriculum.skeleton[-1].concept_refs[0] == "control_flow"
+
+
+def test_local_outline_prefers_distinct_production_files_for_core_quests(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "multi-module-client"
+    project.mkdir()
+    concepts = [
+        {
+            "file_path": f"src/domain_{index % 3}/module_{index % 10}.py",
+            "line": index + 1,
+            "name": f"Service{index}",
+            "kind": "class_def",
+        }
+        for index in range(60)
+    ]
+
+    curriculum = build_local_curriculum_outline(23, str(project), concepts)
+
+    project_lessons = [lesson for lesson in curriculum.skeleton if lesson.part == 2]
+    selected_files = [
+        lesson.user_code_refs[0].file
+        for lesson in project_lessons
+        if lesson.user_code_refs
+    ]
+    assert len(project_lessons) == 6
+    assert len(set(selected_files)) == len(selected_files)
 
 
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(

@@ -960,7 +960,7 @@ def retry_exercise_quality_issues(
     return issues
 
 
-CURRICULUM_PROMPT_VERSION = 8  # v8: 项目主语言进入课程契约和缓存
+CURRICULUM_PROMPT_VERSION = 9  # v9: 辅助测试与工具代码不再抢占核心项目关卡
 CURRICULUM_DETAIL_PROMPT_VERSION = 11  # v11: 每道核心练习绑定本关概念
 
 ProgressCallback = Callable[[dict], None]
@@ -2186,9 +2186,25 @@ _LOCAL_OUTLINE_KIND_PRIORITY = {
     "import": 9,
 }
 
+_LOCAL_OUTLINE_AUXILIARY_PREFIXES = (
+    ".github/",
+    "docs/",
+    "installer/",
+    "scripts/",
+    "test/",
+    "tests/",
+    "tools/",
+)
+
 
 def _local_outline_file(concept: dict) -> str:
     return str(concept.get("file") or concept.get("file_path") or "").strip()
+
+
+def _local_outline_is_auxiliary(concept: dict) -> bool:
+    return _local_outline_file(concept).replace("\\", "/").startswith(
+        _LOCAL_OUTLINE_AUXILIARY_PREFIXES
+    )
 
 
 def _local_outline_name(concept: dict) -> str:
@@ -2350,7 +2366,7 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
         kind = str(row.get("kind") or "")
         if file.startswith("src/"):
             lane = 0
-        elif not file.startswith(("tests/", "test/", "tools/", "docs/")):
+        elif not _local_outline_is_auxiliary(row):
             lane = 1
         elif file.startswith(("tests/", "test/")):
             lane = 2
@@ -2466,7 +2482,7 @@ def build_local_curriculum_outline(
         kind = str(row.get("kind") or "")
         if file.startswith("src/"):
             lane = 0
-        elif not file.startswith(("tests/", "test/", "tools/", "docs/")):
+        elif not _local_outline_is_auxiliary(row):
             lane = 1
         elif file.startswith(("tests/", "test/")):
             lane = 2
@@ -2581,6 +2597,7 @@ def build_local_curriculum_outline(
 
     picked: list[dict] = []
     used_areas: set[str] = set()
+    used_files: set[str] = set()
     used_names: set[str] = set()
     if len(meaningful) >= 500:
         project_lesson_target = 10
@@ -2590,19 +2607,43 @@ def build_local_curriculum_outline(
         project_lesson_target = 6
     else:
         project_lesson_target = max(1, min(4, len(meaningful)))
-    for prefer_new_area in (True, False):
-        for row in meaningful:
-            file = _local_outline_file(row).replace("\\", "/")
-            parts = Path(file).parts
-            area = parts[2] if len(parts) >= 3 and parts[0] == "src" else parts[0] if parts else file
-            name = _local_outline_name(row)
-            if not name or name.startswith("_") or name in used_names:
-                continue
-            if prefer_new_area and area in used_areas:
-                continue
-            picked.append(row)
-            used_areas.add(area)
-            used_names.add(name)
+    primary_rows = [
+        row
+        for row in meaningful
+        if not _local_outline_is_auxiliary(row)
+    ]
+    selection_groups = [primary_rows]
+    if len(primary_rows) < project_lesson_target:
+        selection_groups.append(meaningful)
+    for candidates in selection_groups:
+        for prefer_new_area, prefer_new_file in (
+            (True, False),
+            (False, True),
+            (False, False),
+        ):
+            for row in candidates:
+                file = _local_outline_file(row).replace("\\", "/")
+                parts = Path(file).parts
+                area = (
+                    parts[2]
+                    if len(parts) >= 3 and parts[0] == "src"
+                    else parts[0]
+                    if parts
+                    else file
+                )
+                name = _local_outline_name(row)
+                if not name or name.startswith("_") or name in used_names:
+                    continue
+                if prefer_new_area and area in used_areas:
+                    continue
+                if prefer_new_file and file in used_files:
+                    continue
+                picked.append(row)
+                used_areas.add(area)
+                used_files.add(file)
+                used_names.add(name)
+                if len(picked) == project_lesson_target:
+                    break
             if len(picked) == project_lesson_target:
                 break
         if len(picked) == project_lesson_target:
