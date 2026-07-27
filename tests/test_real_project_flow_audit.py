@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
 
 from debrief.data.db import DB
-from scripts.audit_real_project_flow import fingerprint_project, inspect_import_state
+from scripts.audit_real_project_flow import (
+    _open_readonly_database,
+    fingerprint_project,
+    inspect_import_state,
+)
 from scripts.run_live_model_flow_smoke import (
     _validate_repair_runtime_evidence,
     validate_real_project_backend,
@@ -76,6 +81,34 @@ def test_real_project_state_requires_valid_persisted_evidence(tmp_path: Path) ->
     assert report["history_count"] == 1
     assert report["lesson_count"] == 4
     assert report["evidence_reference_count"] == 4
+
+
+def test_readonly_audit_opens_closed_wal_database_from_path_with_spaces(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "data with spaces" / "debrief.db"
+    database_path.parent.mkdir()
+    connection = sqlite3.connect(database_path)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("CREATE TABLE sample (value TEXT NOT NULL)")
+    connection.execute("INSERT INTO sample VALUES ('ready')")
+    connection.commit()
+    connection.close()
+
+    readonly = _open_readonly_database(database_path)
+    try:
+        assert readonly.execute("SELECT value FROM sample").fetchone() == ("ready",)
+    finally:
+        readonly.close()
+
+
+def test_readonly_audit_rejects_pending_wal_sidecar(tmp_path: Path) -> None:
+    database_path = tmp_path / "debrief.db"
+    sqlite3.connect(database_path).close()
+    database_path.with_name("debrief.db-wal").write_bytes(b"pending")
+
+    with pytest.raises(RuntimeError, match="pending write journal"):
+        _open_readonly_database(database_path)
 
 
 def test_real_project_state_rejects_out_of_range_evidence(tmp_path: Path) -> None:

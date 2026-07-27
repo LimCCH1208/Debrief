@@ -155,11 +155,26 @@ def _table_count(connection: sqlite3.Connection, table: str, project_id: int) ->
     return int(row[0])
 
 
+def _open_readonly_database(database_path: Path) -> sqlite3.Connection:
+    pending_sidecars = [
+        sidecar
+        for suffix in ("-wal", "-journal")
+        if (sidecar := database_path.with_name(database_path.name + suffix)).exists()
+    ]
+    if pending_sidecars:
+        names = ", ".join(sidecar.name for sidecar in pending_sidecars)
+        raise RuntimeError(
+            f"real project database still has a pending write journal: {names}"
+        )
+    uri = f"{database_path.resolve().as_uri()}?mode=ro&immutable=1"
+    return sqlite3.connect(uri, uri=True)
+
+
 def inspect_import_state(data_dir: Path, project_dir: Path) -> dict[str, Any]:
     database_path = data_dir / "temp" / "debrief.db"
     if not database_path.is_file():
         raise RuntimeError("real project import did not create the local database")
-    connection = sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)
+    connection = _open_readonly_database(database_path)
     try:
         integrity = str(connection.execute("PRAGMA integrity_check").fetchone()[0])
         if integrity != "ok":

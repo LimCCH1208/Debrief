@@ -29,6 +29,16 @@
 - Native crash gate: passed, `0` new crash reports
 - Foreground motion idle CPU: `2.049%` of one core
 - Foreground motion RSS growth: `0.0 MB`
+- Installed Build 1403 real-project flow:
+  - imported `591` replayable files from the debrief repository
+  - persisted `14` lessons and `36` source-evidence references
+  - database integrity: `ok`
+  - separate-process restart preserved all `14` learning-node rows
+  - source fingerprint unchanged and application error log count `0`
+- The real-project audit now opens a closed WAL database with an encoded,
+  immutable read-only URI. It refuses a pending WAL or rollback journal rather
+  than silently auditing stale database pages.
+- Real-project audit and delivery regression tests: `39 passed`
 
 ## Artifact
 
@@ -38,7 +48,12 @@
 ## Screenshot
 
 - `01-pathlib-exercise-passed.png`
+- `real-project-flow/real-project-course.png`
+- `real-project-flow/report.json`
 - The desktop was locked during final capture, so this screenshot is a
   deterministic offscreen render of the production exercise component using
   the real sandbox result. The installed frozen worker was verified separately
   with the same code and macOS Seatbelt profile.
+- The real-project screenshot was captured from the installed frozen app in an
+  isolated data directory after importing the actual repository. It is not a
+  component mock.
