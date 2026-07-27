@@ -1920,8 +1920,8 @@ class _QuestLaunchDock(QFrame):
         self._brief = None
         self._model_required = False
         self._phase = 0.0
-        self.setMinimumHeight(128)
-        self.setMaximumHeight(128)
+        self.setMinimumHeight(144)
+        self.setMaximumHeight(144)
         self.setAccessibleName("当前关卡")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1938,6 +1938,8 @@ class _QuestLaunchDock(QFrame):
         self._goal.setWordWrap(True)
         self._meta = QLabel("")
         self._meta.setFont(_mono_font(9))
+        self._meta.setWordWrap(True)
+        self._meta.setMinimumHeight(28)
         for label in (self._eyebrow, self._title, self._goal, self._meta):
             label.setStyleSheet("background: transparent; border: none;")
         left.addWidget(self._eyebrow)
@@ -1987,7 +1989,7 @@ class _QuestLaunchDock(QFrame):
         concept = " / ".join(brief.concepts[:2]) or "项目行为"
         self._meta.setText(
             f"第 {brief.part} 部分  ·  {brief.estimated_minutes} 分钟  ·  "
-            f"{brief.evidence_count} 处证据  ·  {concept}"
+            f"{brief.evidence_count} 处证据\n核心概念  {concept}"
         )
         self._meta.setStyleSheet(
             "color: rgba(188,202,208,150); background: transparent; border: none;"
@@ -2570,9 +2572,9 @@ class _CourseQuestMap(QWidget):
         width = max(self.width(), self.minimumWidth())
         detail_left = min(width - 320, max(520, int(width * 0.45)))
         detail_width = max(300, width - detail_left - 54)
-        self._launch_dock.setGeometry(detail_left, 150, detail_width, 128)
-        self._daily_pulse.move(detail_left, 294)
-        self._recovery_archive.setGeometry(detail_left, 392, detail_width, 104)
+        self._launch_dock.setGeometry(detail_left, 150, detail_width, 144)
+        self._daily_pulse.move(detail_left, 310)
+        self._recovery_archive.setGeometry(detail_left, 408, detail_width, 104)
         for index, node in enumerate(self._nodes.values()):
             node.move(54, 142 + index * 140)
 

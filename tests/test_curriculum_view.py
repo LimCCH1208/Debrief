@@ -391,7 +391,10 @@ def test_course_map_uses_compact_state_bound_route(monkeypatch) -> None:
         assert view._quest_map._daily_pulse.uses_one_shot_completion_animation()
         assert not view._quest_map._daily_pulse.uses_continuous_animation()
         assert view._quest_map.minimumWidth() >= 860
-        assert view._quest_map._launch_dock.height() == 128
+        assert view._quest_map._launch_dock.height() == 144
+        assert view._quest_map._launch_dock._meta.wordWrap()
+        assert view._quest_map._launch_dock._meta.minimumHeight() == 28
+        assert "\n核心概念  " in view._quest_map._launch_dock._meta.text()
         available = view._quest_map._nodes["l2"]
         locked = view._quest_map._nodes["l3"]
         assert available.uses_chapter_world_palette()
