@@ -3026,7 +3026,7 @@ class _ProjectMemoryRouteStrip(QFrame):
             )
             if signature_rect.width() > 82:
                 signature_font = QFont()
-                signature_font.setPointSize(7)
+                signature_font.setPointSize(8)
                 signature_font.setFamily("Menlo")
                 painter.setFont(signature_font)
                 painter.setPen(_with_alpha(theme.FG_DIM, 92 if self._compact else 136))
@@ -3063,7 +3063,7 @@ class _ProjectMemoryRouteStrip(QFrame):
             )
 
         font = QFont()
-        font.setPointSize(8)
+        font.setPointSize(9)
         font.setBold(False)
         painter.setFont(font)
         painter.setPen(QPen(_with_alpha(theme.FG_DIM, 124 if not self._compact else 88)))
@@ -4069,7 +4069,7 @@ class _DiagnosisLearningField(QFrame):
         )
 
         label_font = QFont()
-        label_font.setPointSize(8)
+        label_font.setPointSize(9)
         for index, (key, label) in enumerate(_DIAGNOSIS_AXES):
             score = self._scores.get(key, 0)
             x = axis_x[index]
@@ -4098,7 +4098,7 @@ class _DiagnosisLearningField(QFrame):
         route = " / ".join(self._order[:3])
         route_rect = QRectF(rect.left() + 14, rect.bottom() - 24, rect.width() - 28, 15)
         route_font = QFont()
-        route_font.setPointSize(8)
+        route_font.setPointSize(9)
         painter.setFont(route_font)
         painter.setPen(_with_alpha(theme.FG_FAINT, 132))
         painter.drawText(route_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter, route)
@@ -4980,7 +4980,7 @@ class AgentSourceCell(QToolButton):
         name_box.addWidget(blurb)
         source_meta = QLabel(f"{_agent_family_label(agent.id)} / {_agent_code(agent.id)} / {_latest_active(agent.projects)}")
         source_meta.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 9px; font-family: {theme.FONT_MONO}; "
+            f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO}; "
             "letter-spacing: 1px; background: transparent;"
         )
         name_box.addWidget(source_meta)
@@ -5471,7 +5471,7 @@ class AgentSourceCell(QToolButton):
         mono = theme.FONT_MONO.split(",")[0].strip(' "')
         font = QFont()
         font.setFamily(mono)
-        font.setPointSize(7)
+        font.setPointSize(8)
         painter.setFont(font)
         for index, row in enumerate(self._memory_queue[:3]):
             y = queue_rect.top() + 21.0 + index * 11.6

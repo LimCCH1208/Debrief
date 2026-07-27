@@ -7,7 +7,11 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.app_navigation_rail import AppNavigationRail
+    from debrief.ui.app_navigation_rail import (
+        AppNavigationRail,
+        _DISABLED_GLYPH_OPACITY,
+        _DISABLED_LABEL_ALPHA,
+    )
 
     app = QApplication.instance() or QApplication([])
     rail = AppNavigationRail()
@@ -88,6 +92,8 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._buttons["calendar"].text() == "复盘轨迹"
         assert not rail._buttons["split"].isEnabled()
         assert not rail._buttons["curriculum"].isEnabled()
+        assert _DISABLED_GLYPH_OPACITY >= 0.28
+        assert _DISABLED_LABEL_ALPHA >= 88
         assert "先在项目记忆中选择 Agent 项目" in rail._buttons["split"].accessibleDescription()
         assert "source-port" not in rail._buttons["agent"].accessibleDescription()
         assert "坐标" not in rail._buttons["agent"].accessibleDescription()

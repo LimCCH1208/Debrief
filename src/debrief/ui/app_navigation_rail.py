@@ -34,6 +34,8 @@ _VIEW_COORDS = {
 
 
 _NODE_DIM = "#777F89"
+_DISABLED_GLYPH_OPACITY = 0.30
+_DISABLED_LABEL_ALPHA = 94
 
 
 def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
@@ -419,7 +421,11 @@ class _NavIconButton(QToolButton):
         port = QRectF(cell.center().x() - 12.0, cell.top() + 18.0, 24.0, 24.0)
         glyph = self._glyph_active if checked and enabled else self._glyph_dim
         painter.save()
-        painter.setOpacity(0.18 if not enabled else 0.96 if checked else 0.68 if hover or focused else 0.46)
+        painter.setOpacity(
+            _DISABLED_GLYPH_OPACITY
+            if not enabled
+            else 0.96 if checked else 0.68 if hover or focused else 0.46
+        )
         painter.drawPixmap(port.toRect(), glyph)
         painter.restore()
 
@@ -523,7 +529,11 @@ class _NavIconButton(QToolButton):
         label_font.setPointSize(14)
         label_font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Medium)
         painter.setFont(label_font)
-        alpha = 58 if not enabled else 232 if checked else 190 if hover else 168
+        alpha = (
+            _DISABLED_LABEL_ALPHA
+            if not enabled
+            else 232 if checked else 190 if hover else 168
+        )
         painter.setPen(QColor(242, 244, 246, alpha))
         painter.drawText(
             QRectF(rect.left() + 10.0, rect.bottom() - 34.0, rect.width() - 20.0, 22.0),
