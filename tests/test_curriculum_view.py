@@ -753,6 +753,49 @@ def test_uncached_current_quest_opens_model_setup_from_the_course_map(
     app.processEvents()
 
 
+def test_uncached_current_quest_identifies_api_key_recovery_on_course_map(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    class _RecoveryConfig:
+        @staticmethod
+        def api_key_recovery_message() -> str:
+            return "模型路线和课程进度已保留，请重新验证 API Key。"
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView(config=_RecoveryConfig())
+    setup_requested: list[str] = []
+    view.lesson_model_setup_requested.connect(setup_requested.append)
+    view.set_model_readiness_provider(lambda: False)
+    view.set_curriculum(_sample_curriculum())
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    view.show_course_map()
+
+    launch = view._quest_map._launch_dock
+    assert launch._start_button.text() == "验证 API Key"
+    assert view._handoff_rail._next_step == "验证 API Key"
+    assert "API Key 验证后会自动回到这一关" in launch.accessibleDescription()
+    assert "模型路线和课程进度已保留" in launch.accessibleDescription()
+    assert "选择复盘模型" not in launch.accessibleDescription()
+
+    launch._start_button.click()
+    app.processEvents()
+
+    assert setup_requested == ["l2"]
+    assert "API Key 验证后" in view._learning_cue._message
+    assert "模型路线和课程进度已保留" in view._learning_cue._message
+    view.close()
+    app.processEvents()
+
+
 def test_cached_current_quest_remains_available_without_model(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

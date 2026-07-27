@@ -1920,6 +1920,8 @@ class _QuestLaunchDock(QFrame):
         super().__init__(parent)
         self._brief = None
         self._model_required = False
+        self._model_action_text = "选择复盘模型"
+        self._model_action_description = "选择复盘模型后会自动回到这一关"
         self._phase = 0.0
         self.setMinimumHeight(144)
         self.setMaximumHeight(144)
@@ -1996,7 +1998,7 @@ class _QuestLaunchDock(QFrame):
             "color: rgba(188,202,208,150); background: transparent; border: none;"
         )
         action_label = (
-            "选择复盘模型"
+            self._model_action_text
             if self._model_required
             else brief.action_label
         )
@@ -2025,7 +2027,7 @@ class _QuestLaunchDock(QFrame):
             f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
             f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
             + (
-                "；关卡内容尚未生成，选择复盘模型后会自动回到这一关"
+                f"；关卡内容尚未生成，{self._model_action_description}"
                 if self._model_required
                 else ""
             )
@@ -2034,11 +2036,27 @@ class _QuestLaunchDock(QFrame):
         self.raise_()
         self.update()
 
-    def set_model_required(self, required: bool) -> None:
+    def set_model_required(
+        self,
+        required: bool,
+        *,
+        action_text: str = "选择复盘模型",
+        action_description: str = "选择复盘模型后会自动回到这一关",
+    ) -> None:
         required = bool(required)
-        if required == self._model_required:
+        action_text = str(action_text or "选择复盘模型")
+        action_description = str(
+            action_description or "选择复盘模型后会自动回到这一关"
+        )
+        if (
+            required == self._model_required
+            and action_text == self._model_action_text
+            and action_description == self._model_action_description
+        ):
             return
         self._model_required = required
+        self._model_action_text = action_text
+        self._model_action_description = action_description
         self.set_brief(self._brief)
 
     def set_visual_phase(self, phase: float) -> None:
@@ -2427,6 +2445,8 @@ class _CourseQuestMap(QWidget):
         self._nodes: dict[str, _QuestMapNode] = {}
         self._states: dict[str, dict] = {}
         self._model_required_lesson_id = ""
+        self._model_required_action_text = "选择复盘模型"
+        self._model_required_action_description = "选择复盘模型后会自动回到这一关"
         self._active_lesson_id: str | None = None
         self._daily_quest = {"completed": 0, "target": 1, "done": False, "current_streak": 0}
         self._phase = 0.0
@@ -2472,8 +2492,18 @@ class _CourseQuestMap(QWidget):
         self._sync_launch_dock()
         self.update()
 
-    def set_model_required_lesson(self, lesson_id: str | None) -> None:
+    def set_model_required_lesson(
+        self,
+        lesson_id: str | None,
+        *,
+        action_text: str = "选择复盘模型",
+        action_description: str = "选择复盘模型后会自动回到这一关",
+    ) -> None:
         self._model_required_lesson_id = str(lesson_id or "")
+        self._model_required_action_text = str(action_text or "选择复盘模型")
+        self._model_required_action_description = str(
+            action_description or "选择复盘模型后会自动回到这一关"
+        )
         self._sync_launch_dock()
 
     def set_active_lesson(self, lesson_id: str | None) -> None:
@@ -2585,7 +2615,9 @@ class _CourseQuestMap(QWidget):
             bool(
                 brief is not None
                 and brief.lesson_id == self._model_required_lesson_id
-            )
+            ),
+            action_text=self._model_required_action_text,
+            action_description=self._model_required_action_description,
         )
         self._launch_dock.set_brief(brief)
 
@@ -4419,7 +4451,7 @@ class CurriculumView(QWidget):
         if brief is None:
             label = "课程完成"
         elif self._lesson_requires_model(brief.lesson_id):
-            label = "选择复盘模型"
+            label = self._model_setup_action_text()
         elif brief.state == "review_due":
             label = f"复习第 {brief.position} 关"
         elif brief.state == "available":
@@ -4458,6 +4490,23 @@ class CurriculumView(QWidget):
             and lesson_id not in self._curriculum.details
         )
 
+    def _api_key_recovery_required(self) -> bool:
+        recovery_reader = getattr(self._config, "api_key_recovery_message", None)
+        if not callable(recovery_reader):
+            return False
+        try:
+            return bool(str(recovery_reader() or "").strip())
+        except Exception:
+            return False
+
+    def _model_setup_action_text(self) -> str:
+        return "验证 API Key" if self._api_key_recovery_required() else "选择复盘模型"
+
+    def _model_setup_action_description(self) -> str:
+        if self._api_key_recovery_required():
+            return "API Key 验证后会自动回到这一关，模型路线和课程进度已保留"
+        return "选择复盘模型后会自动回到这一关"
+
     def _sync_model_requirement(self) -> None:
         brief = (
             current_quest_brief(self._curriculum.skeleton, self._game_states)
@@ -4469,7 +4518,11 @@ class CurriculumView(QWidget):
             if brief is not None and self._lesson_requires_model(brief.lesson_id)
             else None
         )
-        self._quest_map.set_model_required_lesson(required_lesson_id)
+        self._quest_map.set_model_required_lesson(
+            required_lesson_id,
+            action_text=self._model_setup_action_text(),
+            action_description=self._model_setup_action_description(),
+        )
         self._sync_handoff_route()
 
     def show_generating(self, msg: str | None = None) -> None:
@@ -5289,7 +5342,12 @@ class CurriculumView(QWidget):
             self._sync_ambient_timer()
             self._learning_cue.play_event(
                 "model_waiting",
-                "选择复盘模型后，会自动回到当前关卡继续。",
+                (
+                    "API Key 验证后，会自动回到当前关卡继续；"
+                    "模型路线和课程进度已保留。"
+                    if self._api_key_recovery_required()
+                    else "选择复盘模型后，会自动回到当前关卡继续。"
+                ),
             )
             self.lesson_model_setup_requested.emit(lesson_id)
             return
