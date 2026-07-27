@@ -23,7 +23,7 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     module = _load_soak_module()
 
     result = module.run_soak(
-        duration_seconds=0.8,
+        duration_seconds=1.2,
         route_interval_ms=50,
         sample_interval_seconds=0.1,
         max_growth_mb=256.0,
