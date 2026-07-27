@@ -1356,6 +1356,7 @@ class MainWindow(QMainWindow):
             self._show_split_view(
                 prefer_curriculum_evidence=(
                     self._stack.currentWidget() is self._curriculum_view
+                    and not self._chat_panel.has_replay_context()
                 )
             )
         elif key == "knowledge":

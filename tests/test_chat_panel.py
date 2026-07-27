@@ -99,6 +99,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._input.font().pointSize() == 13
         assert panel._thinking_signal._trace.LABEL_POINT_SIZE == 9
         assert "font-size: 12px" in panel._thinking_signal._meta_label.styleSheet()
+        assert not panel.has_replay_context()
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""
@@ -124,6 +125,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert sent == ["为什么这里要 await？"]
         assert panel._input.toPlainText() == ""
         assert panel._has_messages
+        assert panel.has_replay_context()
         replay_html = panel._view.document().toHtml()
         assert "font-size:15px" in replay_html
         assert "font-size:13px" in replay_html

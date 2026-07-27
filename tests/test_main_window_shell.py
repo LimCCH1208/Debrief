@@ -2965,6 +2965,19 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
         assert window._status_label.text() == (
             "已定位本关证据：adaptive_parameter_lab.mjs 第 4 行"
         )
+
+        window._code_panel.open_file(proxy_script, line=2)
+        window._chat_panel.add_user_replay_entry("复盘第 2 行")
+        window._show_page(window._curriculum_view, duration_ms=0)
+        window._on_navigation_selected("split")
+        app.processEvents()
+
+        assert window._stack.currentWidget() is window._split_view
+        assert window._code_panel.current_file_rel() == "scripts/ensure_proxy.sh"
+        assert window._code_panel._code.current_line_number() == 2
+        assert window._current_ctx is not None
+        assert window._current_ctx.file_rel == "scripts/ensure_proxy.sh"
+        assert window._current_ctx.line == 2
     finally:
         window.close()
         db.close()

@@ -1922,6 +1922,13 @@ class ChatPanel(QWidget):
         # "anchor" 表示这次流完要插 3 按钮源场, "free" 表示不要
         self._stream_mode: str = "free"
 
+    def has_replay_context(self) -> bool:
+        return bool(
+            self._has_messages
+            and self._current_file_path
+            and self._current_line is not None
+        )
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         if self._ambient_timer.isActive():
