@@ -688,6 +688,17 @@ class DB:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def list_concept_evidence(self, project_id: int, concept_name: str) -> list[dict]:
+        """Return every indexed source location for one project concept."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT file_path, line, kind FROM concept "
+                "WHERE project_id = ? AND name = ? COLLATE NOCASE "
+                "ORDER BY file_path, line",
+                (int(project_id), str(concept_name)),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     @staticmethod
     def _concept_semantic_key(concept: dict, fallback_language: str) -> tuple[str, str, str] | None:
         """Return a conservative identity for concepts that can transfer between projects."""

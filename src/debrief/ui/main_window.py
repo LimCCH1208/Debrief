@@ -2084,7 +2084,8 @@ class MainWindow(QMainWindow):
             self._status_label.setText("概念证据暂时无法定位。请先选择一个项目概念。")
             return
         concept_name = str(row.get("concept_name") or "当前概念")
-        file_value = str(row.get("file_path") or "").strip()
+        evidence_row = self._resolve_knowledge_concept_evidence(row)
+        file_value = str(evidence_row.get("file_path") or "").strip()
         if not file_value:
             self._status_label.setText(f"{concept_name} 暂无可定位的项目代码证据。")
             return
@@ -2103,7 +2104,7 @@ class MainWindow(QMainWindow):
         self._toggle_evidence_tool("review")
         line = self._code_panel.open_file(
             evidence_path,
-            line=row.get("line") or 1,
+            line=evidence_row.get("line") or 1,
         )
         if line is None:
             self._status_label.setText(f"{concept_name} 的原始代码文件暂时无法读取。")
@@ -2136,6 +2137,61 @@ class MainWindow(QMainWindow):
         self._status_label.setText(
             f"已定位 {concept_name} · {evidence_path.name} 第 {line} 行"
         )
+
+    def _resolve_knowledge_concept_evidence(self, row: dict) -> dict:
+        """Prefer an exact concept occurrence inside its course evidence files."""
+        resolved = dict(row)
+        if self._project_id is None:
+            return resolved
+        concept_name = str(row.get("concept_name") or "").strip()
+        if not concept_name or not hasattr(self._db, "list_concept_evidence"):
+            return resolved
+        try:
+            candidates = [
+                dict(candidate)
+                for candidate in self._db.list_concept_evidence(
+                    self._project_id,
+                    concept_name,
+                )
+                if str(candidate.get("file_path") or "").strip()
+            ]
+        except Exception:
+            return resolved
+        if not candidates:
+            return resolved
+
+        lesson_id = str(row.get("curriculum_lesson_id") or "").split("#", 1)[0]
+        lesson = next(
+            (
+                spec
+                for spec in getattr(self._curriculum, "skeleton", ())
+                if str(getattr(spec, "id", "")) == lesson_id
+            ),
+            None,
+        )
+        preferred_files = [
+            str(getattr(ref, "file", "") or "").strip()
+            for ref in (getattr(lesson, "user_code_refs", None) or [])
+            if str(getattr(ref, "file", "") or "").strip()
+        ]
+
+        def file_key(value: object) -> str:
+            return str(value or "").strip().replace("\\", "/").removeprefix("./").casefold()
+
+        by_file: dict[str, list[dict]] = {}
+        for candidate in candidates:
+            by_file.setdefault(file_key(candidate.get("file_path")), []).append(candidate)
+        selected = next(
+            (
+                by_file[file_key(preferred_file)][0]
+                for preferred_file in preferred_files
+                if by_file.get(file_key(preferred_file))
+            ),
+            candidates[0],
+        )
+        resolved["file_path"] = selected.get("file_path")
+        resolved["line"] = selected.get("line") or 1
+        return resolved
 
     # ------------------ v0.2: 练习区落库 ------------------
     def _exercise_context_snapshot(self) -> tuple[str | None, int | None]:

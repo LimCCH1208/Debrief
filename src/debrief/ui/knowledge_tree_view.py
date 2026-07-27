@@ -2185,12 +2185,13 @@ class KnowledgeTreeView(QWidget):
             for field in (
                 "domain",
                 "subdomain",
-                "file_path",
-                "line",
                 "parent_concept",
                 "curriculum_lesson_id",
             ):
                 if context.get(field):
+                    existing[field] = context[field]
+            for field in ("file_path", "line"):
+                if not existing.get(field) and context.get(field):
                     existing[field] = context[field]
         return merged
 

@@ -3396,6 +3396,103 @@ def test_course_concept_evidence_click_returns_to_same_course_map(
         db.close()
 
 
+def test_course_concept_evidence_prefers_exact_line_in_lesson_file(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "a_helper.py").write_text(
+        "from pathlib import Path\n",
+        encoding="utf-8",
+    )
+    (project / "main.py").write_text(
+        "import sys\n"
+        "from typing import Any\n"
+        "\n"
+        "# project path\n"
+        "from pathlib import Path\n"
+        "\n"
+        "def run():\n"
+        "    return Path.cwd()\n"
+        "\n"
+        "\n"
+        "\n"
+        "\n"
+        "\n"
+        "if __name__ == '__main__':\n"
+        "    run()\n",
+        encoding="utf-8",
+    )
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    db.add_concepts(project_id, [
+        {
+            "name": "pathlib.Path",
+            "file": "a_helper.py",
+            "line": 1,
+            "kind": "import",
+        },
+        {
+            "name": "pathlib.Path",
+            "file": "main.py",
+            "line": 5,
+            "kind": "import",
+        },
+    ])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-entry",
+        title="从项目入口读懂执行顺序",
+        status="current",
+        concept_refs=["pathlib.Path"],
+        user_code_refs=[CodeRef(file="main.py", lines=[14])],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-28T00:00:00",
+        skeleton=[spec],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._curriculum_view.set_curriculum(curriculum)
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._show_knowledge_tree()
+        app.processEvents()
+        action = window._knowledge_tree_view._inspector._lens._action_button
+        assert action.text() == "查看概念证据"
+        action.click()
+        app.processEvents()
+
+        assert window._stack.currentWidget() is window._split_view
+        assert window._code_panel.current_file_rel() == "main.py"
+        assert window._code_panel._code.current_line_number() == 5
+        assert window._current_ctx is not None
+        assert window._current_ctx.line_text == "from pathlib import Path"
+        assert window._status_label.text() == "已定位 pathlib.Path · main.py 第 5 行"
+    finally:
+        window.close()
+        db.close()
+
+
 def test_knowledge_concept_action_rejects_evidence_outside_project_before_navigation(
     monkeypatch, tmp_path
 ) -> None:

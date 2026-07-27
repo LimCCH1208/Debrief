@@ -349,8 +349,8 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         row = current.data(0, Qt.ItemDataRole.UserRole)
         assert row["concept_name"] == "entry_point"
         assert row["domain"] == "当前课程"
-        assert row["file_path"] == "main.py"
-        assert row["line"] == 14
+        assert row["file_path"] == "old.py"
+        assert row["line"] == 2
         assert view._summary.text().startswith(
             "当前课程 1 个概念 · 项目索引 2 项"
         )
