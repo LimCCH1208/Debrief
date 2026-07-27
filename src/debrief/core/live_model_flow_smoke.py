@@ -499,9 +499,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QTimer, Qt
-    from PySide6.QtGui import QFont
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QTimer, Qt
+    from PySide6.QtGui import QFont, QMouseEvent
     from PySide6.QtWidgets import QApplication, QToolButton
 
     from debrief.data.db import DB
@@ -557,6 +556,26 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     def visible_in_viewport(widget, viewport) -> bool:
         top = widget.mapTo(viewport, QPoint(0, 0)).y()
         return top < viewport.height() and top + widget.height() > 0
+
+    def mouse_click(widget) -> None:
+        local_pos = QPointF(widget.rect().center())
+        global_pos = QPointF(widget.mapToGlobal(widget.rect().center()))
+        for event_type, buttons in (
+            (QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
+            (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton),
+        ):
+            QApplication.sendEvent(
+                widget,
+                QMouseEvent(
+                    event_type,
+                    local_pos,
+                    global_pos,
+                    Qt.MouseButton.LeftButton,
+                    buttons,
+                    Qt.KeyboardModifier.NoModifier,
+                ),
+            )
+        app.processEvents()
 
     def visible_project_gate(agent_view, project_path: Path | str):
         expected_path = str(Path(project_path).resolve())
@@ -1164,11 +1183,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 )
             teaching_scroll = lesson_page._scroll.verticalScrollBar()
             teaching_scroll_start = teaching_scroll.value()
-            QTest.mouseClick(
-                lesson_page._cockpit._primary_button,
-                Qt.MouseButton.LeftButton,
-                pos=lesson_page._cockpit._primary_button.rect().center(),
-            )
+            mouse_click(lesson_page._cockpit._primary_button)
             wait_until(
                 lambda: (
                     window._curriculum_view._body_stack.currentIndex() == 1
@@ -1185,11 +1200,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest did not visibly move from the lesson overview into teaching",
             )
             capture(window, "01c-teaching-first.png")
-            QTest.mouseClick(
-                lesson_page._stepper._nodes[1],
-                Qt.MouseButton.LeftButton,
-                pos=lesson_page._stepper._nodes[1].rect().center(),
-            )
+            mouse_click(lesson_page._stepper._nodes[1])
             wait_until(
                 lambda: visible_in_viewport(
                     teaching_gate,
@@ -1198,11 +1209,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest validation step did not reveal the teaching gate",
             )
             capture(window, "01d-validation-entry.png")
-            QTest.mouseClick(
-                teaching_gate._start_button,
-                Qt.MouseButton.LeftButton,
-                pos=teaching_gate._start_button.rect().center(),
-            )
+            mouse_click(teaching_gate._start_button)
             wait_until(
                 lambda: (
                     lesson_page._exercise_widgets[0].isVisibleTo(
