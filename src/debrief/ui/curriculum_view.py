@@ -1622,14 +1622,14 @@ class _LessonRouteRow(QFrame):
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "
-            f"font-size: 11px; font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
+            f"font-size: 12px; font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
         )
         self._progress_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
-            f"font-size: 11px; font-family: {theme.FONT_MONO};"
+            f"font-size: 12px; font-family: {theme.FONT_MONO};"
         )
         self._goal_label.setStyleSheet(
-            f"color: {tone}; background: transparent; font-size: 11px; "
+            f"color: {tone}; background: transparent; font-size: 12px; "
             f"font-family: {theme.FONT_UI};"
         )
         self._status_label.setText(status_label)
@@ -1641,7 +1641,7 @@ class _LessonRouteRow(QFrame):
             f"border: none; border-top: 1px solid rgba(255,255,255,{status_alpha}); "
             "border-bottom: 1px solid rgba(255,255,255,10); "
             f"font-family: {theme.FONT_UI}; "
-            "padding: 5px 4px; font-size: 11px; font-weight: 700;"
+            "padding: 5px 4px; font-size: 12px; font-weight: 700;"
         )
         self.update()
 

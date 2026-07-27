@@ -1093,6 +1093,10 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "第 2 部分" in current_row._meta_label.text()
         assert "3 个概念" in current_row._meta_label.text()
         assert "1 处证据" in current_row._meta_label.text()
+        assert "font-size: 12px" in current_row._meta_label.styleSheet()
+        assert "font-size: 12px" in current_row._progress_label.styleSheet()
+        assert "font-size: 12px" in current_row._goal_label.styleSheet()
+        assert "font-size: 12px" in current_row._status_label.styleSheet()
         assert "1 处证据" in current_row.accessibleDescription()
         assert current_row._status_code.isHidden()
         part_headers = [
