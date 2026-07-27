@@ -147,6 +147,32 @@ def test_onboarding_overlay_uses_open_linear_visual_language() -> None:
     assert "RoundJoin" not in source
 
 
+def test_onboarding_scrim_preserves_visible_course_context(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.ui.onboarding_overlay import OnboardingOverlay
+
+    app = QApplication.instance() or QApplication([])
+    parent = QWidget()
+    parent.resize(640, 420)
+    parent.setStyleSheet("background: rgb(96, 96, 96);")
+    overlay = OnboardingOverlay(parent)
+    overlay.set_steps([
+        {"title": "沿复盘路线回看项目", "desc": "保留课程上下文", "target_fn": lambda: None},
+    ])
+    parent.show()
+    overlay.show()
+    app.processEvents()
+
+    try:
+        sample = parent.grab().toImage().pixelColor(620, 400)
+        assert 30 <= sample.lightness() <= 55
+    finally:
+        parent.close()
+
+
 def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path))

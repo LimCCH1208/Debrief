@@ -557,9 +557,9 @@ class OnboardingOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         full = QRectF(self.rect())
         overlay = QLinearGradient(full.topLeft(), full.topRight())
-        overlay.setColorAt(0.0, QColor(0, 0, 0, 214))
-        overlay.setColorAt(0.52, QColor(1, 2, 3, 226))
-        overlay.setColorAt(1.0, QColor(0, 0, 0, 238))
+        overlay.setColorAt(0.0, QColor(0, 0, 0, 118))
+        overlay.setColorAt(0.52, QColor(1, 2, 3, 142))
+        overlay.setColorAt(1.0, QColor(0, 0, 0, 166))
         if self._target_rect is None:
             painter.fillRect(full, QBrush(overlay))
             return
