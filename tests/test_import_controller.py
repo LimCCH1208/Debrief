@@ -561,6 +561,39 @@ def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path)
     assert controller._pending_import_root is None
 
 
+def test_import_done_keeps_the_footer_summary_concise(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "indexed-project"
+    project.mkdir()
+    mw = _ImportedProjectMainWindow()
+    mw._concepts = []
+    mw._curriculum_ctrl = SimpleNamespace(show_curriculum=lambda **_options: None)
+    mw._remember_workspace_view = lambda _view: None
+    mw._db = SimpleNamespace(get_project_by_path=lambda _path: None)
+    del mw._project_transition
+    controller = ImportController(mw)
+    controller._activate_project_context = lambda _root, _project_id: []
+    controller.kick_debt_generation = lambda: None
+
+    controller.on_import_done(
+        project,
+        42,
+        {
+            "files": 555,
+            "concepts_total": 798,
+            "history_items": 1427,
+            "history_sources": 3,
+        },
+    )
+
+    assert mw._status_label.text == (
+        "已导入 indexed-project · 555 文件 · 1427 条 Agent 轨迹 · 3 个来源"
+    )
+    assert "798 概念" not in mw._status_label.text
+    assert "正在编排复盘路线" not in mw._status_label.text
+
+
 def test_failed_import_restores_the_active_project_presentation(
     monkeypatch, tmp_path,
 ) -> None:

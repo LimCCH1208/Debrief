@@ -159,6 +159,7 @@ class ShellStatusRail(QFrame):
 
     def set_status(self, text: str) -> None:
         self._status = _plain(text) or self._status
+        self.setToolTip(self._status)
         self._sync_accessibility()
         self._sync_motion()
         self.update()

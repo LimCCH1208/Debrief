@@ -344,8 +344,8 @@ class ImportController:
             history_sources = int(summary.get("history_sources") or 0)
             source_text = f" · {history_sources} 个来源" if history_sources else ""
             mw._status_label.setText(
-                f"已导入 {root.name} · {summary['files']} 文件 · {summary['concepts_total']} 概念 · "
-                f"{summary['history_items']} 条 Agent 轨迹{source_text} — debrief 正在编排复盘路线"
+                f"已导入 {root.name} · {summary['files']} 文件 · "
+                f"{summary['history_items']} 条 Agent 轨迹{source_text}"
             )
             # 异步生成知识负债
             proj = mw._db.get_project_by_path(str(root))

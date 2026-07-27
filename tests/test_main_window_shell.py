@@ -1965,6 +1965,25 @@ def test_main_window_uses_custom_shell_footer_instead_of_native_statusbar() -> N
     assert "border-top: 1px solid" not in source
 
 
+def test_shell_status_footer_exposes_the_full_elided_text_as_a_tooltip(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.shell_status_rail import ShellStatusRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = ShellStatusRail()
+    full_status = "已导入 debrief · 555 文件 · 1427 条 Agent 轨迹 · 3 个来源"
+
+    rail.set_status(full_status)
+    app.processEvents()
+
+    assert rail.toolTip() == full_status
+    assert full_status in rail.accessibleDescription()
+
+
 def test_main_window_uses_custom_shell_commands_instead_of_native_menus() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
 
