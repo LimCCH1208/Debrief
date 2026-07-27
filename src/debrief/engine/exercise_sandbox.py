@@ -27,12 +27,54 @@ _MAX_CODE_BYTES = 64 * 1024
 _MAX_OUTPUT_BYTES = 64 * 1024
 _ALLOWED_IMPORTS = {
     "collections", "datetime", "decimal", "fractions", "functools", "itertools",
-    "json", "math", "random", "re", "statistics", "string",
+    "json", "math", "pathlib", "random", "re", "statistics", "string",
 }
 _BLOCKED_CALLS = {
     "__import__", "breakpoint", "compile", "delattr", "dir", "eval", "exec",
     "getattr", "globals", "help", "input", "locals", "memoryview", "open",
     "setattr", "vars",
+}
+_BLOCKED_FILESYSTEM_ATTRIBUTES = {
+    "absolute",
+    "chmod",
+    "cwd",
+    "exists",
+    "expanduser",
+    "glob",
+    "group",
+    "hardlink_to",
+    "home",
+    "is_block_device",
+    "is_char_device",
+    "is_dir",
+    "is_fifo",
+    "is_file",
+    "is_mount",
+    "is_socket",
+    "is_symlink",
+    "iterdir",
+    "lchmod",
+    "link_to",
+    "lstat",
+    "mkdir",
+    "open",
+    "owner",
+    "read_bytes",
+    "read_text",
+    "readlink",
+    "rename",
+    "replace",
+    "resolve",
+    "rglob",
+    "rmdir",
+    "samefile",
+    "stat",
+    "symlink_to",
+    "touch",
+    "unlink",
+    "walk",
+    "write_bytes",
+    "write_text",
 }
 
 
@@ -74,6 +116,11 @@ def validate_exercise_code(code: str) -> str | None:
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id in _BLOCKED_CALLS:
                 return node.func.id
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr in _BLOCKED_FILESYSTEM_ATTRIBUTES
+        ):
+            return f"文件操作 {node.attr}"
         elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             return node.attr
         elif isinstance(node, ast.Name) and node.id.startswith("__"):

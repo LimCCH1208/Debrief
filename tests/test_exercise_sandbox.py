@@ -23,9 +23,27 @@ def test_source_runner_executes_inside_real_macos_sandbox() -> None:
     assert result.stdout == "42\n"
 
 
+def test_source_runner_allows_pathlib_lexical_operations_inside_real_macos_sandbox() -> None:
+    if platform.system() != "Darwin" or not Path("/usr/bin/sandbox-exec").is_file():
+        return
+
+    result = exercise_sandbox.run_exercise_code(
+        "from pathlib import Path\nprint(Path('main.py').suffix)\n",
+        timeout=2.0,
+    )
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == ".py\n"
+
+
 def test_validator_blocks_common_keyword_filter_bypasses() -> None:
     assert exercise_sandbox.validate_exercise_code("import os\n") == "os"
-    assert exercise_sandbox.validate_exercise_code("from pathlib import Path\n") == "pathlib"
+    assert exercise_sandbox.validate_exercise_code(
+        "from pathlib import Path\nprint(Path('main.py').suffix)\n"
+    ) is None
+    assert exercise_sandbox.validate_exercise_code(
+        "from pathlib import Path\nPath('secret.txt').read_text()\n"
+    ) == "文件操作 read_text"
     assert exercise_sandbox.validate_exercise_code("getattr(object, 'x')\n") == "getattr"
     assert exercise_sandbox.validate_exercise_code("print((1).__class__)\n") == "__class__"
     assert exercise_sandbox.validate_exercise_code("open('secret.txt').read()\n") == "open"
@@ -212,9 +230,13 @@ def test_windows_frozen_runner_uses_appcontainer_private_files(monkeypatch, tmp_
     assert result.stderr == ""
 
 
-def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
+def test_internal_worker_executes_safe_code_and_rejects_filesystem_access(tmp_path) -> None:
     safe = tmp_path / "safe.py"
-    safe.write_text("import math\nprint(int(math.sqrt(81)))\n", encoding="utf-8")
+    safe.write_text(
+        "import math\nfrom pathlib import Path\n"
+        "print(int(math.sqrt(81)), Path('main.py').suffix)\n",
+        encoding="utf-8",
+    )
     safe_run = subprocess.run(
         [sys.executable, "-I", "-m", "debrief.engine.exercise_sandbox", "--worker", str(safe)],
         capture_output=True,
@@ -222,10 +244,13 @@ def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) 
         check=False,
     )
     assert safe_run.returncode == 0
-    assert safe_run.stdout == "9\n"
+    assert safe_run.stdout == "9 .py\n"
 
     unsafe = tmp_path / "unsafe.py"
-    unsafe.write_text("from pathlib import Path\nprint(Path.home())\n", encoding="utf-8")
+    unsafe.write_text(
+        "from pathlib import Path\nprint(Path('secret.txt').read_text())\n",
+        encoding="utf-8",
+    )
     unsafe_run = subprocess.run(
         [sys.executable, "-I", "-m", "debrief.engine.exercise_sandbox", "--worker", str(unsafe)],
         capture_output=True,
@@ -233,7 +258,7 @@ def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) 
         check=False,
     )
     assert unsafe_run.returncode == 126
-    assert "pathlib" in unsafe_run.stderr
+    assert "文件操作 read_text" in unsafe_run.stderr
 
 
 def test_worker_file_output_entry_supports_windows_appcontainer_launch(tmp_path) -> None:

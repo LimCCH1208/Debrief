@@ -1516,12 +1516,13 @@ class ExercisePanel(QWidget):
             self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText("沙箱拦截")
             self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
-            self._output_signal.set_mode("blocked", f"禁用关键字 {bad}")
+            self._output_signal.set_mode("blocked", f"受限能力 {bad}")
             self._show_output_text()
             self._output.setPlainText(
                 "RUN RECEIPT / BLOCKED / PYTHON - SANDBOX - OUTPUT\n\n"
-                f"沙箱拦截\n禁用关键字: {bad}\n\n"
-                "这类调用可能访问系统、网络或文件。换成纯 Python/标准库练习后再运行。"
+                f"沙箱拦截\n受限能力: {bad}\n\n"
+                "当前练习允许纯计算和标准库中的内存操作；"
+                "文件、网络、进程和动态执行仍保持隔离。"
             )
             return
         if self._thread is not None:

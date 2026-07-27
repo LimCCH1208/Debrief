@@ -7,7 +7,12 @@ from debrief.ui.exercise_panel import safety_check
 
 def test_safety_check_blocks_dangerous_tokens() -> None:
     assert safety_check("import subprocess\n") == "subprocess"
-    assert safety_check("from pathlib import Path\n") == "pathlib"
+    assert safety_check(
+        "from pathlib import Path\nprint(Path('main.py').suffix)\n"
+    ) is None
+    assert safety_check(
+        "from pathlib import Path\nPath('secret.txt').read_text()\n"
+    ) == "文件操作 read_text"
     assert safety_check("getattr(object, 'x')\n") == "getattr"
     assert safety_check("print('ok')") is None
 
@@ -180,7 +185,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal.validation_event_clock()["active_code"] == "02"
         assert panel._output_stack.currentWidget() is panel._output
         assert "RUN RECEIPT / BLOCKED" in panel._output.toPlainText()
-        assert "禁用关键字: subprocess" in panel._output.toPlainText()
+        assert "受限能力: subprocess" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已拦截危险调用"
         assert panel._sandbox_bench.runtime_event_clock() == {"revision": 2, "state": "blocked"}
         panel._on_error_state("")
