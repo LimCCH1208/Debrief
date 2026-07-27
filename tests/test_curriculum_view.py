@@ -1777,6 +1777,26 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state._live_queue.uses_calm_task_console()
         assert generating_state._live_queue.minimumHeight() >= 108
 
+        view.show_refreshing_project_evidence()
+        refreshing_state = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(refreshing_state, _SidebarStateField)
+        assert refreshing_state.accessibleName() == "正在更新项目证据"
+        assert not refreshing_state._signal_strip._active
+        assert not refreshing_state._live_queue.isVisible()
+        assert view._progress.format() == "更新本地证据"
+        assert (
+            view._regen_btn.accessibleDescription()
+            == "正在比对本地代码变化；不会调用复盘模型"
+        )
+        assert view._lesson_page._thinking_indicator is not None
+        assert view._lesson_page._thinking_indicator._preset == "source_refresh"
+        assert (
+            view._lesson_page._thinking_indicator._title_label.text()
+            == "debrief 正在更新项目证据"
+        )
+        assert "复盘模型" in view._lesson_page._thinking_indicator._subtitle_label.text()
+        assert "不会" in view._lesson_page._thinking_indicator._subtitle_label.text()
+
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(error_state, _SidebarStateField)

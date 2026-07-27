@@ -296,7 +296,12 @@ class CurriculumController:
                         "作答、XP、已掌握概念和历史复盘都会保留。"
                     )
                 )
-                mw._curriculum_view.show_generating(refresh_message)
+                if refresh_reason == "source_changed":
+                    mw._curriculum_view.show_refreshing_project_evidence(
+                        refresh_message
+                    )
+                else:
+                    mw._curriculum_view.show_generating(refresh_message)
                 if (
                     not source_scan_current
                     and self._pending_source_refresh_lessons is None

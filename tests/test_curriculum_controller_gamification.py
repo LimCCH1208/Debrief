@@ -39,6 +39,7 @@ class _DummyCurriculumView:
         self.daily_quests: list[tuple[dict, bool]] = []
         self.project_context = None
         self.generating_messages: list[str | None] = []
+        self.refreshing_messages: list[str | None] = []
         self.completion_rejections: list[tuple[str, str]] = []
         self.preserved_regenerations = 0
         self.preserved_regeneration_failures: list[tuple[str, bool]] = []
@@ -52,6 +53,12 @@ class _DummyCurriculumView:
 
     def show_generating(self, message: str | None = None) -> None:
         self.generating_messages.append(message)
+
+    def show_refreshing_project_evidence(
+        self,
+        message: str | None = None,
+    ) -> None:
+        self.refreshing_messages.append(message)
 
     def show_regenerating_preserving_course(self) -> None:
         self.preserved_regenerations += 1
@@ -335,7 +342,8 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     assert imported == [project]
     assert cleared == []
     assert curriculum_source_change_pending(16)
-    assert "重新扫描项目并重建路线" in mw._curriculum_view.generating_messages[-1]
+    assert "重新扫描项目并重建路线" in mw._curriculum_view.refreshing_messages[-1]
+    assert mw._curriculum_view.generating_messages == []
 
     started: list[bool] = []
     controller.kick_off_skeleton_worker = lambda: started.append(True)
@@ -757,7 +765,8 @@ def test_loaded_course_rechecks_referenced_source_when_reopened(
     assert mw._curriculum is None
     assert imported == [project]
     assert curriculum_source_change_pending(17)
-    assert "重新扫描项目并重建路线" in mw._curriculum_view.generating_messages[-1]
+    assert "重新扫描项目并重建路线" in mw._curriculum_view.refreshing_messages[-1]
+    assert mw._curriculum_view.generating_messages == []
 
 
 def test_course_map_upgrades_cached_route_with_verified_entry_evidence(

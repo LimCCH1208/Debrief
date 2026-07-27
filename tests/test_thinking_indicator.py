@@ -226,6 +226,33 @@ def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:
         indicator.close()
 
 
+def test_thinking_indicator_has_truthful_local_source_refresh_state(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.thinking_indicator import ThinkingIndicator
+
+    app = QApplication.instance() or QApplication([])
+    indicator = ThinkingIndicator()
+    indicator.start("source_refresh")
+    app.processEvents()
+
+    try:
+        assert indicator._stage_rail._stages == [
+            "读变化", "重建索引", "对齐课程", "恢复进度",
+        ]
+        assert indicator._title_label.text() == "debrief 正在更新项目证据"
+        assert "不会向复盘模型发送请求" in indicator._subtitle_label.text()
+        assert "耗时取决于所选模型" not in indicator._subtitle_label.text()
+        assert indicator._tip_label.text() == "正在比对本地代码变化..."
+    finally:
+        indicator.stop()
+        indicator.close()
+
+
 def test_thinking_indicator_animation_phase_syncs_generation_surfaces(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)

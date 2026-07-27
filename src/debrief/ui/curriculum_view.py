@@ -4616,6 +4616,30 @@ class CurriculumView(QWidget):
         self._regen_btn.setToolTip("正在生成课程地图")
         self._regen_btn.setEnabled(False)
 
+    def show_refreshing_project_evidence(self, msg: str | None = None) -> None:
+        """Show local source reconciliation without implying a model request."""
+        self._map_btn.hide()
+        self._model_setup_required = False
+        self._sync_ambient_timer()
+        self._progress.set_state_code("EVIDENCE / REFRESH")
+        self._progress.setFormat("更新本地证据")
+        body = msg or (
+            "重新读取项目文件树和代码入口。已有课程、作答、XP 和掌握记录会保留。"
+        )
+        self._set_sidebar_state(
+            "正在更新项目证据",
+            body,
+            status="本地扫描",
+        )
+        self._lesson_page.show_loading(text=None, preset="source_refresh")
+        self._regen_btn.setText("正在更新证据")
+        self._regen_btn.setAccessibleName("正在更新项目证据")
+        self._regen_btn.setAccessibleDescription(
+            "正在比对本地代码变化；不会调用复盘模型"
+        )
+        self._regen_btn.setToolTip("正在比对本地代码变化")
+        self._regen_btn.setEnabled(False)
+
     def show_regenerating_preserving_course(self) -> None:
         """Keep the usable course visible until its replacement is ready."""
         self._model_setup_required = False
