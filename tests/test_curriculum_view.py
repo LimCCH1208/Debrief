@@ -396,9 +396,10 @@ def test_course_map_uses_compact_state_bound_route(monkeypatch) -> None:
         locked = view._quest_map._nodes["l3"]
         assert available.uses_chapter_world_palette()
         assert available.uses_state_bound_beacon()
-        assert available.width() >= 430 and available.height() == 112
+        assert available.width() >= 430 and available.height() == 128
         assert available.x() == locked.x() == 54
-        assert locked.y() - available.y() == 124
+        assert locked.y() - available.y() == 140
+        assert available.anchor().y() == available.y() + 64
         assert view._quest_map._launch_dock.x() > available.geometry().right()
         assert view._quest_map._daily_pulse.x() == view._quest_map._launch_dock.x()
         assert available.isEnabled()
@@ -1093,6 +1094,10 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "第 2 部分" in current_row._meta_label.text()
         assert "3 个概念" in current_row._meta_label.text()
         assert "1 处证据" in current_row._meta_label.text()
+        assert current_row._meta_label.text() == (
+            "第 2 部分 · 9 分钟\n3 个概念 · 1 处证据"
+        )
+        assert current_row._meta_label.minimumHeight() == 30
         assert "font-size: 12px" in current_row._meta_label.styleSheet()
         assert "font-size: 12px" in current_row._progress_label.styleSheet()
         assert "font-size: 12px" in current_row._goal_label.styleSheet()
@@ -1113,6 +1118,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.item(i), _LessonListItem)
         ]
         assert len(lesson_items) == 3
+        assert all(item.sizeHint().height() == 170 for item in lesson_items)
         assert all(item.sizeHint().height() >= 154 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
         assert lesson_items[1].data(Qt.ItemDataRole.AccessibleTextRole) == (

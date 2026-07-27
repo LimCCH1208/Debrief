@@ -1078,6 +1078,14 @@ def _lesson_meta(spec: LessonSpec) -> str:
     return " · ".join(bits)
 
 
+def _lesson_sidebar_meta(spec: LessonSpec) -> str:
+    """Keep dense lesson facts readable inside the fixed-width route rail."""
+    bits = _lesson_meta(spec).split(" · ")
+    if len(bits) <= 2:
+        return " · ".join(bits)
+    return f"{' · '.join(bits[:2])}\n{' · '.join(bits[2:])}"
+
+
 def _lesson_signature(spec: LessonSpec) -> tuple[str, str]:
     refs = " ".join(str(item) for item in (getattr(spec, "concept_refs", []) or []))
     text = f"{getattr(spec, 'title', '')} {refs}".lower()
@@ -1455,8 +1463,9 @@ class _LessonRouteRow(QFrame):
         apply_pixel_title(self._title, 15)
         text_box.addWidget(self._title)
 
-        self._meta_label = QLabel(_lesson_meta(spec))
+        self._meta_label = QLabel(_lesson_sidebar_meta(spec))
         self._meta_label.setWordWrap(False)
+        self._meta_label.setMinimumHeight(30)
         self._meta_label.setStyleSheet("background: transparent;")
         text_box.addWidget(self._meta_label)
 
@@ -1769,7 +1778,7 @@ class _QuestMapNode(QPushButton):
         )
         self._active = False
         self._phase = 0.0
-        self.setFixedSize(430, 112)
+        self.setFixedSize(430, 128)
         self.setFlat(True)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
         self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
@@ -1811,7 +1820,7 @@ class _QuestMapNode(QPushButton):
         )
 
     def anchor(self) -> QPointF:
-        return QPointF(self.x() + 28.0, self.y() + 56.0)
+        return QPointF(self.x() + 28.0, self.y() + self.height() / 2)
 
     def uses_chapter_world_palette(self) -> bool:
         return True
@@ -1832,7 +1841,7 @@ class _QuestMapNode(QPushButton):
         }
         primary, _secondary, _highlight = _quest_chapter_palette(self.spec.part)
         chapter_tone = QColor(primary if active and not locked else tone)
-        center = QPointF(28.0, 56.0)
+        center = QPointF(28.0, self.height() / 2)
         pulse = 0.0 if theme.reduce_motion_enabled() else (math.sin(self._phase * math.tau) + 1.0) * 0.5
 
         if active or self.hasFocus():
@@ -1883,10 +1892,16 @@ class _QuestMapNode(QPushButton):
         )
         painter.setFont(_ui_font(11))
         painter.setPen(QColor(theme.FG_DIM if not locked else theme.FG_FAINT))
+        sidebar_meta = _lesson_sidebar_meta(self.spec).splitlines()
+        visual_meta = f"{state_label}   ·   {sidebar_meta[0]}"
+        if len(sidebar_meta) > 1:
+            visual_meta = f"{visual_meta}\n{sidebar_meta[1]}"
         painter.drawText(
-            QRectF(62, 80, 318, 18),
-            Qt.AlignmentFlag.AlignLeft,
-            f"{state_label}   ·   {_lesson_meta(self.spec)}",
+            QRectF(62, 78, 336, 38),
+            Qt.TextFlag.TextWordWrap
+            | Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter,
+            visual_meta,
         )
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -2440,7 +2455,7 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(state.get("state") or "available"))
             node.show()
             self._nodes[spec.id] = node
-        self.setMinimumHeight(max(640, 164 + len(self._lessons) * 124))
+        self.setMinimumHeight(max(640, 180 + len(self._lessons) * 140))
         self._sync_launch_dock()
         self._layout_nodes()
         self.update()
@@ -2559,7 +2574,7 @@ class _CourseQuestMap(QWidget):
         self._daily_pulse.move(detail_left, 294)
         self._recovery_archive.setGeometry(detail_left, 392, detail_width, 104)
         for index, node in enumerate(self._nodes.values()):
-            node.move(54, 142 + index * 124)
+            node.move(54, 142 + index * 140)
 
     def _sync_launch_dock(self) -> None:
         brief = current_quest_brief(self._lessons, self._states)
@@ -3111,7 +3126,7 @@ class _LessonListItem(QListWidgetItem):
         self._interactive_flags = self.flags()
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 154))
+        self.setSizeHint(QSize(0, 170))
         initial_state = (
             "archived" if spec.status == "completed"
             else "available" if spec.status == "current"
