@@ -9,6 +9,7 @@ import pytest
 from debrief.data.db import DB
 from scripts.audit_real_project_flow import (
     _open_readonly_database,
+    _run_app,
     fingerprint_project,
     inspect_import_state,
 )
@@ -79,6 +80,9 @@ def test_real_project_state_requires_valid_persisted_evidence(tmp_path: Path) ->
     assert report["database_integrity"] == "ok"
     assert report["concept_count"] == 1
     assert report["history_count"] == 1
+    assert report["history_sources"] == {
+        "codex": {"items": 1, "sessions": 1},
+    }
     assert report["lesson_count"] == 4
     assert report["evidence_reference_count"] == 4
 
@@ -109,6 +113,52 @@ def test_readonly_audit_rejects_pending_wal_sidecar(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="pending write journal"):
         _open_readonly_database(database_path)
+
+
+def test_real_agent_history_run_keeps_user_home_and_denies_network(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    executable = tmp_path / "debrief"
+    executable.write_text("", encoding="utf-8")
+    data_dir = tmp_path / "audit" / "data"
+    user_home = tmp_path / "real-home"
+    user_home.mkdir()
+    captured: dict[str, object] = {}
+
+    class _Completed:
+        returncode = 0
+        stdout = "ready"
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["environment"] = kwargs["env"]
+        return _Completed()
+
+    monkeypatch.setattr("scripts.audit_real_project_flow.subprocess.run", fake_run)
+
+    _run_app(
+        executable,
+        data_dir,
+        None,
+        timeout_seconds=5,
+        user_home=user_home,
+        deny_network=True,
+    )
+
+    command = captured["command"]
+    environment = captured["environment"]
+    assert command[:3] == [
+        "/usr/bin/sandbox-exec",
+        "-f",
+        str(data_dir.parent / "network-deny.sb"),
+    ]
+    assert environment["HOME"] == str(user_home.resolve())
+    assert environment["DEBRIEF_DATA_DIR"] == str(data_dir)
+    assert environment["DEBRIEF_USE_KEYCHAIN"] == "0"
+    assert "(deny network*)" in (data_dir.parent / "network-deny.sb").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_real_project_state_rejects_out_of_range_evidence(tmp_path: Path) -> None:

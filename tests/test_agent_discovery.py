@@ -414,6 +414,51 @@ def test_discover_hermes_reads_posix_session_roots(monkeypatch, tmp_path) -> Non
     assert agent_discovery.find_hermes_session_files(project, max_sessions=10) == [sessions / "session.json"]
 
 
+def test_hermes_cache_refreshes_when_a_session_grows(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "growing-hermes-lab"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    sessions = home / ".hermes" / "sessions"
+    sessions.mkdir(parents=True)
+    session = sessions / "session.json"
+    session.write_text(json.dumps({"messages": []}), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "debrief-data"))
+
+    assert agent_discovery.discover_hermes(max_sessions=10).projects == []
+
+    session.write_text(
+        json.dumps({
+            "messages": [
+                {"role": "user", "content": f"请检查 {project / 'app.py'}"},
+            ],
+        }),
+        encoding="utf-8",
+    )
+
+    refreshed = agent_discovery.discover_hermes(max_sessions=10)
+
+    assert [Path(item.path).resolve() for item in refreshed.projects] == [
+        project.resolve(),
+    ]
+
+
+def test_hermes_scan_reads_a_bounded_session_tail(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "tail-project"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    session = tmp_path / "session.jsonl"
+    session.write_text(
+        ("x" * 300_000) + f"\ninspect {project / 'app.py'}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+
+    assert agent_discovery._hermes_scan_session(session) == project
+
+
 def test_discover_hermes_keeps_scanning_when_cache_is_unavailable(
     monkeypatch,
     tmp_path,

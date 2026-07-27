@@ -96,6 +96,8 @@ def _run_app(
     *,
     screenshot: Path | None = None,
     timeout_seconds: float,
+    user_home: Path | None = None,
+    deny_network: bool = False,
 ) -> tuple[float, str]:
     data_dir.mkdir(parents=True, exist_ok=True)
     if screenshot is not None:
@@ -113,14 +115,31 @@ def _run_app(
         ])
     if project_dir is not None:
         command.extend(["--import", str(project_dir)])
+    if deny_network:
+        sandbox = Path("/usr/bin/sandbox-exec")
+        if not sandbox.is_file():
+            raise RuntimeError("sandbox-exec is required for the Agent history audit")
+        profile = data_dir.parent / "network-deny.sb"
+        profile.write_text(
+            "(version 1)\n"
+            "(allow default)\n"
+            "(deny network*)\n",
+            encoding="utf-8",
+        )
+        command = [str(sandbox), "-f", str(profile), *command]
     environment = dict(os.environ)
+    runtime_home = (
+        user_home.expanduser().resolve()
+        if user_home is not None
+        else data_dir.parent
+    )
     environment.update({
         "DEBRIEF_DATA_DIR": str(data_dir),
         "DEBRIEF_USE_KEYCHAIN": "0",
         "DEBRIEF_REDUCE_MOTION": "1",
         "QT_QPA_PLATFORM": "offscreen",
-        "HOME": str(data_dir.parent),
-        "USERPROFILE": str(data_dir.parent),
+        "HOME": str(runtime_home),
+        "USERPROFILE": str(runtime_home),
         "APPDATA": str(data_dir.parent / "AppData" / "Roaming"),
         "LOCALAPPDATA": str(data_dir.parent / "AppData" / "Local"),
         "XDG_CONFIG_HOME": str(data_dir.parent / ".config"),
@@ -198,6 +217,19 @@ def inspect_import_state(data_dir: Path, project_dir: Path) -> dict[str, Any]:
                 connection, "learning_node_state", project_id
             ),
         }
+        history_rows = connection.execute(
+            "SELECT source, COUNT(*), COUNT(DISTINCT session_uuid) "
+            "FROM agent_history WHERE project_id = ? "
+            "GROUP BY source ORDER BY source",
+            (project_id,),
+        ).fetchall()
+        history_sources = {
+            str(source): {
+                "items": int(item_count),
+                "sessions": int(session_count),
+            }
+            for source, item_count, session_count in history_rows
+        }
     finally:
         connection.close()
     if counts["concept_count"] < 1:
@@ -250,6 +282,7 @@ def inspect_import_state(data_dir: Path, project_dir: Path) -> dict[str, Any]:
         "database_integrity": integrity,
         "project_id": project_id,
         **counts,
+        "history_sources": history_sources,
         "lesson_count": len(skeleton),
         "evidence_reference_count": reference_count,
         "outline_source": str(curriculum.get("outline_source") or ""),
@@ -272,6 +305,7 @@ def audit_real_project_flow(
     *,
     expected_build: str = "",
     timeout_seconds: float = 30.0,
+    include_local_agent_history: bool = False,
 ) -> dict[str, Any]:
     executable = executable.expanduser().resolve()
     project_dir = project_dir.expanduser().resolve()
@@ -285,6 +319,7 @@ def audit_real_project_flow(
         raise RuntimeError(f"expected build {expected_build}, got {build or 'unknown'}")
 
     before = fingerprint_project(project_dir)
+    user_home = Path.home() if include_local_agent_history else None
     with tempfile.TemporaryDirectory(prefix="debrief-real-project-audit-") as temporary:
         root = Path(temporary)
         data_dir = root / "data"
@@ -295,8 +330,14 @@ def audit_real_project_flow(
             project_dir,
             screenshot=screenshot,
             timeout_seconds=timeout_seconds,
+            user_home=user_home,
+            deny_network=include_local_agent_history,
         )
         state = inspect_import_state(data_dir, project_dir)
+        if include_local_agent_history and int(state["history_count"]) < 1:
+            raise RuntimeError(
+                "real Agent history audit imported no matching local trajectory"
+            )
         if not screenshot.is_file() or screenshot.stat().st_size < 10_000:
             raise RuntimeError("real project course screenshot was not captured")
         node_count_before_resume = int(state["node_state_count"])
@@ -305,6 +346,8 @@ def audit_real_project_flow(
             data_dir,
             None,
             timeout_seconds=max(8.0, min(timeout_seconds, 20.0)),
+            user_home=user_home,
+            deny_network=include_local_agent_history,
         )
         resumed_state = inspect_import_state(data_dir, project_dir)
         if int(resumed_state["node_state_count"]) != node_count_before_resume:
@@ -325,6 +368,8 @@ def audit_real_project_flow(
             "project_byte_count": before["byte_count"],
             "source_fingerprint": before["sha256"],
             "source_unchanged": True,
+            "local_agent_history_requested": include_local_agent_history,
+            "network_denied_by_seatbelt": include_local_agent_history,
             "import_seconds": round(import_seconds, 3),
             "resume_seconds": round(resume_seconds, 3),
             "restart_preserved_course_state": True,
@@ -347,6 +392,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--expected-build", default="")
     parser.add_argument("--timeout-seconds", type=float, default=30.0)
+    parser.add_argument(
+        "--include-local-agent-history",
+        action="store_true",
+        help=(
+            "read matching Agent traces from the current user home while "
+            "denying all network access"
+        ),
+    )
     args = parser.parse_args(argv)
     report = audit_real_project_flow(
         args.executable,
@@ -354,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir,
         expected_build=args.expected_build,
         timeout_seconds=max(5.0, args.timeout_seconds),
+        include_local_agent_history=args.include_local_agent_history,
     )
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     return 0

@@ -1083,8 +1083,14 @@ def _hermes_scan_session(jsonl: Path) -> Path | None:
     """扫一个 session jsonl, 返回最可能的项目根目录 (按路径出现频率)."""
     counts: dict[Path, int] = {}
     try:
-        with jsonl.open("r", encoding="utf-8", errors="replace") as fh:
-            text = fh.read(512_000)
+        with jsonl.open("rb") as fh:
+            size = jsonl.stat().st_size
+            head = fh.read(256_000)
+            tail = b""
+            if size > len(head):
+                fh.seek(max(len(head), size - 256_000))
+                tail = fh.read(256_000)
+            text = (head + b"\n" + tail).decode("utf-8", errors="replace")
     except OSError:
         return None
     seen: set[str] = set()
@@ -1108,7 +1114,7 @@ def _hermes_cache_path() -> Path:
     return ensure_private_directory(user_data_dir()) / "hermes_session_cache.json"
 
 
-def _hermes_load_cache() -> dict[str, str]:
+def _hermes_load_cache() -> dict[str, object]:
     try:
         p = _hermes_cache_path()
     except OSError:
@@ -1122,11 +1128,40 @@ def _hermes_load_cache() -> dict[str, str]:
         return {}
 
 
-def _hermes_save_cache(cache: dict[str, str]) -> None:
+def _hermes_save_cache(cache: dict[str, object]) -> None:
     try:
         _hermes_cache_path().write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
+
+
+def _hermes_cached_project(session: Path, cached: object) -> tuple[bool, str]:
+    if not isinstance(cached, dict):
+        return False, ""
+    project = cached.get("project")
+    if not isinstance(project, str):
+        return False, ""
+    try:
+        stat = session.stat()
+    except OSError:
+        return False, ""
+    valid = (
+        cached.get("size") == stat.st_size
+        and cached.get("mtime_ns") == stat.st_mtime_ns
+    )
+    return valid, project if valid else ""
+
+
+def _hermes_cache_record(session: Path, project: str) -> dict[str, object]:
+    try:
+        stat = session.stat()
+    except OSError:
+        return {"project": project, "size": -1, "mtime_ns": -1}
+    return {
+        "project": project,
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
 
 
 def _recent_hermes_sessions(max_sessions: int) -> list[Path]:
@@ -1157,13 +1192,13 @@ def find_hermes_session_files(
     matched: list[Path] = []
     for session in _recent_hermes_sessions(max_sessions):
         key = str(session)
-        cached = cache.get(key)
-        if cached is None:
+        valid, cached_project = _hermes_cached_project(session, cache.get(key))
+        if not valid:
             root = _hermes_scan_session(session)
-            cached = str(root) if root else ""
-            cache[key] = cached
+            cached_project = str(root) if root else ""
+            cache[key] = _hermes_cache_record(session, cached_project)
             dirty = True
-        if cached and _same_project_path(Path(cached), target):
+        if cached_project and _same_project_path(Path(cached_project), target):
             matched.append(session)
     if dirty:
         _hermes_save_cache(cache)
@@ -1173,7 +1208,7 @@ def find_hermes_session_files(
 def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentInfo:
     """扫 Hermes jsonl 里的 Windows 路径反推项目根 (.git 优先), 按文件夹聚合.
 
-    缓存: 平台 debrief 数据目录/hermes_session_cache.json, {session_path: project_path}
+    缓存同时记录路径、大小和修改时间；持续增长的 session 会自动重新扫描。
     只扫最近 max_sessions 个 session, 已缓存的直接命中.
     """
     info = AgentInfo(id="hermes", name="Hermes", icon_path=icon)
@@ -1186,23 +1221,21 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
     proj_to_mtime: dict[str, float] = {}  # path -> latest session mtime
     for s in sessions:
         key = str(s)
-        if key in cache:
-            cached = cache[key]
-            if cached == "":  # 之前确认无项目
-                continue
-            validated = _hermes_project_for_path(cached)
+        valid, project_path = _hermes_cached_project(s, cache.get(key))
+        if not valid:
+            root = _hermes_scan_session(s)
+            project_path = str(root) if root else ""
+            cache[key] = _hermes_cache_record(s, project_path)
+            cache_dirty = True
+        elif project_path:
+            validated = _hermes_project_for_path(project_path)
             if validated is None:
                 root = _hermes_scan_session(s)
                 project_path = str(root) if root else ""
-                cache[key] = project_path
+                cache[key] = _hermes_cache_record(s, project_path)
                 cache_dirty = True
             else:
                 project_path = str(validated)
-        else:
-            root = _hermes_scan_session(s)
-            project_path = str(root) if root else ""
-            cache[key] = project_path
-            cache_dirty = True
         if not project_path:
             continue
         # 缓存路径仍需存在；内容级验证留到用户真正进入复盘时执行。
