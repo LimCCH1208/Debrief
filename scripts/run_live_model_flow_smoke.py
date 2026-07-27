@@ -106,6 +106,14 @@ def validate_evidence(
         raise RuntimeError(
             "live model flow did not discover models through both backend and visible picker"
         )
+    if sum(
+        row.get("status") == 503
+        and row.get("failure_mode") == "catalog_transient"
+        for row in gets
+    ) != 2:
+        raise RuntimeError(
+            "live model flow did not recover from both injected model catalog failures"
+        )
     official_catalogs = {
         str(row.get("catalog_provider") or ""): str(row.get("auth_scheme") or "")
         for row in gets
@@ -554,6 +562,8 @@ def run_live_model_flow_smoke(
             str(ready_file),
             "--failure-control-file",
             str(failure_file),
+            "--catalog-failures",
+            "2",
         ]
         with relay_log.open("w", encoding="utf-8") as relay_output:
             relay = subprocess.Popen(

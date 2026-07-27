@@ -717,6 +717,34 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
             self._send_json(401, {"error": {"message": "invalid QA credential"}})
             return
         provider_id, auth_scheme = catalog_route
+        catalog_failure_lock = getattr(
+            self.server,
+            "catalog_failure_lock",
+            None,
+        )
+        should_fail_catalog = False
+        if catalog_failure_lock is not None:
+            with catalog_failure_lock:
+                remaining = int(
+                    getattr(self.server, "catalog_failures_remaining", 0)
+                )
+                if remaining > 0:
+                    self.server.catalog_failures_remaining = remaining - 1
+                    should_fail_catalog = True
+        if should_fail_catalog:
+            self.server.request_log.append(
+                {
+                    "method": "GET",
+                    "path": path,
+                    "status": 503,
+                    "failure_mode": "catalog_transient",
+                }
+            )
+            self._send_json(
+                503,
+                {"error": {"message": "injected catalog outage"}},
+            )
+            return
         if provider_id == "relay":
             self.server.request_log.append({"method": "GET", "path": path})
             payload = {
@@ -945,6 +973,7 @@ def main() -> int:
     parser.add_argument("--request-log", type=Path)
     parser.add_argument("--ready-file", type=Path)
     parser.add_argument("--failure-control-file", type=Path)
+    parser.add_argument("--catalog-failures", type=int, default=0)
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), QAOpenAIHandler)
@@ -952,6 +981,8 @@ def main() -> int:
     server.request_log = _RequestLog(args.request_log)
     server.failure_lock = threading.Lock()
     server.failure_control_file = args.failure_control_file
+    server.catalog_failure_lock = threading.Lock()
+    server.catalog_failures_remaining = max(0, args.catalog_failures)
     if args.ready_file is not None:
         args.ready_file.parent.mkdir(parents=True, exist_ok=True)
         args.ready_file.write_text(
