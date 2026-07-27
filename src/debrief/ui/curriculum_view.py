@@ -4691,7 +4691,14 @@ class CurriculumView(QWidget):
         self._sync_ambient_timer()
         self._progress.set_state_code("MODEL / WAIT")
         self._progress.setFormat(progress_text)
-        self._learning_cue.play_event("model_waiting", msg)
+        self._learning_cue.play_event(
+            "model_waiting",
+            (
+                "当前关卡和进度已保留。重新验证 API Key 后从这里继续。"
+                if "API Key" in action_text
+                else "当前关卡和进度已保留。选择复盘模型后从这里继续。"
+            ),
+        )
         self._regen_btn.setEnabled(False)
 
     def needs_model_setup(self) -> bool:
