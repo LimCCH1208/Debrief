@@ -311,6 +311,15 @@ def list_code_files(root: Path) -> list[Path]:
     return list(_iter_code_files(root))
 
 
+def list_programming_files(root: Path) -> list[Path]:
+    """Return replayable source files using the same Git-aware project index."""
+    return [
+        path
+        for path in _iter_code_files(root)
+        if is_programming_project_file(path)
+    ]
+
+
 def _declared_python_entry_files(root: Path):
     """Yield PEP 621 console entry modules without scanning the project tree."""
     pyproject = root / "pyproject.toml"

@@ -24,9 +24,8 @@ from pygments.util import ClassNotFound
 from ..engine import concept_extractor
 from ..engine.project_scanner import (
     first_code_file,
-    is_ignored_project_directory_name,
-    is_programming_project_file,
     is_safe_project_file,
+    list_programming_files,
 )
 from . import theme
 from .agent_discovery_view import _PixelLabel
@@ -1134,7 +1133,18 @@ class _StablePythonTreeModel(QStandardItemModel):
 
     def __init__(self, root: Path, parent=None):
         super().__init__(parent)
-        self._root = root
+        self._root = root.resolve()
+        self._evidence_files = frozenset(
+            path.resolve()
+            for path in list_programming_files(self._root)
+        )
+        evidence_directories: set[Path] = set()
+        for path in self._evidence_files:
+            parent_path = path.parent
+            while parent_path != self._root:
+                evidence_directories.add(parent_path)
+                parent_path = parent_path.parent
+        self._evidence_directories = frozenset(evidence_directories)
         self._root_loaded = False
         self.setHorizontalHeaderLabels(["代码证据"])
         self.populate(QModelIndex())
@@ -1206,8 +1216,7 @@ class _StablePythonTreeModel(QStandardItemModel):
         value = index.data(_TREE_PATH_ROLE)
         return Path(str(value)) if value else None
 
-    @staticmethod
-    def _entries(directory: Path) -> list[tuple[Path, bool]]:
+    def _entries(self, directory: Path) -> list[tuple[Path, bool]]:
         rows: list[tuple[Path, bool]] = []
         try:
             children = list(directory.iterdir())
@@ -1218,10 +1227,10 @@ class _StablePythonTreeModel(QStandardItemModel):
                 if child.is_symlink():
                     continue
                 if child.is_dir():
-                    if is_ignored_project_directory_name(child.name):
+                    if child.resolve() not in self._evidence_directories:
                         continue
                     rows.append((child, True))
-                elif child.is_file() and is_programming_project_file(child):
+                elif child.is_file() and child.resolve() in self._evidence_files:
                     rows.append((child, False))
             except OSError:
                 continue

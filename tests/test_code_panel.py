@@ -354,6 +354,57 @@ def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
         panel.close()
 
 
+def test_code_panel_tree_reuses_git_aware_project_evidence(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine import project_scanner
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".git").mkdir()
+    tracked = project / ".codex-temp" / "core" / "route.ts"
+    tracked.parent.mkdir(parents=True)
+    tracked.write_text("export const route = () => 1;\n", encoding="utf-8")
+    entry = project / "app.py"
+    entry.write_text("print('tracked')\n", encoding="utf-8")
+    ignored = project / "temp" / "copied.py"
+    ignored.parent.mkdir()
+    ignored.write_text("print('ignored')\n", encoding="utf-8")
+
+    class _Result:
+        returncode = 0
+        stdout = b".codex-temp/core/route.ts\0app.py\0"
+
+    monkeypatch.setattr(project_scanner.shutil, "which", lambda _name: "/usr/bin/git")
+    monkeypatch.setattr(
+        project_scanner.subprocess,
+        "run",
+        lambda *_args, **_kwargs: _Result(),
+    )
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.show()
+    app.processEvents()
+
+    try:
+        model = panel._tree_model
+        names = [
+            model.index(row, 0).data(Qt.ItemDataRole.DisplayRole)
+            for row in range(model.rowCount())
+        ]
+        assert names == [".codex-temp", "app.py"]
+        assert "temp" not in names
+    finally:
+        panel.close()
+
+
 def test_code_panel_opens_typescript_with_language_highlighting(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
