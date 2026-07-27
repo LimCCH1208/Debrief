@@ -483,8 +483,9 @@ class _MacSecurityCommand:
 class MacKeychainSecretStore:
     """Store the model credential in the user's macOS login keychain."""
 
-    default_service = "com.debrief.app.llm-api-key.v3"
-    previous_service = "com.debrief.app.llm-api-key.v2"
+    default_service = "com.debrief.app.llm-api-key.v4"
+    previous_service = "com.debrief.app.llm-api-key.v3"
+    older_service = "com.debrief.app.llm-api-key.v2"
     legacy_service = "com.debrief.app.llm-api-key"
     default_account = "default"
     _ERR_AUTH_FAILED = -25293
@@ -514,7 +515,8 @@ class MacKeychainSecretStore:
                 self._backend = _MacSecurityCommand(self.service, self.account)
                 if service is None:
                     self._legacy_backends = (
-                        _MacSecurityFramework(self.previous_service, self.account),
+                        _MacSecurityCommand(self.previous_service, self.account),
+                        _MacSecurityFramework(self.older_service, self.account),
                         _MacSecurityFramework(self.legacy_service, self.account),
                     )
             except (OSError, AttributeError, ValueError):

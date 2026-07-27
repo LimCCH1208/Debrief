@@ -22,13 +22,17 @@ READER="$READER_APP/Contents/MacOS/debrief"
 
 RUN_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 SERVICE="com.debrief.qa.keychain-upgrade.$RUN_ID"
+PREVIOUS_SERVICE="$SERVICE.v3"
+CURRENT_SERVICE="$SERVICE.v4"
 ACCOUNT="local-qa"
 SECRET="qa-$(uuidgen)-$(uuidgen)"
 
 cleanup() {
-  DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
-  DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
-  "$READER" --credential-store-smoke delete >/dev/null 2>&1 || true
+  for service in "$SERVICE" "$PREVIOUS_SERVICE" "$CURRENT_SERVICE"; do
+    DEBRIEF_KEYCHAIN_SERVICE="$service" \
+    DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+    "$READER" --credential-store-smoke delete >/dev/null 2>&1 || true
+  done
 }
 trap cleanup EXIT
 
@@ -48,6 +52,27 @@ DEBRIEF_KEYCHAIN_SERVICE="$SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
 "$READER" --credential-store-smoke delete \
   || fail "reader build could not remove the isolated credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$PREVIOUS_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$WRITER" --credential-store-smoke write \
+  || fail "writer build could not store the isolated previous-slot credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$CURRENT_SERVICE" \
+DEBRIEF_KEYCHAIN_PREVIOUS_SERVICE="$PREVIOUS_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke migrate \
+  || fail "reader build could not migrate the previous-slot credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$CURRENT_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke read \
+  || fail "reader build could not recover the migrated credential"
+
 trap - EXIT
+cleanup
 
 printf 'macOS Keychain cross-build identity gate passed\n'

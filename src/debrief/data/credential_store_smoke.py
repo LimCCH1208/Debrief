@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sys
 
-from .config_store import MacKeychainSecretStore
+from .config_store import MacKeychainSecretStore, _MacSecurityCommand
 
 
 _QA_SERVICE_PREFIX = "com.debrief.qa."
@@ -17,16 +17,32 @@ def run_packaged_credential_store_smoke(action: str) -> int:
         return 2
 
     service = os.environ.get("DEBRIEF_KEYCHAIN_SERVICE", "").strip()
+    previous_service = os.environ.get(
+        "DEBRIEF_KEYCHAIN_PREVIOUS_SERVICE",
+        "",
+    ).strip()
     account = os.environ.get("DEBRIEF_KEYCHAIN_ACCOUNT", "").strip()
     expected = os.environ.get("DEBRIEF_QA_CREDENTIAL_SECRET", "")
     if not service.startswith(_QA_SERVICE_PREFIX) or not account:
         print("credential-store smoke requires an isolated QA service", file=sys.stderr)
         return 2
-    if action not in {"write", "read", "delete"}:
-        print("credential-store smoke action must be write, read, or delete", file=sys.stderr)
+    if action not in {"write", "read", "delete", "migrate"}:
+        print(
+            "credential-store smoke action must be write, read, delete, or migrate",
+            file=sys.stderr,
+        )
         return 2
-    if action in {"write", "read"} and not expected:
+    if action in {"write", "read", "migrate"} and not expected:
         print("credential-store smoke requires a synthetic expected secret", file=sys.stderr)
+        return 2
+    if action == "migrate" and (
+        not previous_service.startswith(_QA_SERVICE_PREFIX)
+        or previous_service == service
+    ):
+        print(
+            "credential-store migration requires a distinct isolated previous service",
+            file=sys.stderr,
+        )
         return 2
 
     store = MacKeychainSecretStore(service=service, account=account)
@@ -34,6 +50,11 @@ def run_packaged_credential_store_smoke(action: str) -> int:
         passed = store.write(expected)
     elif action == "read":
         passed = store.read() == expected
+    elif action == "migrate":
+        store._legacy_backends = (
+            _MacSecurityCommand(previous_service, account),
+        )
+        passed = store.read() == expected and store.read_state == "ready"
     else:
         passed = store.delete()
 

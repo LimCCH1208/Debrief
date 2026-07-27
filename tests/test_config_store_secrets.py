@@ -343,12 +343,67 @@ def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     assert store.account == "build-qa"
 
 
-def test_default_mac_keychain_service_uses_upgrade_safe_slot() -> None:
+def test_default_mac_keychain_service_uses_fresh_upgrade_safe_slot() -> None:
     store = MacKeychainSecretStore(backend=object())
 
-    assert store.service == "com.debrief.app.llm-api-key.v3"
-    assert store.previous_service == "com.debrief.app.llm-api-key.v2"
+    assert store.service == "com.debrief.app.llm-api-key.v4"
+    assert store.previous_service == "com.debrief.app.llm-api-key.v3"
+    assert store.older_service == "com.debrief.app.llm-api-key.v2"
     assert store.legacy_service == "com.debrief.app.llm-api-key"
+
+
+def test_default_mac_keychain_store_migrates_v3_before_native_legacy_slots(
+    monkeypatch,
+) -> None:
+    constructed: list[tuple[str, str]] = []
+
+    class _Command:
+        def __init__(self, service: str, _account: str):
+            constructed.append(("command", service))
+
+    class _Framework:
+        def __init__(self, service: str, _account: str):
+            constructed.append(("framework", service))
+
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
+    monkeypatch.setattr("debrief.data.config_store._MacSecurityCommand", _Command)
+    monkeypatch.setattr("debrief.data.config_store._MacSecurityFramework", _Framework)
+
+    MacKeychainSecretStore()
+
+    assert constructed == [
+        ("command", "com.debrief.app.llm-api-key.v4"),
+        ("command", "com.debrief.app.llm-api-key.v3"),
+        ("framework", "com.debrief.app.llm-api-key.v2"),
+        ("framework", "com.debrief.app.llm-api-key"),
+    ]
+
+
+def test_inaccessible_v3_slot_does_not_block_reentry_into_v4() -> None:
+    class _FreshBackend:
+        def __init__(self):
+            self.value = ""
+
+        def read(self):
+            return (self.value, 0) if self.value else ("", -25300)
+
+        def write(self, value: str):
+            self.value = value
+            return 0
+
+    class _DeniedV3Backend:
+        def read(self):
+            return "", -25293
+
+    backend = _FreshBackend()
+    store = MacKeychainSecretStore(backend=backend)
+    store._legacy_backends = (_DeniedV3Backend(),)
+
+    assert store.read() == ""
+    assert store.read_state == "access_denied"
+    assert store.write("sk-restored-v4")
+    assert store.read_state == "ready"
+    assert store.read() == "sk-restored-v4"
 
 
 def test_security_command_writes_secret_through_stdin(monkeypatch) -> None:
