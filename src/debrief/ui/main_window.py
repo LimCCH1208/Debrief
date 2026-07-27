@@ -769,11 +769,27 @@ class MainWindow(QMainWindow):
         self._shell_motion_sync_timer = QTimer(self)
         self._shell_motion_sync_timer.setSingleShot(True)
         self._shell_motion_sync_timer.timeout.connect(self._sync_visible_shell_motion)
+        self._keychain_recovery_timer = QTimer(self)
+        self._keychain_recovery_timer.setSingleShot(True)
+        self._keychain_recovery_timer.setInterval(250)
+        self._keychain_recovery_timer.timeout.connect(
+            self._retry_keychain_after_activation
+        )
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(
+                self._on_application_state_changed
+            )
 
         # Start only after every shell widget and shutdown guard exists.  This
         # does not depend on the first window paint or event-loop timer, which
         # can be delayed while macOS is restoring or locking the desktop.
         self._refresh_agents()
+        if (
+            app is not None
+            and app.applicationState() == Qt.ApplicationState.ApplicationActive
+        ):
+            self._schedule_keychain_recovery()
         if restore_workspace:
             schedule_owned_callback(self, 0, self._restore_workspace_context)
 
@@ -980,6 +996,51 @@ class MainWindow(QMainWindow):
         self._agent_view._sync_motion()
         if self._home_widget is not None:
             self._home_widget._sync_signal_timer()
+
+    def _on_application_state_changed(
+        self,
+        state: Qt.ApplicationState,
+    ) -> None:
+        if state == Qt.ApplicationState.ApplicationActive:
+            self._schedule_keychain_recovery()
+
+    def _schedule_keychain_recovery(self) -> None:
+        if self._closing or str(self._cfg.get("api_key") or "").strip():
+            return
+        recovery_reader = getattr(self._cfg, "api_key_recovery_message", None)
+        if not callable(recovery_reader) or not str(recovery_reader() or "").strip():
+            return
+        self._keychain_recovery_timer.start()
+
+    def _retry_keychain_after_activation(self) -> None:
+        """Silently recover a credential that was unreadable while macOS was locked."""
+        if self._closing or str(self._cfg.get("api_key") or "").strip():
+            return
+        retry_recovery = getattr(self._cfg, "retry_api_key_recovery", None)
+        if not callable(retry_recovery):
+            return
+        previous_route = self._model_route_tuple()
+        previous_execution = self._model_execution_tuple()
+        if not retry_recovery():
+            self._sync_model_command()
+            return
+        resume_course = (
+            self._curriculum_view.needs_model_setup()
+            or self._curriculum_ctrl._find_persisted_model_submission() is not None
+        )
+        self._apply_saved_model_configuration(
+            previous_route,
+            resume_course=resume_course,
+            previous_execution=previous_execution,
+        )
+        self._sync_resume_course_entry()
+        if resume_course:
+            self._status_label.setText(
+                "API Key 已从 macOS 钥匙串自动恢复 · 正在恢复当前关卡"
+            )
+        else:
+            self._status_label.setText("API Key 已从 macOS 钥匙串自动恢复")
+        self._import_ctrl.kick_debt_generation()
 
     def nativeEvent(self, eventType, message):
         try:

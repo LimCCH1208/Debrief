@@ -2445,6 +2445,95 @@ def test_course_recovery_retries_keychain_before_opening_model_picker(
         window.close()
 
 
+def test_unlock_activation_silently_recovers_keychain_and_resumes_course(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+    from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    class _LockedThenReadableBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            if self.reads == 1:
+                return "", -25293
+            return "sk-restored-after-unlock", 0
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    api_base = "https://api.deepseek.com/v1"
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {
+                "provider": "deepseek",
+                "model": "deepseek/deepseek-chat",
+                "api_base": api_base,
+                "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                "remote_data_consent_scope": remote_data_scope(
+                    "deepseek", api_base
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    backend = _LockedThenReadableBackend()
+    cfg = ConfigManager(
+        path,
+        secret_store=MacKeychainSecretStore(backend=backend),
+    )
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    window._keychain_recovery_timer.stop()
+    resumed: list[bool] = []
+    debt_refreshes: list[bool] = []
+    window._curriculum_view.show_model_required("解锁后继续当前关卡")
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+    window._import_ctrl.kick_debt_generation = lambda: debt_refreshes.append(True)
+
+    try:
+        assert cfg.get("api_key") == ""
+        assert cfg.api_key_recovery_message()
+        assert backend.reads == 1
+
+        window._on_application_state_changed(
+            Qt.ApplicationState.ApplicationInactive
+        )
+        assert not window._keychain_recovery_timer.isActive()
+
+        window._on_application_state_changed(
+            Qt.ApplicationState.ApplicationActive
+        )
+        assert window._keychain_recovery_timer.isActive()
+        window._keychain_recovery_timer.stop()
+        window._retry_keychain_after_activation()
+        app.processEvents()
+
+        assert backend.reads == 2
+        assert cfg.get("api_key") == "sk-restored-after-unlock"
+        assert window._router.config.api_key == "sk-restored-after-unlock"
+        assert resumed == [True]
+        assert debt_refreshes == [True]
+        assert window._status_label.text() == (
+            "API Key 已从 macOS 钥匙串自动恢复 · 正在恢复当前关卡"
+        )
+        assert window._curriculum_view._model_ready is True
+    finally:
+        window.close()
+
+
 def test_main_window_syncs_model_command_with_configuration(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
