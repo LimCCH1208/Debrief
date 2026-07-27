@@ -535,3 +535,60 @@ def test_migration_transaction_recovers_after_process_is_killed(tmp_path) -> Non
     assert tuple(retained) == ("asyncio", 3)
     assert integrity == "ok"
     assert (tmp_path / "debrief.db.pre-v3.bak").is_file()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGKILL recovery is a POSIX lifecycle test")
+def test_committed_learning_progress_survives_process_kill(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).parents[1] / "src")
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys,time; "
+                "from pathlib import Path; "
+                "from debrief.data.db import DB; "
+                "db=DB.open_resilient(Path(sys.argv[1])); "
+                "project_id=db.upsert_project('/real-project','real-project'); "
+                "db.upsert_learning_node_state("
+                "project_id=project_id,lesson_id='lesson-entry',part=2,"
+                "state='validating',checkpoint_index=3,"
+                "micro_goal='verify entry order'); "
+                "db.record_learning_event("
+                "event_type='checkpoint_complete',evidence_key='kill-proof-1',"
+                "xp=12,meaningful=True,project_id=project_id,"
+                "lesson_id='lesson-entry',grade='pass'); "
+                "print(project_id,flush=True); time.sleep(30)"
+            ),
+            str(path),
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    assert child.stdout is not None
+    project_id = int(child.stdout.readline().strip())
+    child.kill()
+    child.wait(timeout=5)
+
+    database = DB.open_resilient(path)
+    try:
+        state = database.get_learning_node_state(project_id, "lesson-entry")
+        events = database.list_learning_events(limit=10)
+        progress = database.get_learning_progress()
+        integrity = database._conn.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        database.close()
+
+    assert state is not None
+    assert state["state"] == "validating"
+    assert state["checkpoint_index"] == 3
+    assert state["micro_goal"] == "verify entry order"
+    assert any(row["evidence_key"] == "kill-proof-1" for row in events)
+    assert progress["total_xp"] == 12
+    assert integrity == "ok"
