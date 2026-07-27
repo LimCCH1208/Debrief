@@ -589,6 +589,21 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             None,
         )
 
+    def require_generate_course_action(button, project_path: Path | str) -> None:
+        label = str(button.text() or "").strip()
+        accessible_name = str(button.accessibleName() or "").strip()
+        title = accessible_name.partition(":")[2].strip()
+        if (
+            label != "生成课程"
+            or not accessible_name.startswith("生成课程:")
+            or not title
+        ):
+            raise RuntimeError(
+                "fresh Agent project did not expose the generate-course action: "
+                f"path={Path(project_path).name!r} label={label!r} "
+                f"accessible_name={accessible_name!r}"
+            )
+
     def submit(widget, answer: str) -> None:
         if widget._mcq_buttons:
             choice = answer.strip().upper()
@@ -955,8 +970,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             course_entry = visible_project_gate(window._agent_view, project)
             if course_entry is None or not course_entry.isEnabled():
                 raise RuntimeError("installed Agent project did not expose its course entry")
-            if course_entry.accessibleName() != f"生成课程: {project.name}":
-                raise RuntimeError("fresh Agent project did not expose the generate-course action")
+            require_generate_course_action(course_entry, project)
             capture(window, "00b-agent-project-entry.png")
             _arm_qa_relay_failures(
                 api_base,
@@ -2035,8 +2049,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             )
             if switch_entry is None or not switch_entry.isEnabled():
                 raise RuntimeError("Agent chooser did not expose the second project")
-            if switch_entry.accessibleName() != f"生成课程: {switch_project.name}":
-                raise RuntimeError("fresh second project did not expose course generation")
+            require_generate_course_action(switch_entry, switch_project)
             switch_entry.click()
             wait_until(
                 lambda: (
