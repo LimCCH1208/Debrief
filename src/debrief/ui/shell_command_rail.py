@@ -317,7 +317,7 @@ class ShellCommandRail(QFrame):
             accessible_name = f"当前复盘模型 {display_name}，点击更换"
             description = f"{display_name} 已连接；点击更换复盘大模型"
         elif configured:
-            subject = f"{display_name} 的" if display_name else ""
+            subject = f"{display_name}：" if display_name else ""
             if credential_recovery:
                 label = "验证 API Key"
                 accessible_name = "重新验证复盘大模型 API Key"
