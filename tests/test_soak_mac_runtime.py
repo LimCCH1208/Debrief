@@ -79,6 +79,27 @@ def test_mac_runtime_soak_cycles_real_teaching_workers(monkeypatch, tmp_path) ->
     )
 
 
+def test_lesson_idle_soak_loads_detail_once_without_grading(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    module = _load_soak_module()
+
+    result = module.run_soak(
+        duration_seconds=0.8,
+        route_interval_ms=50,
+        sample_interval_seconds=0.1,
+        max_growth_mb=256.0,
+        data_dir=tmp_path,
+        workflow_mode="lesson-idle",
+    )
+
+    counts = result["workflow_counts"]
+    assert result["passed"] is True, json.dumps(result, ensure_ascii=False, indent=2)
+    assert result["errors"] == []
+    assert counts["lesson_load_cycles"] == 1
+    assert counts["lesson_feedback_cycles"] == 0
+    assert counts["learning_signal_cycles"] == 0
+
+
 def test_mac_rss_sampler_reuses_one_libproc_binding() -> None:
     module = _load_soak_module()
     libproc = module._LIBPROC

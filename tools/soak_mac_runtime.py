@@ -442,7 +442,8 @@ def run_soak(
     workflow_mode: str = "full",
 ) -> dict:
     if workflow_mode not in {
-        "full", "routes", "lesson", "grade", "signal", "settings", "model", "workers",
+        "full", "routes", "lesson", "lesson-idle", "grade", "signal",
+        "settings", "model", "workers",
     }:
         raise ValueError(f"unsupported workflow mode: {workflow_mode}")
     managed_env = (
@@ -497,6 +498,7 @@ def run_soak(
     errors: list[str] = []
     uncaught: list[str] = []
     workflow_counts = {
+        "lesson_load_cycles": 0,
         "lesson_feedback_cycles": 0,
         "learning_signal_cycles": 0,
         "settings_cycles": 0,
@@ -545,6 +547,12 @@ def run_soak(
             if route == "curriculum":
                 curriculum_cycles += 1
                 workflow_now = time.monotonic()
+                if (
+                    workflow_mode == "lesson-idle"
+                    and window._curriculum_view._lesson_page._lesson_id != "lesson_01"
+                ):
+                    window._curriculum_view.show_lesson("lesson_01")
+                    workflow_counts["lesson_load_cycles"] += 1
                 run_workers = (
                     workflow_mode == "workers"
                     or (
@@ -599,6 +607,7 @@ def run_soak(
                         or window._curriculum_view._lesson_page._lesson_id != "lesson_01"
                     ):
                         window._curriculum_view.show_lesson("lesson_01")
+                        workflow_counts["lesson_load_cycles"] += 1
                     grade = "wrong" if workflow_counts["lesson_feedback_cycles"] % 2 == 0 else "correct"
                     window._curriculum_view._lesson_page.apply_grade_indexed(
                         0,
@@ -782,7 +791,10 @@ def main() -> int:
     parser.add_argument("--max-widget-growth", type=int, default=96)
     parser.add_argument(
         "--workflow",
-        choices=("full", "routes", "lesson", "grade", "signal", "settings", "model", "workers"),
+        choices=(
+            "full", "routes", "lesson", "lesson-idle", "grade", "signal",
+            "settings", "model", "workers",
+        ),
         default="full",
     )
     parser.add_argument("--data-dir", type=Path)

@@ -1481,8 +1481,16 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         nav_paint = PaintProbe()
         window._shell_commands.installEventFilter(command_paint)
         window._app_nav.installEventFilter(nav_paint)
-        window._show_page(window._agent_page, duration_ms=0)
-        window._show_page(window._split_view, duration_ms=0)
+        with monkeypatch.context() as paint_patch:
+            paint_patch.setattr(
+                window._shell_commands,
+                "repaint",
+                lambda: (_ for _ in ()).throw(
+                    AssertionError("page switch must not force synchronous shell repaint")
+                ),
+            )
+            window._show_page(window._agent_page, duration_ms=0)
+            window._show_page(window._split_view, duration_ms=0)
         app.processEvents()
         QTest.qWait(120)
         assert command_paint.count >= 2

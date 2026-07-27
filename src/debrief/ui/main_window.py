@@ -1284,10 +1284,6 @@ class MainWindow(QMainWindow):
         self._page_accessibility_timer.start(0)
         if self._shell_commands.isVisible():
             self._shell_commands.raise_()
-            self._shell_commands.repaint()
-            for child in self._shell_commands.findChildren(QWidget):
-                if child.isVisible():
-                    child.repaint()
         self._repaint_shell_chrome()
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
