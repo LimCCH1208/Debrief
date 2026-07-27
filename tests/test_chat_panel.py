@@ -90,6 +90,15 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.accessibleName() == "复盘这一行"
         assert panel._quick_btn.minimumWidth() == 164
         assert panel._quick_btn.minimumHeight() == 42
+        assert panel._quick_btn.LABEL_POINT_SIZE == 12
+        assert panel._lens.BODY_POINT_SIZE == 11
+        assert panel._lens.STAGE_POINT_SIZE == 10
+        assert panel._view.BODY_POINT_SIZE == 11
+        assert panel._view.font().pointSize() == 11
+        assert panel._input.BODY_POINT_SIZE == 13
+        assert panel._input.font().pointSize() == 13
+        assert panel._thinking_signal._trace.LABEL_POINT_SIZE == 9
+        assert "font-size: 12px" in panel._thinking_signal._meta_label.styleSheet()
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""

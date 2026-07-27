@@ -196,6 +196,7 @@ class StreamWorker(QObject):
 
 class _ChatInput(QTextEdit):
     submitted = Signal(str)
+    BODY_POINT_SIZE = 13
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -206,6 +207,9 @@ class _ChatInput(QTextEdit):
         self.setAutoFillBackground(False)
         self.viewport().setAutoFillBackground(False)
         self.viewport().setStyleSheet("background: transparent; border: none;")
+        font = self.font()
+        font.setPointSize(self.BODY_POINT_SIZE)
+        self.setFont(font)
         self.setStyleSheet(
             f"QTextEdit {{ background-color: transparent; color: {theme.FG}; "
             "border: none; padding: 8px 9px; selection-background-color: rgba(255,255,255,28); }"
@@ -425,6 +429,8 @@ def _paint_source_port(
 class _LineExplainCommandButton(QPushButton):
     """Open command for reviewing the selected line."""
 
+    LABEL_POINT_SIZE = 12
+
     def __init__(self, text: str = "复盘这一行", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -465,7 +471,7 @@ class _LineExplainCommandButton(QPushButton):
         painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
 
         font = painter.font()
-        font.setPointSize(11)
+        font.setPointSize(self.LABEL_POINT_SIZE)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -943,6 +949,8 @@ class _SendNodeButton(QPushButton):
 class _ReplayLedgerView(QTextBrowser):
     """Black-field replay ledger behind source articles."""
 
+    BODY_POINT_SIZE = 11
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
@@ -953,7 +961,7 @@ class _ReplayLedgerView(QTextBrowser):
         self.setAutoFillBackground(False)
         self.viewport().setAutoFillBackground(False)
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(10)
+        font.setPointSize(self.BODY_POINT_SIZE)
         self.setFont(font)
         self.setStyleSheet(
             f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
@@ -1128,6 +1136,9 @@ def _replay_article_code(eyebrow: str, *, response_slot: bool = False) -> str:
 class _ChatRepairLens(QWidget):
     """Empty-state lens that turns selected code evidence into a replay route."""
 
+    BODY_POINT_SIZE = 11
+    STAGE_POINT_SIZE = 10
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._file_path = ""
@@ -1280,7 +1291,9 @@ class _ChatRepairLens(QWidget):
             if has_context
             else "从左侧选择一行代码，把证据、理解线索和复盘结果接在一起。"
         )
-        painter.setFont(QFont(theme.FONT_UI.split(",")[0].strip(' "'), 9))
+        painter.setFont(
+            QFont(theme.FONT_UI.split(",")[0].strip(' "'), self.BODY_POINT_SIZE)
+        )
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 12, rect.top() + 62, rect.width() - 24, 36),
@@ -1302,7 +1315,12 @@ class _ChatRepairLens(QWidget):
             painter.setBrush(tone)
             size = 5.0 if current else 3.6
             painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
-            painter.setFont(QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8))
+            painter.setFont(
+                QFont(
+                    theme.FONT_UI.split(",")[0].strip(' "'),
+                    self.STAGE_POINT_SIZE,
+                )
+            )
             painter.setPen(tone)
             painter.drawText(QRectF(x - 28, y + 9, 56, 14), Qt.AlignmentFlag.AlignCenter, label)
 
@@ -1434,6 +1452,7 @@ class _ChatReplayTrace(QWidget):
     """Compact spatial signal for the replay generation state."""
 
     _STAGES = ("上下文", "模型", "回复", "完成")
+    LABEL_POINT_SIZE = 9
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1566,7 +1585,7 @@ class _ChatReplayTrace(QWidget):
                 _tone(tone, 220 if active else 130 if complete else 54),
             )
             font = QFont()
-            font.setPointSize(8)
+            font.setPointSize(self.LABEL_POINT_SIZE)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
@@ -1606,7 +1625,7 @@ class _ChatReplaySignal(QFrame):
         self._detail_label.setWordWrap(True)
         self._detail_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; line-height: 1.35;")
         self._meta_label = QLabel("")
-        self._meta_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 600;")
+        self._meta_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; font-weight: 600;")
         copy.addWidget(self._title_label)
         copy.addWidget(self._detail_label)
         copy.addWidget(self._meta_label)
