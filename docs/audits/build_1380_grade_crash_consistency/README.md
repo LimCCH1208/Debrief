@@ -16,8 +16,6 @@ curriculum answer cache and the SQLite grading-intent marker.
 ## Evidence
 
 - `01-grade-crash-recovery.png`: preserved answer and explicit regrade action.
-- `02-installed-build-1380.jpeg`: installed application launch with the real
-  local Agent/project inventory intact.
 
 ## Verification
 
