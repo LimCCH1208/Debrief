@@ -960,7 +960,7 @@ def retry_exercise_quality_issues(
     return issues
 
 
-CURRICULUM_PROMPT_VERSION = 9  # v9: 辅助测试与工具代码不再抢占核心项目关卡
+CURRICULUM_PROMPT_VERSION = 10  # v10: 模型路线必须保持单一、可恢复的线性解锁顺序
 CURRICULUM_DETAIL_PROMPT_VERSION = 11  # v11: 每道核心练习绑定本关概念
 
 ProgressCallback = Callable[[dict], None]
@@ -3042,6 +3042,8 @@ def _skeleton_payload_issues(
     issues: list[str] = []
     if len(lessons) < 3 and raw and not _raw_contains_complete_json_object(raw):
         issues.append("课程地图输出中途截断，不能把残缺关卡写入学习路线")
+    seen_ids: set[str] = set()
+    previous_part = 0
     for index, lesson in enumerate(lessons, start=1):
         if not isinstance(lesson, dict):
             issues.append(f"lesson {index} 不是对象")
@@ -3049,6 +3051,35 @@ def _skeleton_payload_issues(
         missing = [key for key in ("id", "title", "part") if not lesson.get(key)]
         if missing:
             issues.append(f"lesson {index} 缺少: {', '.join(missing)}")
+        lesson_id = str(lesson.get("id") or "").strip()
+        if lesson_id:
+            if lesson_id in seen_ids:
+                issues.append(f"lesson {index} 的 id 重复: {lesson_id}")
+            seen_ids.add(lesson_id)
+        try:
+            part = int(lesson.get("part"))
+        except (TypeError, ValueError):
+            part = 0
+        if part not in {1, 2, 3, 4}:
+            issues.append(f"lesson {index} 的 part 必须是 1-4")
+        elif previous_part and part < previous_part:
+            issues.append(f"lesson {index} 的 part 倒退，课程顺序不稳定")
+        if part:
+            previous_part = max(previous_part, part)
+        prereqs = lesson.get("prereqs", [])
+        if not isinstance(prereqs, list):
+            issues.append(f"lesson {index} 的 prereqs 不是数组")
+        else:
+            invalid_prereqs = [
+                str(prereq or "").strip()
+                for prereq in prereqs
+                if not str(prereq or "").strip()
+                or str(prereq or "").strip() not in seen_ids - {lesson_id}
+            ]
+            if invalid_prereqs:
+                issues.append(
+                    f"lesson {index} 的 prereqs 必须只引用前面已出现的 lesson id"
+                )
         if not isinstance(lesson.get("concept_refs", []), list):
             issues.append(f"lesson {index} 的 concept_refs 不是数组")
         if not isinstance(lesson.get("user_code_refs", []), list):
@@ -3160,11 +3191,19 @@ async def generate_skeleton(
             lid = l.get("id") or f"lesson_{i+1:02d}"
             refs = [CodeRef(file=r.get("file", ""), lines=r.get("lines", []))
                     for r in l.get("user_code_refs", [])]
+            earlier_ids = {item.id for item in skeleton}
+            prereqs = [
+                str(prereq)
+                for prereq in l.get("prereqs", [])
+                if str(prereq) in earlier_ids
+            ]
+            if skeleton and skeleton[-1].id not in prereqs:
+                prereqs.append(skeleton[-1].id)
             skeleton.append(LessonSpec(
                 id=lid,
                 title=l.get("title", lid),
                 part=int(l.get("part", 1)),
-                prereqs=l.get("prereqs", []),
+                prereqs=prereqs,
                 concept_refs=l.get("concept_refs", []),
                 user_code_refs=refs,
                 estimated_minutes=l.get("estimated_minutes", 5),

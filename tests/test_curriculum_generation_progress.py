@@ -76,6 +76,11 @@ def test_truncated_short_skeleton_is_repaired_before_it_can_be_persisted(
         "lesson_02",
         "lesson_03",
     ]
+    assert [lesson.prereqs for lesson in curriculum.skeleton] == [
+        [],
+        ["lesson_01"],
+        ["lesson_02"],
+    ]
 
 
 def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None:

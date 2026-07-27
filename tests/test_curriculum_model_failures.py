@@ -50,6 +50,37 @@ def test_curriculum_keeps_the_selected_deepseek_model() -> None:
     assert _fast_model_for(router) == "deepseek/deepseek-v4-pro"
 
 
+def test_skeleton_harness_rejects_unstable_route_topology() -> None:
+    from debrief.engine.curriculum_planner import _skeleton_payload_issues
+
+    issues = _skeleton_payload_issues({
+        "lessons": [
+            {
+                "id": "lesson_01",
+                "title": "入口",
+                "part": 1,
+                "prereqs": [],
+            },
+            {
+                "id": "lesson_01",
+                "title": "重复入口",
+                "part": 2,
+                "prereqs": ["lesson_03"],
+            },
+            {
+                "id": "lesson_03",
+                "title": "倒退的基础课",
+                "part": 1,
+                "prereqs": ["lesson_02"],
+            },
+        ]
+    })
+
+    assert any("id 重复" in issue for issue in issues)
+    assert any("prereqs 必须只引用前面" in issue for issue in issues)
+    assert any("part 倒退" in issue for issue in issues)
+
+
 @pytest.mark.parametrize(
     ("error", "message", "kind"),
     [
