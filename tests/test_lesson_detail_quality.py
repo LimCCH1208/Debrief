@@ -690,6 +690,41 @@ def test_external_model_repairs_invalid_lesson_json_without_switching_provider(
     assert "输出不是可解析的 JSON 对象" in router.calls[1]["messages"][1]["content"]
 
 
+def test_invalid_lesson_json_redacts_model_output_in_logs(monkeypatch) -> None:
+    from debrief.engine import curriculum_planner
+
+    class _Router:
+        config = SimpleNamespace(model="test/provider-model")
+
+        async def ask_with_messages(self, messages, **kwargs):
+            yield "not-json api_key=supersecret123"
+
+    messages: list[tuple[str, tuple[object, ...]]] = []
+    monkeypatch.setattr(
+        curriculum_planner.logger,
+        "warning",
+        lambda message, *args: messages.append((message, args)),
+    )
+
+    data, raw = asyncio.run(
+        curriculum_planner._request_lesson_detail_json(
+            _Router(),
+            "generate lesson",
+            progress=None,
+            display_model="test model",
+            lesson_id="l1",
+            lesson_title="等待项目历史",
+            attempt=1,
+        )
+    )
+
+    assert data is None
+    assert "supersecret123" in raw
+    logged = repr(messages)
+    assert "supersecret123" not in logged
+    assert "<redacted:secret>" in logged
+
+
 def test_lesson_worker_reports_teaching_failure_in_user_language() -> None:
     from debrief.app.workers import LessonDetailWorker
 

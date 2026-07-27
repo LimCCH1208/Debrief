@@ -18,6 +18,7 @@ from pathlib import Path
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
+from ..core.outbound_privacy import redact_model_text
 from ..util.platform_paths import ensure_private_directory, user_data_dir
 from .project_scanner import (
     is_ignored_project_directory_name,
@@ -667,7 +668,13 @@ async def summarize_project_index(router: LLMRouter, path: str) -> dict | None:
             )
             if len(index["tagline"]) >= 8 and len(index["detail"]) >= 12:
                 return index
-        logger.info("project index parse failed for {} (attempt {}): {!r}", path, attempt, raw[:120])
+        redacted, _report = redact_model_text(raw)
+        logger.info(
+            "project index parse failed for {} (attempt {}): {!r}",
+            path,
+            attempt,
+            redacted[:120],
+        )
     # Backward-compatible fallback: if the model returned a plain line, keep it.
     cleaned = _clean_tagline(last_raw)
     if cleaned:

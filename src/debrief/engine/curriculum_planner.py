@@ -3395,7 +3395,8 @@ async def _request_lesson_detail_json(
     )
     data = _extract_json(raw)
     if not isinstance(data, dict) or not data:
-        logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
+        redacted, _report = redact_model_text(raw)
+        logger.warning("lesson detail 拿不到 JSON: {!r}", redacted[:300])
         return None, raw
     return data, raw
 

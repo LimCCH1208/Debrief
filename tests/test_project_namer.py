@@ -349,6 +349,28 @@ class _FakeRouter:
                 yield chunk
 
 
+def test_project_index_parse_failure_redacts_model_output_in_logs(
+    monkeypatch, tmp_path
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "README.md").write_text("# project\n", encoding="utf-8")
+    messages: list[tuple[str, tuple[object, ...]]] = []
+    monkeypatch.setattr(
+        project_namer.logger,
+        "info",
+        lambda message, *args: messages.append((message, args)),
+    )
+    router = _FakeRouter("not-json api_key=supersecret123")
+
+    asyncio.run(project_namer.summarize_project_index(router, str(project)))
+
+    assert messages
+    logged = repr(messages)
+    assert "supersecret123" not in logged
+    assert "<redacted:secret>" in logged
+
+
 def test_summarize_and_cache_writes_detailed_index(monkeypatch, tmp_path):
     data_dir = tmp_path / "data"
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))

@@ -785,6 +785,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 picker._provider.setCurrentIndex(relay_index)
                 picker._api_base.setText(api_base)
                 picker._api_key.setText(api_key)
+                picker._privacy_consent.setChecked(True)
                 picker._scan.click()
                 schedule_for(
                     picker,
@@ -888,6 +889,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 picker._provider.setCurrentIndex(provider_index)
                 picker._api_base.setText(api_base)
                 picker._api_key.setText(key)
+                picker._privacy_consent.setChecked(True)
                 picker._scan.click()
                 schedule_for(
                     picker,

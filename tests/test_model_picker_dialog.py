@@ -191,6 +191,45 @@ def test_model_picker_requires_consent_and_clears_it_when_endpoint_changes(monke
         dialog.close()
 
 
+def test_model_picker_does_not_send_api_key_before_consent(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    calls: list[tuple[str, str, str]] = []
+
+    class _Catalog:
+        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
+            calls.append((provider_id, api_base, api_key))
+            return _result()
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "relay",
+            "model": "",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "key",
+        },
+        catalog_factory=_Catalog,
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        dialog._scan.click()
+        app.processEvents()
+
+        assert calls == []
+        assert dialog._active_discovery_serial is None
+        assert dialog.focusWidget() is dialog._privacy_consent
+        assert dialog._status.text() == "请先确认 API Key 与项目数据的发送范围"
+        assert "读取模型会把 API Key 发给当前服务" in (
+            dialog._catalog_empty_detail.text()
+        )
+    finally:
+        dialog.close()
+
+
 def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

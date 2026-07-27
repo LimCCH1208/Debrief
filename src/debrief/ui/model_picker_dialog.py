@@ -486,8 +486,12 @@ class ModelPickerDialog(QDialog):
             "background: transparent;"
         )
         privacy.addWidget(self._privacy_note)
-        self._privacy_consent = QCheckBox("我同意将上述必要内容发送到当前服务")
-        self._privacy_consent.setAccessibleName("允许向当前模型服务发送复盘所需内容")
+        self._privacy_consent = QCheckBox(
+            "我同意将 API Key 与上述必要内容发送到当前服务"
+        )
+        self._privacy_consent.setAccessibleName(
+            "允许向当前模型服务发送 API Key 与复盘所需内容"
+        )
         self._privacy_consent.setStyleSheet(
             f"QCheckBox {{ color: {theme.FG}; font-size: 12px; spacing: 9px; }}"
             f"QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {theme.BORDER_HOT}; }}"
@@ -723,8 +727,9 @@ class ModelPickerDialog(QDialog):
         scope = self._current_consent_scope()
         endpoint = self._api_base.text().strip() or "尚未选择的模型服务"
         self._privacy_note.setText(
-            "课程复盘会把必要的项目文件树、代码片段、Agent 对话片段和练习回答发送到 "
-            f"{endpoint}。发送前会自动遮盖常见密钥；请只使用你信任的服务。"
+            f"读取模型时会把 API Key 发送到 {endpoint}；课程复盘还会发送必要的项目"
+            "文件树、代码片段、Agent 对话片段和练习回答。发送项目前会自动遮盖"
+            "常见密钥；请只使用你信任的服务。"
         )
         approved = bool(
             scope
@@ -757,6 +762,15 @@ class ModelPickerDialog(QDialog):
             )
             self._route.set_route("error", self._connection_label())
             self._set_catalog_state("needs_key")
+            return
+        if not self._privacy_consent.isChecked():
+            self._status.setText("请先确认 API Key 与项目数据的发送范围")
+            self._route.set_route("error", self._connection_label())
+            self._set_catalog_state(
+                "error",
+                "读取模型会把 API Key 发给当前服务。确认下方发送范围后再继续。",
+            )
+            self._privacy_consent.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         self._discovery_serial += 1
         serial = self._discovery_serial
