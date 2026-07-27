@@ -1,0 +1,7 @@
+credential-store write passed
+credential-store read passed
+credential-store delete passed
+credential-store write passed
+credential-store migrate passed
+credential-store read passed
+macOS Keychain cross-build identity gate passed
