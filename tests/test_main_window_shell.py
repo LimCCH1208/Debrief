@@ -1386,7 +1386,23 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         app.processEvents()
         QTest.qWait(120)
         assert command_paint.count >= 2
+        assert nav_paint.count >= 2
         assert window._app_nav.isVisible()
+
+        shell_repaints: list[bool] = []
+        repaint_shell_chrome = window._repaint_shell_chrome
+
+        def track_shell_repaint() -> None:
+            shell_repaints.append(True)
+            repaint_shell_chrome()
+
+        monkeypatch.setattr(window, "_repaint_shell_chrome", track_shell_repaint)
+        window._show_page(window._agent_page, duration_ms=0)
+        shell_repaints.clear()
+        window._show_page(window._split_view, duration_ms=24)
+        QTest.qWait(80)
+        app.processEvents()
+        assert len(shell_repaints) >= 2
 
         command_paint.count = 0
         nav_paint.count = 0

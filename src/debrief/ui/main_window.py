@@ -1245,6 +1245,7 @@ class MainWindow(QMainWindow):
             for child in self._shell_commands.findChildren(QWidget):
                 if child.isVisible():
                     child.repaint()
+        self._repaint_shell_chrome()
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
         transition = getattr(self, "_project_transition", None)
@@ -1291,6 +1292,7 @@ class MainWindow(QMainWindow):
         self._page_animation_page = None
         self._page_animation_effect = None
         self._page_anims.clear()
+        self._repaint_shell_chrome()
         if page is not None and self._stack.currentWidget() is page:
             _notify_accessibility_page_change(self._stack, page, settled=True)
 
