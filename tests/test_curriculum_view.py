@@ -75,6 +75,29 @@ def test_curriculum_explains_when_a_new_model_needs_to_be_applied(monkeypatch) -
         view.close()
 
 
+def test_model_setup_resume_does_not_open_a_lesson_from_the_old_project(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(_sample_curriculum())
+    opened: list[str] = []
+    monkeypatch.setattr(view, "_open_lesson", opened.append)
+    try:
+        view.resume_lesson_after_model_setup("l2")
+        view.reset_project_context()
+        app.processEvents()
+
+        assert opened == []
+    finally:
+        view.close()
+
+
 def test_course_map_exposes_unmapped_learning_activity_as_read_only_history(
     monkeypatch,
 ) -> None:

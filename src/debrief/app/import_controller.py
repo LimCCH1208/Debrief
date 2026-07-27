@@ -35,6 +35,17 @@ class ImportController:
         self._pending_import_result: tuple[Path, int, dict] | None = None
         self._pending_import_error: str | None = None
         self._last_agent_selection: tuple[str, float] | None = None
+        self._project_request_epoch = 0
+        self._active_import_request_epoch = 0
+        self._queued_import_request_epoch = 0
+        self._queued_existing_request_epoch = 0
+
+    def _next_project_request_epoch(self) -> int:
+        self._project_request_epoch += 1
+        return self._project_request_epoch
+
+    def _project_request_is_current(self, request_epoch: int) -> bool:
+        return int(request_epoch) == self._project_request_epoch
 
     def _stamp_project_worker(self, worker) -> None:
         mw = self._mw
@@ -142,7 +153,12 @@ class ImportController:
 
     # ===================== 项目导入 =====================
 
-    def import_project(self, path: Path) -> None:
+    def import_project(
+        self,
+        path: Path,
+        *,
+        _request_epoch: int | None = None,
+    ) -> None:
         mw = self._mw
         logger.info("import_project 触发: {}", path)
         # Project taglines are decorative. Once the user starts a replay, release
@@ -160,22 +176,34 @@ class ImportController:
                 failed_step=1,
             )
             return
+        request_epoch = (
+            self._next_project_request_epoch()
+            if _request_epoch is None
+            else int(_request_epoch)
+        )
+        if not self._project_request_is_current(request_epoch):
+            logger.info("丢弃已过期的项目接入请求: {}", root)
+            return
         active = self._active_import_worker
         if worker_is_active(active):
             # A direct import request supersedes any indexed project that was
             # queued while this worker was winding down.
             self._queued_existing_project = None
             self._queued_resume_lesson_id = ""
+            self._queued_existing_request_epoch = 0
             if root == self._active_import_root:
                 if self._queued_import_root is None:
+                    self._active_import_request_epoch = request_epoch
                     mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
                 else:
                     # The active worker was already cancelled for another
                     # selection. Queue a clean restart for the latest choice.
                     self._queued_import_root = root
+                    self._queued_import_request_epoch = request_epoch
                     mw._status_label.setText(f"已切换回 {root.name} · 正在重新接入")
             else:
                 self._queued_import_root = root
+                self._queued_import_request_epoch = request_epoch
                 request_stop = getattr(active, "request_stop", None)
                 if callable(request_stop):
                     request_stop()
@@ -207,6 +235,7 @@ class ImportController:
         worker = ImportWorker(root, mw._db)
         self._active_import_worker = worker
         self._active_import_root = root
+        self._active_import_request_epoch = request_epoch
         self._pending_import_result = None
         self._pending_import_error = None
         mw._import_worker = worker
@@ -265,19 +294,29 @@ class ImportController:
         self._pending_import_error = None
         self._active_import_worker = None
         self._active_import_root = None
+        active_request_epoch = self._active_import_request_epoch
+        self._active_import_request_epoch = 0
         if self._mw._import_worker is worker:
             self._mw._import_worker = None
         queued = self._queued_import_root
+        queued_request_epoch = self._queued_import_request_epoch
         queued_existing = self._queued_existing_project
+        queued_existing_request_epoch = self._queued_existing_request_epoch
         queued_resume_lesson_id = self._queued_resume_lesson_id
         self._queued_import_root = None
+        self._queued_import_request_epoch = 0
         self._queued_existing_project = None
+        self._queued_existing_request_epoch = 0
         self._queued_resume_lesson_id = ""
         try:
             # A queued root means the learner changed their mind while this
             # worker was running. Keep any atomic index it completed, but never
             # publish the superseded project into the current UI.
-            if queued is None and queued_existing is None:
+            if (
+                queued is None
+                and queued_existing is None
+                and self._project_request_is_current(active_request_epoch)
+            ):
                 if result is not None:
                     self.on_import_done(*result)
                 elif error is not None:
@@ -289,18 +328,22 @@ class ImportController:
                 schedule_owned_callback(
                     self._mw,
                     0,
-                    lambda root=root, project=project, lesson_id=queued_resume_lesson_id:
+                    lambda root=root, project=project,
+                    lesson_id=queued_resume_lesson_id,
+                    request_epoch=queued_existing_request_epoch:
                     self._activate_queued_existing_project(
                         root,
                         project,
                         lesson_id=lesson_id,
+                        request_epoch=request_epoch,
                     ),
                 )
             elif queued is not None:
                 schedule_owned_callback(
                     self._mw,
                     0,
-                    lambda root=queued: self.import_project(root),
+                    lambda root=queued, request_epoch=queued_request_epoch:
+                    self.import_project(root, _request_epoch=request_epoch),
                 )
 
     def _activate_queued_existing_project(
@@ -309,8 +352,12 @@ class ImportController:
         project: dict,
         *,
         lesson_id: str = "",
+        request_epoch: int,
     ) -> None:
         """Publish the last indexed-project selection after an old scan exits."""
+        if not self._project_request_is_current(request_epoch):
+            logger.info("丢弃已过期的本地项目恢复请求: {}", root)
+            return
         if not root.is_dir():
             self._show_project_issue(
                 "项目线索已失效",
@@ -548,10 +595,13 @@ class ImportController:
         if existing is None and resolved != str(p):
             existing = self._mw._db.get_project_by_path(str(p))
         if existing is not None:
+            request_epoch = self._next_project_request_epoch()
             active = self._active_import_worker
             if worker_is_active(active):
                 self._queued_import_root = None
+                self._queued_import_request_epoch = 0
                 self._queued_existing_project = (Path(resolved), existing)
+                self._queued_existing_request_epoch = request_epoch
                 self._queued_resume_lesson_id = str(resume_lesson_id or "")
                 request_stop = getattr(active, "request_stop", None)
                 if callable(request_stop):
@@ -576,16 +626,40 @@ class ImportController:
             return
         self.import_project(p)
 
-    def _resume_course_lesson(self, lesson_id: str) -> None:
+    def _resume_course_lesson(
+        self,
+        lesson_id: str,
+        *,
+        request_epoch: int | None = None,
+    ) -> None:
         lesson_id = str(lesson_id or "").strip()
         if not lesson_id:
             return
         resume = getattr(self._mw._curriculum_view, "resume_course_lesson", None)
         if callable(resume):
+            expected_epoch = (
+                self._project_request_epoch
+                if request_epoch is None
+                else int(request_epoch)
+            )
+            project_id = getattr(self._mw, "_project_id", None)
+            project_root = str(getattr(self._mw, "_project_root", "") or "")
+
+            def resume_if_current() -> None:
+                if (
+                    not self._project_request_is_current(expected_epoch)
+                    or getattr(self._mw, "_project_id", None) != project_id
+                    or str(getattr(self._mw, "_project_root", "") or "")
+                    != project_root
+                ):
+                    logger.info("丢弃已过期的课程关卡恢复请求: {}", lesson_id)
+                    return
+                resume(lesson_id)
+
             schedule_owned_callback(
                 self._mw,
                 0,
-                lambda lesson_id=lesson_id: resume(lesson_id),
+                resume_if_current,
             )
 
     def on_session_unavailable(self, _agent_name: str, message: str) -> None:

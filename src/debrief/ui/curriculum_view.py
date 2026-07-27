@@ -33,6 +33,7 @@ from ..engine.gameful_learning import (
     quest_beat_for_grade,
     review_settlement_beat,
 )
+from .qt_lifecycle import schedule_owned_callback
 from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
@@ -4100,6 +4101,7 @@ class CurriculumView(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._config = config
         self._curriculum: Curriculum | None = None
+        self._project_context_epoch = 0
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
         self._lesson_items: dict[str, _LessonListItem] = {}
         self._sidebar_state_field: _SidebarStateField | None = None
@@ -4456,6 +4458,7 @@ class CurriculumView(QWidget):
 
     def reset_project_context(self) -> None:
         """Clear view state that belongs to the project being left."""
+        self._project_context_epoch += 1
         self._curriculum = None
         self._map_btn.hide()
         self._game_states.clear()
@@ -5461,7 +5464,18 @@ class CurriculumView(QWidget):
         # Model setup closes a modal dialog. Defer the story by one event-loop
         # turn so the recovered quest becomes the visible, focused surface in
         # frozen Qt builds as well as in source runs.
-        QTimer.singleShot(0, lambda: self._open_lesson(lesson_id))
+        project_context_epoch = self._project_context_epoch
+        curriculum = self._curriculum
+
+        def resume_if_current() -> None:
+            if (
+                project_context_epoch != self._project_context_epoch
+                or curriculum is not self._curriculum
+            ):
+                return
+            self._open_lesson(lesson_id)
+
+        schedule_owned_callback(self, 0, resume_if_current)
 
     def resume_course_lesson(self, lesson_id: str) -> None:
         """Open the exact persisted quest selected from the home resume entry."""

@@ -534,6 +534,96 @@ def test_existing_project_selection_supersedes_an_active_import(
     assert "继续课程闯关" in mw._status_label.text
 
 
+def test_delayed_project_restore_cannot_override_a_newer_selection(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+
+    scanning = tmp_path / "scanning"
+    stale_path = tmp_path / "stale"
+    latest_path = tmp_path / "latest"
+    for root in (scanning, stale_path, latest_path):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+    stale = {"id": 41, "name": stale_path.name, "path": str(stale_path)}
+    latest = {"id": 42, "name": latest_path.name, "path": str(latest_path)}
+
+    class _IndexedProjects:
+        def get_project_by_path(self, path: str):
+            return {
+                str(stale_path): stale,
+                str(latest_path): latest,
+            }.get(path)
+
+    mw = _MainWindow()
+    mw._db = _IndexedProjects()
+    controller = ImportController(mw)
+    loaded: list[int] = []
+    controller.load_project_from_db = (
+        lambda row, *, show_course=False: loaded.append(int(row["id"]))
+    )
+
+    controller.import_project(scanning)
+    active = _ImportWorker.instances[0]
+    controller.on_agent_project_selected(str(stale_path))
+    active.running = False
+    active.finished.emit()
+
+    controller.on_agent_project_selected(str(latest_path))
+    assert loaded == [42]
+    app.processEvents()
+
+    assert loaded == [42]
+
+
+def test_delayed_lesson_resume_is_discarded_after_project_switch(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    resumed: list[str] = []
+    mw = _MainWindow()
+    mw._project_id = 1
+    mw._project_root = first
+    mw._curriculum_view = SimpleNamespace(
+        resume_course_lesson=resumed.append,
+    )
+    controller = ImportController(mw)
+    controller._next_project_request_epoch()
+
+    try:
+        controller._resume_course_lesson("shared-lesson")
+        controller._next_project_request_epoch()
+        mw._project_id = 2
+        mw._project_root = second
+        app.processEvents()
+
+        assert resumed == []
+    finally:
+        mw.deleteLater()
+        QCoreApplication.sendPostedEvents(
+            None,
+            QEvent.Type.DeferredDelete,
+        )
+
+
 def test_latest_new_import_replaces_a_queued_existing_project(
     monkeypatch, tmp_path
 ) -> None:
