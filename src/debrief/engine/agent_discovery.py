@@ -96,6 +96,7 @@ def find_claude_session_files(project_path: str | Path) -> list[Path]:
     files: list[Path] = []
     for c in candidates:
         files.extend(path for path in c.glob("*.jsonl") if _is_safe_trace_file(base, path))
+    files.sort(key=_mtime_float, reverse=True)
     return files
 
 

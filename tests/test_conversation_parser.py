@@ -70,6 +70,55 @@ def test_parse_codex_rollout_reads_only_the_bounded_tail(monkeypatch, tmp_path) 
     assert [row["content"] for row in rows] == ["最近消息"]
 
 
+def test_parse_claude_rollout_reads_only_the_bounded_tail(monkeypatch, tmp_path) -> None:
+    rollout = tmp_path / "claude.jsonl"
+    old = {
+        "type": "user",
+        "sessionId": "cc-old",
+        "message": {"role": "user", "content": "旧消息"},
+    }
+    recent = {
+        "type": "assistant",
+        "sessionId": "cc-new",
+        "message": {"role": "assistant", "content": "最近消息"},
+    }
+    rollout.write_text(
+        json.dumps(old, ensure_ascii=False)
+        + "\n"
+        + ("x" * 200)
+        + "\n"
+        + json.dumps(recent, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(conversation_parser, "_MAX_AGENT_SESSION_BYTES", 180)
+
+    rows = conversation_parser.parse_session_file(rollout)
+
+    assert [row["content"] for row in rows] == ["最近消息"]
+
+
+def test_parse_large_generic_jsonl_reads_only_the_bounded_tail(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    session = tmp_path / "session.jsonl"
+    session.write_text(
+        json.dumps({"role": "user", "content": "旧消息"}, ensure_ascii=False)
+        + "\n"
+        + ("x" * 200)
+        + "\n"
+        + json.dumps({"role": "assistant", "content": "最近消息"}, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(conversation_parser, "_MAX_AGENT_SESSION_BYTES", 160)
+
+    rows = conversation_parser.parse_generic_session_file(session)
+
+    assert [row["content"] for row in rows] == ["最近消息"]
+
+
 def test_parse_generic_hermes_session_inherits_session_metadata(tmp_path) -> None:
     session = tmp_path / "session.json"
     session.write_text(
@@ -151,3 +200,42 @@ def test_parse_project_history_caps_sessions_per_source(monkeypatch, tmp_path) -
 
     assert sessions == 2
     assert [row["session_uuid"] for row in histories["claude_code"]] == ["cc-0", "cc-1"]
+
+
+def test_parse_project_history_caps_total_rows_per_source(monkeypatch, tmp_path) -> None:
+    from debrief.engine import agent_discovery
+
+    files = []
+    for session_index in range(3):
+        path = tmp_path / f"session-{session_index}.jsonl"
+        path.write_text(
+            "\n".join(
+                json.dumps({
+                    "type": "user",
+                    "sessionId": f"cc-{session_index}",
+                    "message": {
+                        "role": "user",
+                        "content": f"session-{session_index}-row-{row_index}",
+                    },
+                })
+                for row_index in range(2)
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        files.append(path)
+    monkeypatch.setattr(
+        agent_discovery,
+        "find_project_trace_files",
+        lambda _path: {"claude_code": files},
+    )
+    monkeypatch.setattr(conversation_parser, "_MAX_PROJECT_ROWS_PER_SOURCE", 3)
+
+    histories, sessions = conversation_parser.parse_project_agent_history(tmp_path)
+
+    assert sessions == 2
+    assert [row["content"] for row in histories["claude_code"]] == [
+        "session-0-row-0",
+        "session-0-row-1",
+        "session-1-row-1",
+    ]

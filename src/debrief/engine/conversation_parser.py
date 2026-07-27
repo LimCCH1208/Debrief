@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import re
+from collections import deque
+from collections.abc import Iterator
 from pathlib import Path
 
 from loguru import logger
@@ -18,8 +20,11 @@ from loguru import logger
 
 _VALID_TYPES = {"user", "assistant"}
 _MAX_CONTENT_CHARS = 12_000
+_MAX_AGENT_ROWS_PER_SESSION = 800
+_MAX_AGENT_SESSION_BYTES = 4_000_000
 _MAX_CODEX_ROWS_PER_SESSION = 800
 _MAX_CODEX_SESSION_BYTES = 4_000_000
+_MAX_PROJECT_ROWS_PER_SOURCE = 2_400
 _MAX_PROJECT_SESSIONS_PER_SOURCE = 24
 _ROLE_ALIASES = {
     "user": "user",
@@ -78,82 +83,86 @@ def _stringify_content(content) -> str:
     return ""
 
 
+def _iter_bounded_tail_lines(path: Path, max_bytes: int) -> Iterator[str]:
+    """Yield complete UTF-8 lines from a bounded tail of a trace file."""
+    with path.open("rb") as source:
+        size = path.stat().st_size
+        offset = max(0, size - max(1, int(max_bytes)))
+        source.seek(offset)
+        if offset:
+            source.readline()
+        for raw_line in source:
+            yield raw_line.decode("utf-8", errors="replace")
+
+
 def parse_session_file(path: Path) -> list[dict]:
     """返回扁平化的 message list（已去掉 queue-operation 等噪音）。"""
-    rows: list[dict] = []
+    rows: deque[dict] = deque(maxlen=_MAX_AGENT_ROWS_PER_SESSION)
     try:
-        with path.open("r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    obj = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if obj.get("type") not in _VALID_TYPES:
-                    continue
-                msg = obj.get("message") or {}
-                content = _trim_content(_stringify_content(msg.get("content")))
-                if not content.strip():
-                    continue
-                rows.append({
-                    "session_uuid": obj.get("sessionId") or path.stem,
-                    "ts": obj.get("timestamp"),
-                    "role": _normalize_role(msg.get("role") or obj.get("type")) or obj.get("type"),
-                    "content": content,
-                })
+        for line in _iter_bounded_tail_lines(path, _MAX_AGENT_SESSION_BYTES):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if obj.get("type") not in _VALID_TYPES:
+                continue
+            msg = obj.get("message") or {}
+            content = _trim_content(_stringify_content(msg.get("content")))
+            if not content.strip():
+                continue
+            rows.append({
+                "session_uuid": obj.get("sessionId") or path.stem,
+                "ts": obj.get("timestamp"),
+                "role": _normalize_role(msg.get("role") or obj.get("type")) or obj.get("type"),
+                "content": content,
+            })
     except OSError as e:
         logger.warning("无法读 {}: {}", path, e)
-    return rows
+    return list(rows)
 
 
 def parse_codex_session_file(path: Path) -> list[dict]:
     """Parse user prompts and final assistant answers from a Codex rollout."""
-    rows: list[dict] = []
+    rows: deque[dict] = deque(maxlen=_MAX_CODEX_ROWS_PER_SESSION)
     session_uuid = path.stem
     try:
-        with path.open("rb") as fh:
-            size = path.stat().st_size
-            offset = max(0, size - _MAX_CODEX_SESSION_BYTES)
-            fh.seek(offset)
-            if offset:
-                fh.readline()
-            for raw_line in fh:
-                line = raw_line.decode("utf-8", errors="replace")
-                try:
-                    obj = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                payload = obj.get("payload")
-                if not isinstance(payload, dict):
-                    continue
-                if obj.get("type") == "session_meta":
-                    session_uuid = str(payload.get("id") or payload.get("session_id") or session_uuid)
-                    continue
-                if obj.get("type") != "response_item":
-                    continue
-                payload_type = str(payload.get("type") or "")
-                role = _normalize_role(payload.get("role"))
-                if payload_type != "message" or not role:
-                    continue
-                phase = str(payload.get("phase") or "")
-                if role == "assistant" and phase not in {"", "final", "final_answer"}:
-                    continue
-                content = _trim_content(_stringify_content(payload.get("content")))
-                if not role or not content:
-                    continue
-                rows.append({
-                    "session_uuid": session_uuid,
-                    "ts": obj.get("timestamp") or payload.get("timestamp"),
-                    "role": role,
-                    "content": content,
-                })
+        for line in _iter_bounded_tail_lines(path, _MAX_CODEX_SESSION_BYTES):
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            payload = obj.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if obj.get("type") == "session_meta":
+                session_uuid = str(payload.get("id") or payload.get("session_id") or session_uuid)
+                continue
+            if obj.get("type") != "response_item":
+                continue
+            payload_type = str(payload.get("type") or "")
+            role = _normalize_role(payload.get("role"))
+            if payload_type != "message" or not role:
+                continue
+            phase = str(payload.get("phase") or "")
+            if role == "assistant" and phase not in {"", "final", "final_answer"}:
+                continue
+            content = _trim_content(_stringify_content(payload.get("content")))
+            if not role or not content:
+                continue
+            rows.append({
+                "session_uuid": session_uuid,
+                "ts": obj.get("timestamp") or payload.get("timestamp"),
+                "role": role,
+                "content": content,
+            })
     except OSError as exc:
         logger.warning("无法读 Codex 轨迹 {}: {}", path, exc)
-    return rows[-_MAX_CODEX_ROWS_PER_SESSION:]
+    return list(rows)
 
 
 def _generic_message_rows(value: object, path: Path) -> list[dict]:
@@ -161,7 +170,7 @@ def _generic_message_rows(value: object, path: Path) -> list[dict]:
     seen: set[tuple[str, str, str, str]] = set()
 
     def visit(node: object, session_uuid: str, timestamp: object, depth: int) -> None:
-        if depth > 8:
+        if depth > 8 or len(rows) >= _MAX_AGENT_ROWS_PER_SESSION:
             return
         if isinstance(node, list):
             for item in node:
@@ -212,6 +221,28 @@ def _generic_message_rows(value: object, path: Path) -> list[dict]:
 def parse_generic_session_file(path: Path) -> list[dict]:
     """Best-effort parser for Hermes and future JSON/JSONL agent traces."""
     try:
+        size = path.stat().st_size
+    except OSError as exc:
+        logger.warning("无法读 agent 轨迹 {}: {}", path, exc)
+        return []
+    if size > _MAX_AGENT_SESSION_BYTES:
+        rows: list[dict] = []
+        try:
+            for line in _iter_bounded_tail_lines(path, _MAX_AGENT_SESSION_BYTES):
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                rows.extend(_generic_message_rows(item, path))
+                if len(rows) >= _MAX_AGENT_ROWS_PER_SESSION:
+                    break
+        except OSError as exc:
+            logger.warning("无法读 agent 轨迹 {}: {}", path, exc)
+            return []
+        if not rows:
+            logger.warning("跳过超出解析上限且不是逐行 JSON 的 agent 轨迹: {}", path)
+        return rows[-_MAX_AGENT_ROWS_PER_SESSION:]
+    try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         logger.warning("无法读 agent 轨迹 {}: {}", path, exc)
@@ -221,7 +252,7 @@ def parse_generic_session_file(path: Path) -> list[dict]:
     except json.JSONDecodeError:
         parsed = None
     if parsed is not None:
-        return _generic_message_rows(parsed, path)
+        return _generic_message_rows(parsed, path)[-_MAX_AGENT_ROWS_PER_SESSION:]
     rows: list[dict] = []
     for line in text.splitlines():
         try:
@@ -229,7 +260,9 @@ def parse_generic_session_file(path: Path) -> list[dict]:
         except json.JSONDecodeError:
             continue
         rows.extend(_generic_message_rows(item, path))
-    return rows
+        if len(rows) >= _MAX_AGENT_ROWS_PER_SESSION:
+            break
+    return rows[-_MAX_AGENT_ROWS_PER_SESSION:]
 
 
 def parse_agent_session_file(path: Path, source: str) -> list[dict]:
@@ -252,8 +285,12 @@ def parse_project_agent_history(
     for source, files in traces.items():
         items: list[dict] = []
         for file_path in files[:_MAX_PROJECT_SESSIONS_PER_SOURCE]:
+            if len(items) >= _MAX_PROJECT_ROWS_PER_SOURCE:
+                break
             session_count += 1
-            items.extend(parse_agent_session_file(file_path, source))
+            session_items = parse_agent_session_file(file_path, source)
+            remaining = _MAX_PROJECT_ROWS_PER_SOURCE - len(items)
+            items.extend(session_items[-remaining:])
         if items:
             precompute_mentioned_files(items)
             by_source[source] = items

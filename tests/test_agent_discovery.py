@@ -286,6 +286,30 @@ def test_trace_backed_project_discovery_never_walks_project_tree(
     assert agent_discovery._is_discoverable_user_project(project)
 
 
+def test_claude_trace_files_are_ordered_newest_first(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "claude-lab"
+    project.mkdir(parents=True)
+    trace_root = (
+        home
+        / ".claude"
+        / "projects"
+        / agent_discovery.encode_project_path(str(project.resolve()))
+    )
+    trace_root.mkdir(parents=True)
+    older = trace_root / "older.jsonl"
+    newer = trace_root / "newer.jsonl"
+    older.write_text("{}\n", encoding="utf-8")
+    newer.write_text("{}\n", encoding="utf-8")
+    older_mtime = older.stat().st_mtime
+    newer_mtime = older_mtime + 60
+    os.utime(older, (older_mtime, older_mtime))
+    os.utime(newer, (newer_mtime, newer_mtime))
+    monkeypatch.setenv("HOME", str(home))
+
+    assert agent_discovery.find_claude_session_files(project) == [newer, older]
+
+
 def test_empty_git_directory_is_not_a_discoverable_project(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     project = home / "Documents" / "empty-course"
