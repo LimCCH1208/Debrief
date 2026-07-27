@@ -184,12 +184,20 @@ class ImportController:
                 )
             return
         self._pending_import_root = root
-        previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
+        same_project = (
+            mw._project_root is not None
+            and Path(mw._project_root).resolve() == root
+        )
+        previous_root = (
+            mw._project_root
+            if mw._project_root and not same_project
+            else None
+        )
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root, previous_root)
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_project(root, 0)
-        if hasattr(mw, "_project_transition"):
+        if hasattr(mw, "_project_transition") and not same_project:
             mw._project_transition.begin(root, previous_path=previous_root)
         mw._status_label.setText(f"导入中: {root}")
         from .workers import ImportWorker

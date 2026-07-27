@@ -365,6 +365,61 @@ def test_agent_project_selection_imports_a_new_project(tmp_path) -> None:
     assert imported == [project]
 
 
+def test_current_project_rescan_does_not_cover_local_refresh_with_transition(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+
+    project = tmp_path / "current"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    mw = _MainWindow()
+    mw._project_root = project.resolve()
+    mw._project_transition = _Transition()
+
+    ImportController(mw).import_project(project)
+
+    assert mw._project_transition.begun == []
+    assert _ImportWorker.instances[-1].root == project.resolve()
+
+
+def test_switching_projects_keeps_the_project_handoff_transition(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    QApplication.instance() or QApplication([])
+    _ImportWorker.instances.clear()
+    monkeypatch.setattr(workers, "ImportWorker", _ImportWorker)
+
+    previous = tmp_path / "previous"
+    project = tmp_path / "next"
+    for root in (previous, project):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+    mw = _MainWindow()
+    mw._project_root = previous.resolve()
+    mw._project_transition = _Transition()
+
+    ImportController(mw).import_project(project)
+
+    assert mw._project_transition.begun == [
+        (project.resolve(), previous.resolve()),
+    ]
+
+
 def test_existing_project_selection_supersedes_an_active_import(
     monkeypatch, tmp_path
 ) -> None:
