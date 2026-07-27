@@ -295,6 +295,14 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
             assert project_id == 42
             return [
                 {
+                    "concept_name": "entry_point",
+                    "mastery_level": 0,
+                    "domain": "Python",
+                    "source_projects": "[42]",
+                    "file_path": "old.py",
+                    "line": 2,
+                },
+                {
                     "concept_name": "unrelated_symbol",
                     "mastery_level": 0,
                     "domain": "当前项目",
@@ -346,6 +354,9 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         )
         assert "当前课程 1 个概念" in view._overview.accessibleDescription()
         assert "项目索引 2 项" in view._overview.accessibleDescription()
+        assert "项目索引 2 项" in view.accessibleDescription()
+        assert view._tree.topLevelItem(0).text(0) == "当前课程"
+        assert view._tree.topLevelItem(0).child(0).childCount() == 1
         assert "当前焦点：程序入口" in view.accessibleDescription()
         assert "entry_point" not in view.accessibleDescription()
 

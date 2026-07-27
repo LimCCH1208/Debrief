@@ -1953,11 +1953,24 @@ class KnowledgeTreeView(QWidget):
             f"{_LEVEL_LABEL_ZH.get(_level_from_row(row), '待复盘')}"
             for row in preview_rows
         )
-        remainder = f"；另有 {total - len(preview_rows)} 个概念" if total > len(preview_rows) else ""
+        remainder = (
+            f"；另有 {total - len(preview_rows)} 个索引项"
+            if total > len(preview_rows)
+            else ""
+        )
+        if course_total:
+            overview = (
+                f"概念账本，当前课程 {course_total} 个概念，"
+                f"项目索引 {total} 项，{learning} 个复盘中，"
+                f"{mastered} 个已固化。"
+            )
+        else:
+            overview = (
+                f"概念账本，共 {total} 个概念，{domains} 个领域，"
+                f"{learning} 个复盘中，{mastered} 个已固化。"
+            )
         self._accessible_overview = (
-            f"概念账本，共 {total} 个概念，{domains} 个领域，"
-            f"{learning} 个复盘中，{mastered} 个已固化。"
-            f"概念预览：{preview}{remainder}。"
+            f"{overview}概念预览：{preview}{remainder}。"
         )
         self.setAccessibleDescription(self._accessible_overview)
 
@@ -2163,12 +2176,14 @@ class KnowledgeTreeView(QWidget):
                 by_name[key] = row
                 continue
             for field in (
+                "domain",
+                "subdomain",
                 "file_path",
                 "line",
                 "parent_concept",
                 "curriculum_lesson_id",
             ):
-                if not existing.get(field) and context.get(field):
+                if context.get(field):
                     existing[field] = context[field]
         return merged
 
