@@ -491,18 +491,18 @@ def quest_beat_for_grade(
             return QuestBeat(
                 "repair_complete", "ROUTE RESTORED", "断点已接回",
                 "你没有绕过错误，而是把原因真正修通了。下一段证据已经亮起。",
-                "success", 1500,
+                "success", 1900,
             )
         if correct_chain >= 3:
             return QuestBeat(
                 "correct_chain", f"CHAIN {correct_chain:02d}", "连续验证成立",
                 "判断、证据和结果连续对上了。漂亮，这已经不是碰运气。",
-                "bright", 1450,
+                "bright", 2200,
             )
         return QuestBeat(
             "checkpoint_clear", "EVIDENCE LOCKED", "这一点，你证实了",
             "项目里的真实行为已经和你的判断对齐。继续沿证据往前。",
-            "success", 1050,
+            "success", 1700,
         )
     if normalized == "partial":
         return QuestBeat(

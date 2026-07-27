@@ -2290,7 +2290,7 @@ def run_packaged_live_model_resume_smoke() -> int:
     import time
     from unittest.mock import patch
 
-    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QTextBrowser
 
@@ -3197,6 +3197,26 @@ def run_packaged_live_model_resume_smoke() -> int:
                             f"actual={widget._submit_btn.text()!r}"
                         )
                     if lesson_position == 2 and checkpoint_index == 0:
+                        wait_until(
+                            lambda: (
+                                window._curriculum_view._beat_overlay.isVisible()
+                                and window._curriculum_view._beat_overlay
+                                .uses_transient_feedback()
+                                and window._curriculum_view._beat_overlay._progress >= 1.0
+                                and window._curriculum_view._beat_overlay
+                                ._auto_dismiss_timer.isActive()
+                                and window._curriculum_view._beat_overlay.testAttribute(
+                                    Qt.WidgetAttribute.WA_TransparentForMouseEvents
+                                )
+                                and getattr(
+                                    window._curriculum_view._beat_overlay._beat,
+                                    "kind",
+                                    "",
+                                )
+                                in {"checkpoint_clear", "correct_chain", "repair_complete"}
+                            ),
+                            "UI quest did not show its non-blocking correct feedback",
+                        )
                         capture(window, "12b-checkpoint-clear-feedback.png")
                     if answer != exercise.expected_output:
                         if exercise.user_answer != answer:

@@ -177,7 +177,10 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     assert "app.py" in opening.body and "最小实验" in opening.body
     assert repair.kind == "repair_open"
     assert "不会" in repair.body and "清" not in repair.title
-    assert chain.kind == "correct_chain" and chain.duration_ms > 1000
+    assert chain.kind == "correct_chain" and chain.duration_ms >= 2000
+    checkpoint = quest_beat_for_grade("correct")
+    assert checkpoint.kind == "checkpoint_clear"
+    assert checkpoint.duration_ms >= 1600
     assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
     assert "await" in settlement.body
     assert "1 处项目证据" not in settlement.body
