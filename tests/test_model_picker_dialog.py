@@ -251,6 +251,67 @@ def test_official_provider_note_distinguishes_custom_endpoint(monkeypatch) -> No
         dialog.close()
 
 
+def test_switching_from_official_provider_to_relay_clears_official_endpoint(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-chat",
+            "api_base": "https://api.deepseek.com/v1",
+            "api_key": "deepseek-key",
+        })
+    )
+    app.processEvents()
+
+    try:
+        assert dialog._privacy_consent.isChecked()
+        relay_index = dialog._provider.findData("relay")
+        dialog._provider.setCurrentIndex(relay_index)
+        app.processEvents()
+
+        assert dialog._provider.currentData() == "relay"
+        assert dialog._api_base.text() == ""
+        assert dialog._api_key.text() == ""
+        assert dialog._manual_model.text() == ""
+        assert not dialog._privacy_consent.isChecked()
+        assert not dialog._use.isEnabled()
+        assert "OpenAI 兼容协议" in dialog._provider_note.text()
+    finally:
+        dialog.close()
+
+
+def test_switching_auto_detected_relay_to_explicit_relay_keeps_custom_endpoint(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog({
+        "provider": "auto",
+        "model": "openai/custom-model",
+        "api_base": "https://relay.example.com/v1",
+        "api_key": "relay-key",
+    })
+    app.processEvents()
+
+    try:
+        relay_index = dialog._provider.findData("relay")
+        dialog._provider.setCurrentIndex(relay_index)
+        app.processEvents()
+
+        assert dialog._api_base.text() == "https://relay.example.com/v1"
+        assert dialog._api_key.text() == ""
+        assert dialog._manual_model.text() == ""
+    finally:
+        dialog.close()
+
+
 def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt

@@ -644,6 +644,14 @@ class ModelPickerDialog(QDialog):
             self._resolved_provider = ""
         self._active_provider_id = provider_id
         current_base = self._api_base.text().strip()
+        if (
+            provider_switched
+            and provider_id == "relay"
+            and current_base
+            and detect_provider(current_base) != "relay"
+        ):
+            self._api_base.clear()
+            current_base = ""
         if provider_id in PROVIDERS and provider_id != "relay":
             current_kind = detect_provider(current_base)
             if not current_base or current_kind != provider_id:
