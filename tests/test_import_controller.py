@@ -287,7 +287,7 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
     monkeypatch.setattr(
         workers.conversation_parser,
         "parse_project_agent_history",
-        lambda _root: ({}, 0),
+        lambda _root, **_kwargs: ({}, 0),
     )
 
     mw = _MainWindow()
@@ -357,7 +357,11 @@ def test_import_worker_stops_before_later_database_writes(monkeypatch, tmp_path)
         return []
 
     monkeypatch.setattr(workers.concept_extractor, "extract_all", interrupt_after_concepts)
-    monkeypatch.setattr(workers.conversation_parser, "parse_project_agent_history", lambda _root: ([], 0))
+    monkeypatch.setattr(
+        workers.conversation_parser,
+        "parse_project_agent_history",
+        lambda _root, **_kwargs: ([], 0),
+    )
     monkeypatch.setattr(worker, "isInterruptionRequested", lambda: interrupted)
 
     worker.run()

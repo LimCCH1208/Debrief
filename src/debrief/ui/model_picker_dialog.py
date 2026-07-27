@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from threading import Event
 from typing import Callable
 
 from PySide6.QtCore import (
@@ -73,6 +74,10 @@ class _DiscoveryTask(QRunnable):
         self._provider_id = provider_id
         self._api_base = api_base
         self._api_key = api_key
+        self._stop_requested = Event()
+
+    def request_stop(self) -> None:
+        self._stop_requested.set()
 
     @Slot()
     def run(self) -> None:
@@ -81,6 +86,7 @@ class _DiscoveryTask(QRunnable):
                 self._provider_id,
                 self._api_base,
                 self._api_key,
+                cancelled=self._stop_requested.is_set,
             )
         except ModelDiscoveryError as exc:
             self.signals.failed.emit(str(exc))
@@ -795,6 +801,8 @@ class ModelPickerDialog(QDialog):
     def _cancel_discovery(self, *, silent: bool = False) -> None:
         if self._active_discovery_serial is None:
             return
+        for task in self._tasks:
+            task.request_stop()
         self._active_discovery_serial = None
         self._discovery_serial += 1
         self._set_connection_inputs_enabled(True)

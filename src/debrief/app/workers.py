@@ -137,7 +137,10 @@ class ImportWorker(QThread):
             concept_count = len({str(item.get("name") or "") for item in concepts})
 
             self.progress.emit("匹配本机 Agent 项目记忆…")
-            histories, history_sessions = conversation_parser.parse_project_agent_history(self._root)
+            histories, history_sessions = conversation_parser.parse_project_agent_history(
+                self._root,
+                stop_requested=self.isInterruptionRequested,
+            )
             if self.isInterruptionRequested():
                 return
 

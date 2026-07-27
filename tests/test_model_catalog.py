@@ -508,6 +508,31 @@ def test_catalog_retries_transient_status_during_official_pagination(monkeypatch
     assert session.calls[2][1]["params"]["pageToken"] == "page-two"
 
 
+def test_catalog_stops_before_retry_when_discovery_is_cancelled() -> None:
+    session = _SequenceSession(
+        [
+            _Response(503, {}),
+            _Response(200, {"data": [{"id": "should-not-load"}]}),
+        ]
+    )
+    checks = 0
+
+    def cancelled() -> bool:
+        nonlocal checks
+        checks += 1
+        return checks >= 3
+
+    with pytest.raises(ModelDiscoveryError, match="已停止读取模型目录"):
+        ModelCatalog(session).discover(
+            "relay",
+            "https://relay.example.com/v1",
+            "secret",
+            cancelled=cancelled,
+        )
+
+    assert len(session.calls) == 1
+
+
 @pytest.mark.parametrize("status", [401, 403])
 def test_catalog_returns_safe_auth_error(status: int) -> None:
     with pytest.raises(ModelDiscoveryError, match="API Key"):

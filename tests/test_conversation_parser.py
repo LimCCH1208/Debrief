@@ -239,3 +239,47 @@ def test_parse_project_history_caps_total_rows_per_source(monkeypatch, tmp_path)
         "session-0-row-1",
         "session-1-row-1",
     ]
+
+
+def test_parse_project_history_stops_inside_a_large_trace(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine import agent_discovery
+
+    trace = tmp_path / "large.jsonl"
+    trace.write_text(
+        "\n".join(
+            json.dumps({
+                "type": "user",
+                "sessionId": "cc-large",
+                "message": {
+                    "role": "user",
+                    "content": f"检查 module_{row_index}.py",
+                },
+            })
+            for row_index in range(100)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        agent_discovery,
+        "find_project_trace_files",
+        lambda _path: {"claude_code": [trace]},
+    )
+    checks = 0
+
+    def stop_requested() -> bool:
+        nonlocal checks
+        checks += 1
+        return checks > 8
+
+    histories, sessions = conversation_parser.parse_project_agent_history(
+        tmp_path,
+        stop_requested=stop_requested,
+    )
+
+    assert sessions == 1
+    assert 0 < len(histories["claude_code"]) < 100
+    assert checks > 8

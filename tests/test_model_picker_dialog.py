@@ -638,9 +638,10 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     class _Catalog:
-        def discover(self, provider_id, api_base, api_key):
+        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
             assert provider_id == "relay"
             assert api_key == "key"
+            assert cancelled is not None
             return _result()
 
     app = QApplication.instance() or QApplication([])
@@ -678,12 +679,15 @@ def test_model_picker_can_stop_discovery_and_ignore_late_result(monkeypatch) -> 
     from PySide6.QtWidgets import QApplication
 
     started = Event()
-    release = Event()
+    stopped = Event()
 
     class _SlowCatalog:
-        def discover(self, provider_id, api_base, api_key):
+        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
             started.set()
-            release.wait(2.0)
+            assert cancelled is not None
+            while not cancelled():
+                stopped.wait(0.01)
+            stopped.set()
             return _result()
 
     app = QApplication.instance() or QApplication([])
@@ -711,10 +715,10 @@ def test_model_picker_can_stop_discovery_and_ignore_late_result(monkeypatch) -> 
     assert "已停止读取" in dialog._status.text()
     assert dialog._manual_model.text() == "manual-model"
 
-    release.set()
     QThreadPool.globalInstance().waitForDone(1000)
     app.processEvents()
 
+    assert stopped.is_set()
     assert dialog._model_list.count() == 0
     assert "已停止读取" in dialog._status.text()
     dialog.close()

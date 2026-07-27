@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import os
 import re
 import time
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 from urllib.parse import urlparse, urlunparse
 
 import requests
@@ -314,7 +314,9 @@ class ModelCatalog:
         *,
         timeout: float = 10.0,
         total_timeout: float = _DEFAULT_DISCOVERY_TOTAL_TIMEOUT,
+        cancelled: Callable[[], bool] | None = None,
     ) -> DiscoveryResult:
+        self._raise_if_cancelled(cancelled)
         provider = resolve_provider(provider_id, api_base)
         base = (api_base or provider.default_base).strip()
         endpoint = models_endpoint(provider.id, base)
@@ -325,7 +327,9 @@ class ModelCatalog:
             headers,
             timeout=timeout,
             deadline=time.monotonic() + max(0.1, float(total_timeout)),
+            cancelled=cancelled,
         )
+        self._raise_if_cancelled(cancelled)
         return DiscoveryResult(
             provider_id=provider.id,
             provider_name=provider_connection_name(provider.id, base),
@@ -342,6 +346,7 @@ class ModelCatalog:
         *,
         timeout: float,
         deadline: float,
+        cancelled: Callable[[], bool] | None = None,
     ) -> Mapping[str, Any]:
         if provider_id not in {"anthropic", "gemini"}:
             return self._request_payload(
@@ -349,6 +354,7 @@ class ModelCatalog:
                 headers,
                 timeout=timeout,
                 deadline=deadline,
+                cancelled=cancelled,
             )
 
         collection_key = "models" if provider_id == "gemini" else "data"
@@ -361,12 +367,14 @@ class ModelCatalog:
         seen_cursors: set[str] = set()
 
         for _ in range(_MAX_DISCOVERY_PAGES):
+            self._raise_if_cancelled(cancelled)
             payload = self._request_payload(
                 endpoint,
                 headers,
                 timeout=timeout,
                 deadline=deadline,
                 params=params,
+                cancelled=cancelled,
             )
             page_rows = payload.get(collection_key)
             if not isinstance(page_rows, list):
@@ -410,8 +418,10 @@ class ModelCatalog:
         timeout: float,
         deadline: float,
         params: Mapping[str, Any] | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> Mapping[str, Any]:
         for attempt in range(1, _MAX_DISCOVERY_ATTEMPTS + 1):
+            self._raise_if_cancelled(cancelled)
             request_kwargs: dict[str, Any] = {
                 "headers": headers,
                 "timeout": self._remaining_timeout(timeout, deadline),
@@ -434,12 +444,17 @@ class ModelCatalog:
                 raise ModelDiscoveryError(
                     "无法连接模型服务，请检查地址、网络或中转站状态"
                 ) from exc
+            self._raise_if_cancelled(cancelled)
             status = int(getattr(response, "status_code", 0) or 0)
             if (
                 status in _TRANSIENT_DISCOVERY_STATUS_CODES
                 and attempt < _MAX_DISCOVERY_ATTEMPTS
             ):
-                self._wait_before_retry(attempt, deadline)
+                self._wait_before_retry(
+                    attempt,
+                    deadline,
+                    cancelled=cancelled,
+                )
                 continue
             if 300 <= status < 400:
                 raise ModelDiscoveryError(
@@ -473,7 +488,20 @@ class ModelCatalog:
         raise ModelDiscoveryError("模型服务暂时不可用，请稍后重试")
 
     @staticmethod
-    def _wait_before_retry(attempt: int, deadline: float) -> None:
+    def _raise_if_cancelled(
+        cancelled: Callable[[], bool] | None,
+    ) -> None:
+        if cancelled is not None and cancelled():
+            raise ModelDiscoveryError("已停止读取模型目录")
+
+    @classmethod
+    def _wait_before_retry(
+        cls,
+        attempt: int,
+        deadline: float,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
         delay = _DISCOVERY_RETRY_DELAYS[
             min(attempt - 1, len(_DISCOVERY_RETRY_DELAYS) - 1)
         ]
@@ -482,4 +510,13 @@ class ModelCatalog:
             raise ModelDiscoveryError(
                 "读取模型目录超时。可以重试，或直接填写模型名称继续。"
             )
-        time.sleep(delay)
+        if cancelled is None:
+            time.sleep(delay)
+            return
+        wake_at = time.monotonic() + delay
+        while True:
+            cls._raise_if_cancelled(cancelled)
+            remaining_delay = wake_at - time.monotonic()
+            if remaining_delay <= 0:
+                return
+            time.sleep(min(0.05, remaining_delay))
