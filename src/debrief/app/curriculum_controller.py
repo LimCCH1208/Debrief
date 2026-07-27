@@ -258,6 +258,11 @@ class CurriculumController:
                 mw._curriculum_view.show_no_project()
                 mw._show_page(mw._curriculum_view)
                 return
+            memory_label = getattr(mw, "_debt_label", None)
+            if memory_label is not None:
+                memory_label.setText(
+                    f"{mw._project_root.name} · {len(mw._concepts)} 个概念"
+                )
             mw._curriculum_view.set_project_context(mw._project_root)
             mw._show_page(mw._curriculum_view)
             from ..engine import curriculum_planner
