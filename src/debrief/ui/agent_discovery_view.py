@@ -3220,7 +3220,10 @@ class _ProjectRouteGate(QToolButton):
     ):
         super().__init__(parent)
         self._display_text, _status, detail = _course_entry_copy(learning_state)
-        self.setProperty("debriefProjectPath", project_path)
+        self.setProperty(
+            "debriefProjectPath",
+            str(Path(project_path).expanduser().resolve()) if project_path else "",
+        )
         self.setFixedSize(126, 40)
         self.setText(self._display_text)
         self.setAccessibleName(f"{self._display_text}: {project_title}")
@@ -3696,7 +3699,10 @@ class _DiagnosisActionGate(QToolButton):
     ):
         super().__init__(parent)
         self._display_text, _status, detail = _course_entry_copy(learning_state)
-        self.setProperty("debriefProjectPath", project_path)
+        self.setProperty(
+            "debriefProjectPath",
+            str(Path(project_path).expanduser().resolve()) if project_path else "",
+        )
         self.setMinimumSize(154, 44)
         self.setMaximumHeight(46)
         self.setText(self._display_text)
