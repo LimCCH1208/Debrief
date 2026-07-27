@@ -107,14 +107,17 @@ def test_agent_discovery_resume_course_band_is_explicit_and_actionable(
     project = tmp_path / "resume-project"
     project.mkdir()
     view = AgentDiscoveryView()
-    selected: list[str] = []
-    view.project_selected.connect(selected.append)
+    resumed: list[tuple[str, str]] = []
+    view.resume_requested.connect(
+        lambda path, lesson_id: resumed.append((path, lesson_id))
+    )
     view.set_resume_course({
         "path": str(project),
         "title": "resume-project",
         "action_label": "继续第 2 关",
         "status_label": "学习中",
         "detail": "第 2/5 关 · 找到状态变化位置",
+        "lesson_id": "lesson-two",
     })
     view.show()
     app.processEvents()
@@ -127,8 +130,9 @@ def test_agent_discovery_resume_course_band_is_explicit_and_actionable(
         assert view._resume_course._button.accessibleName() == (
             "继续第 2 关: resume-project"
         )
+        assert "直接恢复" in view._resume_course._button.accessibleDescription()
         view._resume_course._button.click()
-        assert selected == [str(project)]
+        assert resumed == [(str(project), "lesson-two")]
 
         view.set_resume_course(None)
         app.processEvents()

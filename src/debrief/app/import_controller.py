@@ -31,6 +31,7 @@ class ImportController:
         self._active_import_root: Path | None = None
         self._queued_import_root: Path | None = None
         self._queued_existing_project: tuple[Path, dict] | None = None
+        self._queued_resume_lesson_id = ""
         self._pending_import_result: tuple[Path, int, dict] | None = None
         self._pending_import_error: str | None = None
         self._last_agent_selection: tuple[str, float] | None = None
@@ -161,6 +162,7 @@ class ImportController:
             # A direct import request supersedes any indexed project that was
             # queued while this worker was winding down.
             self._queued_existing_project = None
+            self._queued_resume_lesson_id = ""
             if root == self._active_import_root:
                 if self._queued_import_root is None:
                     mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
@@ -256,8 +258,10 @@ class ImportController:
             self._mw._import_worker = None
         queued = self._queued_import_root
         queued_existing = self._queued_existing_project
+        queued_resume_lesson_id = self._queued_resume_lesson_id
         self._queued_import_root = None
         self._queued_existing_project = None
+        self._queued_resume_lesson_id = ""
         try:
             # A queued root means the learner changed their mind while this
             # worker was running. Keep any atomic index it completed, but never
@@ -274,8 +278,12 @@ class ImportController:
                 schedule_owned_callback(
                     self._mw,
                     0,
-                    lambda root=root, project=project:
-                    self._activate_queued_existing_project(root, project),
+                    lambda root=root, project=project, lesson_id=queued_resume_lesson_id:
+                    self._activate_queued_existing_project(
+                        root,
+                        project,
+                        lesson_id=lesson_id,
+                    ),
                 )
             elif queued is not None:
                 schedule_owned_callback(
@@ -284,7 +292,13 @@ class ImportController:
                     lambda root=queued: self.import_project(root),
                 )
 
-    def _activate_queued_existing_project(self, root: Path, project: dict) -> None:
+    def _activate_queued_existing_project(
+        self,
+        root: Path,
+        project: dict,
+        *,
+        lesson_id: str = "",
+    ) -> None:
         """Publish the last indexed-project selection after an old scan exits."""
         if not root.is_dir():
             self._show_project_issue(
@@ -296,6 +310,7 @@ class ImportController:
             )
             return
         self.load_project_from_db(project, show_course=True)
+        self._resume_course_lesson(lesson_id)
         transition = getattr(self._mw, "_project_transition", None)
         if transition is not None:
             transition.finish("已恢复本地课程路线")
@@ -486,6 +501,17 @@ class ImportController:
     # ===================== Agent project picker =====================
 
     def on_agent_project_selected(self, path: str) -> None:
+        self._select_agent_project(path)
+
+    def on_agent_course_resume_requested(self, path: str, lesson_id: str) -> None:
+        self._select_agent_project(path, resume_lesson_id=lesson_id)
+
+    def _select_agent_project(
+        self,
+        path: str,
+        *,
+        resume_lesson_id: str = "",
+    ) -> None:
         p = Path(path)
         if not p.exists():
             self._show_project_issue(
@@ -515,6 +541,7 @@ class ImportController:
             if worker_is_active(active):
                 self._queued_import_root = None
                 self._queued_existing_project = (Path(resolved), existing)
+                self._queued_resume_lesson_id = str(resume_lesson_id or "")
                 request_stop = getattr(active, "request_stop", None)
                 if callable(request_stop):
                     request_stop()
@@ -531,11 +558,24 @@ class ImportController:
                 )
                 return
             self.load_project_from_db(existing, show_course=True)
+            self._resume_course_lesson(resume_lesson_id)
             self._mw._status_label.setText(
                 f"已从本地索引恢复 {p.name} · 需要更新时再使用重新扫描"
             )
             return
         self.import_project(p)
+
+    def _resume_course_lesson(self, lesson_id: str) -> None:
+        lesson_id = str(lesson_id or "").strip()
+        if not lesson_id:
+            return
+        resume = getattr(self._mw._curriculum_view, "resume_course_lesson", None)
+        if callable(resume):
+            schedule_owned_callback(
+                self._mw,
+                0,
+                lambda lesson_id=lesson_id: resume(lesson_id),
+            )
 
     def on_session_unavailable(self, _agent_name: str, message: str) -> None:
         mw = self._mw

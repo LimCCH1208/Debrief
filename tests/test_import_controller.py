@@ -393,17 +393,23 @@ def test_existing_project_selection_supersedes_an_active_import(
     controller.load_project_from_db = (
         lambda row, *, show_course=False: loaded.append((row, show_course))
     )
+    resumed: list[str] = []
+    controller._resume_course_lesson = resumed.append
     controller.on_import_done = lambda *args: completed.append(args)
 
     controller.import_project(scanning)
     active = _ImportWorker.instances[0]
     # QThread.start() may return just before isRunning() turns true.
     active.running = False
-    controller.on_agent_project_selected(str(existing_path))
+    controller.on_agent_course_resume_requested(
+        str(existing_path),
+        "lesson-two",
+    )
 
     assert active.stop_requested is True
     assert controller._queued_import_root is None
     assert controller._queued_existing_project == (existing_path, existing)
+    assert controller._queued_resume_lesson_id == "lesson-two"
     assert "正在切换" in mw._status_label.text
 
     active.finished_ok.emit(1, {"files": 1})
@@ -413,10 +419,12 @@ def test_existing_project_selection_supersedes_an_active_import(
 
     assert completed == []
     assert loaded == [(existing, True)]
+    assert resumed == ["lesson-two"]
     assert len(_ImportWorker.instances) == 1
     assert controller._active_import_worker is None
     assert controller._pending_import_root is None
     assert controller._queued_existing_project is None
+    assert controller._queued_resume_lesson_id == ""
     assert "继续课程闯关" in mw._status_label.text
 
 
@@ -453,6 +461,7 @@ def test_latest_new_import_replaces_a_queued_existing_project(
     controller.import_project(latest)
 
     assert controller._queued_existing_project is None
+    assert controller._queued_resume_lesson_id == ""
     assert controller._queued_import_root == latest
 
     active.running = False

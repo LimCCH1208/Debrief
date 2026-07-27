@@ -605,6 +605,10 @@ class MainWindow(QMainWindow):
             self._import_ctrl.on_agent_project_selected,
             Qt.ConnectionType.QueuedConnection,
         )
+        self._agent_view.resume_requested.connect(
+            self._import_ctrl.on_agent_course_resume_requested,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._agent_view.project_browse_requested.connect(self._choose_project_folder)
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
         self._agent_page = QScrollArea()
@@ -1606,6 +1610,7 @@ class MainWindow(QMainWindow):
             "action_label": state.get("action_label"),
             "status_label": state.get("status_label"),
             "detail": state.get("detail"),
+            "lesson_id": state.get("lesson_id"),
         })
 
     def _reset_agent_overview_scroll(self) -> None:

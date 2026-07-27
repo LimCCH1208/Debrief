@@ -1623,7 +1623,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     and restart_window._project_root.resolve() == project.resolve()
                     and restart_window._project_id == project_id
                     and restart_window._curriculum is not None
-                    and restart_window._curriculum_view._body_stack.currentWidget()
+                    and restart_window._curriculum_view._active_lesson_id == second_id
+                    and restart_window._curriculum_view._body_stack.currentIndex() == 1
+                ),
+                "restarted resume entry did not open the exact persisted quest",
+            )
+            capture(restart_window, "05b-restart-resumed-quest.png")
+            restart_window._curriculum_view._beat_overlay.dismiss()
+            restart_window._curriculum_view.show_course_map()
+            wait_until(
+                lambda: (
+                    restart_window._curriculum_view._body_stack.currentWidget()
                     is restart_window._curriculum_view._map_scroll
                     and restart_window._curriculum_view._active_lesson_id is None
                 ),
@@ -2201,6 +2211,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                                 restart_window._curriculum.prefetch_suppressed
                             ),
                             "restart_resume_entry_verified": True,
+                            "restart_resume_direct_lesson_verified": True,
                             "same_process_restart_verified": True,
                             "model_key_recovery_verified": True,
                             "separate_process_restart_verified": False,

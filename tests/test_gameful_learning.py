@@ -114,7 +114,9 @@ def test_project_course_status_exposes_real_entry_state() -> None:
         "new", "生成课程", "尚未生成",
     )
     assert ready.phase == "ready" and ready.action_label == "开始第 1 关"
+    assert ready.lesson_id == "one"
     assert active.phase == "active" and active.detail == "第 1/2 关 · 找到变化位置"
+    assert active.lesson_id == "one"
     assert (
         between_quests.phase,
         between_quests.action_label,
@@ -126,8 +128,10 @@ def test_project_course_status_exposes_real_entry_state() -> None:
         "继续学习",
         "已完成 1/2 关 · 第 2 关待开始",
     )
+    assert between_quests.lesson_id == "two"
     assert waiting.phase == "waiting_model"
     assert waiting.action_label == "继续第 1 关" and "答案已保存" in waiting.detail
+    assert waiting.lesson_id == "one"
     assert complete.phase == "completed" and complete.action_label == "查看成果"
 
 

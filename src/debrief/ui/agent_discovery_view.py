@@ -5511,11 +5511,12 @@ class AgentSourceCell(QToolButton):
 class _ResumeCourseBand(QFrame):
     """One quiet, local-only route back into the last persisted course."""
 
-    activated = Signal(str)
+    activated = Signal(str, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project_path = ""
+        self._lesson_id = ""
         self.setObjectName("ResumeCourseBand")
         self.setAccessibleName("继续上次课程")
         self.setMinimumHeight(92)
@@ -5603,9 +5604,11 @@ class _ResumeCourseBand(QFrame):
         path = str(data.get("path") or "").strip()
         if not path:
             self._project_path = ""
+            self._lesson_id = ""
             self.hide()
             return
         self._project_path = path
+        self._lesson_id = str(data.get("lesson_id") or "").strip()
         title = str(data.get("title") or Path(path).name or "上次项目")
         action = str(data.get("action_label") or "继续课程")
         status = str(data.get("status_label") or "课程已就绪")
@@ -5617,7 +5620,11 @@ class _ResumeCourseBand(QFrame):
         self._button.setText(f"{action}  →")
         self._button.setAccessibleName(f"{action}: {title}")
         self._button.setAccessibleDescription(
-            f"恢复 {title} 的本地课程与学习进度"
+            (
+                f"直接恢复 {title} 的当前关卡"
+                if self._lesson_id
+                else f"恢复 {title} 的本地课程与学习进度"
+            )
         )
         self.setAccessibleDescription(
             f"{title}; {status}; {detail}; {action}"
@@ -5626,13 +5633,14 @@ class _ResumeCourseBand(QFrame):
 
     def _activate(self) -> None:
         if self._project_path:
-            self.activated.emit(self._project_path)
+            self.activated.emit(self._project_path, self._lesson_id)
 
 
 class AgentDiscoveryView(QWidget):
     """空状态总页面."""
     agent_opened = Signal(str, str)  # (agent id, display name)
     project_selected = Signal(str)  # 项目文件夹路径
+    resume_requested = Signal(str, str)  # (项目文件夹路径, 当前关卡 id)
     project_browse_requested = Signal()
     session_unavailable = Signal(str, str)  # (agent_name, message) — 暂不可导入的 session 提示
 
@@ -5992,7 +6000,7 @@ class AgentDiscoveryView(QWidget):
         overview.addSpacing(26)
 
         self._resume_course = _ResumeCourseBand()
-        self._resume_course.activated.connect(self.project_selected.emit)
+        self._resume_course.activated.connect(self.resume_requested.emit)
         overview.addWidget(self._resume_course)
         overview.addSpacing(12)
 

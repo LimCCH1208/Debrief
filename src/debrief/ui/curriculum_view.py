@@ -5319,6 +5319,10 @@ class CurriculumView(QWidget):
         # frozen Qt builds as well as in source runs.
         QTimer.singleShot(0, lambda: self._open_lesson(lesson_id))
 
+    def resume_course_lesson(self, lesson_id: str) -> None:
+        """Open the exact persisted quest selected from the home resume entry."""
+        self._open_lesson(lesson_id)
+
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id
         self._quest_map.set_active_lesson(lesson_id)

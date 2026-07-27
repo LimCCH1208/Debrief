@@ -713,6 +713,7 @@ def project_course_status(
             f"第 {brief.position}/{brief.total} 关 · {brief.micro_goal}",
             brief.position,
             brief.total,
+            brief.lesson_id,
         )
 
     state = str((by_id.get(brief.lesson_id) or {}).get("state") or "").strip()
@@ -725,6 +726,7 @@ def project_course_status(
             f"第 {brief.position}/{brief.total} 关 · {brief.micro_goal}",
             brief.position,
             brief.total,
+            brief.lesson_id,
         )
     if archived:
         return ProjectCourseStatus(
@@ -734,6 +736,7 @@ def project_course_status(
             f"已完成 {archived}/{brief.total} 关 · 第 {brief.position} 关待开始",
             brief.position,
             brief.total,
+            brief.lesson_id,
         )
     return ProjectCourseStatus(
         "ready",
@@ -742,6 +745,7 @@ def project_course_status(
         f"共 {brief.total} 关 · {brief.micro_goal}",
         brief.position,
         brief.total,
+        brief.lesson_id,
     )
 
 

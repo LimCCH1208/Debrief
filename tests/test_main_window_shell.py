@@ -2820,6 +2820,14 @@ def test_main_window_restart_exposes_last_course_without_auto_opening_it(
             "开始第 2 关  →"
         )
         assert config.get("last_view") == "agent"
+        resumed: list[str] = []
+        window._curriculum_view.resume_course_lesson = resumed.append
+        window._agent_view._resume_course._button.click()
+        QTest.qWait(40)
+        app.processEvents()
+        assert window._project_root == project
+        assert resumed == ["two"]
+        assert config.get("last_view") == "curriculum"
     finally:
         window.close()
         window.deleteLater()
