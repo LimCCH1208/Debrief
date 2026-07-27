@@ -1,0 +1,486 @@
+{
+  "database_bytes": 30498816,
+  "foreign_key_violations": 0,
+  "integrity_check": "ok",
+  "logical_dump_sha256": "48a4255f8fa99ab1cbba300b062c1ee1e36cef29dd962ab46742df6477cf1a6a",
+  "table_counts": {
+    "agent_history": 7346,
+    "concept": 15205,
+    "concept_review_schedule": 0,
+    "daily_summary": 0,
+    "exercise_attempt": 7,
+    "learning_event": 0,
+    "learning_node_state": 90,
+    "learning_progress": 0,
+    "learning_quest_run": 1,
+    "mastery_evidence": 0,
+    "message": 10,
+    "project": 14,
+    "session": 7,
+    "user_knowledge": 5
+  },
+  "table_fingerprints": {
+    "agent_history": {
+      "column_non_null_counts": {
+        "content": 7346,
+        "id": 7346,
+        "mentioned_files": 7346,
+        "project_id": 7346,
+        "role": 7346,
+        "session_uuid": 7346,
+        "source": 7346,
+        "ts": 5573
+      },
+      "columns": [
+        "id",
+        "project_id",
+        "source",
+        "session_uuid",
+        "ts",
+        "role",
+        "content",
+        "mentioned_files"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e2b5166a3bde249747d31c993e1ed06b30f62ab693c97ef4d5878e250af9d6b0",
+        "2": "c9752e1b7707178045891fcec38a73c51a807ece07015223f42709f6dd8e6c83",
+        "3": "399e9f96ae085b50feb88290c81632a9b627520c09515d3c4924f4d947dc230e",
+        "4": "5fefe2bfb4f59374b0237eb9eb627a205d1331604242c76afc10c5bd42ee7827",
+        "5": "ce1493bc32ec62a22cc12900438be5370d490e38b3ee264891ba3c7e1a4fac5f",
+        "6": "1d9fa71bb1d8999533ff5c4c653016714eb82d95fcc29433a1512f2a6524c32d",
+        "7": "a6a49590407b7fa70f1e304df2b2b7abbda3bb3a2f79eb09abb680490342b815",
+        "8": "9c756b0ec359b22fef41c59d088a8f7490d646352cbaa024ef35fd2e7e1d00c3"
+      },
+      "rows_sha256": "9c756b0ec359b22fef41c59d088a8f7490d646352cbaa024ef35fd2e7e1d00c3"
+    },
+    "concept": {
+      "column_non_null_counts": {
+        "file_path": 15205,
+        "first_seen": 15205,
+        "id": 15205,
+        "kind": 15205,
+        "line": 15205,
+        "name": 15205,
+        "project_id": 15205,
+        "status": 15205
+      },
+      "columns": [
+        "id",
+        "project_id",
+        "name",
+        "file_path",
+        "line",
+        "kind",
+        "status",
+        "first_seen"
+      ],
+      "prefix_rows_sha256": {
+        "1": "aee8c032cc63e9fe40c57b5820d8b15f3624fd854ce1a6fb8b9286527a38e429",
+        "2": "d011805705ba3fbb8edd59eda82bba5be557ffebfc873ebfb064826f407532af",
+        "3": "6d14bc5683d77493fd4d30381b8f3b4eeede65a60868678cc7b855949e2df31a",
+        "4": "6262a57ac84a0c52d1f61e46253a2b708393276cb8abec6b5f28dc50632d465a",
+        "5": "8e7edcc2adb1a5521cf75b12402b7f3f82f91d0fdd2495b041e6887fde41737c",
+        "6": "aabf4bb0a5582a10ae9322e7a38c19f218faa10d3e47f137bcbd2e59047c854b",
+        "7": "af4f2f1de6b6fd7b213ff7fd40e0832c2a544fc6f4eb097087d1013408433b09",
+        "8": "412ae48ac9256e8dd5170b450574753b76e2a53617a28d39f4574872d8c22438"
+      },
+      "rows_sha256": "412ae48ac9256e8dd5170b450574753b76e2a53617a28d39f4574872d8c22438"
+    },
+    "concept_review_schedule": {
+      "column_non_null_counts": {
+        "concept_name": 0,
+        "last_practiced_at": 0,
+        "mastery_level": 0,
+        "next_review_due_at": 0,
+        "project_id": 0,
+        "updated_at": 0
+      },
+      "columns": [
+        "project_id",
+        "concept_name",
+        "mastery_level",
+        "last_practiced_at",
+        "next_review_due_at",
+        "updated_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "3": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "5": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "6": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rows_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_summary": {
+      "column_non_null_counts": {
+        "concepts_learned": 0,
+        "created_at": 0,
+        "date": 0,
+        "id": 0,
+        "messages_count": 0,
+        "project_id": 0,
+        "sessions_count": 0,
+        "summary": 0
+      },
+      "columns": [
+        "id",
+        "project_id",
+        "date",
+        "summary",
+        "sessions_count",
+        "messages_count",
+        "concepts_learned",
+        "created_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "3": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "5": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "6": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "7": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "8": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rows_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "exercise_attempt": {
+      "column_non_null_counts": {
+        "code": 7,
+        "elapsed_ms": 7,
+        "exit_code": 7,
+        "id": 7,
+        "lesson_id": 0,
+        "project_id": 3,
+        "session_id": 3,
+        "stderr": 7,
+        "stdout": 7,
+        "ts": 7
+      },
+      "columns": [
+        "id",
+        "session_id",
+        "code",
+        "stdout",
+        "stderr",
+        "exit_code",
+        "elapsed_ms",
+        "ts",
+        "project_id",
+        "lesson_id"
+      ],
+      "prefix_rows_sha256": {
+        "1": "c5ac46c4f34f340ae2cc0e911d89bbe91c2845f97732a5a1aaf78eb2f88e19d6",
+        "10": "1ceade995bf9de823985464fee4162d244fe55c13290b915381bfa6c4273b511",
+        "2": "366f5588af20afd0fd5122706e336daa685b5185ffbb7d5109f7d8c61a799422",
+        "3": "1abbb3adfc384f546516b696748a18a3d9766b347604dd7a2e8077635ec6d1e7",
+        "4": "6288674867238e59daecd2452f12a40e37a31f608e2709743d6bd56a63a63d3d",
+        "5": "12ccdb94a0227c95ac064ba39bc49b26ba6703c5708f2aa6cd970ea80c55e437",
+        "6": "254591b5a7d3720775c2661885a13d5a193081036a505d68f03bd88391a72c8e",
+        "7": "ab384c39ac17d9e8dbf36a9fe63a44ef9d8e0baca08a00a725b589c44036fb3d",
+        "8": "a5b710221f1f490473f65e868b9ac14db795674aaead25e4da9c3ae5709470e5",
+        "9": "c93af5542fac9a01fe771598aae453a354a2b86e6675406aceb7f1fa87338a77"
+      },
+      "rows_sha256": "1ceade995bf9de823985464fee4162d244fe55c13290b915381bfa6c4273b511"
+    },
+    "learning_event": {
+      "column_non_null_counts": {
+        "event_type": 0,
+        "evidence_key": 0,
+        "grade": 0,
+        "id": 0,
+        "lesson_id": 0,
+        "meaningful": 0,
+        "occurred_at": 0,
+        "project_id": 0,
+        "xp": 0
+      },
+      "columns": [
+        "id",
+        "event_type",
+        "evidence_key",
+        "project_id",
+        "lesson_id",
+        "grade",
+        "xp",
+        "meaningful",
+        "occurred_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "3": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "5": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "6": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "7": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "8": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "9": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rows_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "learning_node_state": {
+      "column_non_null_counts": {
+        "checkpoint_index": 90,
+        "lesson_id": 90,
+        "micro_goal": 90,
+        "part": 90,
+        "project_id": 90,
+        "review_due_at": 0,
+        "state": 90,
+        "support_level": 90,
+        "updated_at": 90
+      },
+      "columns": [
+        "project_id",
+        "lesson_id",
+        "part",
+        "state",
+        "support_level",
+        "checkpoint_index",
+        "micro_goal",
+        "review_due_at",
+        "updated_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "1ee945c058add1728cb737a4b4069cfca21c390685cf8088e002cdad016c9239",
+        "2": "dc6ce1dd0e4eb7c4f8e73d0a6341b25edec89bd3e7ad06289d170acfe1f24d25",
+        "3": "06e084d075f5bd75ce5a7399df3104908ee9119cd11446622d5d3e35bfff655a",
+        "4": "4ee1900da4737de4f1c11b2e7c1a27dbd3c23f1f458f6eee000d6e7452351aa7",
+        "5": "5570dfd9f95fec0c886b24c6307316ec89cd425d0763afce9fed55f4f8ca9fe5",
+        "6": "dcb7f03a7a9d450077b821f97ae8bb60c022fb4ebf249ba694b01eda35339f97",
+        "7": "36a5986855539bd63186ca96975e6ed2e4ca928060dd6bd822167a31ccbcd385",
+        "8": "b6b5a14c81a5e0d316a099dbc5e1f6b371c60ea21a7d3311b0a11bb7b617bb22",
+        "9": "d759e09ca9dbf213ab3013bab6372ed6d8083558f63a2bec9377d0eefa076707"
+      },
+      "rows_sha256": "d759e09ca9dbf213ab3013bab6372ed6d8083558f63a2bec9377d0eefa076707"
+    },
+    "learning_progress": {
+      "column_non_null_counts": {
+        "current_streak": 0,
+        "id": 0,
+        "last_learning_date": 0,
+        "longest_streak": 0,
+        "total_xp": 0,
+        "updated_at": 0
+      },
+      "columns": [
+        "id",
+        "total_xp",
+        "current_streak",
+        "longest_streak",
+        "last_learning_date",
+        "updated_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "3": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "5": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "6": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rows_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "learning_quest_run": {
+      "column_non_null_counts": {
+        "beat": 1,
+        "best_chain": 1,
+        "checkpoint_index": 1,
+        "correct_chain": 1,
+        "lesson_id": 1,
+        "mistakes": 1,
+        "project_id": 1,
+        "updated_at": 1
+      },
+      "columns": [
+        "project_id",
+        "lesson_id",
+        "beat",
+        "checkpoint_index",
+        "correct_chain",
+        "best_chain",
+        "mistakes",
+        "updated_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "ce634d953b9e6ae6eba29c6229882c332d1aa669a3e456ff68a72e8399584546",
+        "2": "b891d35c3583eb0b5b0b46eee4988028bf633f0e58512290a74d6a290d4643b8",
+        "3": "b058f17c15e314b8af7e7295fee15ada92fe816cc4002912b43b4b175ff6066d",
+        "4": "0b0d5c3a067f9180627ffebc764970351a839f8784f7a6446badac1306829989",
+        "5": "f00c1d110b0ee287404a7aaa0dddfb16de1cdb7316c34ab5e7eb3a5ae9056b29",
+        "6": "4357432ee8de8d23f802347edf7724cb296ebf5c2f0b64fe0b0bf2b373de295c",
+        "7": "437ca9f3d05aa3927193bece964b765357e51f46fb25764132a7740c4eacebc7",
+        "8": "3abd017dfa21c7d9e021c77247d2ef05d8f2e875ccaf4d9c622872514d9b2d61"
+      },
+      "rows_sha256": "3abd017dfa21c7d9e021c77247d2ef05d8f2e875ccaf4d9c622872514d9b2d61"
+    },
+    "mastery_evidence": {
+      "column_non_null_counts": {
+        "concept_name": 0,
+        "evidence_key": 0,
+        "lesson_id": 0,
+        "new_level": 0,
+        "occurred_at": 0,
+        "outcome": 0,
+        "previous_level": 0,
+        "project_id": 0
+      },
+      "columns": [
+        "evidence_key",
+        "project_id",
+        "lesson_id",
+        "concept_name",
+        "outcome",
+        "previous_level",
+        "new_level",
+        "occurred_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "3": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "5": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "6": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "7": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "8": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rows_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "message": {
+      "column_non_null_counts": {
+        "content": 10,
+        "id": 10,
+        "role": 10,
+        "session_id": 10,
+        "ts": 10
+      },
+      "columns": [
+        "id",
+        "session_id",
+        "role",
+        "content",
+        "ts"
+      ],
+      "prefix_rows_sha256": {
+        "1": "839dcfdf7df42295a30e1d19e21da260731d129f2d44bb8263c7e1d8b90359c9",
+        "2": "aabb5307450b57dd602ad1f2f3bb2223f11e67ed91f2f5d7eb0a72dfab6bbc32",
+        "3": "13bc92df47084d6b989833ea88b9adc9c080c324481fe81b60ab1c25761e0037",
+        "4": "b2257e0d01ae73f5dce313d2aaa8cf11f780fe2e9b2524758f33542cedbef82a",
+        "5": "f3636757bce138f2fcb599f14c3c18d74cd43e4415d1e574f8b61a6b65d93e96"
+      },
+      "rows_sha256": "f3636757bce138f2fcb599f14c3c18d74cd43e4415d1e574f8b61a6b65d93e96"
+    },
+    "project": {
+      "column_non_null_counts": {
+        "debt_summary": 6,
+        "id": 14,
+        "imported_at": 14,
+        "name": 14,
+        "path": 14
+      },
+      "columns": [
+        "id",
+        "path",
+        "name",
+        "imported_at",
+        "debt_summary"
+      ],
+      "prefix_rows_sha256": {
+        "1": "33b3b019d0e716700edd29c668a9171bab6ecc361bf60fca1c5e4f4eda6d1bc1",
+        "2": "6d690f173b74c3a7ce39e05ca174b3e2decfcf267317c865e7689473c5b4a4bf",
+        "3": "2ca5f82a38bdba925fbb9b146622cf757fd2568d9ca6974543b02fd2e17eae63",
+        "4": "ce1f1df6b6a05e6ad8292df3d5c90b17f313e4fdba8456e6b904ea3fefccf4e6",
+        "5": "afd88f2c20f88d5e5b324cabdd9342caf51bc0c75d93b963f23d34dad410300f"
+      },
+      "rows_sha256": "afd88f2c20f88d5e5b324cabdd9342caf51bc0c75d93b963f23d34dad410300f"
+    },
+    "session": {
+      "column_non_null_counts": {
+        "file_path": 7,
+        "id": 7,
+        "line": 7,
+        "project_id": 7,
+        "started_at": 7
+      },
+      "columns": [
+        "id",
+        "project_id",
+        "file_path",
+        "line",
+        "started_at"
+      ],
+      "prefix_rows_sha256": {
+        "1": "c5ac46c4f34f340ae2cc0e911d89bbe91c2845f97732a5a1aaf78eb2f88e19d6",
+        "2": "1087a0999139fe4994b23e71a3e974b1618660bcff3c92ded6147bc783f321c1",
+        "3": "b2a948dc4ec15e672470808793b48a771e308f81162f08ff4fe060608018f8fc",
+        "4": "d266fc6d778cd3bdb806ad18739bd5a569f1da79f333e231932717bc31561ab3",
+        "5": "b2f9eba4d18a292b5b61b0a39eb43df7a2b7b6d39f15d57683b2177b3f4348f4"
+      },
+      "rows_sha256": "b2f9eba4d18a292b5b61b0a39eb43df7a2b7b6d39f15d57683b2177b3f4348f4"
+    },
+    "user_knowledge": {
+      "column_non_null_counts": {
+        "category": 0,
+        "concept_name": 5,
+        "domain": 0,
+        "first_seen": 5,
+        "last_practiced_at": 0,
+        "last_updated": 5,
+        "mastery": 5,
+        "mastery_level": 5,
+        "next_review_due_at": 0,
+        "parent_concept": 0,
+        "prerequisites": 5,
+        "sessions_count": 5,
+        "source_projects": 5,
+        "subdomain": 0,
+        "tree_x": 0,
+        "tree_y": 0,
+        "xp": 5
+      },
+      "columns": [
+        "concept_name",
+        "mastery",
+        "category",
+        "first_seen",
+        "last_updated",
+        "source_projects",
+        "sessions_count",
+        "parent_concept",
+        "domain",
+        "subdomain",
+        "mastery_level",
+        "xp",
+        "last_practiced_at",
+        "next_review_due_at",
+        "prerequisites",
+        "tree_x",
+        "tree_y"
+      ],
+      "prefix_rows_sha256": {
+        "1": "e87abcb8fa40498116ca31ce1f8701dc164eac1b60631f9105e0ceab4a883a2d",
+        "10": "d0367f3389d3274444e2376c724399290916f883dae7c9c6ca0e9a288fdea8b3",
+        "11": "4e839abe867485eb7492f6aef534ca23af1a443ad60fbb15c16546f669379ef8",
+        "12": "372503b86cfc89022260ae9d5117c3a18fca6ea1daef7ef75320cc473ecd66f0",
+        "13": "b8a2aebed2aeff3f72572c8abb0585132604ab772dff15ce1f936a4547e872cb",
+        "14": "d9a6449e35d45dcc39aef8a9eff54de2fba723f5bc77ef3af06a730c684fd57f",
+        "15": "4ed3d670e5d4d285e4d2833e2078c7c7ca6e1fa8d3f1b5121390476bc53ac45d",
+        "16": "bfde4c5e545c84069ff1dceb21e3c0d041f5e7af2aece81c31c4fe6d6beb581b",
+        "17": "661eb24abe21886a80fe4804811ed85d750681a348d2f9efaa3fd724c2b5f81e",
+        "2": "6cbcb96604a739076a6490908f13e0c88fd57a1bc680e83766cb6f6c4fb51eca",
+        "3": "dc7ddd601ad9fb13e262a31e7818596424948cd0ab1fea8306b2a8fcd94b669a",
+        "4": "be1a773768e16b9c568437e84b22df99d9606ec34febde633a1b1d3675b04cd4",
+        "5": "15af4f7a1779e9531d13bb3dd046e2cb572ecfd255cce23971dfa62dc0e9f1f8",
+        "6": "0d982d0810e8e3e0ff3983d7320dd9caa2257321b00239a7e9cda74dd4a4ddda",
+        "7": "dfafe397a5da563f22a21b345dfe031306a6761edf8632758cde6e9856deec89",
+        "8": "0c1206dd38878f6e5833fea51e5b523964a5496e0b8b28df4c991f6a3d19d50b",
+        "9": "774344f021f1527e2e04f7b84f0062f92b52abea824c5d774c3acb091d096423"
+      },
+      "rows_sha256": "661eb24abe21886a80fe4804811ed85d750681a348d2f9efaa3fd724c2b5f81e"
+    }
+  }
+}
