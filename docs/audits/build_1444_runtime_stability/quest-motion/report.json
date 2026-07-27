@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "passed": true,
+  "reduce_motion": false,
+  "beats": [
+    "story_intro",
+    "checkpoint_clear",
+    "correct_chain",
+    "repair_open",
+    "repair_complete",
+    "lesson_complete",
+    "next_quest_unlock"
+  ],
+  "hidden_visual_work": {
+    "ambient": false,
+    "feedback_timer": false,
+    "feedback_animation": false,
+    "unlock_animation": false,
+    "daily_animation": false,
+    "learning_cue_animation": false
+  },
+  "screenshots": {
+    "01-story-intro.png": "9664ce29eb5013a04649ffbf6c019bb87b069ff46f14edf6660a1446347022ac",
+    "02-correct.png": "d02a00cbdb01b550a20422d58243df9d16b46576fd79c017a5a467fb7c4694ed",
+    "03-correct-chain.png": "e015b6d5fad0faa08334ea200ef900b55ae22c44c456a134f26f13f7377e3cfa",
+    "04-repair-open.png": "6c7bbaffd2c5921e61828cda4efbedaa622915bd39cf1629a53f3d15cacab0ad",
+    "05-repair-complete.png": "e9ad06ca189f697724d50b378dc3eeaa20f57b60d8a2998bae0b16e01c47787a",
+    "06-settlement.png": "be9508aa7cb0c59969a9d20a8d6abb0f307d853cf2f497199f59e0fec9a24ff7",
+    "07-next-quest-opened.png": "e7262763f1a337b4466d2fc02dbfa1f9873634b0ca97180fdf9fe90170d8d3f8"
+  },
+  "visible_content_pixels": {
+    "01-story-intro.png": 1486,
+    "02-correct.png": 155486,
+    "03-correct-chain.png": 155427,
+    "04-repair-open.png": 2144,
+    "05-repair-complete.png": 155519,
+    "06-settlement.png": 2054,
+    "07-next-quest-opened.png": 2255
+  }
+}
