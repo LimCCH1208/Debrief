@@ -638,6 +638,9 @@ class MainWindow(QMainWindow):
         self._curriculum_view.set_model_ready(
             has_model_credentials(self._cfg, self._router)
         )
+        self._curriculum_view.set_model_readiness_provider(
+            lambda: has_model_credentials(self._cfg, self._router)
+        )
         self._shell_chrome_repaint_timer = QTimer(self)
         self._shell_chrome_repaint_timer.setSingleShot(True)
         self._shell_chrome_repaint_timer.timeout.connect(self._repaint_shell_chrome)

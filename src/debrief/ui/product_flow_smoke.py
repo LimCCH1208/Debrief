@@ -560,34 +560,30 @@ def run_packaged_product_flow_smoke() -> int:
                     lambda lesson_id, *, prefetch: resumed_lessons.append((lesson_id, prefetch))
                 )
                 window._curriculum_ctrl.prefetch_ahead = lambda *args, **kwargs: None
-                quest_nodes[first_lesson_id].click()
-                app.processEvents()
-                if _SmokeModelPicker.opened != 0:
-                    raise RuntimeError(
-                        "course quest opened the model picker before the learner requested it"
-                    )
-                if window._curriculum_view._active_lesson_id != first_lesson_id:
-                    raise RuntimeError("course map did not open the selected first quest")
                 if (
-                    window._curriculum_view._body_stack.currentWidget()
-                    is window._curriculum_view._map_scroll
+                    window._curriculum_view._quest_map._launch_dock._start_button.text()
+                    != "选择复盘模型"
                 ):
-                    raise RuntimeError("selected first quest remained hidden behind the course map")
-                recovery_action = (
-                    window._curriculum_view._lesson_page._state_action_button
-                )
-                if recovery_action is None or not recovery_action.isVisible():
                     raise RuntimeError(
-                        "selected first quest did not expose inline model recovery"
+                        "uncached quest did not expose model setup as the single next action"
                     )
-                recovery_action.click()
+                quest_nodes[first_lesson_id].click()
                 app.processEvents()
                 wait_until(
                     lambda: resumed_lessons == [(first_lesson_id, False)],
                     "model recovery quest resume",
                 )
                 if _SmokeModelPicker.opened != 1:
-                    raise RuntimeError("course quest did not open the unified model picker")
+                    raise RuntimeError(
+                        "course quest did not open the unified model picker directly"
+                    )
+                if window._curriculum_view._active_lesson_id != first_lesson_id:
+                    raise RuntimeError("model setup did not reopen the selected first quest")
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("recovered first quest remained hidden behind the course map")
                 if resumed_lessons != [(first_lesson_id, False)]:
                     raise RuntimeError("model setup did not resume the exact pending quest")
                 if window._curriculum_view.needs_model_setup():

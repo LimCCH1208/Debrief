@@ -2102,7 +2102,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         window.close()
 
 
-def test_cancelled_quest_model_recovery_keeps_lesson_context(
+def test_cancelled_quest_model_recovery_keeps_course_map_context(
     monkeypatch,
     tmp_path,
 ) -> None:
@@ -2149,7 +2149,7 @@ def test_cancelled_quest_model_recovery_keeps_lesson_context(
     window._project_id = project_id
     window._project_root = project
     window._curriculum = curriculum
-    window._curriculum_view.set_model_ready(False)
+    window._curriculum_view.set_model_ready(True)
     window._curriculum_view.set_curriculum(curriculum)
     window._curriculum_view.set_game_states(
         [{"lesson_id": lesson.id, "state": "available"}]
@@ -2160,34 +2160,93 @@ def test_cancelled_quest_model_recovery_keeps_lesson_context(
         window._curriculum_view._quest_map._launch_dock._start_button.click()
         app.processEvents()
 
-        assert _CancelledPicker.opened == 0
-        assert window._curriculum_ctrl._pending_model_lesson_id == lesson.id
-        assert window._curriculum_view.needs_model_setup()
-        assert (
-            window._curriculum_view._body_stack.currentWidget()
-            is not window._curriculum_view._map_scroll
-        )
-        assert window._curriculum_view._active_lesson_id == lesson.id
-        assert window._current_lesson_id == lesson.id
-        assert not window._curriculum_view._beat_overlay.isVisible()
-
-        action = window._curriculum_view._lesson_page._state_action_button
-        assert action is not None
-        assert action.text() == "选择复盘模型"
-        action.click()
-        app.processEvents()
-
         assert _CancelledPicker.opened == 1
         assert _CancelledPicker.deleted is True
         assert window._curriculum_ctrl._pending_model_lesson_id == lesson.id
         assert window._curriculum_view.needs_model_setup()
         assert (
             window._curriculum_view._body_stack.currentWidget()
-            is not window._curriculum_view._map_scroll
+            is window._curriculum_view._map_scroll
         )
-        assert window._curriculum_view._active_lesson_id == lesson.id
-        assert window._current_lesson_id == lesson.id
+        assert window._curriculum_view._active_lesson_id is None
+        assert window._current_lesson_id is None
         assert not window._curriculum_view._beat_overlay.isVisible()
+    finally:
+        window.close()
+        db.close()
+
+
+def test_course_map_model_setup_resumes_the_exact_quest(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _AcceptedPicker:
+        DialogCode = QDialog.DialogCode
+
+        def __init__(self, values, parent=None):
+            self.values = values
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def selected_values(self):
+            return {
+                "provider": "relay",
+                "model": "openai/test-model",
+                "api_key": "sk-restored",
+                "api_base": "https://relay.example/v1",
+            }
+
+        def deleteLater(self):
+            pass
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _AcceptedPicker)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    lesson = LessonSpec(id="lesson-1", title="读懂程序入口", status="current")
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-27T00:00:00",
+        skeleton=[lesson],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._curriculum_view.set_curriculum(curriculum)
+    window._curriculum_view.set_game_states(
+        [{"lesson_id": lesson.id, "state": "available"}]
+    )
+    window._curriculum_view.show_course_map()
+    resumed: list[str | None] = []
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(
+        window._curriculum_ctrl._pending_model_lesson_id
+    )
+
+    try:
+        window._curriculum_view._quest_map._launch_dock._start_button.click()
+        app.processEvents()
+
+        assert resumed == [lesson.id]
+        assert window._curriculum_ctrl._pending_model_lesson_id == lesson.id
+        assert window._status_label.text() == (
+            "模型已接入 · API Key 仅本次使用 · 正在恢复当前关卡"
+        )
     finally:
         window.close()
         db.close()

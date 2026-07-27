@@ -709,7 +709,7 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     app.processEvents()
 
 
-def test_uncached_current_quest_opens_lesson_context_before_model_recovery(
+def test_uncached_current_quest_opens_model_setup_from_the_course_map(
     monkeypatch,
 ) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -721,8 +721,11 @@ def test_uncached_current_quest_opens_lesson_context_before_model_recovery(
     curriculum = _sample_curriculum()
     view = CurriculumView()
     opened: list[str] = []
+    setup_requested: list[str] = []
     view.lesson_open_requested.connect(opened.append)
-    view.set_model_ready(False)
+    view.lesson_model_setup_requested.connect(setup_requested.append)
+    view.set_model_ready(True)
+    view.set_model_readiness_provider(lambda: False)
     view.set_curriculum(curriculum)
     view.set_game_states([
         {"lesson_id": "l1", "state": "archived", "micro_goal": "保持这条记忆"},
@@ -732,17 +735,19 @@ def test_uncached_current_quest_opens_lesson_context_before_model_recovery(
     view.show_course_map()
 
     launch = view._quest_map._launch_dock
-    assert launch._start_button.text() == "查看第 2 关"
+    assert launch._start_button.text() == "选择复盘模型"
     assert launch._start_button.width() == 196
-    assert "打开后可以恢复复盘模型" in launch.accessibleDescription()
-    assert view._handoff_rail._next_step == "查看第 2 关"
+    assert "选择复盘模型后会自动回到这一关" in launch.accessibleDescription()
+    assert view._handoff_rail._next_step == "选择复盘模型"
 
     launch._start_button.click()
     app.processEvents()
 
-    assert opened == ["l2"]
-    assert view._body_stack.currentWidget() is not view._map_scroll
-    assert view._active_lesson_id == "l2"
+    assert opened == []
+    assert setup_requested == ["l2"]
+    assert view.needs_model_setup()
+    assert view._body_stack.currentWidget() is view._map_scroll
+    assert view._active_lesson_id is None
     assert not view._beat_overlay.isVisible()
     view.close()
     app.processEvents()

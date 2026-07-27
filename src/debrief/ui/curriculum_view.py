@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import math
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
@@ -1995,7 +1996,7 @@ class _QuestLaunchDock(QFrame):
             "color: rgba(188,202,208,150); background: transparent; border: none;"
         )
         action_label = (
-            f"查看第 {brief.position} 关"
+            "选择复盘模型"
             if self._model_required
             else brief.action_label
         )
@@ -2024,7 +2025,7 @@ class _QuestLaunchDock(QFrame):
             f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
             f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
             + (
-                "；关卡内容尚未生成，打开后可以恢复复盘模型"
+                "；关卡内容尚未生成，选择复盘模型后会自动回到这一关"
                 if self._model_required
                 else ""
             )
@@ -4017,6 +4018,7 @@ class CurriculumView(QWidget):
         self._lesson_error_route: _LessonRepairRoute | None = None
         self._model_setup_required = False
         self._model_ready = True
+        self._model_readiness_provider: Callable[[], bool] | None = None
         self._celebrated_parts: set[int] = set()
         self._pending_map_return = False
         self._pending_unlock_lesson_id = ""
@@ -4417,7 +4419,7 @@ class CurriculumView(QWidget):
         if brief is None:
             label = "课程完成"
         elif self._lesson_requires_model(brief.lesson_id):
-            label = f"查看第 {brief.position} 关"
+            label = "选择复盘模型"
         elif brief.state == "review_due":
             label = f"复习第 {brief.position} 关"
         elif brief.state == "available":
@@ -4430,9 +4432,28 @@ class CurriculumView(QWidget):
         self._model_ready = bool(ready)
         self._sync_model_requirement()
 
+    def set_model_readiness_provider(
+        self,
+        provider: Callable[[], bool] | None,
+    ) -> None:
+        """Resolve model readiness from the request router when a quest opens."""
+        self._model_readiness_provider = provider
+        self._sync_model_requirement()
+
+    def _model_is_ready(self) -> bool:
+        provider = self._model_readiness_provider
+        if provider is None:
+            return self._model_ready
+        try:
+            ready = bool(provider())
+        except Exception:
+            ready = False
+        self._model_ready = ready
+        return ready
+
     def _lesson_requires_model(self, lesson_id: str) -> bool:
         return bool(
-            not self._model_ready
+            not self._model_is_ready()
             and self._curriculum is not None
             and lesson_id not in self._curriculum.details
         )
@@ -5263,6 +5284,15 @@ class CurriculumView(QWidget):
             self.show_learning_event("lesson_opened", message)
             return
         model_required = self._lesson_requires_model(lesson_id)
+        if model_required:
+            self._model_setup_required = True
+            self._sync_ambient_timer()
+            self._learning_cue.play_event(
+                "model_waiting",
+                "选择复盘模型后，会自动回到当前关卡继续。",
+            )
+            self.lesson_model_setup_requested.emit(lesson_id)
+            return
         self._set_active_lesson(lesson_id)
         self._show_lesson_workspace()
         position = next(
