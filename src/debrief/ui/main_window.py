@@ -1478,7 +1478,7 @@ class MainWindow(QMainWindow):
         """Summarize one persisted route without selecting or uploading it."""
         from ..engine.curriculum_planner import (
             inspect_cached_lesson_checkpoint,
-            inspect_curriculum_route,
+            inspect_curriculum_route_status,
         )
         from ..engine.gameful_learning import project_course_status
 
@@ -1489,10 +1489,25 @@ class MainWindow(QMainWindow):
         if row is None:
             return vars(project_course_status([]))
         project_id = int(row["id"])
-        lessons, source_changes = inspect_curriculum_route(
-            project_id,
-            expected_project_path=project_path,
+        lessons, source_changes, refresh_reason, cached_lesson_count = (
+            inspect_curriculum_route_status(
+                project_id,
+                expected_project_path=project_path,
+            )
         )
+        if refresh_reason == "prompt_upgrade" and cached_lesson_count:
+            return {
+                "phase": "prompt_upgrade",
+                "action_label": "更新课程",
+                "status_label": "课程待更新",
+                "detail": (
+                    f"{cached_lesson_count} 关课程和学习进度已保留"
+                    " · 打开后按新版教学标准更新"
+                ),
+                "position": 0,
+                "total": cached_lesson_count,
+                "source_change_count": 0,
+            }
         if source_changes:
             count = len(source_changes)
             return {

@@ -426,6 +426,61 @@ def test_project_memory_names_changed_source_instead_of_missing_course(
         db.close()
 
 
+def test_project_memory_names_prompt_upgrade_instead_of_missing_course(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from types import SimpleNamespace
+
+    from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
+    from debrief.engine.curriculum_planner import (
+        CURRICULUM_PROMPT_VERSION,
+        Curriculum,
+        LessonSpec,
+        save_curriculum,
+    )
+    from debrief.ui.main_window import MainWindow
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "project")
+    save_curriculum(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-27T00:00:00",
+        prompt_version=CURRICULUM_PROMPT_VERSION - 1,
+        skeleton=[
+            LessonSpec(id=f"lesson-{index}", title=f"第 {index} 关")
+            for index in range(1, 15)
+        ],
+    ))
+    agents = [AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[AgentProject(
+            path=str(project),
+            name="project",
+            last_active="2026-07-27T00:00:00",
+        )],
+    )]
+
+    try:
+        owner = SimpleNamespace(_db=db)
+        status = MainWindow._collect_project_learning_states(owner, agents)[str(project)]
+        assert status["phase"] == "prompt_upgrade"
+        assert status["action_label"] == "更新课程"
+        assert status["status_label"] == "课程待更新"
+        assert status["detail"] == (
+            "14 关课程和学习进度已保留 · 打开后按新版教学标准更新"
+        )
+        assert status["total"] == 14
+    finally:
+        db.close()
+
+
 def test_project_memory_ignores_course_cache_owned_by_reused_project_id(
     monkeypatch, tmp_path,
 ) -> None:

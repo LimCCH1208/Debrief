@@ -3348,7 +3348,13 @@ class ProjectMemoryRoute(QFrame):
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
         phase = str((learning_state or {}).get("phase") or "new")
-        tone = "mint" if phase == "completed" else "amber" if phase in {"active", "waiting_model", "review_due"} else "neutral"
+        tone = (
+            "mint"
+            if phase == "completed"
+            else "amber"
+            if phase in {"active", "waiting_model", "review_due", "prompt_upgrade"}
+            else "neutral"
+        )
         self._learning_chip = _Chip(learning_label, tone=tone)
         head.addWidget(self._learning_chip)
         self._route_gate = _ProjectRouteGate(
