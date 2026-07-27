@@ -298,7 +298,9 @@ def test_project_memory_entry_uses_persisted_course_status(monkeypatch, tmp_path
         )[str(project)]
         assert status["phase"] == "waiting_model"
         assert status["action_label"] == "继续第 1 关"
-        assert status["detail"] == "第 1/2 关 · 答案已保存"
+        assert status["status_label"] == "关卡待生成"
+        assert status["detail"] == "第 1/2 关 · 路线已保留，当前关卡待生成"
+        assert status["answer_saved"] is False
     finally:
         db.close()
 
@@ -322,6 +324,8 @@ def test_project_memory_names_api_key_recovery_instead_of_waiting_model() -> Non
             "detail": "第 1/5 关 · 答案已保存",
             "position": 1,
             "total": 5,
+            "lesson_cached": True,
+            "answer_saved": True,
         },
     )
 
@@ -330,6 +334,35 @@ def test_project_memory_names_api_key_recovery_instead_of_waiting_model() -> Non
     assert status["status_label"] == "API Key 待验证"
     assert status["detail"] == "第 1/5 关 · 答案已保存，不会丢失"
     assert status["model_recovery_required"] is True
+
+
+def test_project_memory_does_not_claim_an_uncached_answer_is_saved() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    owner = SimpleNamespace(
+        _cfg=SimpleNamespace(
+            api_key_recovery_message=lambda: (
+                "旧版安全槽位无法由当前版本读取，请重新验证 API Key。"
+            )
+        )
+    )
+    status = MainWindow._course_status_with_model_recovery(
+        owner,
+        {
+            "phase": "waiting_model",
+            "action_label": "继续第 1 关",
+            "status_label": "关卡待生成",
+            "detail": "第 1/14 关 · 路线已保留，当前关卡待生成",
+            "position": 1,
+            "total": 14,
+            "lesson_cached": False,
+            "answer_saved": False,
+        },
+    )
+
+    assert status["status_label"] == "API Key 待验证"
+    assert status["detail"] == "第 1/14 关 · 路线已保留，当前关卡待生成"
+    assert "答案已保存" not in status["detail"]
 
 
 def test_project_memory_names_changed_source_instead_of_missing_course(

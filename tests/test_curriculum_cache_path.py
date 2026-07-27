@@ -178,6 +178,54 @@ def test_curriculum_route_inspection_reports_changed_bound_source(
     assert source_changes == ["main.py"]
 
 
+def test_cached_lesson_checkpoint_only_reports_answers_that_exist(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        inspect_cached_lesson_checkpoint,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    curriculum = Curriculum(
+        project_id=505,
+        project_path=str(project),
+        generated_at="2026-07-27T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="项目入口")],
+        details={
+            "lesson-1": LessonDetail(exercises=[
+                Exercise(user_answer=""),
+                Exercise(user_answer="42"),
+            ])
+        },
+    )
+    assert save_curriculum(curriculum)
+
+    assert inspect_cached_lesson_checkpoint(
+        505,
+        "missing",
+        expected_project_path=project,
+    ) == (False, False)
+    assert inspect_cached_lesson_checkpoint(
+        505,
+        "lesson-1",
+        checkpoint_index=1,
+        expected_project_path=project,
+    ) == (True, False)
+    assert inspect_cached_lesson_checkpoint(
+        505,
+        "lesson-1",
+        checkpoint_index=2,
+        expected_project_path=project,
+    ) == (True, True)
+
+
 def test_curriculum_source_revision_ignores_touch_and_unreferenced_edits(
     monkeypatch, tmp_path,
 ) -> None:

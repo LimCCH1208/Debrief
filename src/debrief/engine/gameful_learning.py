@@ -72,6 +72,7 @@ class ProjectCourseStatus:
     detail: str
     position: int = 0
     total: int = 0
+    lesson_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -702,6 +703,7 @@ def project_course_status(
             f"第 {brief.position}/{brief.total} 关 · 答案已保存",
             brief.position,
             brief.total,
+            brief.lesson_id,
         )
     if brief.state == "review_due":
         return ProjectCourseStatus(

@@ -1473,7 +1473,10 @@ class MainWindow(QMainWindow):
 
     def _project_learning_state(self, project_path: str) -> dict:
         """Summarize one persisted route without selecting or uploading it."""
-        from ..engine.curriculum_planner import inspect_curriculum_route
+        from ..engine.curriculum_planner import (
+            inspect_cached_lesson_checkpoint,
+            inspect_curriculum_route,
+        )
         from ..engine.gameful_learning import project_course_status
 
         row = self._db.get_project_by_path(project_path)
@@ -1506,10 +1509,33 @@ class MainWindow(QMainWindow):
             str(run.get("lesson_id") or ""): run
             for run in self._db.list_learning_quest_runs(project_id)
         }
-        return MainWindow._course_status_with_model_recovery(
-            self,
-            vars(project_course_status(lessons, states, runs)),
-        )
+        presented = vars(project_course_status(lessons, states, runs))
+        if presented.get("phase") == "waiting_model":
+            lesson_id = str(presented.get("lesson_id") or "")
+            run = runs.get(lesson_id) or {}
+            lesson_cached, answer_saved = inspect_cached_lesson_checkpoint(
+                project_id,
+                lesson_id,
+                checkpoint_index=int(run.get("checkpoint_index") or 1),
+                expected_project_path=project_path,
+            )
+            presented.update({
+                "lesson_cached": lesson_cached,
+                "answer_saved": answer_saved,
+            })
+            position = max(1, int(presented.get("position") or 1))
+            total = max(position, int(presented.get("total") or position))
+            if not lesson_cached:
+                presented.update({
+                    "status_label": "关卡待生成",
+                    "detail": f"第 {position}/{total} 关 · 路线已保留，当前关卡待生成",
+                })
+            elif not answer_saved:
+                presented.update({
+                    "status_label": "检查点待恢复",
+                    "detail": f"第 {position}/{total} 关 · 回到当前检查点后重新作答",
+                })
+        return MainWindow._course_status_with_model_recovery(self, presented)
 
     def _course_status_with_model_recovery(self, status: dict) -> dict:
         """避免把凭据恢复状态误报成模型仍在判分。"""
@@ -1525,9 +1551,15 @@ class MainWindow(QMainWindow):
             return presented
         position = max(1, int(presented.get("position") or 1))
         total = max(position, int(presented.get("total") or position))
+        if presented.get("answer_saved"):
+            detail = f"第 {position}/{total} 关 · 答案已保存，不会丢失"
+        elif presented.get("lesson_cached"):
+            detail = f"第 {position}/{total} 关 · 回到当前检查点后重新作答"
+        else:
+            detail = f"第 {position}/{total} 关 · 路线已保留，当前关卡待生成"
         presented.update({
             "status_label": "API Key 待验证",
-            "detail": f"第 {position}/{total} 关 · 答案已保存，不会丢失",
+            "detail": detail,
             "model_recovery_required": True,
         })
         return presented

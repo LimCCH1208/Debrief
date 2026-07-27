@@ -1615,6 +1615,45 @@ def inspect_curriculum_route(
         return [], []
 
 
+def inspect_cached_lesson_checkpoint(
+    project_id: int,
+    lesson_id: str,
+    *,
+    checkpoint_index: int = 1,
+    expected_project_path: str | Path | None = None,
+) -> tuple[bool, bool]:
+    """Report whether a cached lesson and its pending answer really exist."""
+    loaded = _read_curriculum_payload(
+        project_id,
+        expected_project_path=expected_project_path,
+    )
+    if loaded is None:
+        return False, False
+    data, _source = loaded
+    if (
+        expected_project_path is not None
+        and not _curriculum_matches_project_path(data, expected_project_path)
+    ):
+        return False, False
+    details = data.get("details")
+    if not isinstance(details, dict):
+        return False, False
+    detail = details.get(str(lesson_id or ""))
+    if not isinstance(detail, dict):
+        return False, False
+    exercises = detail.get("exercises")
+    if not isinstance(exercises, list) or not exercises:
+        legacy = detail.get("exercise")
+        exercises = [legacy] if isinstance(legacy, dict) else []
+    index = max(0, int(checkpoint_index or 1) - 1)
+    exercise = exercises[index] if 0 <= index < len(exercises) else None
+    answer_saved = bool(
+        isinstance(exercise, dict)
+        and str(exercise.get("user_answer") or "").strip()
+    )
+    return True, answer_saved
+
+
 def _cached_language(data: dict) -> str:
     explicit = str(data.get("language") or "").strip()
     if explicit:
