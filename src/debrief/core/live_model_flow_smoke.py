@@ -532,6 +532,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
 
+    def schedule_for(owner, delay_ms: int, callback) -> None:
+        timer = QTimer(owner)
+        timer.setSingleShot(True)
+        timer.timeout.connect(callback)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(delay_ms)
+
     def wait_until(predicate, message: str, *, timeout_seconds: float = 30.0) -> None:
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
@@ -724,13 +731,6 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     "deepseek/deepseek-chat",
                 ),
             )
-
-            def schedule_for(owner, delay_ms: int, callback) -> None:
-                timer = QTimer(owner)
-                timer.setSingleShot(True)
-                timer.timeout.connect(callback)
-                timer.timeout.connect(timer.deleteLater)
-                timer.start(delay_ms)
 
             def finish_initial_model_picker(picker: ModelPickerDialog) -> None:
                 if not isValid(picker) or not picker.isVisible():
@@ -1364,16 +1364,22 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             revalidation_state = {"scan_started": False}
 
             def revalidate_model_key() -> None:
+                if not isValid(window) or not window.isVisible():
+                    return
                 picker = next(
                     (
                         widget
                         for widget in app.topLevelWidgets()
-                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                        if (
+                            isinstance(widget, ModelPickerDialog)
+                            and widget.isVisible()
+                            and widget.parent() is window
+                        )
                     ),
                     None,
                 )
                 if picker is None:
-                    QTimer.singleShot(10, revalidate_model_key)
+                    schedule_for(window, 10, revalidate_model_key)
                     return
                 if not revalidation_state["scan_started"]:
                     if picker._api_key.text() != api_key:
@@ -1382,10 +1388,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                         )
                     revalidation_state["scan_started"] = True
                     picker._scan.click()
-                    QTimer.singleShot(10, revalidate_model_key)
+                    schedule_for(picker, 10, revalidate_model_key)
                     return
                 if picker._tasks or not picker._use.isEnabled():
-                    QTimer.singleShot(10, revalidate_model_key)
+                    schedule_for(picker, 10, revalidate_model_key)
                     return
                 capture(picker, "02d-model-key-revalidated.png")
                 picker._use.click()
@@ -1395,7 +1401,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError(
                     "UI quest did not expose an explicit API Key revalidation action"
                 )
-            QTimer.singleShot(0, revalidate_model_key)
+            schedule_for(window, 0, revalidate_model_key)
             action.click()
             wait_until(
                 lambda: detail.exercises[0].grade == "correct",
@@ -1493,29 +1499,35 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             retry_revalidation_state = {"scan_started": False}
 
             def revalidate_retry_model_key() -> None:
+                if not isValid(window) or not window.isVisible():
+                    return
                 picker = next(
                     (
                         widget
                         for widget in app.topLevelWidgets()
-                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                        if (
+                            isinstance(widget, ModelPickerDialog)
+                            and widget.isVisible()
+                            and widget.parent() is window
+                        )
                     ),
                     None,
                 )
                 if picker is None:
-                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    schedule_for(window, 10, revalidate_retry_model_key)
                     return
                 if not retry_revalidation_state["scan_started"]:
                     retry_revalidation_state["scan_started"] = True
                     picker._scan.click()
-                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    schedule_for(picker, 10, revalidate_retry_model_key)
                     return
                 if picker._tasks or not picker._use.isEnabled():
-                    QTimer.singleShot(10, revalidate_retry_model_key)
+                    schedule_for(picker, 10, revalidate_retry_model_key)
                     return
                 capture(picker, "02e-repair-model-revalidated.png")
                 picker._use.click()
 
-            QTimer.singleShot(0, revalidate_retry_model_key)
+            schedule_for(window, 0, revalidate_retry_model_key)
             retry_action.click()
             wait_until(
                 lambda: (
@@ -2352,6 +2364,13 @@ def run_packaged_live_model_resume_smoke() -> int:
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
 
+    def schedule_for(owner, delay_ms: int, callback) -> None:
+        timer = QTimer(owner)
+        timer.setSingleShot(True)
+        timer.timeout.connect(callback)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(delay_ms)
+
     def wait_until(predicate, message: str, *, timeout_seconds: float = 30.0) -> None:
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
@@ -2670,7 +2689,7 @@ def run_packaged_live_model_resume_smoke() -> int:
                             finally:
                                 dialog.close()
 
-                        QTimer.singleShot(80, inspect_history_dialog)
+                        schedule_for(window, 80, inspect_history_dialog)
                         window._curriculum_view._quest_map._recovery_archive._open_archive()
                         if modal_result.get("error"):
                             raise RuntimeError(modal_result["error"])
