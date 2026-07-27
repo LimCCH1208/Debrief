@@ -2053,7 +2053,10 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         window.close()
 
 
-def test_cancelled_quest_model_recovery_keeps_course_map(monkeypatch, tmp_path) -> None:
+def test_cancelled_quest_model_recovery_keeps_lesson_context(
+    monkeypatch,
+    tmp_path,
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtWidgets import QApplication, QDialog
@@ -2108,16 +2111,33 @@ def test_cancelled_quest_model_recovery_keeps_course_map(monkeypatch, tmp_path) 
         window._curriculum_view._quest_map._launch_dock._start_button.click()
         app.processEvents()
 
+        assert _CancelledPicker.opened == 0
+        assert window._curriculum_ctrl._pending_model_lesson_id == lesson.id
+        assert window._curriculum_view.needs_model_setup()
+        assert (
+            window._curriculum_view._body_stack.currentWidget()
+            is not window._curriculum_view._map_scroll
+        )
+        assert window._curriculum_view._active_lesson_id == lesson.id
+        assert window._current_lesson_id == lesson.id
+        assert not window._curriculum_view._beat_overlay.isVisible()
+
+        action = window._curriculum_view._lesson_page._state_action_button
+        assert action is not None
+        assert action.text() == "选择复盘模型"
+        action.click()
+        app.processEvents()
+
         assert _CancelledPicker.opened == 1
         assert _CancelledPicker.deleted is True
         assert window._curriculum_ctrl._pending_model_lesson_id == lesson.id
         assert window._curriculum_view.needs_model_setup()
         assert (
             window._curriculum_view._body_stack.currentWidget()
-            is window._curriculum_view._map_scroll
+            is not window._curriculum_view._map_scroll
         )
-        assert window._curriculum_view._active_lesson_id is None
-        assert window._current_lesson_id is None
+        assert window._curriculum_view._active_lesson_id == lesson.id
+        assert window._current_lesson_id == lesson.id
         assert not window._curriculum_view._beat_overlay.isVisible()
     finally:
         window.close()

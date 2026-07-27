@@ -1978,7 +1978,7 @@ class _QuestLaunchDock(QFrame):
             "color: rgba(188,202,208,150); background: transparent; border: none;"
         )
         action_label = (
-            f"验证模型后继续第 {brief.position} 关"
+            f"查看第 {brief.position} 关"
             if self._model_required
             else brief.action_label
         )
@@ -2006,7 +2006,11 @@ class _QuestLaunchDock(QFrame):
             f"{'到期复习' if is_review else ''}；{brief.title}；"
             f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
             f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
-            + ("；当前关卡需要先恢复复盘模型" if self._model_required else "")
+            + (
+                "；关卡内容尚未生成，打开后可以恢复复盘模型"
+                if self._model_required
+                else ""
+            )
         )
         self.show()
         self.raise_()
@@ -4396,7 +4400,7 @@ class CurriculumView(QWidget):
         if brief is None:
             label = "课程完成"
         elif self._lesson_requires_model(brief.lesson_id):
-            label = f"验证模型后继续第 {brief.position} 关"
+            label = f"查看第 {brief.position} 关"
         elif brief.state == "review_due":
             label = f"复习第 {brief.position} 关"
         elif brief.state == "available":
@@ -5234,22 +5238,14 @@ class CurriculumView(QWidget):
             message = f"「{spec.title}」将在前一关完成后解锁。先完成当前高亮关卡。"
             self.show_learning_event("lesson_opened", message)
             return
-        if self._lesson_requires_model(lesson_id):
-            self._model_setup_required = True
-            QTimer.singleShot(
-                0,
-                lambda lesson_id=lesson_id: self.lesson_model_setup_requested.emit(
-                    lesson_id
-                ),
-            )
-            return
+        model_required = self._lesson_requires_model(lesson_id)
         self._set_active_lesson(lesson_id)
         self._show_lesson_workspace()
         position = next(
             (index + 1 for index, item in enumerate(self._curriculum.skeleton) if item.id == lesson_id),
             1,
         )
-        if play_story:
+        if play_story and not model_required:
             self._beat_overlay.setGeometry(self.rect())
             self._beat_overlay.play(
                 lesson_story_beat(spec, position=position, total=len(self._curriculum.skeleton)),
