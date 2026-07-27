@@ -665,6 +665,9 @@ class MainWindow(QMainWindow):
         )
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)
         self._curriculum_view.part_completed.connect(self._show_part_celebration)
+        self._curriculum_view.course_results_requested.connect(
+            self._show_course_results
+        )
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
         self._curriculum_view.regenerate_requested.connect(self._curriculum_ctrl.regenerate_curriculum)
         self._curriculum_view.model_setup_requested.connect(self._open_model_picker)
@@ -1384,6 +1387,9 @@ class MainWindow(QMainWindow):
             self._show_knowledge_tree()
         elif key == "calendar":
             self._open_calendar()
+
+    def _show_course_results(self) -> None:
+        self._on_navigation_selected("calendar")
 
     def _remember_workspace_view(self, key: str) -> None:
         if key not in {"agent", "curriculum", "split", "knowledge", "calendar"}:

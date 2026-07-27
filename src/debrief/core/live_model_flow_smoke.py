@@ -3256,7 +3256,36 @@ def run_packaged_live_model_resume_smoke() -> int:
                         ),
                         "completed course did not return to its archived map",
                     )
+                    completion_dock = window._curriculum_view._quest_map._launch_dock
+                    if (
+                        completion_dock.isHidden()
+                        or completion_dock._start_button.text()
+                        != "查看复盘轨迹"
+                        or "复习到期后" not in completion_dock._meta.text()
+                    ):
+                        raise RuntimeError(
+                            "completed course did not expose its durable results handoff"
+                        )
                     capture(window, "14a-complete-course-map.png")
+                    completion_dock._start_button.click()
+                    wait_until(
+                        lambda: (
+                            window._calendar_panel is not None
+                            and window._stack.currentWidget()
+                            is window._calendar_panel
+                        ),
+                        "completed course results handoff did not open replay history",
+                    )
+                    capture(window, "14b-course-results-handoff.png")
+                    window._on_navigation_selected("curriculum")
+                    wait_until(
+                        lambda: (
+                            window._stack.currentWidget()
+                            is window._curriculum_view
+                        ),
+                        "course results handoff could not return to the course map",
+                    )
+                    report["course_complete_results_entry_verified"] = True
 
             final_curriculum = curriculum_planner.load_curriculum(project_id)
             final_states = {
@@ -3322,6 +3351,9 @@ def run_packaged_live_model_resume_smoke() -> int:
             report["completed_lesson_count"] = len(final_curriculum.skeleton)
             report["course_complete_settlement_verified"] = True
             report["course_complete_map_verified"] = True
+            report["course_complete_results_entry_verified"] = bool(
+                report.get("course_complete_results_entry_verified")
+            )
             report["course_total_xp"] = course_total_xp
             report["course_mastery_concept_count"] = len(course_concepts)
             report["course_review_schedule_verified"] = True

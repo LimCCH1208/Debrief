@@ -1915,11 +1915,13 @@ class _QuestLaunchDock(QFrame):
     """Keep the one actionable quest visible on the course map."""
 
     lesson_requested = Signal(str)
+    course_results_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._brief = None
         self._model_required = False
+        self._course_complete = False
         self._model_action_text = "选择复盘模型"
         self._model_action_description = "选择复盘模型后会自动回到这一关"
         self._phase = 0.0
@@ -1956,7 +1958,7 @@ class _QuestLaunchDock(QFrame):
         self._start_button.setFixedSize(140, 44)
         self._start_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._start_button.setAccessibleName("开始当前关卡")
-        self._start_button.clicked.connect(self._request_lesson)
+        self._start_button.clicked.connect(self._request_action)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(24, 14, 18, 14)
@@ -1967,6 +1969,7 @@ class _QuestLaunchDock(QFrame):
 
     def set_brief(self, brief) -> None:
         self._brief = brief
+        self._course_complete = False
         if brief is None:
             self.hide()
             return
@@ -2036,6 +2039,52 @@ class _QuestLaunchDock(QFrame):
         self.raise_()
         self.update()
 
+    def set_course_complete(self, total: int) -> None:
+        total = max(1, int(total or 0))
+        self._brief = None
+        self._course_complete = True
+        self._model_required = False
+        primary, _secondary, _highlight = _quest_chapter_palette(4)
+        self._eyebrow.setText("本轮完成")
+        self._eyebrow.setStyleSheet(
+            f"color: {primary}; background: transparent; border: none;"
+        )
+        self._title.setText(f"{total} 关已经归档")
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; border: none;"
+        )
+        self._goal.setText("项目理解、代码证据和练习结果已经进入复盘轨迹。")
+        self._goal.setStyleSheet(
+            "color: rgba(226,235,239,205); background: transparent; border: none;"
+        )
+        self._meta.setText(
+            "复习到期后，课程会自动出现新的迁移关卡。\n"
+            "也可以回到项目记忆，选择下一条项目路线。"
+        )
+        self._meta.setStyleSheet(
+            "color: rgba(188,202,208,150); background: transparent; border: none;"
+        )
+        self._start_button.setText("查看复盘轨迹")
+        self._start_button.setAccessibleName("查看课程复盘轨迹")
+        self._start_button.setIcon(load_icon("calendar", 14, "#D8DEDC"))
+        self._start_button.setFixedWidth(168)
+        self._start_button.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background-color: rgba(17,20,19,246); "
+            "border: 1px solid rgba(156,170,168,72); padding: 8px 14px; "
+            "font-size: 13px; font-weight: 700; text-align: center; }"
+            "QPushButton:hover { background-color: rgba(156,170,168,22); "
+            "border-color: rgba(193,202,199,118); color: #F7F6F1; }"
+            "QPushButton:pressed { background-color: rgba(156,170,168,16); }"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self.setAccessibleDescription(
+            f"本轮课程完成；{total} 关已经归档；"
+            "复习到期后会自动出现新的迁移关卡；可查看复盘轨迹"
+        )
+        self.show()
+        self.raise_()
+        self.update()
+
     def set_model_required(
         self,
         required: bool,
@@ -2066,9 +2115,11 @@ class _QuestLaunchDock(QFrame):
         self._phase = next_phase
         self.update()
 
-    def _request_lesson(self) -> None:
+    def _request_action(self) -> None:
         if self._brief is not None:
             self.lesson_requested.emit(self._brief.lesson_id)
+        elif self._course_complete:
+            self.course_results_requested.emit()
 
     def uses_single_next_action(self) -> bool:
         return True
@@ -2438,6 +2489,7 @@ class _CourseQuestMap(QWidget):
     """A scrollable course route: one clear path, large nodes, restrained motion."""
 
     lesson_clicked = Signal(str)
+    course_results_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2463,6 +2515,9 @@ class _CourseQuestMap(QWidget):
         self._daily_pulse = _DailyQuestPulse(self)
         self._launch_dock = _QuestLaunchDock(self)
         self._launch_dock.lesson_requested.connect(self.lesson_clicked)
+        self._launch_dock.course_results_requested.connect(
+            self.course_results_requested
+        )
         self._recovery_archive = _RecoveryArchivePanel(self)
 
     def set_lessons(self, lessons: list[LessonSpec]) -> None:
@@ -2611,6 +2666,9 @@ class _CourseQuestMap(QWidget):
 
     def _sync_launch_dock(self) -> None:
         brief = current_quest_brief(self._lessons, self._states)
+        if brief is None and self._lessons:
+            self._launch_dock.set_course_complete(len(self._lessons))
+            return
         self._launch_dock.set_model_required(
             bool(
                 brief is not None
@@ -4027,6 +4085,7 @@ class CurriculumView(QWidget):
     repair_retry_requested = Signal(str)
     lesson_completed = Signal(str)
     part_completed = Signal(int)
+    course_results_requested = Signal()
     ask_chat = Signal(str)
     regenerate_requested = Signal()
     model_setup_requested = Signal()
@@ -4296,6 +4355,9 @@ class CurriculumView(QWidget):
         )
         self._quest_map = _CourseQuestMap()
         self._quest_map.lesson_clicked.connect(self._open_lesson)
+        self._quest_map.course_results_requested.connect(
+            self.course_results_requested
+        )
         self._map_scroll.setWidget(self._quest_map)
         self._body_stack.addWidget(self._map_scroll)
 

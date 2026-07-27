@@ -306,6 +306,7 @@ def validate_evidence(
     if (
         not report.get("course_complete_settlement_verified")
         or not report.get("course_complete_map_verified")
+        or not report.get("course_complete_results_entry_verified")
         or not report.get("course_complete_separate_restart_verified")
         or not report.get("course_complete_route_closed_verified")
     ):

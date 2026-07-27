@@ -3644,6 +3644,47 @@ def test_main_window_reuses_cancelled_settings_dialog(monkeypatch, tmp_path) -> 
         db.close()
 
 
+def test_completed_course_results_open_the_current_project_replay_trail(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "completed-project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        db,
+        restore_workspace=False,
+    )
+    window._project_root = project
+    window._project_id = 1
+
+    try:
+        window._show_course_results()
+        app.processEvents()
+
+        assert window._calendar_panel is not None
+        assert window._stack.currentWidget() is window._calendar_panel
+        assert window._app_nav._buttons["calendar"].isChecked()
+        assert window._status_label.text() == (
+            "还没有复盘轨迹。可以从这里开始第一次代码复盘。"
+        )
+    finally:
+        window.close()
+        app.processEvents()
+        db.close()
+
+
 def test_shell_command_rail_uses_static_lucide_commands() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"

@@ -873,6 +873,8 @@ def test_completed_course_handoff_does_not_claim_there_is_a_next_quest(
     for spec in curriculum.skeleton:
         spec.status = "completed"
     view = CurriculumView()
+    results_requested: list[bool] = []
+    view.course_results_requested.connect(lambda: results_requested.append(True))
     view.set_curriculum(curriculum)
     view.set_game_states([
         {"lesson_id": spec.id, "state": "archived"}
@@ -884,6 +886,18 @@ def test_completed_course_handoff_does_not_claim_there_is_a_next_quest(
         assert view._handoff_rail._next_step == "课程完成"
         assert "下一步 课程完成" in view._handoff_rail.accessibleDescription()
         assert "下一步: 课程完成" in view._handoff_rail.toolTip()
+        launch = view._quest_map._launch_dock
+        assert not launch.isHidden()
+        assert launch._eyebrow.text() == "本轮完成"
+        assert launch._title.text() == "3 关已经归档"
+        assert launch._start_button.text() == "查看复盘轨迹"
+        assert "复习到期后" in launch._meta.text()
+        assert "下一条项目路线" in launch._meta.text()
+        assert "3 关已经归档" in launch.accessibleDescription()
+
+        launch._start_button.click()
+        app.processEvents()
+        assert results_requested == [True]
     finally:
         view.close()
         app.processEvents()
