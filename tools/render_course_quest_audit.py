@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
 from debrief.engine.gameful_learning import lesson_settlement_beat
 from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui.onboarding_overlay import mark_seen
 from debrief.ui import theme
 
 
@@ -95,6 +96,7 @@ def main(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
+    mark_seen()
     curriculum, current = _fixture()
     view = CurriculumView()
     view.resize(*SIZE)

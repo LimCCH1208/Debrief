@@ -47,3 +47,10 @@ def test_full_scene_renderer_rejects_nearly_blank_dark_captures() -> None:
     app.processEvents()
 
     assert _capture_luminance_span(visible) >= 200
+
+
+def test_course_quest_renderer_captures_the_route_without_onboarding_mask() -> None:
+    source = Path("tools/render_course_quest_audit.py").read_text(encoding="utf-8")
+
+    assert "from debrief.ui.onboarding_overlay import mark_seen" in source
+    assert source.index("mark_seen()") < source.index("view.set_curriculum(curriculum)")
