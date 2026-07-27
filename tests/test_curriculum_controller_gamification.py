@@ -3670,6 +3670,60 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_preserves_current_rou
     db.close()
 
 
+def test_regenerate_without_credentials_preserves_existing_model_course(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(project), project.name)
+    mw._project_root = project
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(project),
+        generated_at="2026-07-23T00:00:00",
+        outline_source="model",
+        skeleton=[LessonSpec(id="lesson-1", title="模型生成的原课程")],
+    )
+    mw._curriculum = curriculum
+    assert save_curriculum(curriculum)
+    controller = CurriculumController(mw)
+
+    controller.regenerate_curriculum()
+
+    restored = load_curriculum(
+        mw._project_id,
+        expected_project_path=project,
+    )
+    assert restored is not None
+    assert restored.outline_source == "model"
+    assert restored.skeleton[0].title == "模型生成的原课程"
+    assert mw._curriculum is curriculum
+    assert controller._regeneration_fallback_curriculum is curriculum
+    assert controller._pending_model_skeleton is True
+    assert mw._curriculum_view.preserved_regeneration_failures == [
+        ("重新编排需要先连接复盘模型。", True)
+    ]
+    assert mw._status_label.text == (
+        "重新编排需要先连接复盘模型 · 原课程和学习进度已保留"
+    )
+    db.close()
+
+
 def test_regenerate_waits_for_inflight_progress_write_before_starting_replacement(
     monkeypatch, tmp_path,
 ) -> None:

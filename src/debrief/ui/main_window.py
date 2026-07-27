@@ -1366,8 +1366,8 @@ class MainWindow(QMainWindow):
             "calendar": "复盘轨迹",
         }
         if key != "agent" and self._project_root is None:
+            self._show_agent_view()
             self._status_label.setText("先在项目记忆中选择 Agent 项目，再进入项目页面。")
-            self._show_page(self._agent_page)
             return
         if key in labels:
             self._status_label.setText(f"正在打开{labels[key]}…")

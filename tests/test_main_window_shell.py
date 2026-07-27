@@ -1435,10 +1435,21 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_root.findChild(ShellCommandRail) is window._shell_commands
         assert window._app_nav._buttons["agent"].isChecked()
 
+        window._agent_view._scene_stack.setCurrentWidget(
+            window._agent_view._detail_scene
+        )
+        assert (
+            window._agent_view._scene_stack.currentWidget()
+            is window._agent_view._detail_scene
+        )
         window._on_navigation_selected("split")
         assert window._status_label.text() == "先在项目记忆中选择 Agent 项目，再进入项目页面。"
         assert window._stack.currentWidget() is window._agent_page
         assert window._app_nav._buttons["agent"].isChecked()
+        assert (
+            window._agent_view._scene_stack.currentWidget()
+            is window._agent_view._overview_scene
+        )
 
         project = tmp_path / "demo-project"
         project.mkdir()

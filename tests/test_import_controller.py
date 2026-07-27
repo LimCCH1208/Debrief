@@ -50,6 +50,17 @@ class _Status:
         self.text = text
 
 
+class _Config:
+    def __init__(self) -> None:
+        self.values = {}
+
+    def get(self, key: str, default=None):
+        return self.values.get(key, default)
+
+    def set(self, key: str, value) -> None:
+        self.values[key] = value
+
+
 class _MainWindow(QObject):
     def __init__(self) -> None:
         super().__init__()
@@ -57,6 +68,42 @@ class _MainWindow(QObject):
         self._status_label = _Status()
         self._project_root = None
         self._import_worker = None
+
+
+def test_activating_project_updates_footer_memory_state(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "async-lab"
+    project.mkdir()
+    memory = _Status()
+    curriculum = SimpleNamespace(reset_project_context=lambda: None)
+    mw = SimpleNamespace(
+        _project_epoch=0,
+        _curriculum_ctrl=curriculum,
+        _current_session_id=9,
+        _current_ctx=object(),
+        _curriculum=object(),
+        _debt_full_text="old",
+        _debt_expanded=True,
+        _chat_panel=None,
+        _code_panel=None,
+        _debt_banner=None,
+        _project_id=None,
+        _project_root=None,
+        _cfg=_Config(),
+        _db=SimpleNamespace(
+            list_concepts=lambda _project_id: [
+                {"name": "entry point"},
+                {"name": "async task"},
+            ]
+        ),
+        _debt_label=memory,
+    )
+
+    concepts = ImportController(mw)._activate_project_context(project, 42)
+
+    assert len(concepts) == 2
+    assert memory.text == "async-lab · 2 个概念"
 
 
 class _ProjectDB:

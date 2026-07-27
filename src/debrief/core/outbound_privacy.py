@@ -99,7 +99,7 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "environment-secret",
         re.compile(
             r"(?im)(\b(?:SECRET_KEY|[A-Za-z][A-Za-z0-9_]*(?:_SECRET_KEY|"
-            r"_SECRET|_API_KEY|_ACCESS_TOKEN|"
+            r"_SECRET|_API_KEY|_ACCESS_KEY|_ACCESS_TOKEN|"
             r"_AUTH_TOKEN|_AUTHTOKEN|_API_TOKEN|_CLIENT_SECRET|"
             r"_PRIVATE_KEY|_PASSWORD|"
             r"_TOKEN))\b\s*[:=]\s*)([\"']?)(?!<redacted:)"

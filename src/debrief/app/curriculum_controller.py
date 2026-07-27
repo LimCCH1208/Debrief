@@ -378,6 +378,22 @@ class CurriculumController:
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
         if not self._has_model_credentials():
+            preserved = self._regeneration_fallback_curriculum
+            if (
+                preserved is not None
+                and str(getattr(preserved, "outline_source", "model") or "model")
+                != "local"
+            ):
+                mw._curriculum = preserved
+                self._pending_model_skeleton = True
+                mw._curriculum_view.show_regeneration_failed_preserving_course(
+                    "重新编排需要先连接复盘模型。",
+                    model_setup_required=True,
+                )
+                mw._status_label.setText(
+                    "重新编排需要先连接复盘模型 · 原课程和学习进度已保留"
+                )
+                return
             from ..engine.curriculum_planner import (
                 build_local_curriculum_outline,
                 save_curriculum,

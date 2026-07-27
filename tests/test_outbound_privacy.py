@@ -75,12 +75,13 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
         f'SECRET_KEY="{framework_secret}"\n'
         f"DJANGO_SECRET_KEY='{framework_secret}'\n"
         f"PAYMENT_WEBHOOK_SECRET={webhook_secret}\n"
+        "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"
         "paths=/Users/alice/work/app.py C:\\Users\\bob\\work\\app.py"
     )
 
     redacted, report = redact_model_text(source)
 
-    assert report.total >= 12
+    assert report.total >= 13
     assert "bearer-secret-token" not in redacted
     assert "sk-proj-abcdefghijklmnop" not in redacted
     assert "correct-horse-battery" not in redacted
@@ -94,6 +95,7 @@ def test_redact_model_text_covers_common_secret_and_identity_shapes() -> None:
     assert custom_token not in redacted
     assert framework_secret not in redacted
     assert webhook_secret not in redacted
+    assert "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" not in redacted
     assert "/Users/alice" not in redacted
     assert "C:\\Users\\bob" not in redacted
     assert "~" in redacted

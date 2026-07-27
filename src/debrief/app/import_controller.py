@@ -94,6 +94,9 @@ class ImportController:
         if str(mw._cfg.get("last_project_path", "") or "") != str(root):
             mw._cfg.set("last_project_path", str(root))
         mw._concepts = mw._db.list_concepts(mw._project_id)
+        memory_label = getattr(mw, "_debt_label", None)
+        if memory_label is not None:
+            memory_label.setText(f"{root.name} · {len(mw._concepts)} 个概念")
         return mw._concepts
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
