@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "passed": true,
+  "app_build": "1432",
+  "project_name": "debrief",
+  "project_file_count": 596,
+  "project_byte_count": 6344819,
+  "source_fingerprint": "84e3eb576bb835901732661bb6d75d9f476e5c3d3a46a4d8ce9d5ede1c34713c",
+  "source_unchanged": true,
+  "local_agent_history_requested": true,
+  "network_denied_by_seatbelt": true,
+  "import_seconds": 3.748,
+  "resume_seconds": 3.867,
+  "restart_preserved_course_state": true,
+  "error_log_count": 0,
+  "database_integrity": "ok",
+  "concept_count": 1848,
+  "history_count": 1423,
+  "node_state_count": 14,
+  "history_sources": {
+    "codex": {
+      "items": 39,
+      "sessions": 10
+    },
+    "cursor": {
+      "items": 826,
+      "sessions": 2
+    },
+    "hermes": {
+      "items": 558,
+      "sessions": 6
+    }
+  },
+  "lesson_count": 14,
+  "evidence_reference_count": 36,
+  "outline_source": "local"
+}
