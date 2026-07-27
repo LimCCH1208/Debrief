@@ -132,6 +132,102 @@ def test_prepare_local_project_indexes_caches_fallbacks(monkeypatch, tmp_path):
     assert not project_namer.cache_entry_is_complete(cached)
 
 
+def test_detailed_local_indexes_replace_generic_startup_entries(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project-memory"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\n"
+        "name = 'debrief-memory'\n"
+        "description = '把 Agent 开发轨迹整理成可复盘课程'\n"
+        "dependencies = ['PySide6>=6.6']\n",
+        encoding="utf-8",
+    )
+
+    startup = project_namer.prepare_local_project_indexes([str(project)])
+    detailed = project_namer.prepare_detailed_local_project_indexes([str(project)])
+    cached = project_namer.load_cache()[str(project)]
+
+    assert startup[str(project)]["tagline"] == "本地代码项目"
+    assert detailed[str(project)]["title"] == "debrief-memory"
+    assert "可复盘课程" in detailed[str(project)]["tagline"]
+    assert detailed[str(project)]["tech"] == ["Python", "PySide6", "Qt"]
+    assert cached == detailed[str(project)]
+
+
+def test_detailed_local_indexes_preserve_model_enriched_memory(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project-memory"
+    project.mkdir()
+    model_index = {
+        "schema": 3,
+        "title": "Agent 课程复盘",
+        "tagline": "把真实开发轨迹转成循序渐进的代码课程",
+        "detail": "从项目证据生成课程、练习和间隔复习路线",
+        "cues": ["项目记忆", "课程路线"],
+        "tech": ["Python", "SQLite"],
+        "source": "llm",
+    }
+    project_namer.save_cache({str(project): model_index})
+    monkeypatch.setattr(
+        project_namer,
+        "build_local_project_index",
+        lambda _path: (_ for _ in ()).throw(
+            AssertionError("model-enriched memory must remain authoritative")
+        ),
+    )
+
+    indexes = project_namer.prepare_detailed_local_project_indexes([str(project)])
+
+    assert indexes[str(project)] == {
+        **model_index,
+        "name_hint": "project-memory",
+    }
+
+
+def test_detailed_local_indexes_use_memory_docs_and_disambiguate_copies(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    snapshot = tmp_path / "agent-snapshots" / "hermes-agent"
+    source = tmp_path / "source-package" / "hermes-agent"
+    snapshot.mkdir(parents=True)
+    source.mkdir(parents=True)
+    for project in (snapshot, source):
+        (project / "pyproject.toml").write_text(
+            "[project]\n"
+            "name = 'hermes-agent'\n"
+            "description = 'The self-improving AI agent'\n",
+            encoding="utf-8",
+        )
+    research = tmp_path / "grok-lab"
+    research.mkdir()
+    (research / "CURRENT_GOAL.md").write_text(
+        "# Grok lab current goal\n\n"
+        "## Isolation\n"
+        "Never write another agent tree.\n",
+        encoding="utf-8",
+    )
+
+    indexes = project_namer.prepare_detailed_local_project_indexes(
+        [str(snapshot), str(source), str(research)]
+    )
+
+    assert indexes[str(snapshot)]["title"] == "hermes-agent · agent-snapshots"
+    assert indexes[str(source)]["title"] == "hermes-agent · source-package"
+    assert indexes[str(research)]["title"] == "grok-lab"
+    assert indexes[str(research)]["tagline"] == (
+        "grok-lab 的当前研究目标、验收标准与下一步路线"
+    )
+
+
 def test_prepare_local_project_indexes_removes_only_invalid_empty_cache_keys(
     monkeypatch, tmp_path
 ):

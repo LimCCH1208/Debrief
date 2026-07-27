@@ -6368,6 +6368,38 @@ class AgentDiscoveryView(QWidget):
         if self._active_id and self._active_id in self._agents:
             self._on_source_cell_clicked(self._active_id)
 
+    def paths_needing_local_index(self, agent_id: str) -> list[str]:
+        """Return generic startup entries that still lack useful local detail."""
+        agent = self._agents.get(agent_id)
+        if agent is None:
+            return []
+        paths: list[str] = []
+        for project in agent.projects:
+            index = self._project_indexes.get(project.path) or {}
+            source = str(index.get("source") or "").strip().casefold()
+            tagline = str(index.get("tagline") or "").strip()
+            if source in {"placeholder", "local", ""} and (
+                tagline in {"", "本地代码项目"}
+                or not index.get("cues")
+                or not index.get("tech")
+            ):
+                paths.append(project.path)
+        return paths
+
+    def apply_project_indexes(self, indexes: dict[str, dict]) -> None:
+        """Apply locally enriched project memory without rebuilding the Agent page."""
+        if not indexes:
+            return
+        self._project_indexes.update(
+            {
+                str(path): dict(index)
+                for path, index in indexes.items()
+                if path and isinstance(index, dict)
+            }
+        )
+        if self._active_id and self._active_id in self._agents:
+            self._on_source_cell_clicked(self._active_id)
+
     def all_project_paths(self) -> list[str]:
         """主窗口拿到这个列表喂给 TaglineWorker."""
         out: list[str] = []

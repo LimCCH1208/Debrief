@@ -135,6 +135,36 @@ def test_agent_scan_worker_prepares_project_indexes_before_emit(monkeypatch) -> 
     assert completed == [agents]
 
 
+def test_project_index_worker_builds_details_only_for_opened_agent_paths(
+    monkeypatch,
+) -> None:
+    from debrief.app import workers
+
+    prepared: list[list[str]] = []
+    monkeypatch.setattr(
+        workers.project_namer,
+        "prepare_detailed_local_project_indexes",
+        lambda paths: prepared.append(paths)
+        or {
+            path: {"title": Path(path).name, "source": "local"}
+            for path in paths
+        },
+    )
+    completed: list[dict] = []
+    worker = workers.ProjectIndexWorker(["/tmp/alpha", "/tmp/beta", "/tmp/alpha"])
+    worker.finished_ok.connect(completed.append)
+
+    worker.run()
+
+    assert prepared == [["/tmp/alpha", "/tmp/beta"]]
+    assert completed == [
+        {
+            "/tmp/alpha": {"title": "alpha", "source": "local"},
+            "/tmp/beta": {"title": "beta", "source": "local"},
+        }
+    ]
+
+
 def test_agent_scan_worker_reuses_prepared_icons_without_pillow_work(monkeypatch) -> None:
     from debrief.app import workers
 

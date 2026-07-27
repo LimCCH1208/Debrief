@@ -196,6 +196,67 @@ def test_agent_discovery_uses_worker_indexes_without_gui_file_scan(monkeypatch, 
         view.close()
 
 
+def test_agent_discovery_applies_on_demand_local_project_details(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    project_root = tmp_path / "local-memory"
+    project_root.mkdir()
+    agent = AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project_root),
+                name="local-memory",
+                last_active="2026-07-27T00:00:00",
+            )
+        ],
+    )
+    generic = {
+        str(project_root): {
+            "title": "local-memory",
+            "tagline": "本地代码项目",
+            "detail": "从项目记忆进入课程路线",
+            "cues": [],
+            "tech": [],
+            "source": "local",
+        }
+    }
+    detailed = {
+        str(project_root): {
+            "title": "代码复盘课程",
+            "tagline": "把 Agent 开发轨迹整理成闯关课程",
+            "detail": "从真实代码和会话证据生成练习与复习路线",
+            "cues": ["Agent 轨迹", "课程路线"],
+            "tech": ["Python", "SQLite"],
+            "source": "local",
+        }
+    }
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.set_agents([agent], project_indexes=generic)
+    view.open_agent("codex")
+    app.processEvents()
+
+    try:
+        assert view.paths_needing_local_index("codex") == [str(project_root)]
+
+        view.apply_project_indexes(detailed)
+        app.processEvents()
+
+        assert view.paths_needing_local_index("codex") == []
+        assert view._project_indexes[str(project_root)]["title"] == "代码复盘课程"
+    finally:
+        view.close()
+
+
 def test_agent_discovery_waits_for_scan_before_starting_background_motion(
     monkeypatch,
 ) -> None:

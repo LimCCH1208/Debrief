@@ -26,7 +26,7 @@ from ..app.import_controller import ImportController
 from ..app.model_readiness import has_model_credentials
 from ..app.workers import (
     AgentScanWorker, CurriculumSkeletonWorker, DailySummaryWorker, DebtWorker,
-    ImportWorker, TaglineWorker,
+    ImportWorker, ProjectIndexWorker, TaglineWorker,
 )
 from ..core.llm_router import LLMConfig, LLMRouter
 from ..core.model_catalog import model_display_name, runtime_api_base
@@ -689,6 +689,9 @@ class MainWindow(QMainWindow):
         self._last_daily_worker = None
 
         self._agent_scan_worker: AgentScanWorker | None = None
+        self._project_index_worker: ProjectIndexWorker | None = None
+        self._pending_project_index_paths: set[str] = set()
+        self._locally_indexed_project_paths: set[str] = set()
         self._agent_scan_refresh_pending = False
         self._agent_scan_completed = False
 
@@ -1684,6 +1687,7 @@ class MainWindow(QMainWindow):
         )
         workers = [
             self._agent_scan_worker,
+            getattr(self, "_project_index_worker", None),
             self._tagline_worker,
             self._import_worker,
             self._debt_worker,
@@ -1911,6 +1915,12 @@ class MainWindow(QMainWindow):
         agent = self._agent_view._agents.get(_agent_id)
         count = agent.project_count if agent is not None else 0
         if count:
+            paths = [
+                path
+                for path in self._agent_view.paths_needing_local_index(_agent_id)
+                if path not in self._locally_indexed_project_paths
+            ]
+            self._queue_local_project_indexes(paths)
             self._status_label.setText(
                 f"{agent_name} 项目记忆已打开 · 发现 {count} 个项目。选择一条路线进入复盘。"
             )
@@ -1922,6 +1932,41 @@ class MainWindow(QMainWindow):
             self._status_label.setText(
                 f"{agent_name} 本机扫描完成 · 未发现本地开发记录。"
             )
+
+    def _queue_local_project_indexes(self, paths: list[str]) -> None:
+        self._pending_project_index_paths.update(str(path) for path in paths if path)
+        if (
+            self._project_index_worker is not None
+            and self._project_index_worker.isRunning()
+        ):
+            return
+        self._start_local_project_index_worker()
+
+    def _start_local_project_index_worker(self) -> None:
+        if self._closing or not self._pending_project_index_paths:
+            return
+        paths = sorted(self._pending_project_index_paths)
+        self._pending_project_index_paths.clear()
+        self._locally_indexed_project_paths.update(paths)
+        worker = ProjectIndexWorker(paths)
+        self._project_index_worker = worker
+        worker.finished_ok.connect(self._on_local_project_indexes_ready)
+        worker.finished.connect(
+            lambda owner=worker: self._on_local_project_index_worker_finished(owner)
+        )
+        worker.start()
+
+    def _on_local_project_indexes_ready(self, indexes: dict) -> None:
+        self._agent_view.apply_project_indexes(indexes)
+
+    def _on_local_project_index_worker_finished(
+        self,
+        worker: ProjectIndexWorker,
+    ) -> None:
+        if worker is not self._project_index_worker:
+            return
+        self._project_index_worker = None
+        self._start_local_project_index_worker()
 
     def _show_split_view(self, *, prefer_curriculum_evidence: bool = False) -> None:
         if self._project_id is None:

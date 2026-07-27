@@ -31,6 +31,7 @@ _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
 _MAX_CUE_CHARS = 36
 _MAX_TECH_CHARS = 30
+_MAX_DISAMBIGUATED_TITLE_CHARS = 36
 _LEGACY_LIST_ITEM_CHARS = 18
 
 
@@ -151,12 +152,28 @@ def _gather_context(path: Path) -> str:
 
 
 def _first_readme(path: Path) -> tuple[str, str] | None:
-    for name in ("README.md", "readme.md", "README.rst", "README.txt"):
+    for name in (
+        "README.md",
+        "readme.md",
+        "README.rst",
+        "README.txt",
+        "PROJECT_MEMORY.md",
+        "CURRENT_GOAL.md",
+        "CHARTER.md",
+    ):
         f = _safe_metadata_file(path, name)
         if f is not None:
             head = _read_head_bytes(f, _MAX_FILE_BYTES)
             if head.strip():
                 return name, head
+    for child in _iter_visible_children(path):
+        if child.suffix.casefold() != ".md":
+            continue
+        if not is_safe_project_file(path, child):
+            continue
+        head = _read_head_bytes(child, _MAX_FILE_BYTES)
+        if head.strip():
+            return child.name, head
     return None
 
 
@@ -166,7 +183,26 @@ def _compact_space(text: str) -> str:
 
 def _clip(text: str, limit: int) -> str:
     text = _compact_space(text)
-    return text[:limit].rstrip(" ,，。.;；:：/-") if len(text) > limit else text
+    if len(text) <= limit:
+        return text
+    clipped = text[:limit]
+    if re.search(r"[A-Za-z]", clipped):
+        boundary = clipped.rfind(" ")
+        if boundary >= int(limit * 0.6):
+            clipped = clipped[:boundary]
+    return clipped.rstrip(" ,，。.;；:：/-") + "…"
+
+
+def _plain_markdown_line(line: str) -> str:
+    text = line.strip()
+    text = re.sub(r"^#{1,6}\s*", "", text)
+    text = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", text)
+    text = re.sub(r"^\s*>\s*", "", text)
+    text = re.sub(r"!\[[^\]]*]\([^)]*\)", "", text)
+    text = re.sub(r"\[([^\]]+)]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = text.replace("`", "").replace("**", "").replace("__", "")
+    return _compact_space(text.strip("*_~| "))
 
 
 def _read_project_metadata(path: Path) -> dict:
@@ -220,21 +256,52 @@ def _read_readme_summary(path: Path) -> tuple[str | None, str | None]:
     found = _first_readme(path)
     if not found:
         return None, None
-    _name, text = found
+    name, text = found
     lines = [line.strip() for line in text.splitlines()[:_MAX_README_LINES]]
     title = None
     body_lines: list[str] = []
+    in_code = False
     for line in lines:
         if not line:
             continue
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
         if title is None and line.startswith("#"):
-            title = line.lstrip("#").strip()
+            title = _plain_markdown_line(line)
             continue
-        if line.startswith("!") or line.startswith("[!") or line.startswith("```"):
+        if (
+            line.startswith("!")
+            or line.startswith("[!")
+            or re.match(r"^(?:updated|更新时间)\s*[:：]", line, re.IGNORECASE)
+            or re.fullmatch(r"[-:| ]+", line)
+        ):
             continue
-        body_lines.append(line.lstrip("-* ").strip())
+        plain = _plain_markdown_line(line)
+        if not plain or plain == title:
+            continue
+        body_lines.append(plain)
         if len(body_lines) >= 4:
             break
+    if name == "PROJECT_MEMORY.md":
+        return path.name, f"{path.name} 的长期项目记忆、当前目标与防复发规则"
+    if name == "CURRENT_GOAL.md":
+        return path.name, f"{path.name} 的当前研究目标、验收标准与下一步路线"
+    if name == "CHARTER.md":
+        return path.name, f"{path.name} 的项目边界、验收标准与实现约束"
+    if name.casefold() not in {
+        "readme.md",
+        "readme.rst",
+        "readme.txt",
+    }:
+        fallback_title = (
+            "NotebookLM 课程笔记"
+            if "notebooklm" in path.name.casefold()
+            else path.name
+        )
+        return fallback_title, _compact_space(" ".join(body_lines)) or None
     return title, _compact_space(" ".join(body_lines)) or None
 
 
@@ -356,6 +423,52 @@ def prepare_local_project_indexes(paths: list[str]) -> dict[str, dict]:
         indexes[raw_path] = index
     if changed:
         save_cache(cache)
+    return indexes
+
+
+def prepare_detailed_local_project_indexes(paths: list[str]) -> dict[str, dict]:
+    """Build bounded local indexes after the learner opens an Agent.
+
+    Startup discovery intentionally avoids opening project files. This second
+    stage runs off the GUI thread and only reads the shallow metadata already
+    bounded by ``build_local_project_index``. Existing model-enriched indexes
+    remain authoritative.
+    """
+    cache = load_cache()
+    indexes: dict[str, dict] = {}
+    changed = False
+    for raw_path in dict.fromkeys(str(path) for path in paths if path):
+        path = Path(raw_path)
+        cached = cache.get(raw_path)
+        source = (
+            str(cached.get("source") or "").strip().casefold()
+            if isinstance(cached, dict)
+            else ""
+        )
+        if isinstance(cached, dict) and source in {"llm", "llm_text"}:
+            index = _normalize_index(cached, path)
+        else:
+            index = build_local_project_index(path)
+            if index != cached:
+                cache[raw_path] = index
+                changed = True
+        indexes[raw_path] = index
+    if changed:
+        save_cache(cache)
+    duplicate_titles: dict[str, list[str]] = {}
+    for raw_path, index in indexes.items():
+        duplicate_titles.setdefault(str(index.get("title") or ""), []).append(raw_path)
+    for same_title_paths in duplicate_titles.values():
+        if len(same_title_paths) < 2:
+            continue
+        for raw_path in same_title_paths:
+            index = dict(indexes[raw_path])
+            parent = Path(raw_path).parent.name
+            index["title"] = _clip(
+                f"{index.get('title')} · {parent}",
+                _MAX_DISAMBIGUATED_TITLE_CHARS,
+            )
+            indexes[raw_path] = index
     return indexes
 
 

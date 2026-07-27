@@ -80,6 +80,32 @@ class AgentScanWorker(QThread):
             self.finished_err.emit(str(e))
 
 
+class ProjectIndexWorker(QThread):
+    """Enrich one opened Agent's project labels from bounded local metadata."""
+
+    finished_ok = Signal(dict)
+
+    def __init__(self, paths: list[str], parent=None):
+        super().__init__(parent)
+        self._paths = list(dict.fromkeys(str(path) for path in paths if path))
+
+    def request_stop(self) -> None:
+        self.requestInterruption()
+
+    def run(self) -> None:
+        if self.isInterruptionRequested():
+            return
+        try:
+            indexes = project_namer.prepare_detailed_local_project_indexes(
+                self._paths
+            )
+        except Exception:
+            logger.exception("本地项目记忆索引生成失败")
+            indexes = {}
+        if not self.isInterruptionRequested():
+            self.finished_ok.emit(indexes)
+
+
 class ImportWorker(QThread):
     """后台扫描项目: concept 提取 + 多 Agent 项目记忆解析."""
     progress = Signal(str)
