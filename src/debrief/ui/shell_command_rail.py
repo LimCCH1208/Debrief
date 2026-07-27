@@ -307,6 +307,9 @@ class ShellCommandRail(QFrame):
         model_name: str = "",
         configured: bool = False,
         ready: bool = False,
+        credential_ready: bool = False,
+        consent_ready: bool = False,
+        credential_recovery: bool = False,
     ) -> None:
         display_name = str(model_name or "").strip()
         if ready and display_name:
@@ -314,13 +317,34 @@ class ShellCommandRail(QFrame):
             accessible_name = f"当前复盘模型 {display_name}，点击更换"
             description = f"{display_name} 已连接；点击更换复盘大模型"
         elif configured:
-            label = "重新连接模型"
-            accessible_name = "重新连接复盘大模型"
-            description = (
-                f"{display_name} 的配置已保留，但凭证或数据授权需要恢复"
-                if display_name
-                else "模型配置已保留，但凭证或数据授权需要恢复"
-            )
+            subject = f"{display_name} 的" if display_name else ""
+            if credential_recovery:
+                label = "验证 API Key"
+                accessible_name = "重新验证复盘大模型 API Key"
+                description = (
+                    f"{subject}API Key 需要重新验证；"
+                    "模型路线、数据授权和课程进度均已保留"
+                )
+            elif not credential_ready and consent_ready:
+                label = "输入 API Key"
+                accessible_name = "输入复盘大模型 API Key"
+                description = (
+                    f"{subject}API Key 尚未填写；模型路线和数据授权已保留"
+                )
+            elif credential_ready and not consent_ready:
+                label = "确认数据授权"
+                accessible_name = "确认复盘大模型数据发送范围"
+                description = (
+                    f"{subject}API Key 已保留；请确认项目数据发送范围"
+                )
+            else:
+                label = "重新连接模型"
+                accessible_name = "重新连接复盘大模型"
+                description = (
+                    f"{display_name} 的配置已保留，但 API Key 和数据授权需要恢复"
+                    if display_name
+                    else "模型配置已保留，但 API Key 和数据授权需要恢复"
+                )
         else:
             label = "选择模型"
             accessible_name = "打开选择复盘大模型页面"

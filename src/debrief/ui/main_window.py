@@ -30,6 +30,7 @@ from ..app.workers import (
 )
 from ..core.llm_router import LLMConfig, LLMRouter
 from ..core.model_catalog import model_display_name, runtime_api_base
+from ..core.outbound_privacy import consent_is_current
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
@@ -1124,10 +1125,18 @@ class MainWindow(QMainWindow):
 
     def _sync_model_command(self) -> None:
         model = str(self._cfg.get("model", "") or "").strip()
+        configured_key = str(self._cfg.get("api_key") or "").strip()
+        router_key = str(
+            getattr(getattr(self._router, "config", None), "api_key", "") or ""
+        ).strip()
+        recovery_message = str(self._cfg.api_key_recovery_message() or "").strip()
         self._shell_commands.set_model_state(
             model_name=model_display_name(model) if model else "",
             configured=bool(model),
             ready=has_model_credentials(self._cfg, self._router),
+            credential_ready=bool(configured_key or router_key),
+            consent_ready=consent_is_current(self._cfg),
+            credential_recovery=bool(recovery_message),
         )
 
     def _apply_saved_model_configuration(

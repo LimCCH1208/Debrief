@@ -2018,6 +2018,25 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         rail.set_model_state(
             model_name="DeepSeek V4 Pro",
             configured=True,
+            ready=False,
+            consent_ready=True,
+            credential_recovery=True,
+        )
+        assert rail._model_btn.text() == "验证 API Key"
+        assert rail._model_btn.accessibleName() == "重新验证复盘大模型 API Key"
+        assert "数据授权和课程进度均已保留" in rail._model_btn.toolTip()
+        rail.set_model_state(
+            model_name="DeepSeek V4 Pro",
+            configured=True,
+            ready=False,
+            credential_ready=True,
+            consent_ready=False,
+        )
+        assert rail._model_btn.text() == "确认数据授权"
+        assert "API Key 已保留" in rail._model_btn.toolTip()
+        rail.set_model_state(
+            model_name="DeepSeek V4 Pro",
+            configured=True,
             ready=True,
         )
         assert rail._model_btn.text() == "DeepSeek V4 Pro"
@@ -2338,8 +2357,8 @@ def test_main_window_syncs_model_command_with_configuration(monkeypatch, tmp_pat
     app.processEvents()
 
     try:
-        assert window._shell_commands._model_btn.text() == "重新连接模型"
-        assert "DeepSeek V4 Pro 的配置已保留" in (
+        assert window._shell_commands._model_btn.text() == "输入 API Key"
+        assert "模型路线和数据授权已保留" in (
             window._shell_commands._model_btn.toolTip()
         )
 
