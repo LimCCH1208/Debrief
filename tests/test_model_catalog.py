@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from debrief.core.model_catalog import (
@@ -7,6 +9,7 @@ from debrief.core.model_catalog import (
     ModelDiscoveryError,
     detect_provider,
     discovery_headers,
+    ensure_loopback_proxy_bypass,
     models_endpoint,
     model_display_name,
     parse_model_response,
@@ -59,6 +62,25 @@ def test_model_credentials_require_https_except_for_loopback_relays() -> None:
 
     assert validate_api_base("http://127.0.0.1:8080/v1") == "http://127.0.0.1:8080/v1"
     assert models_endpoint("relay", "http://localhost:8080/v1") == "http://localhost:8080/v1/models"
+
+
+def test_loopback_proxy_bypass_preserves_existing_hosts(monkeypatch) -> None:
+    monkeypatch.setenv("NO_PROXY", "intranet.example")
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    ensure_loopback_proxy_bypass("http://127.0.0.1:8080/v1")
+
+    assert set(os.environ["NO_PROXY"].split(",")) == {
+        "intranet.example",
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }
+    assert set(os.environ["no_proxy"].split(",")) == {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }
 
 
 def test_model_api_base_rejects_embedded_credentials_and_url_suffixes() -> None:
@@ -212,6 +234,25 @@ def test_catalog_discovers_models_with_selected_protocol() -> None:
     assert session.calls[0][0] == "https://api.deepseek.com/v1/models"
     assert session.calls[0][1]["headers"]["Authorization"] == "Bearer sk-local"
     assert session.calls[0][1]["allow_redirects"] is False
+
+
+def test_catalog_bypasses_desktop_proxy_for_loopback_model_service() -> None:
+    session = _Session(
+        _Response(200, {"data": [{"id": "local-teacher", "owned_by": "local"}]})
+    )
+
+    result = ModelCatalog(session).discover(
+        "relay",
+        "http://127.0.0.1:8080/v1",
+        "local-key",
+    )
+
+    assert result.models[0].model_id == "local-teacher"
+    assert session.calls[0][1]["proxies"] == {
+        "http": None,
+        "https": None,
+        "all": None,
+    }
 
 
 def test_catalog_labels_custom_provider_protocol_endpoint_as_compatible() -> None:

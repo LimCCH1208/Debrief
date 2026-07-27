@@ -3210,9 +3210,17 @@ def _course_entry_copy(learning_state: dict | None) -> tuple[str, str, str]:
 class _ProjectRouteGate(QToolButton):
     """Small quiet command gate for opening a project replay route."""
 
-    def __init__(self, project_title: str, learning_state: dict | None = None, parent=None):
+    def __init__(
+        self,
+        project_title: str,
+        learning_state: dict | None = None,
+        parent=None,
+        *,
+        project_path: str = "",
+    ):
         super().__init__(parent)
         self._display_text, _status, detail = _course_entry_copy(learning_state)
+        self.setProperty("debriefProjectPath", project_path)
         self.setFixedSize(126, 40)
         self.setText(self._display_text)
         self.setAccessibleName(f"{self._display_text}: {project_title}")
@@ -3340,7 +3348,11 @@ class ProjectMemoryRoute(QFrame):
         tone = "mint" if phase == "completed" else "amber" if phase in {"active", "waiting_model", "review_due"} else "neutral"
         self._learning_chip = _Chip(learning_label, tone=tone)
         head.addWidget(self._learning_chip)
-        self._route_gate = _ProjectRouteGate(title, learning_state)
+        self._route_gate = _ProjectRouteGate(
+            title,
+            learning_state,
+            project_path=project.path,
+        )
         self._route_gate.clicked.connect(self.clicked)
         head.addWidget(self._route_gate, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(head)
@@ -3674,9 +3686,17 @@ class _DiagnosisReadinessRail(QFrame):
 class _DiagnosisActionGate(QToolButton):
     """Thin command gate that keeps the diagnosis CTA source-light."""
 
-    def __init__(self, project_title: str, learning_state: dict | None = None, parent=None):
+    def __init__(
+        self,
+        project_title: str,
+        learning_state: dict | None = None,
+        parent=None,
+        *,
+        project_path: str = "",
+    ):
         super().__init__(parent)
         self._display_text, _status, detail = _course_entry_copy(learning_state)
+        self.setProperty("debriefProjectPath", project_path)
         self.setMinimumSize(154, 44)
         self.setMaximumHeight(46)
         self.setText(self._display_text)
@@ -3762,7 +3782,11 @@ class _DiagnosisReadinessDock(QFrame):
         impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px; background: transparent;")
         layout.addWidget(impact)
 
-        self._action = _DiagnosisActionGate(project_title, learning_state)
+        self._action = _DiagnosisActionGate(
+            project_title,
+            learning_state,
+            project_path=project.path,
+        )
         self._action.clicked.connect(lambda _checked=False: self.clicked.emit())
         layout.addWidget(self._action)
 

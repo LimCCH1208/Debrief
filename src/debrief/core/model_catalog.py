@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 import re
 import time
 from typing import Any, Mapping
@@ -12,12 +13,29 @@ import requests
 
 _MAX_DISCOVERY_PAGES = 20
 _DEFAULT_DISCOVERY_TOTAL_TIMEOUT = 20.0
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _RESOURCE_PATH_SUFFIXES = (
     "/chat/completions",
     "/responses",
     "/messages",
     "/models",
 )
+
+
+def ensure_loopback_proxy_bypass(endpoint: str) -> None:
+    """Keep local model traffic on-device even when a desktop proxy is active."""
+    if (urlparse(endpoint).hostname or "").lower() not in _LOOPBACK_HOSTS:
+        return
+    for variable in ("NO_PROXY", "no_proxy"):
+        existing = [
+            item.strip()
+            for item in os.environ.get(variable, "").split(",")
+            if item.strip()
+        ]
+        seen = {item.lower() for item in existing}
+        additions = [host for host in sorted(_LOOPBACK_HOSTS) if host.lower() not in seen]
+        if additions:
+            os.environ[variable] = ",".join([*existing, *additions])
 
 
 @dataclass(frozen=True)
@@ -392,6 +410,15 @@ class ModelCatalog:
             "timeout": timeout,
             "allow_redirects": False,
         }
+        if (urlparse(endpoint).hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}:
+            # A loopback model service must not be diverted through a desktop
+            # HTTP proxy, which otherwise turns a healthy local relay into a
+            # misleading 502 response.
+            request_kwargs["proxies"] = {
+                "http": None,
+                "https": None,
+                "all": None,
+            }
         if params is not None:
             request_kwargs["params"] = dict(params)
         try:

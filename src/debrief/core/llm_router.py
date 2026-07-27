@@ -17,7 +17,11 @@ from typing import AsyncIterator, Awaitable, Callable
 
 from loguru import logger
 
-from .model_catalog import resolve_provider, validate_api_base
+from .model_catalog import (
+    ensure_loopback_proxy_bypass,
+    resolve_provider,
+    validate_api_base,
+)
 from .outbound_privacy import (
     RemoteDataConsentRequired,
     require_remote_data_consent,
@@ -286,6 +290,7 @@ class LLMRouter:
                 "模型服务数据端点未配置，无法发送项目数据"
             )
         data_endpoint = validate_api_base(str(data_endpoint))
+        ensure_loopback_proxy_bypass(data_endpoint)
         require_remote_data_consent(
             provider_id=self.config.provider,
             api_base=data_endpoint,

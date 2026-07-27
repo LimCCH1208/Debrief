@@ -350,6 +350,7 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
         assert gate.accessibleName() == "继续第 1 关: demo"
+        assert gate.property("debriefProjectPath") == str(project_root)
         assert gate.text() == "继续第 1 关"
         assert "demo" in gate.accessibleDescription()
         assert gate.minimumWidth() >= 154
@@ -621,6 +622,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert route.uses_source_ports()
         assert route.uses_quiet_project_route_runway()
         assert gate.accessibleName() == "生成课程: screen-copilot"
+        assert gate.property("debriefProjectPath") == str(project_root)
         assert "生成项目课程" in gate.accessibleDescription()
         assert "AI 桌面屏幕助手" in route.accessibleDescription()
         assert "Python" in route.accessibleDescription()

@@ -557,13 +557,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         top = widget.mapTo(viewport, QPoint(0, 0)).y()
         return top < viewport.height() and top + widget.height() > 0
 
-    def visible_project_gate(agent_view, project_name: str):
-        suffix = f": {project_name}"
+    def visible_project_gate(agent_view, project_path: Path | str):
+        expected_path = str(Path(project_path).resolve())
         return next(
             (
                 button
                 for button in agent_view.findChildren(QToolButton)
-                if button.accessibleName().endswith(suffix)
+                if str(button.property("debriefProjectPath") or "") == expected_path
                 and button.isVisible()
             ),
             None,
@@ -924,7 +924,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ])
             window._agent_view.open_agent("codex")
             app.processEvents()
-            course_entry = visible_project_gate(window._agent_view, project.name)
+            course_entry = visible_project_gate(window._agent_view, project)
             if course_entry is None or not course_entry.isEnabled():
                 raise RuntimeError("installed Agent project did not expose its course entry")
             if course_entry.accessibleName() != f"生成课程: {project.name}":
@@ -1980,7 +1980,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             app.processEvents()
             switch_entry = visible_project_gate(
                 restart_window._agent_view,
-                switch_project.name,
+                switch_project,
             )
             if switch_entry is None or not switch_entry.isEnabled():
                 raise RuntimeError("Agent chooser did not expose the second project")
@@ -2053,7 +2053,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             app.processEvents()
             original_entry = visible_project_gate(
                 restart_window._agent_view,
-                project.name,
+                project,
             )
             if original_entry is None or not original_entry.isEnabled():
                 raise RuntimeError("Agent chooser lost the original project after switching")
