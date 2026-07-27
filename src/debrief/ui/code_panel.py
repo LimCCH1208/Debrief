@@ -1684,7 +1684,8 @@ class _CodeEvidenceRouteStrip(QWidget):
         self._symbols = max(0, int(symbols))
         focus = f"第 {self._line} 行" if self._line else "未选行"
         self.setAccessibleDescription(
-            f"本地项目 -> {self._file} -> {focus}; {self._lines} 行, {self._symbols} 个入口"
+            f"本地项目 -> {self._file} -> {focus}; "
+            f"{self._lines} 行, {self._symbols} 个代码定义"
         )
         self.update()
 
@@ -1831,7 +1832,8 @@ class _CodeViewportShell(QFrame):
         self._symbols = max(0, int(symbols))
         focus = f"第 {self._line} 行" if self._line else "未选行"
         self.setAccessibleDescription(
-            f"{self._file}; {focus}; {self._lines} 行; {self._symbols} 个入口"
+            f"{self._file}; {focus}; {self._lines} 行; "
+            f"{self._symbols} 个代码定义"
         )
         self.update()
 
@@ -2034,7 +2036,7 @@ class CodePanel(QWidget):
         self._line_metric.setMinimumWidth(58)
         self._line_metric.setMaximumHeight(30)
         self._line_metric.setStyleSheet(_metric_label_qss())
-        self._symbol_metric = QLabel("0 个入口")
+        self._symbol_metric = QLabel("0 个定义")
         self._symbol_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._symbol_metric.setMinimumWidth(76)
         self._symbol_metric.setMaximumHeight(30)
@@ -2406,7 +2408,7 @@ class CodePanel(QWidget):
         metrics = _code_metrics(text, rel)
         self._file_label.set_full_text(rel)
         self._line_metric.setText(f"{metrics['lines']} 行")
-        symbol_label = f"{metrics['symbols']} 个入口"
+        symbol_label = f"{metrics['symbols']} 个定义"
         if metrics["classes"]:
             symbol_label += f" · {metrics['classes']} 类"
         self._symbol_metric.setText(symbol_label)
@@ -2471,7 +2473,7 @@ class CodePanel(QWidget):
         self._file_label.setToolTip(body)
         self._line_metric.setText("0 行")
         self._line_metric.setToolTip("等待代码证据")
-        self._symbol_metric.setText("0 个入口")
+        self._symbol_metric.setText("0 个定义")
         self._symbol_metric.setToolTip("等待代码符号")
         self._focus_metric.setText("未选行")
         self._focus_metric.setToolTip(next_step)

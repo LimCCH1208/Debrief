@@ -177,7 +177,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel.current_file_rel() == "app.py"
         assert panel._file_label.text() == "app.py"
         assert panel._line_metric.text() == "2 行"
-        assert panel._symbol_metric.text() == "1 个入口 · 1 类"
+        assert panel._symbol_metric.text() == "1 个定义 · 1 类"
+        assert "1 个代码定义" in panel._route_strip.accessibleDescription()
         assert isinstance(panel._route_strip, _CodeEvidenceRouteStrip)
         assert "app.py" in panel._route_strip.accessibleDescription()
         assert "第 1 行" in panel._route_strip.accessibleDescription()
@@ -429,7 +430,7 @@ def test_code_panel_opens_typescript_with_language_highlighting(monkeypatch, tmp
         assert panel.current_file_rel() == "src/route.ts"
         assert isinstance(panel._code._highlighter, PygmentsHighlighter)
         assert "TypeScript" in panel._code._highlighter._lexer.name
-        assert panel._symbol_metric.text().startswith("1 个入口")
+        assert panel._symbol_metric.text().startswith("1 个定义")
     finally:
         panel.close()
 
