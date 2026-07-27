@@ -924,6 +924,14 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             ])
             window._agent_view.open_agent("codex")
             app.processEvents()
+            wait_until(
+                lambda: (
+                    window._project_index_worker is None
+                    and visible_project_gate(window._agent_view, project) is not None
+                ),
+                "opened Agent project memory index did not settle",
+                timeout_seconds=10.0,
+            )
             course_entry = visible_project_gate(window._agent_view, project)
             if course_entry is None or not course_entry.isEnabled():
                 raise RuntimeError("installed Agent project did not expose its course entry")

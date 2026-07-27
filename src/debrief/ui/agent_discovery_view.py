@@ -6387,7 +6387,7 @@ class AgentDiscoveryView(QWidget):
         return paths
 
     def apply_project_indexes(self, indexes: dict[str, dict]) -> None:
-        """Apply locally enriched project memory without rebuilding the Agent page."""
+        """Apply locally enriched project memory and refresh the active Agent page."""
         if not indexes:
             return
         self._project_indexes.update(
