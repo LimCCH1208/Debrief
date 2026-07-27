@@ -6,6 +6,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -281,6 +282,89 @@ def test_background_recovery_snapshot_captures_recent_learning_progress(
         assert state["micro_goal"] == "验证真实运行结果"
     finally:
         recovered.close()
+
+
+def test_recovery_snapshot_cancellation_preserves_last_verified_copy(
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    path = tmp_path / "debrief.db"
+    database = db_module.DB(path)
+    database.upsert_project("/verified", "verified")
+    current_path = database.create_recovery_snapshot()
+    verified_bytes = current_path.read_bytes()
+    with database._lock:
+        database._conn.execute(
+            "CREATE TABLE cancellation_payload (value TEXT NOT NULL)"
+        )
+        database._conn.executemany(
+            "INSERT INTO cancellation_payload(value) VALUES (?)",
+            [("x" * 1_024,) for _ in range(2_000)],
+        )
+    checks = 0
+
+    def stop_requested() -> bool:
+        nonlocal checks
+        checks += 1
+        return checks >= 3
+
+    try:
+        with pytest.raises(db_module._RecoverySnapshotCancelled):
+            database.create_recovery_snapshot(
+                stop_requested=stop_requested,
+            )
+    finally:
+        database.close()
+
+    assert checks >= 3
+    assert current_path.read_bytes() == verified_bytes
+    assert db_module.DB._snapshot_is_valid(current_path)
+    assert not (tmp_path / "debrief.db.recovery.tmp").exists()
+    assert not (tmp_path / "debrief.db.recovery.prev.tmp").exists()
+
+
+def test_database_close_cancels_background_snapshot_before_closing_connection(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data import db as db_module
+
+    started = threading.Event()
+    stopped = threading.Event()
+
+    def slow_snapshot(self, *, stop_requested=None):
+        if stop_requested is None:
+            return None
+        started.set()
+        while not stop_requested():
+            time.sleep(0.005)
+        stopped.set()
+        raise db_module._RecoverySnapshotCancelled
+
+    monkeypatch.setattr(
+        db_module.DB,
+        "create_recovery_snapshot_if_changed",
+        slow_snapshot,
+    )
+    monkeypatch.setattr(
+        db_module,
+        "_FINAL_RECOVERY_SNAPSHOT_BUDGET_SECONDS",
+        0.05,
+    )
+    database = db_module.DB(tmp_path / "debrief.db")
+    database._start_recovery_snapshot_loop(interval_seconds=0.01)
+    assert started.wait(1.0)
+
+    started_at = time.monotonic()
+    database.close()
+    elapsed = time.monotonic() - started_at
+
+    assert stopped.is_set()
+    assert elapsed < 0.5
+    assert database._recovery_snapshot_thread is None
+    with pytest.raises(sqlite3.ProgrammingError):
+        database._conn.execute("SELECT 1")
 
 
 def test_resilient_open_recovers_corrupt_database_without_erasing_evidence(

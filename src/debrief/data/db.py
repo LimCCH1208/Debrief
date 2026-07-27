@@ -8,8 +8,9 @@ import sqlite3
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from time import monotonic
 from urllib.parse import quote
-from typing import Any
+from typing import Any, Callable
 
 from loguru import logger
 
@@ -70,6 +71,7 @@ _CORRUPTION_ERROR_MARKERS = (
     "unsupported file format",
 )
 _RECOVERY_SNAPSHOT_INTERVAL_SECONDS = 15.0
+_FINAL_RECOVERY_SNAPSHOT_BUDGET_SECONDS = 1.0
 _TRANSFERABLE_CONCEPT_KINDS = {
     "call",
     "context_mgr",
@@ -80,6 +82,10 @@ _TRANSFERABLE_CONCEPT_KINDS = {
 
 class _VerifiedSnapshotUnavailable(sqlite3.DatabaseError):
     """Raised when a corrupt database has no verified recovery snapshot."""
+
+
+class _RecoverySnapshotCancelled(Exception):
+    """Raised only to stop an in-flight background recovery snapshot."""
 
 
 def _schema_is_current(connection: sqlite3.Connection) -> bool:
@@ -216,7 +222,20 @@ class DB:
         )
 
     @staticmethod
-    def _snapshot_is_valid(path: Path) -> bool:
+    def _raise_if_snapshot_cancelled(
+        stop_requested: Callable[[], bool] | None,
+    ) -> None:
+        if stop_requested is not None and stop_requested():
+            raise _RecoverySnapshotCancelled
+
+    @classmethod
+    def _snapshot_is_valid(
+        cls,
+        path: Path,
+        *,
+        stop_requested: Callable[[], bool] | None = None,
+    ) -> bool:
+        cls._raise_if_snapshot_cancelled(stop_requested)
         if not path.is_file() or path.stat().st_size <= 0:
             return False
         uri = f"file:{quote(path.resolve().as_posix(), safe='/')}?mode=ro&immutable=1"
@@ -225,44 +244,73 @@ class DB:
         except sqlite3.DatabaseError:
             return False
         try:
+            if stop_requested is not None:
+                connection.set_progress_handler(
+                    lambda: 1 if stop_requested() else 0,
+                    1_000,
+                )
             rows = [
                 str(row[0])
                 for row in connection.execute("PRAGMA quick_check").fetchall()
             ]
-            return rows == ["ok"] and _schema_is_current(connection)
+            valid = rows == ["ok"] and _schema_is_current(connection)
+            cls._raise_if_snapshot_cancelled(stop_requested)
+            return valid
         except sqlite3.DatabaseError:
+            cls._raise_if_snapshot_cancelled(stop_requested)
             return False
         finally:
             connection.close()
 
-    def create_recovery_snapshot(self) -> Path:
+    def create_recovery_snapshot(
+        self,
+        *,
+        stop_requested: Callable[[], bool] | None = None,
+    ) -> Path:
         """Atomically retain the latest two verified, committed database snapshots."""
+        self._raise_if_snapshot_cancelled(stop_requested)
         current_path, previous_path = self._snapshot_paths(self.path)
         temporary_path = self.path.with_name(f"{self.path.name}.recovery.tmp")
         previous_temporary_path = self.path.with_name(
             f"{self.path.name}.recovery.prev.tmp"
         )
         with self._lock:
+            self._raise_if_snapshot_cancelled(stop_requested)
             temporary_path.unlink(missing_ok=True)
             previous_temporary_path.unlink(missing_ok=True)
             try:
                 backup = sqlite3.connect(temporary_path)
                 try:
-                    self._conn.backup(backup)
+                    self._conn.backup(
+                        backup,
+                        pages=128,
+                        progress=lambda _status, _remaining, _total:
+                            self._raise_if_snapshot_cancelled(stop_requested),
+                    )
                 finally:
                     backup.close()
                 if os.name != "nt":
                     temporary_path.chmod(0o600)
-                if not self._snapshot_is_valid(temporary_path):
+                if not self._snapshot_is_valid(
+                    temporary_path,
+                    stop_requested=stop_requested,
+                ):
                     raise sqlite3.DatabaseError(
                         "database recovery snapshot verification failed"
                     )
-                if self._snapshot_is_valid(current_path):
+                if self._snapshot_is_valid(
+                    current_path,
+                    stop_requested=stop_requested,
+                ):
                     shutil.copy2(current_path, previous_temporary_path)
-                    if not self._snapshot_is_valid(previous_temporary_path):
+                    if not self._snapshot_is_valid(
+                        previous_temporary_path,
+                        stop_requested=stop_requested,
+                    ):
                         raise sqlite3.DatabaseError(
                             "previous database recovery snapshot verification failed"
                         )
+                    self._raise_if_snapshot_cancelled(stop_requested)
                     os.replace(previous_temporary_path, previous_path)
                 else:
                     current_path.unlink(missing_ok=True)
@@ -272,16 +320,21 @@ class DB:
                     if previous_path.exists():
                         previous_path.chmod(0o600)
                 self._snapshot_total_changes = self._conn.total_changes
-            except (OSError, sqlite3.Error):
+            except (OSError, sqlite3.Error, _RecoverySnapshotCancelled):
                 temporary_path.unlink(missing_ok=True)
                 previous_temporary_path.unlink(missing_ok=True)
                 raise
         logger.debug("database recovery snapshot updated: {}", current_path)
         return current_path
 
-    def create_recovery_snapshot_if_changed(self) -> Path | None:
+    def create_recovery_snapshot_if_changed(
+        self,
+        *,
+        stop_requested: Callable[[], bool] | None = None,
+    ) -> Path | None:
         """Refresh recovery evidence only when committed database state changed."""
         with self._lock:
+            self._raise_if_snapshot_cancelled(stop_requested)
             if self._closed:
                 return None
             if (
@@ -289,7 +342,9 @@ class DB:
                 and self._conn.total_changes == self._snapshot_total_changes
             ):
                 return None
-            return self.create_recovery_snapshot()
+            return self.create_recovery_snapshot(
+                stop_requested=stop_requested,
+            )
 
     def _start_recovery_snapshot_loop(
         self,
@@ -312,7 +367,11 @@ class DB:
         def checkpoint_loop() -> None:
             while not self._recovery_snapshot_stop.wait(interval):
                 try:
-                    self.create_recovery_snapshot_if_changed()
+                    self.create_recovery_snapshot_if_changed(
+                        stop_requested=self._recovery_snapshot_stop.is_set,
+                    )
+                except _RecoverySnapshotCancelled:
+                    break
                 except (OSError, sqlite3.Error):
                     logger.exception(
                         "background database recovery snapshot could not be updated"
@@ -2516,7 +2575,18 @@ class DB:
                 return
             if self._recovery_snapshot_enabled:
                 try:
-                    self.create_recovery_snapshot_if_changed()
+                    deadline = (
+                        monotonic()
+                        + _FINAL_RECOVERY_SNAPSHOT_BUDGET_SECONDS
+                    )
+                    self.create_recovery_snapshot_if_changed(
+                        stop_requested=lambda: monotonic() >= deadline,
+                    )
+                except _RecoverySnapshotCancelled:
+                    logger.info(
+                        "final database recovery snapshot exceeded the shutdown "
+                        "budget; the committed primary database remains intact"
+                    )
                 except (OSError, sqlite3.Error):
                     logger.exception(
                         "final database recovery snapshot could not be updated"
