@@ -1003,7 +1003,7 @@ class ConfigManager:
         with self._lock:
             current = str(self._values.get("api_key") or "").strip()
             if current:
-                return True
+                return False
             if (
                 self._api_key_from_env
                 or self._secret_tombstone

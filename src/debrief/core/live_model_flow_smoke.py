@@ -1401,17 +1401,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError(
                     "UI quest did not expose an explicit API Key revalidation action"
                 )
-            native_key_recovery = _qa_uses_native_credential_store()
-            if not native_key_recovery:
-                schedule_for(window, 0, revalidate_model_key)
+            schedule_for(window, 0, revalidate_model_key)
             action.click()
             wait_until(
                 lambda: detail.exercises[0].grade == "correct",
                 "UI quest did not resume the saved grade after API Key revalidation",
             )
-            if native_key_recovery:
-                capture(window, "02d-model-key-auto-recovered.png")
-                report["grade_keychain_auto_recovery_verified"] = True
             if window._curriculum_view.needs_model_setup():
                 raise RuntimeError("UI quest remained stuck on model recovery after saving")
             if config.get("api_key") != api_key or window._router.config.api_key != api_key:
@@ -1532,8 +1527,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 capture(picker, "02e-repair-model-revalidated.png")
                 picker._use.click()
 
-            if not native_key_recovery:
-                schedule_for(window, 0, revalidate_retry_model_key)
+            schedule_for(window, 0, revalidate_retry_model_key)
             retry_action.click()
             wait_until(
                 lambda: (
@@ -1543,9 +1537,6 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "UI quest did not append and render a same-type repair checkpoint",
             )
-            if native_key_recovery:
-                capture(window, "02e-repair-key-auto-recovered.png")
-                report["repair_keychain_auto_recovery_verified"] = True
             repair = detail.exercises[-1]
             capture(window, "03-repair-route.png")
 

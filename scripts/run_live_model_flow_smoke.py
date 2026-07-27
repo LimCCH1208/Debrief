@@ -31,8 +31,8 @@ _EXPECTED_SCREENSHOTS = {
     "02a-rate-limit-retry.png",
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
-    "02d-model-key-auto-recovered.png",
-    "02e-repair-key-auto-recovered.png",
+    "02d-model-key-revalidated.png",
+    "02e-repair-model-revalidated.png",
     "03-repair-route.png",
     "04-settlement.png",
     "05a-restart-resume-entry.png",
@@ -354,14 +354,6 @@ def validate_evidence(
         raise RuntimeError(
             "live model flow did not preserve retired learner work across refresh"
         )
-    if (
-        not report.get("grade_keychain_auto_recovery_verified")
-        or not report.get("repair_keychain_auto_recovery_verified")
-    ):
-        raise RuntimeError(
-            "live model flow did not verify automatic macOS Keychain recovery"
-        )
-
     missing = sorted(
         name for name in _EXPECTED_SCREENSHOTS if not (screenshot_dir / name).is_file()
     )

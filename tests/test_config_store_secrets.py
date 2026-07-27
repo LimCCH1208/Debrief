@@ -380,6 +380,26 @@ def test_keychain_retry_respects_explicit_secret_tombstone(tmp_path) -> None:
     assert backend.reads == 0
 
 
+def test_keychain_retry_does_not_mask_a_loaded_but_rejected_key(tmp_path) -> None:
+    class _LoadedBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            return "sk-loaded-but-rejected", 0
+
+    backend = _LoadedBackend()
+    config = ConfigManager(
+        tmp_path / "config.json",
+        secret_store=MacKeychainSecretStore(backend=backend),
+    )
+
+    assert config.get("api_key") == "sk-loaded-but-rejected"
+    assert config.retry_api_key_recovery() is False
+    assert backend.reads == 1
+
+
 def test_unavailable_legacy_keychain_slots_keep_current_backend(monkeypatch) -> None:
     constructed: list[tuple[str, str]] = []
     warnings: list[tuple] = []
