@@ -11,7 +11,8 @@ longer turns the rest of the product into an almost-black field.
 - Architecture: native `arm64`
 - Real project import: 563 files, 1425 Agent traces, 3 sources
 - Agent discovery on isolated real state: 9 providers, 15 projects, 0.674 s
-- Screenshot: `01-installed-real-project-onboarding.png`
+- First-run screenshot: `01-installed-real-project-onboarding.png`
+- Daily route screenshot: `02-installed-real-project-route.png`
 
 ## Verification
 
