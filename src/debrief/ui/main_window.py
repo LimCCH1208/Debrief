@@ -670,7 +670,9 @@ class MainWindow(QMainWindow):
         )
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
         self._curriculum_view.regenerate_requested.connect(self._curriculum_ctrl.regenerate_curriculum)
-        self._curriculum_view.model_setup_requested.connect(self._open_model_picker)
+        self._curriculum_view.model_setup_requested.connect(
+            self._recover_or_open_model_picker
+        )
         self._curriculum_view.lesson_model_setup_requested.connect(
             self._open_model_picker_for_lesson
         )
@@ -1100,6 +1102,25 @@ class MainWindow(QMainWindow):
 
     def _open_model_picker_for_lesson(self, lesson_id: str) -> None:
         self._curriculum_ctrl.prepare_lesson_model_recovery(lesson_id)
+        self._recover_or_open_model_picker()
+
+    def _recover_or_open_model_picker(self) -> None:
+        """Retry a transient Keychain read before making the learner re-enter it."""
+        retry_recovery = getattr(self._cfg, "retry_api_key_recovery", None)
+        previous_route = self._model_route_tuple()
+        previous_execution = self._model_execution_tuple()
+        if callable(retry_recovery) and retry_recovery():
+            self._discard_settings_dialog()
+            self._apply_saved_model_configuration(
+                previous_route,
+                resume_course=True,
+                previous_execution=previous_execution,
+            )
+            self._status_label.setText(
+                "API Key 已从 macOS 钥匙串恢复 · 正在恢复当前关卡"
+            )
+            self._import_ctrl.kick_debt_generation()
+            return
         self._open_model_picker()
 
     def _model_route_tuple(self) -> tuple[str, str, str]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sqlite3
 import threading
@@ -2354,6 +2355,82 @@ def test_course_map_model_setup_resumes_the_exact_quest(
     finally:
         window.close()
         db.close()
+
+
+def test_course_recovery_retries_keychain_before_opening_model_picker(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+    from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _RecoveringBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            if self.reads == 1:
+                return "", -25293
+            return "sk-restored-without-form", 0
+
+    class _ForbiddenPicker:
+        def __init__(self, *_args, **_kwargs):
+            raise AssertionError("model picker should not open after Keychain recovery")
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _ForbiddenPicker)
+    api_base = "https://api.deepseek.com/v1"
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {
+                "provider": "deepseek",
+                "model": "deepseek/deepseek-chat",
+                "api_base": api_base,
+                "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                "remote_data_consent_scope": remote_data_scope(
+                    "deepseek", api_base
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg = ConfigManager(
+        path,
+        secret_store=MacKeychainSecretStore(backend=_RecoveringBackend()),
+    )
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    resumed: list[bool] = []
+    debt_refreshes: list[bool] = []
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+    window._import_ctrl.kick_debt_generation = lambda: debt_refreshes.append(True)
+
+    try:
+        window._curriculum_view.show_model_required("重新验证后继续")
+        window._curriculum_view.model_setup_requested.emit()
+        app.processEvents()
+
+        assert cfg.get("api_key") == "sk-restored-without-form"
+        assert window._router.config.api_key == "sk-restored-without-form"
+        assert resumed == [True]
+        assert debt_refreshes == [True]
+        assert window._status_label.text() == (
+            "API Key 已从 macOS 钥匙串恢复 · 正在恢复当前关卡"
+        )
+    finally:
+        window.close()
 
 
 def test_main_window_syncs_model_command_with_configuration(monkeypatch, tmp_path) -> None:

@@ -329,6 +329,91 @@ def test_successful_keychain_write_clears_recovery_state(tmp_path) -> None:
     assert config.api_key_recovery_message() == ""
 
 
+def test_transient_keychain_failure_recovers_without_reentering_secret(tmp_path) -> None:
+    class _RecoveringBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            if self.reads == 1:
+                return "", -25293
+            return "sk-recovered", 0
+
+    backend = _RecoveringBackend()
+    config = ConfigManager(
+        tmp_path / "config.json",
+        secret_store=MacKeychainSecretStore(backend=backend),
+    )
+    changes: list[dict] = []
+    config.subscribe(changes.append)
+
+    assert config.get("api_key") == ""
+    assert config.api_key_recovery_message()
+    assert config.retry_api_key_recovery() is True
+    assert config.get("api_key") == "sk-recovered"
+    assert config.api_key_storage_label() == "macOS 钥匙串"
+    assert config.api_key_recovery_message() == ""
+    assert changes == [{"api_key": "sk-recovered"}]
+    assert not (tmp_path / "config.json").exists()
+
+
+def test_keychain_retry_respects_explicit_secret_tombstone(tmp_path) -> None:
+    class _OldSecretBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            return "sk-deleted", 0
+
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key": ""}', encoding="utf-8")
+    backend = _OldSecretBackend()
+    config = ConfigManager(
+        path,
+        secret_store=MacKeychainSecretStore(backend=backend),
+    )
+
+    assert config.retry_api_key_recovery() is False
+    assert config.get("api_key") == ""
+    assert backend.reads == 0
+
+
+def test_unavailable_legacy_keychain_slots_keep_current_backend(monkeypatch) -> None:
+    constructed: list[tuple[str, str]] = []
+    warnings: list[tuple] = []
+
+    class _Command:
+        def __init__(self, service: str, _account: str):
+            constructed.append(("command", service))
+
+    class _Framework:
+        def __init__(self, service: str, _account: str):
+            constructed.append(("framework", service))
+            raise OSError("keychain locked")
+
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
+    monkeypatch.setattr("debrief.data.config_store._MacSecurityCommand", _Command)
+    monkeypatch.setattr("debrief.data.config_store._MacSecurityFramework", _Framework)
+    monkeypatch.setattr(
+        "debrief.data.config_store.logger.warning",
+        lambda *args: warnings.append(args),
+    )
+
+    store = MacKeychainSecretStore()
+
+    assert isinstance(store._backend, _Command)
+    assert len(store._legacy_backends) == 1
+    assert constructed == [
+        ("command", store.default_service),
+        ("command", store.previous_service),
+        ("framework", store.older_service),
+        ("framework", store.legacy_service),
+    ]
+    assert len(warnings) == 2
+
+
 def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
     monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)

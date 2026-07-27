@@ -513,14 +513,26 @@ class MacKeychainSecretStore:
         if self._backend is None and sys.platform == "darwin":
             try:
                 self._backend = _MacSecurityCommand(self.service, self.account)
-                if service is None:
-                    self._legacy_backends = (
-                        _MacSecurityCommand(self.previous_service, self.account),
-                        _MacSecurityFramework(self.older_service, self.account),
-                        _MacSecurityFramework(self.legacy_service, self.account),
-                    )
-            except (OSError, AttributeError, ValueError):
-                logger.exception("macOS 钥匙串后端初始化失败")
+            except (OSError, AttributeError, ValueError) as exc:
+                logger.warning("macOS 钥匙串当前安全槽位不可用: {}", exc)
+            if self._backend is not None and service is None:
+                legacy_backends: list[Any] = []
+                for constructor, legacy_service in (
+                    (_MacSecurityCommand, self.previous_service),
+                    (_MacSecurityFramework, self.older_service),
+                    (_MacSecurityFramework, self.legacy_service),
+                ):
+                    try:
+                        legacy_backends.append(
+                            constructor(legacy_service, self.account)
+                        )
+                    except (OSError, AttributeError, ValueError) as exc:
+                        logger.warning(
+                            "跳过暂时不可读的旧版 macOS 钥匙串槽位 {}: {}",
+                            legacy_service,
+                            exc,
+                        )
+                self._legacy_backends = tuple(legacy_backends)
         if self._backend is None:
             self._set_read_state("unavailable")
 
@@ -985,6 +997,38 @@ class ConfigManager:
                     "重新输入的 API Key 将只在安全保存成功后跨会话保留。"
                 )
             return ""
+
+    def retry_api_key_recovery(self) -> bool:
+        """Retry a transient macOS Keychain read before asking for re-entry."""
+        with self._lock:
+            current = str(self._values.get("api_key") or "").strip()
+            if current:
+                return True
+            if (
+                self._api_key_from_env
+                or self._secret_tombstone
+                or not isinstance(self._secret_store, MacKeychainSecretStore)
+                or self._secret_store.read_state
+                not in {"access_denied", "error", "timeout", "unavailable"}
+            ):
+                return False
+            store = self._secret_store
+
+        recovered = str(store.read() or "").strip()
+        if not recovered:
+            return False
+
+        with self._lock:
+            if self._secret_tombstone:
+                return False
+            current = str(self._values.get("api_key") or "").strip()
+            if current:
+                return True
+            self._values["api_key"] = recovered
+            self._secret_session_only = False
+            self._secret_dirty = False
+        self._notify({"api_key": recovered})
+        return True
 
     def set(self, key: str, value: Any, save: bool = True) -> None:
         with self._lock:

@@ -724,6 +724,44 @@ def test_model_picker_can_stop_discovery_and_ignore_late_result(monkeypatch) -> 
     dialog.close()
 
 
+def test_model_picker_accept_retires_discovery_and_ignores_queued_result(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    class _Task:
+        stopped = False
+
+        def request_stop(self) -> None:
+            self.stopped = True
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "relay",
+            "model": "openai/manual-model",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "key",
+        })
+    )
+    task = _Task()
+    dialog._tasks.append(task)
+    dialog._active_discovery_serial = 7
+    dialog._discovery_serial = 7
+    applied: list[DiscoveryResult] = []
+    monkeypatch.setattr(dialog, "_apply_discovery_result", applied.append)
+
+    dialog.accept()
+    dialog._handle_discovery_result(7, _result())
+    app.processEvents()
+
+    assert task.stopped
+    assert dialog._active_discovery_serial is None
+    assert dialog._discovery_serial == 8
+    assert applied == []
+
+
 def test_model_picker_exposes_a_real_small_window_layout(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QLabel

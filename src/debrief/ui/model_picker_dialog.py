@@ -798,13 +798,16 @@ class ModelPickerDialog(QDialog):
         self._active_discovery_serial = None
         self._apply_discovery_error(message)
 
-    def _cancel_discovery(self, *, silent: bool = False) -> None:
-        if self._active_discovery_serial is None:
-            return
-        for task in self._tasks:
+    def _retire_discovery_tasks(self) -> None:
+        for task in tuple(self._tasks):
             task.request_stop()
         self._active_discovery_serial = None
         self._discovery_serial += 1
+
+    def _cancel_discovery(self, *, silent: bool = False) -> None:
+        if self._active_discovery_serial is None:
+            return
+        self._retire_discovery_tasks()
         self._set_connection_inputs_enabled(True)
         self._restore_scan_command()
         if not silent:
@@ -814,6 +817,10 @@ class ModelPickerDialog(QDialog):
                 "idle",
                 "模型目录读取已停止；手动填写的模型 ID 不会丢失。",
             )
+
+    def done(self, result: int) -> None:
+        self._retire_discovery_tasks()
+        super().done(result)
 
     def reject(self) -> None:
         self._cancel_discovery(silent=True)

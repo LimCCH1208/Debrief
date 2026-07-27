@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
+from shiboken6 import isValid
+
 from .llm_router import LLMConfig, LLMRouter
 from .model_catalog import (
     ModelCatalog,
@@ -723,11 +725,22 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
             )
 
+            def schedule_for(owner, delay_ms: int, callback) -> None:
+                timer = QTimer(owner)
+                timer.setSingleShot(True)
+                timer.timeout.connect(callback)
+                timer.timeout.connect(timer.deleteLater)
+                timer.start(delay_ms)
+
             def finish_initial_model_picker(picker: ModelPickerDialog) -> None:
-                if not picker.isVisible():
+                if not isValid(picker) or not picker.isVisible():
                     return
                 if picker._tasks or not picker._scan.isEnabled():
-                    QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+                    schedule_for(
+                        picker,
+                        10,
+                        lambda: finish_initial_model_picker(picker),
+                    )
                     return
                 if not picker._model_list.count():
                     picker_state["error"] = (
@@ -762,6 +775,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 picker._use.click()
 
             def configure_relay(picker: ModelPickerDialog) -> None:
+                if not isValid(picker) or not picker.isVisible():
+                    return
                 relay_index = picker._provider.findData("relay")
                 if relay_index < 0:
                     picker_state["error"] = "模型选择页缺少自定义中转站入口"
@@ -771,16 +786,21 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 picker._api_base.setText(api_base)
                 picker._api_key.setText(api_key)
                 picker._scan.click()
-                QTimer.singleShot(10, lambda: finish_initial_model_picker(picker))
+                schedule_for(
+                    picker,
+                    10,
+                    lambda: finish_initial_model_picker(picker),
+                )
 
             def finish_official_protocol(
                 picker: ModelPickerDialog,
                 matrix_index: int,
             ) -> None:
-                if not picker.isVisible():
+                if not isValid(picker) or not picker.isVisible():
                     return
                 if picker._tasks or not picker._scan.isEnabled():
-                    QTimer.singleShot(
+                    schedule_for(
+                        picker,
                         10,
                         lambda: finish_official_protocol(picker, matrix_index),
                     )
@@ -841,17 +861,20 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     capture(picker, "00-official-provider-ready.png")
                 next_index = matrix_index + 1
                 if next_index < len(official_protocol_matrix):
-                    QTimer.singleShot(
+                    schedule_for(
+                        picker,
                         0,
                         lambda: configure_official_protocol(picker, next_index),
                     )
                 else:
-                    QTimer.singleShot(0, lambda: configure_relay(picker))
+                    schedule_for(picker, 0, lambda: configure_relay(picker))
 
             def configure_official_protocol(
                 picker: ModelPickerDialog,
                 matrix_index: int,
             ) -> None:
+                if not isValid(picker) or not picker.isVisible():
+                    return
                 provider_id, key, _model_id, _routing_model = (
                     official_protocol_matrix[matrix_index]
                 )
@@ -866,27 +889,34 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 picker._api_base.setText(api_base)
                 picker._api_key.setText(key)
                 picker._scan.click()
-                QTimer.singleShot(
+                schedule_for(
+                    picker,
                     10,
                     lambda: finish_official_protocol(picker, matrix_index),
                 )
 
             def configure_initial_model_picker() -> None:
+                if not isValid(window) or not window.isVisible():
+                    return
                 picker = next(
                     (
                         widget
                         for widget in app.topLevelWidgets()
-                        if isinstance(widget, ModelPickerDialog) and widget.isVisible()
+                        if (
+                            isinstance(widget, ModelPickerDialog)
+                            and widget.isVisible()
+                            and widget.parent() is window
+                        )
                     ),
                     None,
                 )
                 if picker is None:
-                    QTimer.singleShot(10, configure_initial_model_picker)
+                    schedule_for(window, 10, configure_initial_model_picker)
                     return
                 picker_state["opened"] = True
                 configure_official_protocol(picker, 0)
 
-            QTimer.singleShot(0, configure_initial_model_picker)
+            schedule_for(window, 0, configure_initial_model_picker)
             window._shell_commands._model_btn.click()
             if picker_state["error"]:
                 raise RuntimeError(

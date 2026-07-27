@@ -450,6 +450,7 @@ def run_soak(
         "DEBRIEF_REDUCE_MOTION",
         "QT_LOGGING_RULES",
         "DEBRIEF_DATA_DIR",
+        "DEBRIEF_USE_KEYCHAIN",
         "HOME",
     )
     previous_env = {key: os.environ.get(key) for key in managed_env}
@@ -457,6 +458,7 @@ def run_soak(
     os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
     os.environ.setdefault("QT_LOGGING_RULES", "qt.qpa.*=false;qt.gui.imageio=false")
     os.environ["DEBRIEF_DATA_DIR"] = str(data_dir)
+    os.environ["DEBRIEF_USE_KEYCHAIN"] = "0"
     os.environ["HOME"] = str(data_dir / "home")
     Path(os.environ["HOME"]).mkdir(parents=True, exist_ok=True)
 
