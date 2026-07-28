@@ -402,16 +402,22 @@ def test_keychain_retry_does_not_mask_a_loaded_but_rejected_key(tmp_path) -> Non
 
 
 def test_unavailable_legacy_keychain_slots_keep_current_backend(monkeypatch) -> None:
-    constructed: list[tuple[str, str]] = []
+    constructed: list[tuple[str, str, bool | None]] = []
     warnings: list[tuple] = []
 
     class _Command:
-        def __init__(self, service: str, _account: str):
-            constructed.append(("command", service))
+        def __init__(
+            self,
+            service: str,
+            _account: str,
+            *,
+            encoded_value: bool = True,
+        ):
+            constructed.append(("command", service, encoded_value))
 
     class _Framework:
         def __init__(self, service: str, _account: str):
-            constructed.append(("framework", service))
+            constructed.append(("framework", service, None))
             raise OSError("keychain locked")
 
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
@@ -425,12 +431,14 @@ def test_unavailable_legacy_keychain_slots_keep_current_backend(monkeypatch) -> 
     store = MacKeychainSecretStore()
 
     assert isinstance(store._backend, _Command)
-    assert len(store._legacy_backends) == 1
+    assert len(store._legacy_backends) == 3
     assert constructed == [
-        ("command", store.default_service),
-        ("command", store.previous_service),
-        ("framework", store.older_service),
-        ("framework", store.legacy_service),
+        ("command", store.default_service, True),
+        ("command", store.previous_service, True),
+        ("command", store.older_service, False),
+        ("framework", store.older_service, None),
+        ("command", store.legacy_service, False),
+        ("framework", store.legacy_service, None),
     ]
     assert len(warnings) == 2
 
@@ -461,15 +469,21 @@ def test_default_mac_keychain_service_uses_fresh_upgrade_safe_slot() -> None:
 def test_default_mac_keychain_store_migrates_v3_before_native_legacy_slots(
     monkeypatch,
 ) -> None:
-    constructed: list[tuple[str, str]] = []
+    constructed: list[tuple[str, str, bool | None]] = []
 
     class _Command:
-        def __init__(self, service: str, _account: str):
-            constructed.append(("command", service))
+        def __init__(
+            self,
+            service: str,
+            _account: str,
+            *,
+            encoded_value: bool = True,
+        ):
+            constructed.append(("command", service, encoded_value))
 
     class _Framework:
         def __init__(self, service: str, _account: str):
-            constructed.append(("framework", service))
+            constructed.append(("framework", service, None))
 
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
     monkeypatch.setattr("debrief.data.config_store._MacSecurityCommand", _Command)
@@ -478,10 +492,12 @@ def test_default_mac_keychain_store_migrates_v3_before_native_legacy_slots(
     MacKeychainSecretStore()
 
     assert constructed == [
-        ("command", "com.debrief.app.llm-api-key.v4"),
-        ("command", "com.debrief.app.llm-api-key.v3"),
-        ("framework", "com.debrief.app.llm-api-key.v2"),
-        ("framework", "com.debrief.app.llm-api-key"),
+        ("command", "com.debrief.app.llm-api-key.v4", True),
+        ("command", "com.debrief.app.llm-api-key.v3", True),
+        ("command", "com.debrief.app.llm-api-key.v2", False),
+        ("framework", "com.debrief.app.llm-api-key.v2", None),
+        ("command", "com.debrief.app.llm-api-key", False),
+        ("framework", "com.debrief.app.llm-api-key", None),
     ]
 
 
@@ -512,6 +528,35 @@ def test_inaccessible_v3_slot_does_not_block_reentry_into_v4() -> None:
     assert store.read() == "sk-restored-v4"
 
 
+def test_inaccessible_legacy_slot_does_not_hide_an_older_readable_secret() -> None:
+    class _FreshBackend:
+        def __init__(self):
+            self.value = ""
+
+        def read(self):
+            return (self.value, 0) if self.value else ("", -25300)
+
+        def write(self, value: str):
+            self.value = value
+            return 0
+
+    class _DeniedBackend:
+        def read(self):
+            return "", -25293
+
+    class _ReadableBackend:
+        def read(self):
+            return "sk-readable-legacy", 0
+
+    backend = _FreshBackend()
+    store = MacKeychainSecretStore(backend=backend)
+    store._legacy_backends = (_DeniedBackend(), _ReadableBackend())
+
+    assert store.read() == "sk-readable-legacy"
+    assert store.read_state == "ready"
+    assert backend.value == "sk-readable-legacy"
+
+
 def test_security_command_writes_secret_through_stdin(monkeypatch) -> None:
     calls = []
 
@@ -529,6 +574,47 @@ def test_security_command_writes_secret_through_stdin(monkeypatch) -> None:
     assert "sk-never-in-argv" not in kwargs["input"]
     assert base64.b64encode(b"sk-never-in-argv").decode("ascii") in kwargs["input"]
     assert "-T /usr/bin/security" in kwargs["input"]
+
+
+def test_security_command_writes_unencoded_legacy_secret_through_stdin(
+    monkeypatch,
+) -> None:
+    calls = []
+
+    def run(arguments, **kwargs):
+        calls.append((arguments, kwargs))
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr("debrief.data.config_store.subprocess.run", run)
+    backend = _MacSecurityCommand(
+        "com.debrief.qa.legacy",
+        "local-qa",
+        encoded_value=False,
+    )
+
+    assert backend.write("sk-legacy-native") == 0
+    arguments, kwargs = calls[0]
+    assert "sk-legacy-native" not in arguments
+    assert "sk-legacy-native" in kwargs["input"]
+
+
+def test_security_command_reads_unencoded_legacy_secret(monkeypatch) -> None:
+    def run(arguments, **_kwargs):
+        return subprocess.CompletedProcess(
+            arguments,
+            0,
+            "sk-legacy-native\n",
+            "",
+        )
+
+    monkeypatch.setattr("debrief.data.config_store.subprocess.run", run)
+    backend = _MacSecurityCommand(
+        "com.debrief.qa.legacy",
+        "local-qa",
+        encoded_value=False,
+    )
+
+    assert backend.read() == ("sk-legacy-native", 0)
 
 
 def test_security_command_maps_native_missing_status(monkeypatch) -> None:

@@ -399,10 +399,18 @@ class _MacSecurityCommand:
     _ERR_ITEM_NOT_FOUND = -25300
     _SECURITY = "/usr/bin/security"
 
-    def __init__(self, service: str, account: str, *, timeout_seconds: float = 1.0):
+    def __init__(
+        self,
+        service: str,
+        account: str,
+        *,
+        timeout_seconds: float = 1.0,
+        encoded_value: bool = True,
+    ):
         self._service = self._validated_identifier(service)
         self._account = self._validated_identifier(account)
         self._timeout_seconds = max(0.1, float(timeout_seconds))
+        self._encoded_value = bool(encoded_value)
 
     @staticmethod
     def _validated_identifier(value: str) -> str:
@@ -449,20 +457,26 @@ class _MacSecurityCommand:
         status = self._status(result)
         if status != 0:
             return "", status
-        encoded = result.stdout.strip()
+        stored = result.stdout.strip()
+        if not self._encoded_value:
+            return stored, status
         try:
-            value = base64.b64decode(encoded, validate=True).decode("utf-8")
+            value = base64.b64decode(stored, validate=True).decode("utf-8")
         except (UnicodeError, ValueError):
             return "", -1
         return value, status
 
     def write(self, value: str) -> int:
-        encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+        stored = (
+            base64.b64encode(value.encode("utf-8")).decode("ascii")
+            if self._encoded_value
+            else value
+        )
         result = self._run(
             ["-i"],
             input_text=(
                 f"add-generic-password -U -a {self._account} "
-                f"-s {self._service} -T {self._SECURITY} -w {encoded}\n"
+                f"-s {self._service} -T {self._SECURITY} -w {stored}\n"
             ),
         )
         return self._status(result)
@@ -517,14 +531,24 @@ class MacKeychainSecretStore:
                 logger.warning("macOS 钥匙串当前安全槽位不可用: {}", exc)
             if self._backend is not None and service is None:
                 legacy_backends: list[Any] = []
-                for constructor, legacy_service in (
-                    (_MacSecurityCommand, self.previous_service),
-                    (_MacSecurityFramework, self.older_service),
-                    (_MacSecurityFramework, self.legacy_service),
+                for constructor, legacy_service, options in (
+                    (_MacSecurityCommand, self.previous_service, {}),
+                    (
+                        _MacSecurityCommand,
+                        self.older_service,
+                        {"encoded_value": False},
+                    ),
+                    (_MacSecurityFramework, self.older_service, {}),
+                    (
+                        _MacSecurityCommand,
+                        self.legacy_service,
+                        {"encoded_value": False},
+                    ),
+                    (_MacSecurityFramework, self.legacy_service, {}),
                 ):
                     try:
                         legacy_backends.append(
-                            constructor(legacy_service, self.account)
+                            constructor(legacy_service, self.account, **options)
                         )
                     except (OSError, AttributeError, ValueError) as exc:
                         logger.warning(
@@ -562,9 +586,15 @@ class MacKeychainSecretStore:
             try:
                 result["value"], result["status"] = self._backend.read()
                 if result["status"] == _MacSecurityFramework._ERR_ITEM_NOT_FOUND:
+                    denied_status: int | None = None
                     for legacy_backend in self._legacy_backends:
                         legacy_value, legacy_status = legacy_backend.read()
                         if legacy_status == _MacSecurityFramework._ERR_ITEM_NOT_FOUND:
+                            continue
+                        if legacy_status == self._ERR_AUTH_FAILED:
+                            denied_status = legacy_status
+                            continue
+                        if legacy_status == _MacSecurityFramework._ERR_SUCCESS and not legacy_value:
                             continue
                         result["value"] = legacy_value
                         result["status"] = legacy_status
@@ -572,6 +602,9 @@ class MacKeychainSecretStore:
                         if legacy_status == 0 and legacy_value:
                             result["migration_status"] = self._backend.write(legacy_value)
                         break
+                    else:
+                        if denied_status is not None:
+                            result["status"] = denied_status
             except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
                 result["error"] = exc
             finally:

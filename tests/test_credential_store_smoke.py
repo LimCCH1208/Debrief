@@ -54,7 +54,13 @@ def test_packaged_credential_store_smoke_migrates_an_isolated_previous_slot(
     monkeypatch,
 ) -> None:
     class _LegacyStore:
-        def __init__(self, service: str, account: str):
+        def __init__(
+            self,
+            service: str,
+            account: str,
+            *,
+            encoded_value: bool = True,
+        ):
             self.service = service
             self.account = account
 
@@ -100,4 +106,68 @@ def test_packaged_credential_store_smoke_migrates_an_isolated_previous_slot(
     monkeypatch.setenv("DEBRIEF_QA_CREDENTIAL_SECRET", "synthetic-secret")
 
     assert credential_store_smoke.run_packaged_credential_store_smoke("migrate") == 0
+    assert _MigratingStore.value == "synthetic-secret"
+
+
+def test_packaged_credential_store_smoke_migrates_raw_legacy_slot(
+    monkeypatch,
+) -> None:
+    encoded_modes: list[bool] = []
+
+    class _LegacyStore:
+        def __init__(
+            self,
+            service: str,
+            account: str,
+            *,
+            encoded_value: bool = True,
+        ):
+            encoded_modes.append(encoded_value)
+
+        def read(self):
+            return "synthetic-secret", 0
+
+    class _MigratingStore(_Store):
+        def __init__(self, service: str, account: str):
+            super().__init__(service, account)
+            self._legacy_backends = ()
+
+        def read(self) -> str:
+            value, status = self._legacy_backends[0].read()
+            if status == 0:
+                type(self).value = value
+                self.read_state = "ready"
+                return value
+            return ""
+
+    _MigratingStore.value = ""
+    monkeypatch.setattr(
+        credential_store_smoke,
+        "MacKeychainSecretStore",
+        _MigratingStore,
+    )
+    monkeypatch.setattr(
+        credential_store_smoke,
+        "_MacSecurityCommand",
+        _LegacyStore,
+    )
+    monkeypatch.setattr(credential_store_smoke.sys, "platform", "darwin")
+    monkeypatch.setenv(
+        "DEBRIEF_KEYCHAIN_SERVICE",
+        "com.debrief.qa.credential-test.raw-v4",
+    )
+    monkeypatch.setenv(
+        "DEBRIEF_KEYCHAIN_PREVIOUS_SERVICE",
+        "com.debrief.qa.credential-test.raw-v2",
+    )
+    monkeypatch.setenv("DEBRIEF_KEYCHAIN_ACCOUNT", "local-qa")
+    monkeypatch.setenv("DEBRIEF_QA_CREDENTIAL_SECRET", "synthetic-secret")
+
+    assert (
+        credential_store_smoke.run_packaged_credential_store_smoke(
+            "migrate-legacy"
+        )
+        == 0
+    )
+    assert encoded_modes == [False]
     assert _MigratingStore.value == "synthetic-secret"

@@ -24,11 +24,18 @@ RUN_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 SERVICE="com.debrief.qa.keychain-upgrade.$RUN_ID"
 PREVIOUS_SERVICE="$SERVICE.v3"
 CURRENT_SERVICE="$SERVICE.v4"
+RAW_PREVIOUS_SERVICE="$SERVICE.raw-v2"
+RAW_CURRENT_SERVICE="$SERVICE.raw-v4"
 ACCOUNT="local-qa"
 SECRET="qa-$(uuidgen)-$(uuidgen)"
 
 cleanup() {
-  for service in "$SERVICE" "$PREVIOUS_SERVICE" "$CURRENT_SERVICE"; do
+  for service in \
+    "$SERVICE" \
+    "$PREVIOUS_SERVICE" \
+    "$CURRENT_SERVICE" \
+    "$RAW_PREVIOUS_SERVICE" \
+    "$RAW_CURRENT_SERVICE"; do
     DEBRIEF_KEYCHAIN_SERVICE="$service" \
     DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
     "$READER" --credential-store-smoke delete >/dev/null 2>&1 || true
@@ -71,6 +78,25 @@ DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
 DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
 "$READER" --credential-store-smoke read \
   || fail "reader build could not recover the migrated credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$RAW_PREVIOUS_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke write-legacy \
+  || fail "reader build could not store the isolated raw legacy credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$RAW_CURRENT_SERVICE" \
+DEBRIEF_KEYCHAIN_PREVIOUS_SERVICE="$RAW_PREVIOUS_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke migrate-legacy \
+  || fail "reader build could not migrate the raw legacy credential"
+
+DEBRIEF_KEYCHAIN_SERVICE="$RAW_CURRENT_SERVICE" \
+DEBRIEF_KEYCHAIN_ACCOUNT="$ACCOUNT" \
+DEBRIEF_QA_CREDENTIAL_SECRET="$SECRET" \
+"$READER" --credential-store-smoke read \
+  || fail "reader build could not recover the raw migrated credential"
 
 trap - EXIT
 cleanup
