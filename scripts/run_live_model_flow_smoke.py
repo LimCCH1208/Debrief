@@ -44,6 +44,7 @@ _EXPECTED_SCREENSHOTS = {
     "08a-in-progress-course-refreshed.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",
+    "10a-teaching-checkpoint-restored.png",
     "11-part-complete-celebration.png",
     "12-lesson-02-settlement.png",
     "12a-semantic-await-grade.png",
@@ -284,6 +285,10 @@ def validate_evidence(
         )
     if not report.get("next_quest_entered"):
         raise RuntimeError("live model flow did not enter the unlocked next quest")
+    if not report.get("teaching_checkpoint_restart_verified"):
+        raise RuntimeError(
+            "live model flow did not restore the persisted teaching checkpoint"
+        )
     if not report.get("course_evidence_context_verified"):
         raise RuntimeError(
             "live model flow did not bind the visible course evidence to replay context"

@@ -3220,6 +3220,37 @@ def run_packaged_live_model_resume_smoke() -> int:
                     ),
                     f"lesson {lesson_position} did not finish its teaching gate",
                 )
+                if lesson_position == 2:
+                    persisted_run = (
+                        db.get_learning_quest_run(project_id, lesson_id) or {}
+                    )
+                    if persisted_run.get("beat") != "checkpoint_ready":
+                        raise RuntimeError(
+                            "teaching handoff was not persisted before recovery"
+                        )
+                    window._curriculum_view.set_game_states([])
+                    window._curriculum_ctrl._sync_game_states()
+                    window._curriculum_view.show_lesson(lesson_id)
+                    lesson_page = window._curriculum_view._lesson_page
+                    teaching_gate = lesson_page._teaching_gate
+                    if (
+                        not lesson_page._teaching_complete
+                        or teaching_gate is None
+                        or teaching_gate.isVisibleTo(lesson_page._content)
+                        or not lesson_page._exercise_widgets[0].isVisibleTo(
+                            lesson_page._content
+                        )
+                        or not lesson_page._exercise_widgets[0]._submit_btn.isEnabled()
+                    ):
+                        raise RuntimeError(
+                            "persisted teaching handoff did not restore the first checkpoint"
+                        )
+                    capture(window, "10a-teaching-checkpoint-restored.png")
+                    report["teaching_checkpoint_restart_verified"] = True
+                    report_path.write_text(
+                        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
                 for checkpoint_index, exercise in enumerate(
                     detail.exercises[:2]
                 ):
