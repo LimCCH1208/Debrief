@@ -71,6 +71,15 @@ _QUEST_CHAPTER_PALETTES = {
 
 _COURSE_ACCENT = "#A6AAA3"
 _CURRICULUM_AMBIENT_INTERVAL_MS = 800
+_TEACHING_COMPLETE_BEATS = frozenset({
+    "checkpoint_ready",
+    "waiting_model_grade",
+    "validating",
+    "grading_interrupted",
+    "checkpoint_clear",
+    "repairing",
+    "lesson_complete",
+})
 
 
 def _tone(color: str | QColor, alpha: int) -> QColor:
@@ -4101,6 +4110,7 @@ class CurriculumView(QWidget):
     exercise_runtime_invalidated = Signal(str, str)
     repair_retry_requested = Signal(str)
     lesson_completed = Signal(str)
+    teaching_completed = Signal(str)
     part_completed = Signal(int)
     course_results_requested = Signal()
     ask_chat = Signal(str)
@@ -4444,6 +4454,7 @@ class CurriculumView(QWidget):
         )
         self._lesson_page.repair_retry_requested.connect(self.repair_retry_requested)
         self._lesson_page.lesson_completed.connect(self._on_lesson_completed)
+        self._lesson_page.teaching_completed.connect(self.teaching_completed)
         self._lesson_page.ask_chat.connect(self.ask_chat)
         self._lesson_page.state_action_requested.connect(self.model_setup_requested)
         self._lesson_page.quest_started.connect(self._open_lesson)
@@ -5020,7 +5031,10 @@ class CurriculumView(QWidget):
 
     def update_game_state(self, lesson_id: str, state: dict) -> None:
         base = lesson_id.split("#", 1)[0]
-        self._game_states[base] = dict(state)
+        self._game_states[base] = {
+            **self._game_states.get(base, {}),
+            **dict(state),
+        }
         self._sync_handoff_route()
         self._quest_map.set_states(self._game_states)
         self._sync_model_requirement()
@@ -5346,7 +5360,11 @@ class CurriculumView(QWidget):
                 self._sidebar.setCurrentItem(item)
                 self._set_active_lesson(lesson_id)
                 break
-        self._lesson_page.show_lesson(spec, detail)
+        self._lesson_page.show_lesson(
+            spec,
+            detail,
+            teaching_complete=self._lesson_teaching_complete(lesson_id),
+        )
         bump_explicit_font_sizes(self, 2)
         self._publish_accessible_sections_changed()
         repaint_shell = self._find_attr_on_mw("_repaint_shell_chrome")
@@ -5368,8 +5386,16 @@ class CurriculumView(QWidget):
         detail = self._curriculum.details.get(lesson_id)
         if not spec or not detail:
             return
-        self._lesson_page.show_lesson(spec, detail)
+        self._lesson_page.show_lesson(
+            spec,
+            detail,
+            teaching_complete=self._lesson_teaching_complete(lesson_id),
+        )
         self._lesson_page.focus_active_checkpoint()
+
+    def _lesson_teaching_complete(self, lesson_id: str) -> bool:
+        beat = str(self._game_states.get(lesson_id, {}).get("beat") or "")
+        return beat in _TEACHING_COMPLETE_BEATS
 
     def show_retry_capped(self, lesson_id: str, message: str) -> None:
         """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 在 lesson 页底部插一行提示."""
@@ -5483,7 +5509,14 @@ class CurriculumView(QWidget):
             (index + 1 for index, item in enumerate(self._curriculum.skeleton) if item.id == lesson_id),
             1,
         )
-        if play_story and not model_required:
+        if (
+            play_story
+            and not model_required
+            and (
+                game_state == "review_due"
+                or not self._lesson_teaching_complete(lesson_id)
+            )
+        ):
             self._beat_overlay.setGeometry(self.rect())
             self._beat_overlay.play(
                 lesson_story_beat(spec, position=position, total=len(self._curriculum.skeleton)),

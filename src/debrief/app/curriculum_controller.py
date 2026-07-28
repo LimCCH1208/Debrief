@@ -1777,6 +1777,31 @@ class CurriculumController:
         mw._grade_workers[worker_key] = w
         w.start()
 
+    def on_lesson_teaching_completed(self, lesson_id: str) -> None:
+        """Persist the handoff from lesson explanation to its first checkpoint."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return
+        lesson_id = str(lesson_id or "").strip()
+        if not lesson_id:
+            return
+        try:
+            current = (
+                mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            )
+            mw._db.upsert_learning_quest_run(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                beat="checkpoint_ready",
+                checkpoint_index=0,
+                correct_chain=int(current.get("correct_chain") or 0),
+                best_chain=int(current.get("best_chain") or 0),
+                mistakes=int(current.get("mistakes") or 0),
+            )
+            self._sync_game_states()
+        except Exception:
+            logger.exception("课程讲解进度写入失败, 保留当前页面状态")
+
     def on_generation_progress(self, event: object) -> None:
         if not isinstance(event, dict):
             return
@@ -3089,6 +3114,10 @@ class CurriculumController:
                 str(row.get("lesson_id") or ""): row
                 for row in mw._db.list_learning_node_states(mw._project_id)
             }
+            runs = {
+                str(row.get("lesson_id") or ""): row
+                for row in mw._db.list_learning_quest_runs(mw._project_id)
+            }
             first_unfinished = next(
                 (
                     index for index, spec in enumerate(mw._curriculum.skeleton)
@@ -3170,6 +3199,13 @@ class CurriculumController:
                         "checkpoint_index": 0,
                         "micro_goal": goal.label,
                         "review_due_at": min(due_dates),
+                    }
+            for lesson_id, row in tuple(states.items()):
+                run = runs.get(lesson_id)
+                if run:
+                    states[lesson_id] = {
+                        **row,
+                        "beat": str(run.get("beat") or ""),
                     }
             mw._curriculum_view.set_game_states(list(states.values()))
             self._sync_daily_quest()

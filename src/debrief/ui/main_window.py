@@ -663,6 +663,9 @@ class MainWindow(QMainWindow):
             self._curriculum_ctrl.retry_repair_exercise
         )
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)
+        self._curriculum_view.teaching_completed.connect(
+            self._curriculum_ctrl.on_lesson_teaching_completed
+        )
         self._curriculum_view.part_completed.connect(self._show_part_celebration)
         self._curriculum_view.course_results_requested.connect(
             self._show_course_results

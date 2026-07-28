@@ -438,6 +438,8 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
     app.processEvents()
 
     try:
+        completed: list[str] = []
+        page.teaching_completed.connect(completed.append)
         bar = page._scroll.verticalScrollBar()
         assert bar.maximum() > 0
         assert bar.value() == 0
@@ -451,8 +453,39 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
 
         page._teaching_gate._start_button.click()
         app.processEvents()
+        assert completed == ["lesson-stage"]
         assert page._exercise_widgets[0].isVisibleTo(page._content)
         assert page._exercise_widgets[0].answer_has_focus()
+    finally:
+        page.close()
+
+
+def test_persisted_teaching_handoff_restores_first_checkpoint(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(900, 620)
+    page.show_lesson(
+        LessonSpec(id="lesson-resume", title="对象初始化"),
+        LessonDetail(
+            content_md="## 课程讲解\n对象会在初始化时保存状态。",
+            exercises=[Exercise(type="describe_state", intro="对象保存了什么？")],
+        ),
+        teaching_complete=True,
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._teaching_complete
+        assert page._teaching_gate is not None
+        assert not page._teaching_gate.isVisibleTo(page._content)
+        assert page._exercise_widgets[0].isVisibleTo(page._content)
     finally:
         page.close()
 

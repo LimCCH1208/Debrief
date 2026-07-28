@@ -4301,6 +4301,7 @@ class LessonPage(QWidget):
     exercise_runtime_invalidated = Signal(str, str)
     repair_retry_requested = Signal(str)
     lesson_completed = Signal(str)        # lesson_id
+    teaching_completed = Signal(str)      # lesson_id
     ask_chat = Signal(str)                # lesson_id
     quest_started = Signal(str)           # course brief primary action
     # Step 2m: 段落级 inline review — emit 给 CurriculumView → main_window → curriculum_ctrl
@@ -4676,7 +4677,13 @@ class LessonPage(QWidget):
         row.addWidget(repair, 4)
         return panel
 
-    def show_lesson(self, spec: LessonSpec, detail: LessonDetail) -> None:
+    def show_lesson(
+        self,
+        spec: LessonSpec,
+        detail: LessonDetail,
+        *,
+        teaching_complete: bool = False,
+    ) -> None:
         self._clear()
         self._lesson_id = spec.id
         self._current_spec = spec
@@ -4739,7 +4746,11 @@ class LessonPage(QWidget):
             or str(getattr(exercise, "user_answer", "") or "").strip()
             for exercise in ex_list
         )
-        self._teaching_complete = not self._paragraph_widgets or attempted
+        self._teaching_complete = (
+            bool(teaching_complete)
+            or not self._paragraph_widgets
+            or attempted
+        )
         if root_indices and self._paragraph_widgets:
             self._teaching_gate = _LessonTeachingGate()
             self._teaching_gate.checkpoint_requested.connect(
@@ -4879,6 +4890,7 @@ class LessonPage(QWidget):
         if self._teaching_complete:
             return
         self._teaching_complete = True
+        self.teaching_completed.emit(self._lesson_id)
         if self._stepper is not None:
             self._stepper.set_step(1)
         if self._cockpit is not None:
