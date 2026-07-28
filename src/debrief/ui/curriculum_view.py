@@ -2079,7 +2079,7 @@ class _QuestLaunchDock(QFrame):
         self._title.setStyleSheet(
             f"color: {theme.FG}; background: transparent; border: none;"
         )
-        self._goal.setText("项目理解、代码证据和练习结果已经进入复盘轨迹。")
+        self._goal.setText("已完成关卡、练习回执和学习结果已经进入复盘轨迹。")
         self._goal.setStyleSheet(
             "color: rgba(226,235,239,205); background: transparent; border: none;"
         )

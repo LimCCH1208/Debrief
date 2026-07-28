@@ -272,7 +272,15 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["next_quest_checkpoint_roles"] == ["understanding", "transfer"]
     assert journey["replay_trail_verified"] is True
     assert journey["replay_trail_day"]
-    assert journey["replay_trail_messages"] == 2
+    assert journey["replay_trail_dialogue_count"] == 2
+    assert journey["replay_trail_learning_count"] >= 1
+    assert journey["replay_trail_messages"] == sum(
+        (
+            journey["replay_trail_dialogue_count"],
+            journey["replay_trail_exercise_count"],
+            journey["replay_trail_learning_count"],
+        )
+    )
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
     assert journey["initial_model_picker_verified"] is True

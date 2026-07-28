@@ -4173,8 +4173,19 @@ def test_completed_course_results_open_the_current_project_replay_trail(
         db,
         restore_workspace=False,
     )
+    project_id = db.upsert_project(str(project), project.name)
     window._project_root = project
-    window._project_id = 1
+    window._project_id = project_id
+    db.record_learning_event(
+        event_type="lesson_completed",
+        evidence_key=f"project:{project_id}:lesson:lesson-1:completed",
+        xp=30,
+        meaningful=True,
+        project_id=project_id,
+        lesson_id="lesson-1",
+        grade="pass",
+        occurred_at="2026-07-29T09:30:00",
+    )
 
     try:
         window._show_course_results()
@@ -4184,8 +4195,13 @@ def test_completed_course_results_open_the_current_project_replay_trail(
         assert window._stack.currentWidget() is window._calendar_panel
         assert window._app_nav._buttons["calendar"].isChecked()
         assert window._status_label.text() == (
-            "还没有复盘轨迹。可以从这里开始第一次代码复盘。"
+            "复盘轨迹已更新。点一个日期查看当天总结。"
         )
+        assert window._calendar_panel._empty_trail.isHidden()
+        assert "2026-07-29" in window._calendar_panel._rows_by_day
+        evidence = window._calendar_panel._evidence_by_day["2026-07-29"]
+        assert evidence[0]["evidence_type"] == "learning"
+        assert "完成关卡" in evidence[0]["content"]
     finally:
         window.close()
         app.processEvents()

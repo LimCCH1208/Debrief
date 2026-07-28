@@ -1540,6 +1540,45 @@ class DaySummaryDialog(QDialog):
         self._regen.setEnabled(False)
         self._refresh_header_context()
 
+    def set_evidence_preview(
+        self,
+        evidence: list[dict],
+        *,
+        can_generate: bool = False,
+    ) -> None:
+        labels = {
+            "dialogue": "代码对话",
+            "exercise": "运行验证",
+            "learning": "学习进度",
+        }
+        lines = []
+        for item in evidence[:16]:
+            kind = str(
+                item.get("evidence_type") or item.get("role") or "evidence"
+            )
+            label = labels.get(kind, "复盘证据")
+            location = str(item.get("file_path") or "").strip()
+            if location:
+                line = item.get("line")
+                location = (
+                    f"{location}:{line}" if line not in (None, "") else location
+                )
+                label = f"{label} · {location}"
+            content = str(item.get("content") or "").strip()
+            if content:
+                lines.append(f"{label}\n{content}")
+        self._summary_error_field.hide()
+        self._summary_surface.show()
+        self._summary.show()
+        self._summary_state.setText("本地证据已保存")
+        self._summary_status = "本地证据"
+        self._day_strip.set_mode("local")
+        self._summary.setPlainText(
+            "\n\n".join(lines) if lines else "今天没有可复盘的证据片段。"
+        )
+        self._regen.setEnabled(bool(can_generate))
+        self._refresh_header_context()
+
     def set_error(self, message: str) -> None:
         self._summary_state.setText("生成中断")
         self._summary_status = "失败"
@@ -1735,6 +1774,8 @@ class _DaySummarySignalStrip(QFrame):
             return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "连接中断"), ("总结", False, "待生成")]
         if self._mode == "config":
             return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "待配置"), ("总结", False, "等待")]
+        if self._mode == "local":
+            return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "未连接"), ("总结", True, "本地记录")]
         return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "未调用"), ("总结", False, "无数据")]
 
     def _sync_accessibility(self) -> None:

@@ -2005,10 +2005,22 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if len(active_days) != 1:
                 raise RuntimeError("successful code replay did not create one active replay day")
             replay_day = active_days[0]
-            if int(replay_day.get("sc") or 0) != 1:
-                raise RuntimeError("successful code replay did not retain one replay segment")
-            if int(replay_day.get("mc") or 0) != 2:
+            if int(replay_day.get("sc") or 0) < 1:
+                raise RuntimeError("successful code replay did not retain replay segments")
+            if int(replay_day.get("chat_count") or 0) != 2:
                 raise RuntimeError("successful code replay did not retain one complete exchange")
+            if int(replay_day.get("learning_count") or 0) < 1:
+                raise RuntimeError("completed course did not enter the replay trail")
+            replay_evidence_count = sum(
+                int(replay_day.get(key) or 0)
+                for key in (
+                    "chat_count",
+                    "exercise_count",
+                    "learning_count",
+                )
+            )
+            if int(replay_day.get("mc") or 0) != replay_evidence_count:
+                raise RuntimeError("replay trail evidence counts are inconsistent")
             replay_day_value = str(replay_day.get("d") or "")
             restart_window._open_calendar()
             wait_until(
@@ -2027,8 +2039,22 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if not calendar_panel._day_focus.isVisible():
                 raise RuntimeError("replay trail did not expose the selected day evidence rail")
             day_evidence = calendar_panel._evidence_by_day.get(replay_day_value, [])
-            if len(day_evidence) != 2:
-                raise RuntimeError("replay trail did not bind the complete persisted exchange")
+            if (
+                len(day_evidence) != replay_evidence_count
+                or sum(
+                    1
+                    for item in day_evidence
+                    if item.get("evidence_type") == "dialogue"
+                )
+                != 2
+                or not any(
+                    item.get("evidence_type") == "learning"
+                    for item in day_evidence
+                )
+            ):
+                raise RuntimeError(
+                    "replay trail did not bind dialogue and course evidence"
+                )
             capture(restart_window, "07b-replay-trail.png")
 
             restart_window._curriculum_ctrl.show_curriculum()
@@ -2317,6 +2343,15 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_trail_verified": True,
                             "replay_trail_day": replay_day_value,
                             "replay_trail_messages": len(day_evidence),
+                            "replay_trail_dialogue_count": int(
+                                replay_day.get("chat_count") or 0
+                            ),
+                            "replay_trail_exercise_count": int(
+                                replay_day.get("exercise_count") or 0
+                            ),
+                            "replay_trail_learning_count": int(
+                                replay_day.get("learning_count") or 0
+                            ),
                             "project_runtime_expected": runtime_expected,
                             "project_runtime_attempts_verified": (
                                 runtime_attempts_valid if runtime_expected else False

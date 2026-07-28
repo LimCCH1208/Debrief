@@ -1225,27 +1225,111 @@ class DB:
             return dict(row) if row else None
 
     def list_active_days(self, project_id: int | None, since_date: str | None = None) -> list[dict]:
-        """返回 (date, sessions_count, messages_count, has_summary) 列表, 按日期升序"""
+        """Return replay days across dialogue, exercises, and learning events."""
         with self._lock:
-            # 从 message 表按天聚合 (无论有没有 daily_summary 记录)
-            sql = (
+            message_sql = (
                 "SELECT substr(m.ts, 1, 10) AS d, "
                 "COUNT(DISTINCT m.session_id) AS sc, "
-                "COUNT(*) AS mc, "
-                "MAX(CASE WHEN ds.summary IS NOT NULL THEN 1 ELSE 0 END) AS has_summary "
+                "COUNT(*) AS mc "
                 "FROM message m "
-                "LEFT JOIN session s ON s.id = m.session_id "
-                "LEFT JOIN daily_summary ds ON ds.date = substr(m.ts, 1, 10) "
-                "  AND ds.project_id IS ? "
+                "JOIN session s ON s.id = m.session_id "
                 "WHERE (? IS NULL OR s.project_id = ?) "
                 + ("AND substr(m.ts, 1, 10) >= ? " if since_date else "")
                 + "GROUP BY d ORDER BY d ASC"
             )
-            params: tuple = (project_id, project_id, project_id)
+            activity: dict[str, dict] = {}
+
+            def merge_rows(rows, source: str) -> None:
+                for raw in rows:
+                    row = dict(raw)
+                    day = str(row.get("d") or "")
+                    if not day:
+                        continue
+                    target = activity.setdefault(
+                        day,
+                        {
+                            "d": day,
+                            "sc": 0,
+                            "mc": 0,
+                            "has_summary": 0,
+                            "chat_count": 0,
+                            "exercise_count": 0,
+                            "learning_count": 0,
+                        },
+                    )
+                    target["sc"] += int(row.get("sc") or 0)
+                    count = int(row.get("mc") or 0)
+                    target["mc"] += count
+                    target[source] += count
+
+            base_params: tuple = (project_id, project_id)
             if since_date:
-                params = (project_id, project_id, project_id, since_date)
-            rows = self._conn.execute(sql, params).fetchall()
-            return [dict(r) for r in rows]
+                base_params = (project_id, project_id, since_date)
+            merge_rows(
+                self._conn.execute(message_sql, base_params).fetchall(),
+                "chat_count",
+            )
+
+            exercise_sql = (
+                "SELECT substr(ea.ts, 1, 10) AS d, "
+                "COUNT(DISTINCT COALESCE("
+                "CAST(ea.session_id AS TEXT), "
+                "NULLIF('lesson:' || COALESCE(ea.lesson_id, ''), 'lesson:'), "
+                "'attempt:' || CAST(ea.id AS TEXT))) AS sc, "
+                "COUNT(*) AS mc "
+                "FROM exercise_attempt ea "
+                "LEFT JOIN session s ON s.id = ea.session_id "
+                "WHERE (? IS NULL OR COALESCE(ea.project_id, s.project_id) = ?) "
+                + ("AND substr(ea.ts, 1, 10) >= ? " if since_date else "")
+                + "GROUP BY d ORDER BY d ASC"
+            )
+            merge_rows(
+                self._conn.execute(exercise_sql, base_params).fetchall(),
+                "exercise_count",
+            )
+
+            learning_sql = (
+                "SELECT substr(occurred_at, 1, 10) AS d, "
+                "COUNT(DISTINCT COALESCE(lesson_id, evidence_key)) AS sc, "
+                "COUNT(*) AS mc "
+                "FROM learning_event "
+                "WHERE (? IS NULL OR project_id = ?) "
+                + ("AND substr(occurred_at, 1, 10) >= ? " if since_date else "")
+                + "GROUP BY d ORDER BY d ASC"
+            )
+            merge_rows(
+                self._conn.execute(learning_sql, base_params).fetchall(),
+                "learning_count",
+            )
+
+            summary_sql = (
+                "SELECT date AS d FROM daily_summary WHERE project_id IS ? "
+                + ("AND date >= ? " if since_date else "")
+            )
+            summary_params: tuple = (
+                (project_id, since_date) if since_date else (project_id,)
+            )
+            for raw in self._conn.execute(
+                summary_sql,
+                summary_params,
+            ).fetchall():
+                day = str(raw["d"] or "")
+                if not day:
+                    continue
+                target = activity.setdefault(
+                    day,
+                    {
+                        "d": day,
+                        "sc": 0,
+                        "mc": 0,
+                        "has_summary": 0,
+                        "chat_count": 0,
+                        "exercise_count": 0,
+                        "learning_count": 0,
+                    },
+                )
+                target["has_summary"] = 1
+            return [activity[day] for day in sorted(activity)]
 
     def count_concepts_learned_on(self, project_id: int | None, date: str) -> int:
         """那天对话里 status 升级到 learning/mastered 的概念近似数 — 用 assistant message 计数代理"""
@@ -1267,6 +1351,107 @@ class DB:
                 (project_id, date, limit),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def get_replay_evidence_for_day(
+        self,
+        project_id: int | None,
+        date: str,
+        limit: int = 80,
+    ) -> list[dict]:
+        """Return normalized evidence for the replay trail and daily summary."""
+        safe_limit = max(1, min(500, int(limit or 80)))
+        with self._lock:
+            messages = [
+                {
+                    **dict(row),
+                    "evidence_type": "dialogue",
+                }
+                for row in self._conn.execute(
+                    "SELECT m.role, m.content, m.ts, s.file_path, s.line "
+                    "FROM message m JOIN session s ON s.id = m.session_id "
+                    "WHERE (? IS NULL OR s.project_id = ?) "
+                    "AND substr(m.ts, 1, 10) = ? "
+                    "ORDER BY m.id ASC LIMIT ?",
+                    (project_id, project_id, date, safe_limit),
+                ).fetchall()
+            ]
+            attempts = []
+            for row in self._conn.execute(
+                "SELECT ea.lesson_id, ea.code, ea.stdout, ea.stderr, "
+                "ea.exit_code, ea.elapsed_ms, ea.ts, s.file_path, s.line "
+                "FROM exercise_attempt ea "
+                "LEFT JOIN session s ON s.id = ea.session_id "
+                "WHERE (? IS NULL OR COALESCE(ea.project_id, s.project_id) = ?) "
+                "AND substr(ea.ts, 1, 10) = ? "
+                "ORDER BY ea.id ASC LIMIT ?",
+                (project_id, project_id, date, safe_limit),
+            ).fetchall():
+                item = dict(row)
+                lesson_id = str(item.get("lesson_id") or "课程练习")
+                exit_code = item.get("exit_code")
+                result = "运行通过" if exit_code == 0 else f"退出码 {exit_code}"
+                code = str(item.get("code") or "").strip()
+                stdout = str(item.get("stdout") or "").strip()
+                detail = f"{lesson_id} · {result}"
+                if code:
+                    detail += f"\n代码: {code[:320]}"
+                if stdout:
+                    detail += f"\n输出: {stdout[:240]}"
+                attempts.append({
+                    "role": "exercise",
+                    "content": detail,
+                    "ts": item.get("ts"),
+                    "file_path": item.get("file_path"),
+                    "line": item.get("line"),
+                    "evidence_type": "exercise",
+                })
+            learning = []
+            event_labels = {
+                "lesson_completed": "完成关卡",
+                "exercise_correct": "练习答对",
+                "exercise_partial": "部分理解",
+                "exercise_wrong": "练习待修复",
+                "exercise_repaired": "完成修复",
+            }
+            grade_labels = {
+                "completed": "已完成",
+                "correct": "正确",
+                "partial": "部分正确",
+                "wrong": "待修复",
+                "pass": "通过",
+            }
+            for row in self._conn.execute(
+                "SELECT event_type, lesson_id, grade, xp, occurred_at "
+                "FROM learning_event "
+                "WHERE (? IS NULL OR project_id = ?) "
+                "AND substr(occurred_at, 1, 10) = ? "
+                "ORDER BY id ASC LIMIT ?",
+                (project_id, project_id, date, safe_limit),
+            ).fetchall():
+                item = dict(row)
+                parts = [
+                    event_labels.get(
+                        str(item.get("event_type") or ""),
+                        "学习事件",
+                    ),
+                    str(item.get("lesson_id") or "课程"),
+                ]
+                if item.get("grade"):
+                    grade = str(item["grade"])
+                    parts.append(f"判定 {grade_labels.get(grade, grade)}")
+                if int(item.get("xp") or 0):
+                    parts.append(f"+{int(item['xp'])} XP")
+                learning.append({
+                    "role": "learning",
+                    "content": " · ".join(parts),
+                    "ts": item.get("occurred_at"),
+                    "file_path": None,
+                    "line": None,
+                    "evidence_type": "learning",
+                })
+        evidence = messages + attempts + learning
+        evidence.sort(key=lambda item: str(item.get("ts") or ""))
+        return evidence[:safe_limit]
 
     # ---------- user_knowledge (跨项目知识库, MVP) ----------
     # mastery 升级顺序: pending=0 < learning=1 < mastered=2. 单向只升不降.

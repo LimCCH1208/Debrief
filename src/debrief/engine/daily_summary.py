@@ -18,8 +18,8 @@ ProgressCallback = Callable[[dict], None]
 
 DAILY_SUMMARY_PROMPT = """你帮用户复盘**今天 ({date}) 的代码学习**.
 
-下面是他今天和你 (AI 复盘伙伴) 的对话历史片段, 每条形如:
-[role] [file:line] content
+下面是今天持久化下来的代码对话、课程练习和学习事件，每条形如:
+[evidence_type] [file:line] content
 
 请输出 **3-5 行 markdown**:
 - 第 1 行: 今天的主线 (他在搞懂哪一块代码)
@@ -37,11 +37,14 @@ def build_messages_for_day(date: str, day_messages: list[dict]) -> list[dict]:
     """构造发给 LLM 的 messages"""
     if not day_messages:
         return []
-    lines: list[str] = [f"# {date} 的对话\n"]
+    lines: list[str] = [f"# {date} 的学习与代码复盘证据\n"]
     for m in day_messages:
         loc = f"{m.get('file_path') or '?'}:{m.get('line') or '?'}"
         content = (m.get("content") or "").replace("\n", " ")[:400]
-        lines.append(f"[{m['role']}] [{loc}] {content}")
+        evidence_type = str(
+            m.get("evidence_type") or m.get("role") or "evidence"
+        )
+        lines.append(f"[{evidence_type}] [{loc}] {content}")
     user_content = "\n".join(lines)
     return [
         {"role": "system", "content": DAILY_SUMMARY_PROMPT.format(date=date)},

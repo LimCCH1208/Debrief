@@ -2419,7 +2419,7 @@ class MainWindow(QMainWindow):
         rows = self._db.list_active_days(self._project_id)
         concepts = self._db.list_concepts(self._project_id) if self._project_id is not None else []
         evidence_by_day = {
-            str(row.get("d") or ""): self._db.get_messages_for_day(
+            str(row.get("d") or ""): self._db.get_replay_evidence_for_day(
                 self._project_id, str(row.get("d") or ""), limit=80,
             )
             for row in rows
@@ -2456,9 +2456,23 @@ class MainWindow(QMainWindow):
     def _show_day_summary(self, date_str: str, parent_dialog) -> None:
         dlg = DaySummaryDialog(date_str, parent_dialog)
         existing = self._db.get_daily_summary(self._project_id, date_str)
-        msgs = self._db.get_messages_for_day(self._project_id, date_str, limit=80)
-        # session 计数: 用消息集去重
-        sessions = len({m.get("file_path", "") + str(m.get("line", "")) for m in msgs if m.get("file_path")})
+        msgs = self._db.get_replay_evidence_for_day(
+            self._project_id,
+            date_str,
+            limit=80,
+        )
+        day_row = next(
+            (
+                row
+                for row in self._db.list_active_days(
+                    self._project_id,
+                    since_date=date_str,
+                )
+                if str(row.get("d") or "") == date_str
+            ),
+            {},
+        )
+        sessions = int(day_row.get("sc") or 0)
         dlg.set_meta(sessions, len(msgs))
 
         if existing and existing.get("summary"):
@@ -2468,11 +2482,18 @@ class MainWindow(QMainWindow):
             if not msgs:
                 dlg.set_empty()
                 dlg._regen.setEnabled(False)
-            elif not has_model_credentials(self._cfg, self._router):
-                dlg.set_config_missing()
             else:
-                dlg._regen.clicked.connect(lambda: self._generate_summary_for(date_str, msgs, dlg))
-                self._generate_summary_for(date_str, msgs, dlg)
+                model_ready = has_model_credentials(self._cfg, self._router)
+                dlg.set_evidence_preview(msgs, can_generate=model_ready)
+                if model_ready:
+                    dlg._regen.clicked.connect(
+                        lambda: self._generate_summary_for(
+                            date_str,
+                            msgs,
+                            dlg,
+                        )
+                    )
+                    self._generate_summary_for(date_str, msgs, dlg)
         dlg.exec()
 
     def _generate_summary_for(self, date_str: str, day_messages: list[dict], dlg) -> None:
@@ -2514,7 +2535,18 @@ class MainWindow(QMainWindow):
         dlg,
     ) -> None:
         dlg.set_summary(summary)
-        sessions = len({m.get("file_path", "") + str(m.get("line", "")) for m in day_messages if m.get("file_path")})
+        day_row = next(
+            (
+                row
+                for row in self._db.list_active_days(
+                    project_id,
+                    since_date=date_str,
+                )
+                if str(row.get("d") or "") == date_str
+            ),
+            {},
+        )
+        sessions = int(day_row.get("sc") or 0)
         try:
             self._db.upsert_daily_summary(
                 project_id, date_str, summary,

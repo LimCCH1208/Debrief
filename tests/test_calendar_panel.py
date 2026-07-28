@@ -484,6 +484,44 @@ def test_day_summary_regenerate_command_emits(monkeypatch) -> None:
         dialog.close()
 
 
+def test_day_summary_can_show_local_course_evidence_without_a_model(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import DaySummaryDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = DaySummaryDialog("2026-07-29")
+    dialog.set_meta(2, 2)
+    dialog.set_evidence_preview([
+        {
+            "evidence_type": "exercise",
+            "content": "lesson-1 · 运行通过\n代码: print('ok')",
+            "file_path": "app.py",
+            "line": 7,
+        },
+        {
+            "evidence_type": "learning",
+            "content": "完成关卡 · lesson-1 · +30 XP",
+        },
+    ])
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._summary_state.text() == "本地证据已保存"
+        assert dialog.summary_status() == "本地证据"
+        assert dialog._day_strip._mode == "local"
+        assert "运行验证 · app.py:7" in dialog._summary.toPlainText()
+        assert "学习进度" in dialog._summary.toPlainText()
+        assert "完成关卡" in dialog._summary.toPlainText()
+        assert not dialog._regen.isEnabled()
+    finally:
+        dialog.close()
+
+
 def test_day_summary_dialog_generating_uses_selective_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
