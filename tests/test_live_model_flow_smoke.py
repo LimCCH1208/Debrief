@@ -190,6 +190,11 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     ) == 1
     assert sum(
         row.get("status") == 200
+        and row.get("failure_mode") == "truncated_success"
+        for row in posts
+    ) == 1
+    assert sum(
+        row.get("status") == 200
         and row.get("failure_mode") == "delay_success"
         and row.get("daily_summary_request")
         for row in posts
@@ -308,6 +313,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["initial_model"] == "openai/debrief-qa-learning"
     assert journey["first_course_generation_recovery_verified"] is True
     assert journey["first_course_partial_stream_recovery_verified"] is True
+    assert journey["first_lesson_truncated_json_recovery_verified"] is True
     assert journey["knowledge_evidence_return_to_course_verified"] is True
     assert journey["native_credential_store_requested"] is False
     assert journey["native_credential_store_restart_verified"] is False

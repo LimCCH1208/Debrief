@@ -1209,6 +1209,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest did not reveal lesson recovery after its story beat",
             )
             capture(window, "01b-lesson-generation-recovery.png")
+            _arm_qa_relay_failures(
+                api_base,
+                count=1,
+                prompt_contains="content_md",
+                mode="truncated_success",
+            )
             window._curriculum_view._lesson_error_route._retry_btn.click()
             wait_until(
                 lambda: (
@@ -1220,6 +1226,14 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             )
             if first_id in window._curriculum.prefetch_suppressed:
                 raise RuntimeError("explicit lesson retry did not clear prefetch suppression")
+            if (
+                window._curriculum_view._lesson_error_route is not None
+                and window._curriculum_view._lesson_error_route.isVisible()
+            ):
+                raise RuntimeError(
+                    "truncated lesson JSON reopened recovery instead of repairing in place"
+                )
+            capture(window, "01b2-lesson-json-recovered.png")
 
             detail = window._curriculum.details[first_id]
             if configured_project and not detail.user_code_refs:
@@ -2426,6 +2440,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
+                            "first_lesson_truncated_json_recovery_verified": True,
                             "grade_rate_limit_recovery_verified": True,
                             "grade_timeout_recovery_verified": True,
                             "grade_authentication_recovery_verified": True,

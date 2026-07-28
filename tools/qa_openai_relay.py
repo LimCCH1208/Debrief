@@ -949,7 +949,8 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "status": (
                     200
                     if should_fail
-                    and failure_mode in {"partial_stream", "delay_success"}
+                    and failure_mode
+                    in {"partial_stream", "delay_success", "truncated_success"}
                     else 0 if should_fail and failure_mode == "timeout"
                     else failure_status if should_fail else 200
                 ),
@@ -993,6 +994,12 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         if should_fail and failure_mode == "delay_success":
             time.sleep(max(0.0, failure_delay))
         response = _response_for_payload(payload)
+        if (
+            should_fail
+            and failure_mode == "truncated_success"
+            and response.rstrip().endswith("}")
+        ):
+            response = response.rstrip()[:-1]
         if not payload.get("stream"):
             self._send_json(
                 200,

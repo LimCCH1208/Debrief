@@ -147,6 +147,14 @@ if sum(
     for row in posts
 ) != 1:
     raise SystemExit("live model flow smoke did not interrupt one partial course stream")
+if sum(
+    row.get("status") == 200
+    and row.get("failure_mode") == "truncated_success"
+    for row in posts
+) != 1:
+    raise SystemExit(
+        "live model flow smoke did not repair one completed but truncated lesson response"
+    )
 successful_repairs = [
     row for row in posts
     if row.get("retry_request") and row.get("status") == 200
@@ -170,6 +178,8 @@ if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"
     raise SystemExit("live model flow did not preserve a mastery receipt")
 if not report.get("first_course_partial_stream_recovery_verified"):
     raise SystemExit("live model flow did not verify partial course stream recovery")
+if not report.get("first_lesson_truncated_json_recovery_verified"):
+    raise SystemExit("live model flow did not verify truncated lesson JSON recovery")
 if not report.get("transfer_verified") or not report.get("transfer_scenario"):
     raise SystemExit("live model flow did not persist verified transfer evidence")
 if not report.get("same_process_restart_verified"):
@@ -246,6 +256,7 @@ expected = {
     "00c-course-stream-recovered.png",
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
+    "01b2-lesson-json-recovered.png",
     "02a-rate-limit-retry.png",
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
