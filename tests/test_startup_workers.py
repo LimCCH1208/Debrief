@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import threading
 import time
 
 
@@ -36,6 +37,112 @@ def test_async_worker_request_stop_cancels_active_task() -> None:
 
     assert worker.wait(1500)
     assert time.monotonic() - started < 1.5
+
+
+def test_async_worker_drains_default_executor_before_thread_exit() -> None:
+    from debrief.util.async_worker import AsyncWorker
+
+    executor_started = threading.Event()
+    allow_executor_exit = threading.Event()
+
+    class ExecutorWorker(AsyncWorker):
+        async def _work(self):
+            loop = asyncio.get_running_loop()
+
+            def blocking_work() -> None:
+                executor_started.set()
+                allow_executor_exit.wait(timeout=3)
+
+            await loop.run_in_executor(None, blocking_work)
+
+        def _on_ok(self, _result) -> None:
+            raise AssertionError("cancelled worker must not finish normally")
+
+        def _on_err(self, _error: Exception) -> None:
+            raise AssertionError("cancellation is not a worker failure")
+
+    worker = ExecutorWorker()
+    worker.start()
+    assert executor_started.wait(timeout=1)
+
+    worker.request_stop()
+
+    assert not worker.wait(100)
+    allow_executor_exit.set()
+    assert worker.wait(1500)
+
+
+def test_async_worker_closes_executor_coroutine_discarded_by_cancellation() -> None:
+    from debrief.util.async_worker import AsyncWorker
+
+    executor_started = threading.Event()
+    allow_executor_return = threading.Event()
+    created_coroutines = []
+
+    async def executor_coroutine() -> None:
+        await asyncio.sleep(0)
+
+    class ExecutorCoroutineWorker(AsyncWorker):
+        async def _work(self):
+            loop = asyncio.get_running_loop()
+
+            def build_coroutine():
+                executor_started.set()
+                allow_executor_return.wait(timeout=3)
+                coroutine = executor_coroutine()
+                created_coroutines.append(coroutine)
+                return coroutine
+
+            coroutine = await loop.run_in_executor(None, build_coroutine)
+            await coroutine
+
+        def _on_ok(self, _result) -> None:
+            raise AssertionError("cancelled worker must not finish normally")
+
+        def _on_err(self, _error: Exception) -> None:
+            raise AssertionError("cancellation is not a worker failure")
+
+    worker = ExecutorCoroutineWorker()
+    worker.start()
+    assert executor_started.wait(timeout=1)
+
+    worker.request_stop()
+    allow_executor_return.set()
+
+    assert worker.wait(1500)
+    assert len(created_coroutines) == 1
+    assert created_coroutines[0].cr_frame is None
+
+
+def test_async_worker_awaits_executor_coroutine_on_normal_completion() -> None:
+    from debrief.util.async_worker import AsyncWorker
+
+    completed = threading.Event()
+    results = []
+
+    async def executor_coroutine() -> str:
+        await asyncio.sleep(0)
+        completed.set()
+        return "finished"
+
+    class ExecutorCoroutineWorker(AsyncWorker):
+        async def _work(self):
+            loop = asyncio.get_running_loop()
+            coroutine = await loop.run_in_executor(None, executor_coroutine)
+            return await coroutine
+
+        def _on_ok(self, result) -> None:
+            results.append(result)
+
+        def _on_err(self, error: Exception) -> None:
+            raise AssertionError(f"normal worker failed: {error}")
+
+    worker = ExecutorCoroutineWorker()
+    worker.start()
+
+    assert worker.wait(1500)
+    assert completed.is_set()
+    assert results == ["finished"]
 
 
 def test_async_worker_preserves_structured_model_error_for_ui_dispatch() -> None:

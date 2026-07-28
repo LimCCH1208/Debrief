@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from ..core.model_catalog import model_display_name
+from ..util.async_worker import new_worker_event_loop, shutdown_asyncio_loop
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
 from .visual_helpers import (
@@ -147,7 +148,7 @@ class StreamWorker(QObject):
         self._emit_progress(1, retry_event=event)
 
     def run(self) -> None:
-        loop = asyncio.new_event_loop()
+        loop = new_worker_event_loop()
         self._loop = loop
         try:
             asyncio.set_event_loop(loop)
@@ -171,10 +172,7 @@ class StreamWorker(QObject):
             self.failed.emit(_friendly_stream_error(exc))
         finally:
             self._task = None
-            try:
-                loop.run_until_complete(loop.shutdown_asyncgens())
-            except Exception:
-                pass
+            shutdown_asyncio_loop(loop)
             try:
                 loop.close()
             except Exception:

@@ -12,10 +12,78 @@ run() 里统一处理:
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
+import inspect
+import threading
+from types import MethodType
 from typing import Any
 
 from PySide6.QtCore import QThread
 from loguru import logger
+
+
+def _cancellation_safe_run_in_executor(
+    loop: asyncio.AbstractEventLoop,
+    executor,
+    func,
+    *args,
+):
+    loop._check_closed()
+    if executor is None:
+        executor = getattr(loop, "_default_executor", None)
+        check_default = getattr(loop, "_check_default_executor", None)
+        if callable(check_default):
+            check_default()
+        if executor is None:
+            executor = concurrent.futures.ThreadPoolExecutor(
+                thread_name_prefix="debrief-asyncio",
+            )
+            loop.set_default_executor(executor)
+
+    source = executor.submit(func, *args)
+    destination = asyncio.wrap_future(source, loop=loop)
+    close_lock = threading.Lock()
+    closed = False
+
+    def close_discarded_coroutine(_future) -> None:
+        nonlocal closed
+        if not destination.cancelled() or not source.done():
+            return
+        with close_lock:
+            if closed:
+                return
+            closed = True
+        try:
+            result = source.result()
+        except BaseException:
+            return
+        if inspect.iscoroutine(result):
+            result.close()
+
+    source.add_done_callback(close_discarded_coroutine)
+    destination.add_done_callback(close_discarded_coroutine)
+    return destination
+
+
+def new_worker_event_loop() -> asyncio.AbstractEventLoop:
+    """Create a loop that closes executor-produced coroutines on cancellation."""
+    loop = asyncio.new_event_loop()
+    loop.run_in_executor = MethodType(_cancellation_safe_run_in_executor, loop)
+    return loop
+
+
+def shutdown_asyncio_loop(loop: asyncio.AbstractEventLoop) -> None:
+    """Drain async generators and executor work before closing a worker loop."""
+    try:
+        loop.run_until_complete(loop.shutdown_asyncgens())
+    except Exception:
+        pass
+    shutdown_executor = getattr(loop, "shutdown_default_executor", None)
+    if callable(shutdown_executor):
+        try:
+            loop.run_until_complete(shutdown_executor())
+        except Exception:
+            pass
 
 
 def worker_is_active(worker: object | None) -> bool:
@@ -83,7 +151,7 @@ class AsyncWorker(QThread):
             return
         self._debrief_last_error = None
         try:
-            loop = asyncio.new_event_loop()
+            loop = new_worker_event_loop()
             self._async_loop = loop
             asyncio.set_event_loop(loop)
             try:
@@ -95,11 +163,7 @@ class AsyncWorker(QThread):
                 logger.info("AsyncWorker {} 已取消", type(self).__name__)
             finally:
                 self._async_task = None
-                # 先 shutdown async generators 再 close, 避免 "Task pending" warning
-                try:
-                    loop.run_until_complete(loop.shutdown_asyncgens())
-                except Exception:
-                    pass
+                shutdown_asyncio_loop(loop)
                 loop.close()
                 self._async_loop = None
         except Exception as e:
