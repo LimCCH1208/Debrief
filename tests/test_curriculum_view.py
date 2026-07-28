@@ -454,6 +454,58 @@ def test_course_map_uses_compact_state_bound_route(monkeypatch) -> None:
         view.close()
 
 
+def test_lesson_workspace_reclaims_vertical_space_without_changing_course_map(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(content_md="## 0. 从这里开始\n\n先看证据。")
+    view = CurriculumView()
+    view.resize(1280, 820)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived"},
+        {"lesson_id": "l2", "state": "available"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    view.show()
+    app.processEvents()
+
+    try:
+        map_header_height = view._top_wrap.height()
+        assert view.uses_compact_lesson_chrome()
+        assert view._command_wrap.isVisible()
+        assert not view._learning_cue.is_compact()
+        assert map_header_height >= 160
+
+        view.show_lesson("l2")
+        app.processEvents()
+
+        assert view._body_stack.currentIndex() == 1
+        assert view._map_btn.isVisible()
+        assert not view._command_wrap.isVisible()
+        assert view._learning_cue.is_compact()
+        assert view._top_wrap.height() == 88
+        assert view._body_stack.height() >= 700
+
+        view.show_course_map()
+        app.processEvents()
+
+        assert view._body_stack.currentWidget() is view._map_scroll
+        assert view._command_wrap.isVisible()
+        assert not view._learning_cue.is_compact()
+        assert view._top_wrap.height() >= map_header_height
+    finally:
+        view.close()
+
+
 def test_course_map_reveals_only_an_explicit_unlocked_quest(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

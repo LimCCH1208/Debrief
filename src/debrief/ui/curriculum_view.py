@@ -180,6 +180,7 @@ class _LearningGuideCue(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._compact = False
         self._motion = "idle"
         self._expression = "focused"
         self._message = "从当前代码证据开始：先理解行为，再亲手验证。"
@@ -196,7 +197,21 @@ class _LearningGuideCue(QFrame):
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(720, 124)
+        return QSize(720, 68 if self._compact else 124)
+
+    def set_compact(self, compact: bool) -> None:
+        next_compact = bool(compact)
+        if next_compact == self._compact:
+            return
+        self._compact = next_compact
+        height = 68 if self._compact else 124
+        self.setMinimumHeight(height)
+        self.setMaximumHeight(height)
+        self.updateGeometry()
+        self.update()
+
+    def is_compact(self) -> bool:
+        return self._compact
 
     def play_event(self, event: str, message: str = "") -> None:
         self._motion = self._EVENT_MOTION.get(event, "observe")
@@ -4297,7 +4312,10 @@ class CurriculumView(QWidget):
         topbar = QVBoxLayout(self._top_wrap)
         topbar.setContentsMargins(24, 10, 20, 10)
         topbar.setSpacing(8)
-        command_row = QHBoxLayout()
+        self._command_wrap = QWidget()
+        self._command_wrap.setObjectName("CurriculumMapCommands")
+        self._command_wrap.setStyleSheet("background: transparent; border: none;")
+        command_row = QHBoxLayout(self._command_wrap)
         command_row.setContentsMargins(0, 0, 0, 0)
         command_row.setSpacing(22)
 
@@ -4335,7 +4353,7 @@ class CurriculumView(QWidget):
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
         command_row.addWidget(self._regen_btn)
-        topbar.addLayout(command_row)
+        topbar.addWidget(self._command_wrap)
 
         self._learning_cue = _LearningGuideCue()
         topbar.addWidget(self._learning_cue)
@@ -4471,6 +4489,7 @@ class CurriculumView(QWidget):
         self._pending_model_route_name = ""
         self._applying_model_route_name = ""
         self._beat_overlay.reset()
+        self._set_lesson_chrome(False)
         self._quest_map.set_active_lesson(None)
         self._quest_map.set_states({})
         self._quest_map.set_model_required_lesson(None)
@@ -5129,6 +5148,7 @@ class CurriculumView(QWidget):
     def show_course_map(self) -> None:
         self._pending_map_return = False
         self._pending_unlock_lesson_id = ""
+        self._set_lesson_chrome(False)
         self._map_btn.hide()
         self._body_stack.setCurrentWidget(self._map_scroll)
         self._active_lesson_id = None
@@ -5156,8 +5176,24 @@ class CurriculumView(QWidget):
                 self.show_course_map()
 
     def _show_lesson_workspace(self) -> None:
+        self._set_lesson_chrome(True)
         self._body_stack.setCurrentIndex(1)
         self._map_btn.setVisible(self._curriculum is not None)
+
+    def _set_lesson_chrome(self, compact: bool) -> None:
+        compact = bool(compact)
+        self._command_wrap.setVisible(not compact)
+        self._learning_cue.set_compact(compact)
+        if compact:
+            self._top_wrap.setMinimumHeight(88)
+            self._top_wrap.setMaximumHeight(88)
+        else:
+            self._top_wrap.setMaximumHeight(16777215)
+            self._top_wrap.setMinimumHeight(160)
+        self._top_wrap.updateGeometry()
+
+    def uses_compact_lesson_chrome(self) -> bool:
+        return True
 
     def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
         self._quest_map.set_daily_quest(progress, animate=animate)
