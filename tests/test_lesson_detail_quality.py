@@ -285,6 +285,49 @@ def test_generated_lesson_uses_only_scanner_verified_code_references() -> None:
     assert "invented.py" not in detail.content_md
 
 
+def test_quality_gate_rejects_calling_a_later_entry_anchor_the_first_code() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "在 app.py 第 2 行，trace = await agent.read_history(project) 等待历史读取完成，再把结果交给 trace。这里的证据同时给出了等待对象、接收变量和后续用途。你可以先遮住答案，预测 trace 会在什么时候获得值，再回到代码验证。",
+        "打开 `main.py` 第 14 行。这是第一行实际代码，程序启动后最先执行。你可以先预测入口守卫何时成立，再回到代码验证。",
+    )
+    data["user_code_refs"] = [
+        {
+            "file": "main.py",
+            "lines": [14],
+            "why_relevant": "脚本入口守卫",
+        },
+    ]
+    spec = LessonSpec(
+        id="l1",
+        title="程序入口",
+        part=1,
+        concept_refs=["entry_point"],
+        user_code_refs=[
+            CodeRef(
+                file="main.py",
+                lines=[14],
+                why_relevant="脚本入口守卫",
+            ),
+        ],
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        spec,
+        is_first_lesson=True,
+    )
+
+    assert "项目入口讲解把证据行误说成文件最先执行的代码" in issues
+
+
 def test_quality_gate_still_rejects_short_answer_only_examples() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

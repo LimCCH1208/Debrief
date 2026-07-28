@@ -116,6 +116,49 @@ def test_local_outline_binds_first_lesson_to_declared_console_entry(tmp_path) ->
     assert first.user_code_refs[0].file == "agent_cli/main.py"
 
 
+def test_local_outline_uses_main_guard_instead_of_nearby_import(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "desktop-app"
+    project.mkdir()
+    entry = project / "main.py"
+    entry.write_text(
+        '"""Desktop entry."""\n'
+        "from __future__ import annotations\n"
+        "\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "\n"
+        'if __name__ == "__main__":\n'
+        "    raise SystemExit(0)\n",
+        encoding="utf-8",
+    )
+
+    curriculum = build_local_curriculum_outline(
+        25,
+        str(project),
+        [
+            {
+                "file_path": "main.py",
+                "line": 4,
+                "name": "sys",
+                "kind": "import",
+            },
+            {
+                "file_path": "main.py",
+                "line": 5,
+                "name": "Path",
+                "kind": "import",
+            },
+        ],
+    )
+
+    first = curriculum.skeleton[0]
+    assert first.concept_refs == ["entry_point"]
+    assert first.user_code_refs[0].file == "main.py"
+    assert first.user_code_refs[0].lines == [7]
+
+
 def test_local_outline_locates_main_in_a_large_declared_entry(tmp_path) -> None:
     from debrief.engine.curriculum_planner import build_local_curriculum_outline
 

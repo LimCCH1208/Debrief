@@ -615,6 +615,26 @@ def lesson_detail_quality_issues(
         )
         if not cited_allowed_ref:
             issues.append("项目讲解没有在正文中标出真实文件和行号")
+        if (
+            "entry_point" in spec.concept_refs
+            and any(
+                int(line) > 1
+                for ref in spec.user_code_refs
+                for line in ref.lines
+            )
+        ):
+            project_section = _numbered_lesson_section(content, 4)
+            if any(
+                marker in project_section
+                for marker in (
+                    "第一行实际代码",
+                    "第一行可执行代码",
+                    "第一条实际代码",
+                    "程序启动后最先执行",
+                    "程序运行后最先执行",
+                )
+            ):
+                issues.append("项目入口讲解把证据行误说成文件最先执行的代码")
     if not core_exercises:
         issues.append("没有可验证练习")
     elif len(core_exercises) < 2:
@@ -2708,13 +2728,20 @@ def build_local_curriculum_outline(
             row for row in rows
             if _local_outline_file(row).replace("\\", "/") == entry_file
         ]
-        if entry_candidates:
+        anchored_candidates = [
+            row for row in entry_candidates
+            if str(row.get("kind") or "") != "import"
+            and (
+                _local_outline_name(row).casefold() == "main"
+                or int(row.get("line") or 1) == entry_line
+            )
+        ]
+        if anchored_candidates:
             entry = min(
-                entry_candidates,
+                anchored_candidates,
                 key=lambda row: (
                     _local_outline_name(row).casefold() != "main",
                     abs(int(row.get("line") or 1) - entry_line),
-                    str(row.get("kind") or "") == "import",
                     source_rank(row),
                 ),
             )
