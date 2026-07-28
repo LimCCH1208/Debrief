@@ -593,13 +593,13 @@ def run_packaged_product_flow_smoke() -> int:
                 if window._router.config.api_key != "sk-smoke-only":
                     raise RuntimeError("selected teaching credentials did not reach the model router")
                 beat_overlay = window._curriculum_view._beat_overlay
-                wait_for_ui(100)
-                app.processEvents()
-                if (
-                    not beat_overlay.is_blocking_beat()
-                    or not beat_overlay._continue_button.isVisible()
-                ):
-                    raise RuntimeError("model recovery did not return to the quest story")
+                wait_until(
+                    lambda: (
+                        beat_overlay.is_blocking_beat()
+                        and beat_overlay._continue_button.isVisible()
+                    ),
+                    "model recovery quest story",
+                )
                 beat_overlay._continue_button.click()
                 app.processEvents()
 
@@ -650,13 +650,13 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("current lesson row disappeared after route navigation")
                 active_row.clicked.emit(first_lesson_id)
                 app.processEvents()
-                wait_for_ui(100)
-                app.processEvents()
-                if (
-                    not beat_overlay.is_blocking_beat()
-                    or not beat_overlay._continue_button.isVisible()
-                ):
-                    raise RuntimeError("quest entry did not wait for explicit story confirmation")
+                wait_until(
+                    lambda: (
+                        beat_overlay.is_blocking_beat()
+                        and beat_overlay._continue_button.isVisible()
+                    ),
+                    "explicit quest story confirmation",
+                )
                 beat_overlay._continue_button.click()
                 app.processEvents()
                 if tuple(window._curriculum_view._lesson_rows) != original_lesson_ids:
