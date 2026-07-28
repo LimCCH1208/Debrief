@@ -1769,7 +1769,11 @@ class _DaySummarySignalStrip(QFrame):
                 ("总结", backend_index >= 2, f"{chars} 字" if chars else "等待"),
             ]
         if self._mode == "ready":
-            return [("证据", True, f"{self._messages} 条"), ("模型", True, f"{self._sessions} 段"), ("总结", True, "已生成")]
+            return [
+                ("证据", True, f"{self._messages} 条"),
+                ("复盘段落", True, f"{self._sessions} 段"),
+                ("总结", True, "已生成"),
+            ]
         if self._mode == "error":
             return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "连接中断"), ("总结", False, "待生成")]
         if self._mode == "config":

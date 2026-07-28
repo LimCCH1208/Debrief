@@ -427,7 +427,7 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._day_strip._summary_ready is True
         assert dialog._day_strip.signal_snapshot() == [
             {"label": "证据", "value": "42 条", "ready": True},
-            {"label": "模型", "value": "3 段", "ready": True},
+            {"label": "复盘段落", "value": "3 段", "ready": True},
             {"label": "总结", "value": "已生成", "ready": True},
         ]
         assert "42 条" in dialog._day_strip.accessibleDescription()
