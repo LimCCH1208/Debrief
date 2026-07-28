@@ -138,6 +138,9 @@ def test_lesson_repair_prompt_replaces_blocked_resource_code_with_state_simulati
     assert "失败的是练习代码，不是课程正文" in prompt
     assert "纯内存、无副作用" in prompt
     assert "resource_status = \"已关闭\"" in prompt
+    assert "已拦截能力是：open" in prompt
+    assert '`type: "mcq"`' in prompt
+    assert '`code: ""`' in prompt
     assert "不得再次调用失败清单里的 API" in prompt
 
 
@@ -147,3 +150,20 @@ def test_lesson_prompt_separates_real_resource_teaching_from_executable_checks()
     assert "正文和项目证据可以讲 `open()`" in CURRICULUM_LESSON_DETAIL_PROMPT
     assert "可执行练习不能直接调用这些真实资源" in CURRICULUM_LESSON_DETAIL_PROMPT
     assert 'resource_status = "已关闭"' in CURRICULUM_LESSON_DETAIL_PROMPT
+
+
+def test_runtime_contracts_match_python_and_node_sandbox_boundaries() -> None:
+    from debrief.engine.exercise_sandbox import exercise_generation_contract
+
+    python = exercise_generation_contract("Python")
+    javascript = exercise_generation_contract("JavaScript")
+    typescript = exercise_generation_contract("TypeScript")
+
+    assert "不要写任何 import" in python
+    assert "asyncio" in python
+    assert "open/input" in python
+    assert 'type="mcq"' in python
+    assert "import/require" in javascript
+    assert "process/Deno/Bun" in javascript
+    assert "fetch/WebSocket" in javascript
+    assert "TypeScript 练习" in typescript

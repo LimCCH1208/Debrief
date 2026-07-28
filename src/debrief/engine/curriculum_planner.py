@@ -28,7 +28,7 @@ from ..core.model_catalog import model_display_name
 from ..core.outbound_privacy import redact_model_text
 from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
-from .exercise_sandbox import validate_exercise_code
+from .exercise_sandbox import exercise_generation_contract, validate_exercise_code
 from .project_scanner import (
     first_code_file,
     first_entry_file,
@@ -3919,6 +3919,7 @@ async def generate_lesson_detail(
         language_advanced=language.advanced,
         language_syntax_note=language.syntax_note,
         code_fence=language.code_fence,
+        exercise_runtime_contract=exercise_generation_contract(language.name),
     )
     # 把代码片段附加到 user message 末尾
     from .teaching_policy import teaching_voice_block

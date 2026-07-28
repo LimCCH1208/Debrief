@@ -429,6 +429,7 @@ def test_non_python_lesson_prompt_and_exercises_keep_project_language(
     assert "本项目主语言: Rust" in prompt_text
     assert "代码块使用 ```rust```" in prompt_text
     assert "禁止生成 Python 代码" in prompt_text
+    assert "Rust 练习只允许纯内存、确定性的最小代码" in prompt_text
 
 
 def test_parsed_exercise_carries_language_into_grading_and_highlighting() -> None:

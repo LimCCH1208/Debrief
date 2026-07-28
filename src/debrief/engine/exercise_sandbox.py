@@ -99,6 +99,32 @@ _BLOCKED_NODE_PATTERNS = (
 )
 
 
+def exercise_generation_contract(language: str | None) -> str:
+    """Describe the executable subset that generated exercises must target."""
+    normalized = _normalized_language(language)
+    if normalized == "Python":
+        return (
+            "Python 练习必须是纯内存、确定性的最小代码：不要写任何 import；严禁 "
+            "open/input、文件或目录操作、网络、线程、进程、反射和动态执行。"
+            "即使本关正文讲 asyncio、文件、数据库或其它外部资源，exercise.code "
+            "也不能调用对应 API；改用普通变量、list/dict 模拟状态。若模拟会歪曲规则，"
+            '该题必须改成 type="mcq" 或 type="cloze" 且 code=""。'
+        )
+    if normalized in {"JavaScript", "TypeScript"}:
+        return (
+            f"{normalized} 练习必须是纯内存、确定性的最小代码：严禁 import/require、"
+            "process/Deno/Bun、fetch/WebSocket 等网络 API、Worker/WebAssembly、"
+            "eval/Function 和动态构造器。若本关讲模块、网络或进程能力，"
+            'exercise.code 不得直接调用它；改用普通变量/数组/对象模拟，或改成 '
+            'type="mcq" / type="cloze" 且 code=""。'
+        )
+    return (
+        f"{normalized or '当前语言'} 练习只允许纯内存、确定性的最小代码；"
+        "不得访问文件、网络、线程、进程或动态执行。若本关概念依赖这些能力，"
+        '改成 type="mcq" 或 type="cloze" 且 code=""。'
+    )
+
+
 class ExerciseSandboxUnavailable(RuntimeError):
     """Raised when the current platform cannot provide an OS sandbox."""
 

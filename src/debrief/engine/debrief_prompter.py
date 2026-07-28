@@ -667,6 +667,9 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
 - 刚接触 (learning): {learning_list}
 - 没碰过 (pending): {pending_list}
 
+【练习运行契约】
+{exercise_runtime_contract}
+
 【保姆级铁律 — 这是这节课的命根, 违反一条就重写】
 
 ★★ 0. **一关必须完成一次完整教学, 不能只把代码切成几行让用户点**:
@@ -861,6 +864,9 @@ MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴
 - 进阶候选: {language_advanced}
 - 语法边界: {language_syntax_note}
 - 输出语句是否已学: {output_taught_flag}
+
+【练习运行契约】
+{exercise_runtime_contract}
 
 【关卡骨架】
 - id: {lesson_id}

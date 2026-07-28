@@ -954,6 +954,75 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
 
 
+def test_deepseek_lesson_retry_replaces_blocked_async_exercise(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    blocked = _valid_data()
+    blocked["exercises"][0]["code"] = (
+        "import asyncio\n"
+        "asyncio.run(load_trace())"
+    )
+    repaired = _valid_data()
+    repaired["exercises"][0].update({
+        "type": "describe_state",
+        "intro": "任务从等待中变为已完成后，变量最后保存什么状态？",
+        "code": 'task_status = "等待中"\ntask_status = "已完成"',
+        "expected_output": "task_status 最后保存“已完成”",
+        "hint": "按赋值顺序看同一个变量最后一次收到什么值",
+        "explanation": (
+            "先看 task_status 装入“等待中”，再看第二行用“已完成”覆盖旧值，"
+            "所以最终状态是已完成。常见错误是只看第一行，没有继续执行到最后。"
+        ),
+    })
+    responses = [blocked, repaired]
+
+    class _Router:
+        config = SimpleNamespace(model="deepseek/deepseek-chat")
+
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    router = _Router()
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="看懂异步任务何时完成",
+                part=1,
+                concept_refs=["await"],
+            )
+        ],
+    )
+
+    detail = asyncio.run(generate_lesson_detail(router, curriculum, "l1"))
+
+    assert detail is not None
+    assert len(router.calls) == 2
+    initial_prompt = router.calls[0]["messages"][1]["content"]
+    repair_prompt = router.calls[1]["messages"][1]["content"]
+    assert "即使本关正文讲 asyncio" in initial_prompt
+    assert 'type="mcq"' in initial_prompt
+    assert "已拦截能力是：asyncio" in repair_prompt
+    assert '`code: ""`' in repair_prompt
+    assert detail.exercises[0].code == repaired["exercises"][0]["code"]
+
+
 def test_generation_uses_a_final_targeted_retry_before_recovery(
     monkeypatch, tmp_path,
 ) -> None:
