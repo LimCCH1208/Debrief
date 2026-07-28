@@ -1227,80 +1227,67 @@ class DB:
     def list_active_days(self, project_id: int | None, since_date: str | None = None) -> list[dict]:
         """Return replay days across dialogue, exercises, and learning events."""
         with self._lock:
-            message_sql = (
+            date_clause = "AND {timestamp} >= ? " if since_date else ""
+            activity_sql = (
+                "WITH replay_evidence AS ("
                 "SELECT substr(m.ts, 1, 10) AS d, "
-                "COUNT(DISTINCT m.session_id) AS sc, "
-                "COUNT(*) AS mc "
+                "'dialogue:' || CAST(m.session_id AS TEXT) AS segment_key, "
+                "'chat' AS source "
                 "FROM message m "
                 "JOIN session s ON s.id = m.session_id "
                 "WHERE (? IS NULL OR s.project_id = ?) "
-                + ("AND substr(m.ts, 1, 10) >= ? " if since_date else "")
-                + "GROUP BY d ORDER BY d ASC"
-            )
-            activity: dict[str, dict] = {}
-
-            def merge_rows(rows, source: str) -> None:
-                for raw in rows:
-                    row = dict(raw)
-                    day = str(row.get("d") or "")
-                    if not day:
-                        continue
-                    target = activity.setdefault(
-                        day,
-                        {
-                            "d": day,
-                            "sc": 0,
-                            "mc": 0,
-                            "has_summary": 0,
-                            "chat_count": 0,
-                            "exercise_count": 0,
-                            "learning_count": 0,
-                        },
-                    )
-                    target["sc"] += int(row.get("sc") or 0)
-                    count = int(row.get("mc") or 0)
-                    target["mc"] += count
-                    target[source] += count
-
-            base_params: tuple = (project_id, project_id)
-            if since_date:
-                base_params = (project_id, project_id, since_date)
-            merge_rows(
-                self._conn.execute(message_sql, base_params).fetchall(),
-                "chat_count",
-            )
-
-            exercise_sql = (
+                + date_clause.format(timestamp="substr(m.ts, 1, 10)")
+                + "UNION ALL "
                 "SELECT substr(ea.ts, 1, 10) AS d, "
-                "COUNT(DISTINCT COALESCE("
-                "CAST(ea.session_id AS TEXT), "
-                "NULLIF('lesson:' || COALESCE(ea.lesson_id, ''), 'lesson:'), "
-                "'attempt:' || CAST(ea.id AS TEXT))) AS sc, "
-                "COUNT(*) AS mc "
+                "CASE "
+                "WHEN trim(COALESCE(ea.lesson_id, '')) <> '' "
+                "THEN 'lesson:' || ea.lesson_id "
+                "WHEN ea.session_id IS NOT NULL "
+                "THEN 'dialogue:' || CAST(ea.session_id AS TEXT) "
+                "ELSE 'exercise:' || CAST(ea.id AS TEXT) "
+                "END AS segment_key, "
+                "'exercise' AS source "
                 "FROM exercise_attempt ea "
                 "LEFT JOIN session s ON s.id = ea.session_id "
                 "WHERE (? IS NULL OR COALESCE(ea.project_id, s.project_id) = ?) "
-                + ("AND substr(ea.ts, 1, 10) >= ? " if since_date else "")
-                + "GROUP BY d ORDER BY d ASC"
+                + date_clause.format(timestamp="substr(ea.ts, 1, 10)")
+                + "UNION ALL "
+                "SELECT substr(le.occurred_at, 1, 10) AS d, "
+                "CASE "
+                "WHEN trim(COALESCE(le.lesson_id, '')) <> '' "
+                "THEN 'lesson:' || le.lesson_id "
+                "WHEN trim(COALESCE(le.evidence_key, '')) <> '' "
+                "THEN 'learning:' || le.evidence_key "
+                "ELSE 'learning:' || CAST(le.id AS TEXT) "
+                "END AS segment_key, "
+                "'learning' AS source "
+                "FROM learning_event le "
+                "WHERE (? IS NULL OR le.project_id = ?) "
+                + date_clause.format(timestamp="substr(le.occurred_at, 1, 10)")
+                + ") "
+                "SELECT d, COUNT(DISTINCT segment_key) AS sc, COUNT(*) AS mc, "
+                "SUM(CASE WHEN source = 'chat' THEN 1 ELSE 0 END) AS chat_count, "
+                "SUM(CASE WHEN source = 'exercise' THEN 1 ELSE 0 END) "
+                "AS exercise_count, "
+                "SUM(CASE WHEN source = 'learning' THEN 1 ELSE 0 END) "
+                "AS learning_count "
+                "FROM replay_evidence "
+                "WHERE d <> '' "
+                "GROUP BY d ORDER BY d ASC"
             )
-            merge_rows(
-                self._conn.execute(exercise_sql, base_params).fetchall(),
-                "exercise_count",
-            )
-
-            learning_sql = (
-                "SELECT substr(occurred_at, 1, 10) AS d, "
-                "COUNT(DISTINCT COALESCE(lesson_id, evidence_key)) AS sc, "
-                "COUNT(*) AS mc "
-                "FROM learning_event "
-                "WHERE (? IS NULL OR project_id = ?) "
-                + ("AND substr(occurred_at, 1, 10) >= ? " if since_date else "")
-                + "GROUP BY d ORDER BY d ASC"
-            )
-            merge_rows(
-                self._conn.execute(learning_sql, base_params).fetchall(),
-                "learning_count",
-            )
+            params: list[object] = []
+            for _source in range(3):
+                params.extend((project_id, project_id))
+                if since_date:
+                    params.append(since_date)
+            activity = {}
+            for raw in self._conn.execute(activity_sql, tuple(params)).fetchall():
+                row = dict(raw)
+                day = str(row.get("d") or "")
+                if not day:
+                    continue
+                row["has_summary"] = 0
+                activity[day] = row
 
             summary_sql = (
                 "SELECT date AS d FROM daily_summary WHERE project_id IS ? "

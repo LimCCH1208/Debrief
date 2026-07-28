@@ -51,6 +51,7 @@ def test_replay_days_include_course_exercises_and_learning_events(tmp_path) -> N
         assert today["learning_count"] == 1
         assert today["exercise_count"] == 1
         assert today["mc"] == 2
+        assert today["sc"] == 1
         assert all(row["d"] != other_day for row in rows)
 
         evidence = db.get_replay_evidence_for_day(
