@@ -2231,6 +2231,55 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         rail.close()
 
 
+def test_shell_command_rail_keeps_global_actions_visible_with_long_model_name(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.shell_command_rail import ShellCommandRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = ShellCommandRail()
+    model_name = "anthropic/claude-opus-4-6"
+    rail.set_project_available(True)
+    rail.set_model_state(
+        model_name=model_name,
+        configured=True,
+        ready=True,
+    )
+    rail.resize(760, 52)
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert not rail._route.isVisible()
+        assert rail.layout().contentsMargins().right() == 16
+        assert rail.layout().spacing() == 6
+        assert rail._model_btn.width() <= 208
+        assert rail._reimport_btn.width() >= 132
+        assert rail._model_btn.accessibleName() == (
+            f"当前复盘模型 {model_name}，点击更换"
+        )
+        for button in (
+            rail._settings_btn,
+            rail._model_btn,
+            rail._reimport_btn,
+        ):
+            assert button.geometry().right() <= rail.width() - 16
+            assert button.visibleRegion().boundingRect().width() == button.width()
+
+        rail.resize(1200, 52)
+        app.processEvents()
+
+        assert rail._route.isVisible()
+        assert rail.layout().contentsMargins().right() == 30
+        assert rail.layout().spacing() == 12
+        assert rail._reimport_btn.geometry().right() <= rail.width() - 30
+    finally:
+        rail.close()
+
+
 def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

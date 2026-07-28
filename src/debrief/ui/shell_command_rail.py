@@ -2,7 +2,14 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFontMetrics,
+    QLinearGradient,
+    QPainter,
+    QPen,
+)
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton
 
 from . import theme
@@ -71,7 +78,12 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(112, len(self.text()) * 16 + 56), 42)
+        font = self.font()
+        font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
+        font.setPointSize(15)
+        font.setBold(True)
+        text_width = QFontMetrics(font).horizontalAdvance(self.text())
+        return QSize(max(112, min(260, text_width + 60)), 42)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -98,10 +110,21 @@ class _ShellCommandButton(QToolButton):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(110, 116, 124, 58) if not enabled else QColor(theme.FG if engaged else theme.FG_DIM))
-        painter.drawText(
-            QRectF(rect.left() + 35, rect.top(), rect.width() - 43, rect.height()),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top(),
+            rect.width() - 43,
+            rect.height(),
+        )
+        display_text = QFontMetrics(font).elidedText(
             self.text(),
+            Qt.TextElideMode.ElideRight,
+            max(0, int(text_rect.width())),
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            display_text,
         )
 
         if engaged:
@@ -225,6 +248,12 @@ class ShellCommandRail(QFrame):
             "model",
             accessible_name="打开选择复盘大模型页面",
         )
+        self._model_btn.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Fixed,
+        )
+        self._model_btn.setMinimumWidth(132)
+        self._model_btn.setMaximumWidth(260)
         self._model_btn.clicked.connect(self.model_requested.emit)
         root.addWidget(self._model_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -238,6 +267,7 @@ class ShellCommandRail(QFrame):
 
         self.set_model_state()
         self.set_project_available(False)
+        self._sync_layout_density()
         self._sync_accessibility()
 
     def uses_source_ports(self) -> bool:
@@ -353,7 +383,23 @@ class ShellCommandRail(QFrame):
         self._model_btn.setAccessibleName(accessible_name)
         self._model_btn.setAccessibleDescription(description)
         self._model_btn.setToolTip(description)
+        self._model_btn.updateGeometry()
         self._sync_accessibility()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._sync_layout_density()
+
+    def _sync_layout_density(self) -> None:
+        compact = self.width() < 980
+        margin = 16 if compact else 30
+        spacing = 6 if compact else 12
+        layout = self.layout()
+        layout.setContentsMargins(margin, 4, margin, 4)
+        layout.setSpacing(spacing)
+        self._route.setVisible(not compact)
+        self._model_btn.setMaximumWidth(208 if compact else 260)
+        self._model_btn.updateGeometry()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
