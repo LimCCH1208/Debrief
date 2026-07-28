@@ -140,6 +140,7 @@ class _LearningGuideCue(QFrame):
         "steady": "继续",
         "bright": "正确",
         "proud": "已掌握",
+        "synced": "已同步",
         "celebrate": "已完成",
     }
 
@@ -169,12 +170,12 @@ class _LearningGuideCue(QFrame):
         "repair_completed": "proud",
         "part_completed": "celebrate",
         "surprise_praise": "celebrate",
-        "model_updated": "bright",
+        "model_updated": "calm",
         "model_applying": "thinking",
-        "model_applied": "proud",
+        "model_applied": "synced",
         "model_apply_error": "steady",
         "model_waiting": "calm",
-        "source_refreshed": "proud",
+        "source_refreshed": "synced",
     }
 
     def __init__(self, parent=None):

@@ -3089,6 +3089,14 @@ def run_packaged_live_model_resume_smoke() -> int:
                 raise RuntimeError(
                     "in-progress course regeneration left an ambiguous status"
                 )
+            learning_cue = window._curriculum_view._learning_cue
+            if (
+                learning_cue._expression != "synced"
+                or not learning_cue.accessibleDescription().startswith("已同步;")
+            ):
+                raise RuntimeError(
+                    "course regeneration falsely presented route sync as mastery"
+                )
             capture(window, "08a-in-progress-course-refreshed.png")
             report["partial_course_refresh_verified"] = True
             report["partial_course_refresh_evidence_preserved"] = True
