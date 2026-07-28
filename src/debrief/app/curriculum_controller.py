@@ -3589,6 +3589,11 @@ class CurriculumController:
             lesson_content_md=lesson_content_md,
             paragraph_text=paragraph_text,
             question=question,
+            language_name=(
+                str(getattr(mw._curriculum, "language", "") or "")
+                if mw._curriculum is not None
+                else None
+            ),
             on_chunk=safe_chunk,
             on_done=safe_done,
             on_err=safe_err,

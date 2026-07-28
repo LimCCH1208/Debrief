@@ -55,3 +55,54 @@ def test_build_anchor_messages_send_replay_prompt() -> None:
     assert "真实代码证据" in messages[0]["content"]
     assert "角色扮演" in messages[0]["content"]
     assert messages[-1] == {"role": "user", "content": "复盘第 12 行"}
+
+
+def test_javascript_replay_uses_the_file_language_without_python_curriculum() -> None:
+    from debrief.engine import debrief_prompter
+
+    messages = debrief_prompter.build_messages(
+        file_path="src/main.js",
+        line=2,
+        selected_line="const result = await loadRoute();",
+        code_context="    2 → const result = await loadRoute();",
+        history_snippets=[],
+        user_question="复盘第 2 行",
+        mode="anchor",
+    )
+
+    prompt = messages[0]["content"]
+    assert "语言: JavaScript" in prompt
+    assert "```javascript" in prompt
+    assert "严禁把当前代码偷换成 Python" in prompt
+    assert "Python 12 章微教科书" not in prompt
+    assert "任何 Python 关键字" not in prompt
+    assert "ch11 异步" not in prompt
+
+
+def test_unknown_config_replay_does_not_default_to_python_teaching() -> None:
+    from debrief.engine import debrief_prompter
+
+    messages = debrief_prompter.build_messages(
+        file_path="config.yaml",
+        line=1,
+        selected_line="provider: relay",
+        code_context="    1 → provider: relay",
+        history_snippets=[],
+        user_question="这一项做什么？",
+    )
+
+    prompt = messages[0]["content"]
+    assert "语言: YAML 配置" in prompt
+    assert "```text" in prompt
+    assert "Python 12 章微教科书" not in prompt
+
+
+def test_javascript_expansion_never_requests_python_examples() -> None:
+    from debrief.engine import debrief_prompter
+
+    prompt = debrief_prompter.expansion_prompt("alternatives", "src/main.js")
+
+    assert prompt is not None
+    assert "JavaScript 写法" in prompt
+    assert "不要引入 Python 语法" in prompt
+    assert "Python 紧凑写法" not in prompt

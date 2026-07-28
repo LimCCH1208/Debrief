@@ -132,3 +132,21 @@ def test_inline_review_messages_send_replay_cue_context() -> None:
     assert "这一段说明 await 为什么会暂停当前协程。" in messages[0]["content"]
     assert "debrief 教学引擎 / 段落短复盘" in messages[0]["content"]
     assert messages[1] == {"role": "user", "content": "这里为什么要暂停?"}
+
+
+def test_inline_review_uses_the_active_course_language() -> None:
+    from debrief.engine import debrief_prompter
+
+    messages = debrief_prompter.build_inline_review_messages(
+        lesson_title="Promise 如何接回页面状态",
+        lesson_content_md="Promise 完成后会把结果交给下一步。",
+        paragraph_text="这里的 await 会等待 Promise 完成。",
+        user_question="这一步为什么要等？",
+        language_name="TypeScript",
+    )
+
+    prompt = messages[0]["content"]
+    assert "课程语言: TypeScript" in prompt
+    assert "任何 TypeScript 关键字、类型或语法 token" in prompt
+    assert "严禁把当前课程偷换成 Python" in prompt
+    assert "任何 Python 关键字" not in prompt

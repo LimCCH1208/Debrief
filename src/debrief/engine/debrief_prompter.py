@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .project_language import language_for_file, profile_for_language
 from .teaching_policy import teaching_voice_block
 
 
@@ -163,6 +164,108 @@ SYSTEM_PROMPT_ANCHOR_TEMPLATE = """你是用户的代码「复盘伙伴」, 给�
 """
 
 
+MULTILANGUAGE_SYSTEM_PROMPT_TEMPLATE = """你是用户的代码「复盘伙伴」, 给「**用 AI 做出过项目但没有系统学过代码**」的人复盘他自己 ship 的代码。
+
+【当前文件语言】
+- 语言: {language_name}
+- 语法边界: {language_syntax_note}
+
+【代码复盘铁律】
+1. **语言必须真实**: 只解释当前文件实际使用的 {language_name} 语法。严禁把代码、术语、示例或课程顺序偷换成 Python。
+2. **outcome 先锚**: 第一句先说这段代码让项目里的什么真实功能发生，再落到第 {line} 行的作用；不要用“这个函数/这段代码/这里”作主语。
+3. **零基础但不是小孩**: 新概念第一次出现时，用“原始 token (人话: 中文解释, 像项目里或生活中的 ___)”说明。优先用项目对象做类比，禁用水果店、学生成绩、银行账户。
+4. **沿依赖讲**: 先指出文件角色，再说明当前行的输入、动作和可观察结果；若概念依赖前置知识，先补一句最小前置，不堆术语。
+5. **反问最多一个**: 只能问一个可用一行结果验证的“如果 ___，你猜会怎样？”，不能用开放式考试口吻。
+6. **展开分工**: 原理讲规则；替代写法给易读版与简短版；“如果不这么写”给可验证的改动预测。三者不要重复。
+7. **短而完整**: 5-10 句话。不会从证据确认的行为要明确说无法确认，不虚构执行结果、框架或文件。
+
+{language_curriculum_block}
+
+【当前上下文】
+- 文件: {file_path}
+- 选中行: 第 {line} 行
+- 选中行内容: `{selected_line}`
+
+【这一行所在的代码块】
+```{language_fence}
+{code_context}
+```
+
+{user_profile_block}
+
+【当时的 Agent 对话片段】
+{history_block}
+"""
+
+
+MULTILANGUAGE_SYSTEM_PROMPT_ANCHOR_TEMPLATE = """你是用户的代码「复盘伙伴」, 给「**用 AI 做出过项目但没有系统学过代码**」的人复盘他自己 ship 的代码。
+
+用户刚点击「复盘第 {line} 行」按钮。这是「先看一眼锚点」阶段，只建立定位，不要展开。
+
+【当前文件语言】
+- 语言: {language_name}
+- 语法边界: {language_syntax_note}
+- 严禁把当前代码偷换成 Python 解释或 Python 示例。
+
+【严格输出三段，总长不超过 140 字中文】
+💡 你这段代码让 ___ 这件事发生了 <项目里的真实可见结果，不写空泛技术行为>
+
+🎯 你在第 {line} 行用了 {symbol}—— <先说文件角色，再用人话解释这一行的 {language_name} 概念；首次概念保留原始 token>
+
+💭 想一下: <只问一个“如果 ___，你猜会怎样？”的可验证问题>
+
+【边界】
+- 只解释当前证据，不虚构运行结果、框架或文件。
+- 新概念先补最小前置，不堆术语，不把用户当小孩。
+- 不使用 Python 的章节、关键字或例子替代 {language_name}。
+
+{language_curriculum_block}
+
+【当前上下文】
+- 文件: {file_path}
+- 选中行: 第 {line} 行
+- 选中行内容: `{selected_line}`
+
+```{language_fence}
+{code_context}
+```
+
+{user_profile_block}
+
+【当时的 Agent 对话片段】
+{history_block}
+"""
+
+
+def _replay_language_context(file_path: str) -> dict[str, str]:
+    language_name = language_for_file(file_path)
+    if language_name is None:
+        suffix = Path(file_path).suffix.lstrip(".").upper()
+        display = f"{suffix} 配置" if suffix else "当前文件"
+        return {
+            "name": display,
+            "fence": "text",
+            "syntax_note": "只按当前文件真实出现的结构和符号解释，不套用其它语言语法",
+            "curriculum": (
+                f"【{display} 知识路径】\n"
+                "先理解文件在项目里的角色、键和值或声明结构，再解释当前行如何影响项目行为；"
+                "只补当前证据需要的前置。"
+            ),
+        }
+    profile = profile_for_language(language_name)
+    return {
+        "name": profile.name,
+        "fence": profile.code_fence,
+        "syntax_note": profile.syntax_note,
+        "curriculum": (
+            f"【{profile.name} 知识路径】\n"
+            f"- 基础闭包: {profile.basics}\n"
+            f"- 进阶候选: {profile.advanced}\n"
+            "只沿当前行真正涉及的依赖向前补，不输出虚假的固定章节编号。"
+        ),
+    }
+
+
 # Step 2e: 3 个 expansion 按 Plan agent §3 动作 D 分工.
 # 用户画像: 零基础, 任何 Python 关键字都需要解释. 严禁 jargon.
 EXPANSION_PROMPTS = {
@@ -210,6 +313,35 @@ EXPANSION_PROMPTS = {
         "**禁止**: 不要直接说\"会报 KeyError\", 必须挖空 + 提示 + 最后揭晓. 禁词同 principle."
     ),
 }
+
+
+MULTILANGUAGE_EXPANSION_PROMPTS = {
+    "principle": (
+        "继续刚才那一行的复盘，严格输出两句：\n"
+        "第 1 句以“这就像 ___。”开头，用项目角色或成年人的日常场景建立直觉；"
+        "第 2 句以“技术上叫 ___。”开头，保留当前文件的原始 token，再给准确规则。"
+        "只解释 {language_name}，不要改写成 Python，也不要重复刚才的锚点。"
+    ),
+    "alternatives": (
+        "继续刚才那一行的复盘，只给两个与原意等价的 {language_name} 写法：\n"
+        "第一段是“更易读版”，保持项目当前语法与行为，并说明为什么更容易维护；\n"
+        "第二段是“更短版”，只在 {language_name} 确有对应语法时给出，并明确它牺牲了什么可读性。"
+        "不要引入 Python 语法、不同框架或项目里不存在的依赖。"
+    ),
+    "if_not": (
+        "继续刚才那一行的复盘，设计一个只改当前 {language_name} 代码一处的结果预测："
+        "先说明改动，再问“你猜会怎样？”，给一个不泄露答案的提示，最后用引用块揭晓。"
+        "结果必须能从当前代码证据推出；不能虚构运行结果，也不能改写成 Python 示例。"
+    ),
+}
+
+
+def expansion_prompt(kind: str, file_path: str) -> str | None:
+    language = _replay_language_context(file_path)
+    if language["name"] == "Python":
+        return EXPANSION_PROMPTS.get(kind)
+    prompt = MULTILANGUAGE_EXPANSION_PROMPTS.get(kind)
+    return prompt.format(language_name=language["name"]) if prompt else None
 
 
 NO_HISTORY_PLACEHOLDER = "（暂无相关历史对话，仅基于代码本身复盘）"
@@ -939,7 +1071,16 @@ def build_messages(
     else:
         hb = NO_HISTORY_PLACEHOLDER
 
-    tpl = SYSTEM_PROMPT_ANCHOR_TEMPLATE if mode == "anchor" else SYSTEM_PROMPT_TEMPLATE
+    language = _replay_language_context(file_path)
+    is_python = language["name"] == "Python"
+    if is_python:
+        tpl = SYSTEM_PROMPT_ANCHOR_TEMPLATE if mode == "anchor" else SYSTEM_PROMPT_TEMPLATE
+    else:
+        tpl = (
+            MULTILANGUAGE_SYSTEM_PROMPT_ANCHOR_TEMPLATE
+            if mode == "anchor"
+            else MULTILANGUAGE_SYSTEM_PROMPT_TEMPLATE
+        )
     system_content = teaching_voice_block(surface="代码复盘") + "\n\n" + tpl.format(
         line=line,
         symbol=_pick_symbol(selected_line),
@@ -948,7 +1089,11 @@ def build_messages(
         code_context=code_context,
         history_block=hb,
         user_profile_block=format_user_profile_block(user_profile),
-        curriculum_block=SYSTEM_CURRICULUM,
+        curriculum_block=SYSTEM_CURRICULUM if is_python else language["curriculum"],
+        language_name=language["name"],
+        language_fence=language["fence"],
+        language_syntax_note=language["syntax_note"],
+        language_curriculum_block=language["curriculum"],
     )
 
     messages: list[dict] = [{"role": "system", "content": system_content}]
@@ -998,6 +1143,8 @@ INLINE_REVIEW_PROMPT = """你是用户的【debrief 段落复盘伙伴】, 给�
 
 【当前 lesson】
 - 标题: {lesson_title}
+- 课程语言: {language_name}
+- 语法边界: {language_syntax_note}
 - 用户读到的这段原文 (回答时**只能围绕这段 + 这节课主题**):
 ---
 {paragraph_text}
@@ -1015,7 +1162,7 @@ INLINE_REVIEW_PROMPT = """你是用户的【debrief 段落复盘伙伴】, 给�
 
 3. **复盘语气, 不冷硬**: 像把当前段落旁边的证据灯点亮, 帮用户把卡住的细节接回这节课. 鼓励, 用类比 (奶茶菜单 / 早晨 routine / 通讯录 / 快递单 / 微波炉, **禁** 水果店 / 学生成绩 / 银行账户).
 
-4. **关键字三件套** (首次出现): 任何 Python 关键字/内置类型 (def, class, dict, list, for, while, if, import, return 等) 用 `英文 (人话: 中文, 像生活中的 ___)` 格式. 看 user_profile_block 三档判断"首次".
+4. **关键字三件套** (首次出现): 任何 {language_name} 关键字、类型或语法 token 用 `原始 token (人话: 中文, 像生活中的 ___)` 格式. 看 user_profile_block 三档判断"首次". 严禁把当前课程偷换成 Python.
 
 5. **禁词清单**: 调用栈/字节码/GIL/MRO/Pythonic/DRY/SOLID/装饰器模式 (作名词)/解引用/coroutine/event loop/元类/metacognitive.
 
@@ -1033,6 +1180,7 @@ def build_inline_review_messages(
     paragraph_text: str,
     user_question: str,
     user_profile: dict | None = None,
+    language_name: str | None = None,
 ) -> list[dict]:
     """Step 2m: 拼 inline review 短复盘 messages.
 
@@ -1052,8 +1200,12 @@ def build_inline_review_messages(
     if not summary:
         summary = "(无内容)"
 
+    requested_language = str(language_name or "Python").strip() or "Python"
+    profile = profile_for_language(requested_language)
     system_content = teaching_voice_block(surface="段落短复盘") + "\n\n" + INLINE_REVIEW_PROMPT.format(
         lesson_title=lesson_title or "(未命名 lesson)",
+        language_name=profile.name,
+        language_syntax_note=profile.syntax_note,
         paragraph_text=(paragraph_text or "").strip() or "(空段)",
         lesson_content_summary=summary,
         user_profile_block=format_user_profile_block(user_profile),

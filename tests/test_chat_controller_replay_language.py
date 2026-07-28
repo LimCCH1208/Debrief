@@ -57,6 +57,7 @@ def test_concept_expansion_uses_current_replay_entry_api() -> None:
     entries: list[str] = []
     calls: list[tuple[str, str]] = []
     controller = ChatController(SimpleNamespace(
+        _current_ctx=SimpleNamespace(file_rel="app.py"),
         _chat_panel=SimpleNamespace(add_user_replay_entry=entries.append),
     ))
     controller.send_to_llm = (
@@ -577,9 +578,15 @@ def test_inline_review_discards_callbacks_after_model_or_project_switch(monkeypa
 
     monkeypatch.setattr("debrief.ui.chat_panel.StreamWorker", _Worker)
     monkeypatch.setattr(QtCore, "QThread", _Thread)
+    prompt_calls: list[dict] = []
+
+    def build_inline_messages(**kwargs):
+        prompt_calls.append(kwargs)
+        return []
+
     monkeypatch.setattr(
         "debrief.app.chat_controller.debrief_prompter.build_inline_review_messages",
-        lambda **_kwargs: [],
+        build_inline_messages,
     )
     router = SimpleNamespace(
         config=SimpleNamespace(model="openai/old-model"),
@@ -601,6 +608,7 @@ def test_inline_review_discards_callbacks_after_model_or_project_switch(monkeypa
         lesson_content_md="正文",
         paragraph_text="段落",
         question="为什么？",
+        language_name="TypeScript",
         on_chunk=lambda text: received.append(("chunk", text)),
         on_done=lambda text: received.append(("done", text)),
         on_err=lambda text: received.append(("error", text)),
@@ -611,6 +619,7 @@ def test_inline_review_discards_callbacks_after_model_or_project_switch(monkeypa
 
     assert received == []
     assert controller._inline_threads == []
+    assert prompt_calls[0]["language_name"] == "TypeScript"
 
     project_worker = controller.send_inline_review(
         lesson_title="异步入口",

@@ -136,7 +136,11 @@ class ChatController:
 
     def on_expansion_requested(self, kind: str) -> None:
         """Concept expansion card choice -> preset prompt + free mode."""
-        prompt = debrief_prompter.EXPANSION_PROMPTS.get(kind)
+        context = getattr(self._mw, "_current_ctx", None)
+        prompt = debrief_prompter.expansion_prompt(
+            kind,
+            context.file_rel if context is not None else "",
+        )
         if not prompt:
             logger.warning("未知 expansion kind: {}", kind)
             return
@@ -248,6 +252,7 @@ class ChatController:
         lesson_content_md: str,
         paragraph_text: str,
         question: str,
+        language_name: str | None = None,
         on_chunk,
         on_done,
         on_err,
@@ -274,6 +279,7 @@ class ChatController:
             paragraph_text=paragraph_text,
             user_question=question,
             user_profile=profile,
+            language_name=language_name,
         )
 
         router = _snapshot_task_router(mw._router)
