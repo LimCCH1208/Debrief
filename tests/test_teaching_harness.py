@@ -97,3 +97,26 @@ def test_repair_prompt_is_targeted_but_does_not_echo_raw_output() -> None:
     assert "缺少顶层字段: lessons" in prompt
     assert "只输出修复后的完整 JSON" in prompt
     assert "不要引用上一次输出" in prompt
+
+
+def test_lesson_repair_prompt_turns_example_failures_into_literal_checkpoints() -> None:
+    from debrief.engine.teaching_harness import HarnessReport, build_repair_prompt
+
+    prompt = build_repair_prompt(
+        "LESSON EVIDENCE",
+        HarnessReport(
+            stage="lesson_detail",
+            model="deepseek/deepseek-chat",
+            family="deepseek",
+            issues=(
+                "三个递进示例没有逐一展示运行结果或状态变化",
+                "三个递进示例没有逐一解释结果是怎样推出来的",
+                "代码示例没有展示运行结果或状态变化",
+            ),
+        ),
+    )
+
+    assert "`> 运行结果：...`" in prompt
+    assert "`> 推导：先...再...所以...`" in prompt
+    assert "`你可以这样判断：...`" in prompt
+    assert "每个代码块后立刻写" in prompt

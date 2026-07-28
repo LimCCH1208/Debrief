@@ -3875,7 +3875,7 @@ async def generate_lesson_detail(
     request_message = user_msg
     detail = LessonDetail()
     for attempt in range(1, 4):
-        data, _raw = await _request_lesson_detail_json(
+        data, raw = await _request_lesson_detail_json(
             router,
             request_message,
             progress=progress,
@@ -3906,6 +3906,12 @@ async def generate_lesson_detail(
 
         issues = list(report.issues)
         if attempt == 3:
+            if raw:
+                _dump_raw_for_debug(
+                    f"lesson_detail_{lesson_id}_final",
+                    str(router.config.model or ""),
+                    raw,
+                )
             logger.warning(
                 "lesson {} 两次自动重做后仍未达标: {}",
                 lesson_id,

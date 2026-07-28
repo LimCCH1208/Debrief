@@ -257,6 +257,19 @@ def _schedule_qa_screenshot(app, win, args: argparse.Namespace) -> None:
                 ):
                     QTimer.singleShot(50, wait_for_course)
                     return
+                lesson_page = getattr(win._curriculum_view, "_lesson_page", None)
+                if getattr(lesson_page, "_lesson_id", "") != lesson_id:
+                    QTimer.singleShot(50, wait_for_course)
+                    return
+                beat_overlay = getattr(win._curriculum_view, "_beat_overlay", None)
+                if (
+                    beat_overlay is not None
+                    and beat_overlay.isVisible()
+                    and beat_overlay.is_blocking_beat()
+                ):
+                    beat_overlay.dismiss()
+                    QTimer.singleShot(100, wait_for_course)
+                    return
             QTimer.singleShot(250, capture)
             return
         QTimer.singleShot(50, wait_for_course)

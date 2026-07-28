@@ -152,6 +152,23 @@ def build_repair_prompt(original_prompt: str, report: HarnessReport) -> str:
     """Ask the same selected model to regenerate from evidence, not patch raw text."""
     profile = resolve_teaching_profile(report.model)
     failures = "\n".join(f"- {issue}" for issue in report.issues) or "- 输出未通过契约"
+    targeted_requirements: list[str] = []
+    if any("三个递进示例" in issue for issue in report.issues):
+        targeted_requirements.append(
+            "在 `## 3. 用法逐步拆` 中保留三个独立例子，并让每个例子逐字包含"
+            "`> 运行结果：...`、`> 推导：先...再...所以...`、"
+            "`你可以这样判断：...` 三行；三行都不能挪到例子外统一总结。"
+        )
+    if any("代码示例没有展示运行结果" in issue for issue in report.issues):
+        targeted_requirements.append(
+            "每个代码块后立刻写 `> 运行结果：...`；即使没有输出语句，也要写明"
+            "变量、对象或执行位置发生了什么变化。"
+        )
+    targeted_block = (
+        "\n".join(f"- {requirement}" for requirement in targeted_requirements)
+        if targeted_requirements
+        else "- 按失败清单逐项修复，不省略原 schema 的任何字段。"
+    )
     return f"""{original_prompt}
 
 【debrief harness 验收未通过】
@@ -159,5 +176,6 @@ def build_repair_prompt(original_prompt: str, report: HarnessReport) -> str:
 
 【定向修复】
 {profile.repair_strategy}
+{targeted_block}
 不要解释验收结果，不要引用上一次输出，不要降低教学内容质量。严格按原 schema 从头生成。
 """
