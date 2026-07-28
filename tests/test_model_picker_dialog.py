@@ -37,6 +37,29 @@ def _result() -> DiscoveryResult:
     )
 
 
+def _official_result(provider_id: str, model_id: str) -> DiscoveryResult:
+    labels = {
+        "openai": ("OpenAI 官方", "OpenAI"),
+        "deepseek": ("DeepSeek 官方", "OpenAI 兼容"),
+    }
+    provider_name, protocol = labels[provider_id]
+    return DiscoveryResult(
+        provider_id=provider_id,
+        provider_name=provider_name,
+        protocol=protocol,
+        endpoint=f"https://api.{provider_id}.com/v1/models",
+        models=(
+            ModelOption(
+                model_id,
+                f"{provider_id}/{model_id}",
+                model_id,
+                provider_id,
+                128000,
+            ),
+        ),
+    )
+
+
 def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
@@ -121,6 +144,15 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
 
         dialog._api_key.setText("sk-restored")
         app.processEvents()
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "先读取官方可用模型"
+        assert dialog._catalog_empty_title.text() == "读取官方模型目录"
+
+        dialog._apply_discovery_result(
+            _official_result("deepseek", "deepseek-chat")
+        )
+        app.processEvents()
+        assert dialog._manual_model.text() == "deepseek-chat"
         assert dialog._use.isEnabled()
         assert dialog._use.accessibleDescription() == "保存此模型并返回课程"
     finally:
@@ -159,6 +191,12 @@ def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatc
         assert not dialog._search.isVisible()
         dialog._accept_selection()
         assert dialog._status.text() == recovery
+
+        dialog._api_key.setText("sk-restored")
+        app.processEvents()
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "先读取官方可用模型"
+        assert dialog._catalog_empty_title.text() == "读取官方模型目录"
     finally:
         dialog.close()
 
@@ -544,7 +582,7 @@ def test_model_picker_does_not_repeat_an_identical_display_name_and_id(monkeypat
         dialog.close()
 
 
-def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch) -> None:
+def test_model_picker_requires_live_catalog_for_a_new_official_route(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -560,11 +598,19 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     dialog._accept_selection()
     app.processEvents()
 
+    assert dialog.result() != dialog.DialogCode.Accepted
+    assert "先读取官方可用模型" in dialog._status.text()
+    assert not dialog._use.isEnabled()
+
+    dialog._apply_discovery_result(_official_result("deepseek", "deepseek-chat"))
+    dialog._accept_selection()
+    app.processEvents()
+
     assert dialog.result() == dialog.DialogCode.Accepted
     assert dialog.selected_values()["provider"] == "deepseek"
     assert dialog.selected_values()["api_base"] == "https://api.deepseek.com/v1"
-    assert dialog.selected_values()["model"] == "deepseek/deepseek-v4-pro"
-    assert dialog._manual_model.text() == "deepseek-v4-pro"
+    assert dialog.selected_values()["model"] == "deepseek/deepseek-chat"
+    assert dialog._manual_model.text() == "deepseek-chat"
 
 
 def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -> None:
@@ -600,6 +646,11 @@ def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -
         dialog._api_key.setText("openai-secret")
         dialog._manual_model.setText("gpt-5-mini")
         dialog._privacy_consent.setChecked(True)
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "先读取官方可用模型"
+        dialog._apply_discovery_result(
+            _official_result("openai", "gpt-5-mini")
+        )
         dialog._accept_selection()
         assert dialog.result() == dialog.DialogCode.Accepted
         assert dialog.selected_values()["provider"] == "openai"

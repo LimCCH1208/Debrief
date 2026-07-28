@@ -277,6 +277,8 @@ class ModelPickerDialog(QDialog):
         self._models: list[ModelOption] = []
         self._resolved_provider = ""
         self._active_provider_id: str | None = None
+        self._verified_catalog_signature: tuple[str, str, str] | None = None
+        self._saved_official_signature: tuple[str, str, str] | None = None
         self._initial_model = str(values.get("model") or "").strip()
         try:
             self._initial_model_max_output_tokens = max(
@@ -545,6 +547,12 @@ class ModelPickerDialog(QDialog):
             self._set_catalog_state("needs_key")
         else:
             self._set_catalog_state("idle")
+        if (
+            self._initial_model
+            and self._api_key.text().strip()
+            and self._requires_verified_official_catalog()
+        ):
+            self._saved_official_signature = self._current_connection_signature()
         self._sync_use_state()
         focus_target = self._api_key if resumes_saved_route else self._provider
         focus_target.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -645,6 +653,8 @@ class ModelPickerDialog(QDialog):
             and self._active_provider_id != provider_id
         )
         if provider_switched:
+            self._verified_catalog_signature = None
+            self._saved_official_signature = None
             self._api_key.clear()
             self._manual_model.clear()
             self._models.clear()
@@ -688,6 +698,8 @@ class ModelPickerDialog(QDialog):
         if current_base == self._last_api_base:
             self._sync_privacy_scope()
             return
+        self._verified_catalog_signature = None
+        self._saved_official_signature = None
         previous_base = self._last_api_base
         self._last_api_base = current_base
         had_catalog = bool(self._models or self._model_list.count())
@@ -710,6 +722,8 @@ class ModelPickerDialog(QDialog):
         self._sync_privacy_scope()
 
     def _credential_changed(self) -> None:
+        self._verified_catalog_signature = None
+        self._saved_official_signature = None
         if self._models or self._model_list.count():
             self._models.clear()
             self._clear_model_list()
@@ -721,7 +735,64 @@ class ModelPickerDialog(QDialog):
                 "idle",
                 "当前密钥可用的模型可能不同，请重新读取模型目录。手动填写的模型 ID 已保留。",
             )
+        elif (
+            self._api_key.text().strip()
+            and self._requires_verified_official_catalog()
+        ):
+            self._status.setText("API Key 已填写，请读取官方可用模型")
+            self._route.set_route("idle", self._connection_label())
+            self._set_catalog_state(
+                "idle",
+                "先读取官方服务对当前 Key 开放的模型，再选择一个模型继续课程。",
+            )
         self._sync_use_state()
+
+    def _current_connection_signature(self) -> tuple[str, str, str]:
+        raw_api_base = self._api_base.text().strip()
+        try:
+            api_base = validate_api_base(raw_api_base, allow_empty=True)
+        except ModelDiscoveryError:
+            api_base = raw_api_base.rstrip("/")
+        provider = resolve_provider(
+            self._resolved_provider or self._current_provider_id(),
+            api_base,
+        )
+        return provider.id, api_base, self._api_key.text().strip()
+
+    def _requires_verified_official_catalog(self) -> bool:
+        try:
+            api_base = validate_api_base(
+                self._api_base.text(),
+                allow_empty=True,
+            )
+        except ModelDiscoveryError:
+            return False
+        if not api_base:
+            return False
+        provider = resolve_provider(
+            self._resolved_provider or self._current_provider_id(),
+            api_base,
+        )
+        return bool(
+            provider.id != "relay"
+            and provider.default_base
+            and api_base == provider.default_base.rstrip("/")
+        )
+
+    def _official_model_is_verified(self, model_id: str) -> bool:
+        if not self._requires_verified_official_catalog():
+            return True
+        signature = self._current_connection_signature()
+        if (
+            self._saved_official_signature == signature
+            and routing_model_name(signature[0], signature[1], model_id)
+            == self._initial_model
+        ):
+            return True
+        return bool(
+            self._verified_catalog_signature == signature
+            and any(option.model_id == model_id for option in self._models)
+        )
 
     def _sync_privacy_scope(self) -> None:
         scope = self._current_consent_scope()
@@ -825,11 +896,19 @@ class ModelPickerDialog(QDialog):
         self._set_connection_inputs_enabled(True)
         self._restore_scan_command()
         if not silent:
-            self._status.setText("已停止读取。可以修改连接信息或直接填写模型名称。")
+            self._status.setText(
+                "已停止读取。请重试官方模型目录。"
+                if self._requires_verified_official_catalog()
+                else "已停止读取。可以修改连接信息或直接填写模型名称。"
+            )
             self._route.set_route("idle", self._connection_label())
             self._set_catalog_state(
                 "idle",
-                "模型目录读取已停止；手动填写的模型 ID 不会丢失。",
+                (
+                    "模型目录读取已停止；官方直连需要成功读取目录后才能继续。"
+                    if self._requires_verified_official_catalog()
+                    else "模型目录读取已停止；手动填写的模型 ID 不会丢失。"
+                ),
             )
 
     def done(self, result: int) -> None:
@@ -852,6 +931,7 @@ class ModelPickerDialog(QDialog):
     def _apply_discovery_result(self, result: DiscoveryResult) -> None:
         self._resolved_provider = result.provider_id
         self._models = list(result.models)
+        self._verified_catalog_signature = self._current_connection_signature()
         self._render_models(self._models)
         self._status.setText(
             f"已读取 {len(result.models)} 个可用模型 · {result.protocol}"
@@ -871,14 +951,17 @@ class ModelPickerDialog(QDialog):
                 0,
             )
             self._model_list.setCurrentRow(match)
+        self._sync_use_state()
 
     @Slot(str)
     def _apply_discovery_error(self, message: str) -> None:
+        self._verified_catalog_signature = None
         self._status.setText(message)
         self._route.set_route("error", self._connection_label())
         self._set_catalog_state("error")
         self._set_connection_inputs_enabled(True)
         self._restore_scan_command()
+        self._sync_use_state()
 
     def _set_connection_inputs_enabled(self, enabled: bool) -> None:
         self._provider.setEnabled(enabled)
@@ -962,6 +1045,23 @@ class ModelPickerDialog(QDialog):
                 "检查连接信息后重试，或在下方直接填写服务支持的模型 ID。",
             ),
         }
+        if self._requires_verified_official_catalog():
+            messages.update(
+                {
+                    "idle": (
+                        "读取官方模型目录",
+                        "填写 API Key 后读取官方服务当前可用的模型；未经验证的模型 ID 不能保存。",
+                    ),
+                    "empty": (
+                        "官方服务没有返回可用模型",
+                        "检查 API Key 权限后重试。官方直连不能使用未在目录中返回的模型。",
+                    ),
+                    "error": (
+                        "官方模型目录未通过验证",
+                        "检查连接信息后重试；成功读取目录并选择模型后才能继续课程。",
+                    ),
+                }
+            )
         title, default_detail = messages.get(state, messages["idle"])
         self._catalog_empty_title.setText(title)
         self._catalog_empty_detail.setText(detail or default_detail)
@@ -994,6 +1094,14 @@ class ModelPickerDialog(QDialog):
             reason = "选择或填写模型后可用"
         elif not self._privacy_consent.isChecked():
             reason = "确认项目数据发送范围后可用"
+        elif (
+            self._requires_verified_official_catalog()
+            and not self._official_model_is_verified(self._manual_model.text().strip())
+        ):
+            if self._verified_catalog_signature != self._current_connection_signature():
+                reason = "先读取官方可用模型"
+            else:
+                reason = "请选择官方目录返回的模型"
         else:
             reason = "保存此模型并返回课程"
         enabled = reason == "保存此模型并返回课程"
@@ -1021,6 +1129,15 @@ class ModelPickerDialog(QDialog):
         if not self._privacy_consent.isChecked():
             self._status.setText("请先确认项目数据的发送范围")
             self._privacy_consent.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        if not self._official_model_is_verified(model):
+            self._status.setText("请先读取官方可用模型，并从目录中选择一个模型")
+            self._route.set_route("error", self._connection_label())
+            self._set_catalog_state(
+                "error",
+                "当前模型没有经过官方目录验证。读取目录并选择可用模型后再继续。",
+            )
+            self._scan.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         self.accept()
 
