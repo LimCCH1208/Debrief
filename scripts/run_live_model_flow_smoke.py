@@ -295,8 +295,23 @@ def validate_evidence(
         )
     if not report.get("replay_trail_verified"):
         raise RuntimeError("live model flow did not verify the persisted replay trail")
-    if int(report.get("replay_trail_messages") or 0) != 2:
-        raise RuntimeError("live model flow replay trail did not retain one complete exchange")
+    dialogue_count = int(report.get("replay_trail_dialogue_count") or 0)
+    exercise_count = int(report.get("replay_trail_exercise_count") or 0)
+    learning_count = int(report.get("replay_trail_learning_count") or 0)
+    if dialogue_count != 2:
+        raise RuntimeError(
+            "live model flow replay trail did not retain one complete exchange"
+        )
+    if learning_count < 1:
+        raise RuntimeError(
+            "live model flow replay trail did not retain course learning evidence"
+        )
+    if int(report.get("replay_trail_messages") or 0) != (
+        dialogue_count + exercise_count + learning_count
+    ):
+        raise RuntimeError(
+            "live model flow replay trail evidence counts are inconsistent"
+        )
     if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
         raise RuntimeError("unlocked next quest did not preserve its checkpoint contract")
     if report.get("prefetch_suppressed") != [] or not report.get(
