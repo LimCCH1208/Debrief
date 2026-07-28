@@ -1246,6 +1246,7 @@ class SettingsDialog(QDialog):
                 "remote_data_consent_scope": self._remote_data_consent_scope,
                 "model_max_output_tokens": self._model_max_output_tokens,
                 "api_key_recovery_message": self._cfg.api_key_recovery_message(),
+                "return_context": "workspace",
             },
             self,
         )

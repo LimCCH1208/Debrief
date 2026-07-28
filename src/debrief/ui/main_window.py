@@ -1106,11 +1106,18 @@ class MainWindow(QMainWindow):
         if dlg is not None:
             dlg.deleteLater()
 
-    def _open_model_picker(self) -> None:
+    def _open_model_picker(self, *, return_context: str | None = None) -> None:
         resume_course = (
             self._curriculum_view.needs_model_setup()
             or self._curriculum_ctrl._find_persisted_model_submission() is not None
         )
+        if return_context is None:
+            if resume_course:
+                return_context = "course"
+            elif self._stack.currentWidget() is self._split_view:
+                return_context = "code_replay"
+            else:
+                return_context = "workspace"
         previous_route = self._model_route_tuple()
         previous_execution = self._model_execution_tuple()
         picker = ModelPickerDialog(
@@ -1129,6 +1136,7 @@ class MainWindow(QMainWindow):
                     "model_max_output_tokens", 0
                 ),
                 "api_key_recovery_message": self._cfg.api_key_recovery_message(),
+                "return_context": return_context,
             },
             self,
         )
@@ -1155,7 +1163,12 @@ class MainWindow(QMainWindow):
         self._curriculum_ctrl.prepare_lesson_model_recovery(lesson_id)
         self._recover_or_open_model_picker()
 
-    def _recover_or_open_model_picker(self, *, resume_course: bool = True) -> None:
+    def _recover_or_open_model_picker(
+        self,
+        *,
+        resume_course: bool = True,
+        return_context: str = "course",
+    ) -> None:
         """Retry a transient Keychain read before making the learner re-enter it."""
         retry_recovery = getattr(self._cfg, "retry_api_key_recovery", None)
         previous_route = self._model_route_tuple()
@@ -1174,7 +1187,7 @@ class MainWindow(QMainWindow):
             )
             self._import_ctrl.kick_debt_generation()
             return
-        self._open_model_picker()
+        self._open_model_picker(return_context=return_context)
 
     def _model_route_tuple(self) -> tuple[str, str, str]:
         return (

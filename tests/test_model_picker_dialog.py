@@ -154,7 +154,7 @@ def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None
         app.processEvents()
         assert dialog._manual_model.text() == "deepseek-chat"
         assert dialog._use.isEnabled()
-        assert dialog._use.accessibleDescription() == "保存此模型并返回课程"
+        assert dialog._use.accessibleDescription() == "保存此模型并返回当前课程"
     finally:
         dialog.close()
 
@@ -197,6 +197,38 @@ def test_model_picker_explains_keychain_recovery_instead_of_new_setup(monkeypatc
         assert not dialog._use.isEnabled()
         assert dialog._use.accessibleDescription() == "先读取官方可用模型"
         assert dialog._catalog_empty_title.text() == "读取官方模型目录"
+    finally:
+        dialog.close()
+
+
+def test_model_picker_names_code_replay_as_its_return_target(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        _consented({
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-v4-pro",
+            "api_base": "https://api.deepseek.com/v1",
+            "api_key": "",
+            "api_key_recovery_message": "模型凭据需要重新验证。",
+            "return_context": "code_replay",
+        })
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._api_key.placeholderText() == (
+            "重新输入 API Key 继续当前代码复盘"
+        )
+        assert dialog._use.accessibleDescription() == (
+            "重新输入 API Key 以继续当前代码复盘"
+        )
+        dialog._api_key.setText("fixture-model-credential")
+        app.processEvents()
+        assert dialog._use.accessibleDescription() == "先读取官方可用模型"
     finally:
         dialog.close()
 

@@ -376,11 +376,16 @@ def test_code_replay_retries_credential_recovery_before_opening_picker() -> None
         def __init__(self) -> None:
             self._cfg: dict[str, str] = {}
             self._router = None
-            self.recovery_calls: list[bool] = []
+            self.recovery_calls: list[tuple[bool, str]] = []
             self.model_picker_calls = 0
 
-        def _recover_or_open_model_picker(self, *, resume_course: bool) -> None:
-            self.recovery_calls.append(resume_course)
+        def _recover_or_open_model_picker(
+            self,
+            *,
+            resume_course: bool,
+            return_context: str,
+        ) -> None:
+            self.recovery_calls.append((resume_course, return_context))
             self._cfg.update(_consented_config(
                 api_key="restored-from-keychain",
                 model="openai/selected",
@@ -392,7 +397,7 @@ def test_code_replay_retries_credential_recovery_before_opening_picker() -> None
     window = MainWindowStub()
 
     assert ChatController(window).ensure_api_key() is True  # type: ignore[arg-type]
-    assert window.recovery_calls == [False]
+    assert window.recovery_calls == [(False, "code_replay")]
     assert window.model_picker_calls == 0
 
 

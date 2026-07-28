@@ -297,6 +297,11 @@ class ModelPickerDialog(QDialog):
         self._credential_recovery_message = str(
             values.get("api_key_recovery_message", "") or ""
         ).strip()
+        return_context = str(values.get("return_context") or "course")
+        self._return_target = {
+            "course": "当前课程",
+            "code_replay": "当前代码复盘",
+        }.get(return_context, "当前页面")
 
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 26, 32, 24)
@@ -537,9 +542,9 @@ class ModelPickerDialog(QDialog):
         if resumes_saved_route:
             recovering = bool(self._credential_recovery_message)
             self._api_key.setPlaceholderText(
-                "重新输入 API Key 继续当前课程"
+                f"重新输入 API Key 继续{self._return_target}"
                 if recovering
-                else "输入 API Key 继续当前课程"
+                else f"输入 API Key 继续{self._return_target}"
             )
             self._status.setText(
                 "等待重新输入 API Key" if recovering else "等待输入 API Key"
@@ -743,7 +748,8 @@ class ModelPickerDialog(QDialog):
             self._route.set_route("idle", self._connection_label())
             self._set_catalog_state(
                 "idle",
-                "先读取官方服务对当前 Key 开放的模型，再选择一个模型继续课程。",
+                "先读取官方服务对当前 Key 开放的模型，"
+                f"再选择一个模型继续{self._return_target}。",
             )
         self._sync_use_state()
 
@@ -1038,7 +1044,7 @@ class ModelPickerDialog(QDialog):
             ),
             "empty": (
                 "服务没有返回模型目录",
-                "你仍可在下方填写服务支持的模型 ID，然后保存并返回课程。",
+                f"你仍可在下方填写服务支持的模型 ID，然后保存并返回{self._return_target}。",
             ),
             "error": (
                 "模型目录暂未读取",
@@ -1058,7 +1064,7 @@ class ModelPickerDialog(QDialog):
                     ),
                     "error": (
                         "官方模型目录未通过验证",
-                        "检查连接信息后重试；成功读取目录并选择模型后才能继续课程。",
+                        f"检查连接信息后重试；成功读取目录并选择模型后才能继续{self._return_target}。",
                     ),
                 }
             )
@@ -1086,7 +1092,7 @@ class ModelPickerDialog(QDialog):
             reason = "填写 API Base 后可用"
         elif not self._api_key.text().strip():
             reason = (
-                "重新输入 API Key 以继续当前课程"
+                f"重新输入 API Key 以继续{self._return_target}"
                 if self._credential_recovery_message
                 else "填写 API Key 后可用"
             )
@@ -1103,8 +1109,8 @@ class ModelPickerDialog(QDialog):
             else:
                 reason = "请选择官方目录返回的模型"
         else:
-            reason = "保存此模型并返回课程"
-        enabled = reason == "保存此模型并返回课程"
+            reason = f"保存此模型并返回{self._return_target}"
+        enabled = reason == f"保存此模型并返回{self._return_target}"
         self._use.setEnabled(enabled)
         self._use.setAccessibleDescription(reason)
         self._use.setToolTip(reason)

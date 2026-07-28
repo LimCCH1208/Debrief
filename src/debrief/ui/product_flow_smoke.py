@@ -778,7 +778,11 @@ def run_packaged_product_flow_smoke() -> int:
                 window._app_nav._buttons["split"].click()
                 app.processEvents()
                 model_setup_requests: list[str] = []
-                window._open_model_picker = lambda: model_setup_requests.append("code-replay")
+                window._open_model_picker = (
+                    lambda *, return_context=None: model_setup_requests.append(
+                        str(return_context or "")
+                    )
+                )
                 window._chat_ctrl.on_line_focused(
                     "app.py",
                     1,
@@ -786,7 +790,7 @@ def run_packaged_product_flow_smoke() -> int:
                 )
                 window._chat_panel._quick_btn.click()
                 app.processEvents()
-                if model_setup_requests != ["code-replay"]:
+                if model_setup_requests != ["code_replay"]:
                     raise RuntimeError("code replay did not open the model picker when unconfigured")
 
                 session_id = database.create_session(project_id, "app.py", 1)

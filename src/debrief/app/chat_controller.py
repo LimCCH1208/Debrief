@@ -104,7 +104,10 @@ class ChatController:
             return True
         recover_or_open = getattr(mw, "_recover_or_open_model_picker", None)
         if callable(recover_or_open):
-            recover_or_open(resume_course=False)
+            recover_or_open(
+                resume_course=False,
+                return_context="code_replay",
+            )
         else:
             mw._open_model_picker()
         return has_model_credentials(mw._cfg, getattr(mw, "_router", None))
