@@ -4,6 +4,8 @@ import asyncio
 import json
 from types import SimpleNamespace
 
+import pytest
+
 
 def _complete_content() -> str:
     body = """## 0. 从这里开始
@@ -1130,6 +1132,109 @@ def test_generation_uses_a_final_targeted_retry_before_recovery(
         for event in events
     )
     assert "课程正文不足 800 字" in router.calls[2]["messages"][1]["content"]
+
+
+def test_generation_retries_truncated_json_with_compact_output_budget(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    valid_json = json.dumps(_valid_data(), ensure_ascii=False)
+    responses = [valid_json[:-1], valid_json]
+
+    class _Router:
+        config = SimpleNamespace(
+            model="deepseek/deepseek-v4-pro",
+            max_tokens=4096,
+            model_max_output_tokens=0,
+        )
+
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield responses.pop(0)
+
+    router = _Router()
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="看懂异步等待",
+                part=1,
+                concept_refs=["await"],
+            )
+        ],
+    )
+
+    detail = asyncio.run(generate_lesson_detail(router, curriculum, "l1"))
+
+    assert detail is not None
+    assert len(router.calls) == 2
+    initial_prompt = router.calls[0]["messages"][1]["content"]
+    repair_prompt = router.calls[1]["messages"][1]["content"]
+    assert "当前请求可用输出上限约 4096 tokens" in initial_prompt
+    assert "content_md 控制在 800-1000 个中文字符" in initial_prompt
+    assert "上次响应在 JSON 闭合前结束" in repair_prompt
+    assert "从头返回一个更短" in repair_prompt
+
+
+def test_generation_bounds_the_whole_lesson_stage(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        CurriculumModelError,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("DEBRIEF_LESSON_DETAIL_TIMEOUT_SECONDS", "0.03")
+
+    class _Router:
+        config = SimpleNamespace(
+            model="deepseek/deepseek-v4-pro",
+            max_tokens=4096,
+            model_max_output_tokens=0,
+        )
+
+        async def ask_with_messages(self, messages, **kwargs):
+            await asyncio.sleep(0.2)
+            yield json.dumps(_valid_data(), ensure_ascii=False)
+
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="看懂异步等待",
+                part=1,
+                concept_refs=["await"],
+            )
+        ],
+    )
+
+    with pytest.raises(CurriculumModelError) as captured:
+        asyncio.run(generate_lesson_detail(_Router(), curriculum, "l1"))
+
+    assert captured.value.kind == "timeout"
+    assert captured.value.stage == "lesson_detail"
 
 
 def test_generation_fills_omitted_verified_evidence_without_retry(

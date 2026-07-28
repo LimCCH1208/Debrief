@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import ast
 import hashlib
 import json
@@ -19,7 +20,7 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
-from typing import Callable
+from typing import Awaitable, Callable, TypeVar
 
 from loguru import logger
 
@@ -55,6 +56,7 @@ from .teaching_harness import (
 
 _MAX_DEBUG_DUMP_CHARS = 16 * 1024
 _MAX_DEBUG_DUMP_FILES = 8
+_T = TypeVar("_T")
 
 
 @dataclass
@@ -1259,6 +1261,79 @@ def _invalid_model_response(stage: str, label: str) -> CurriculumModelError:
 def _fast_model_for(router: LLMRouter) -> str:
     """Keep curriculum work on the model the learner explicitly selected."""
     return str(router.config.model or "").strip()
+
+
+def _configured_output_tokens(router: LLMRouter, requested: int) -> int:
+    """Mirror the router's output cap so prompts fit the model users configured."""
+    configured = getattr(router.config, "max_tokens", requested)
+    model_limit = getattr(router.config, "model_max_output_tokens", 0)
+    try:
+        effective = min(max(1, int(configured or requested)), int(requested))
+    except (TypeError, ValueError):
+        effective = int(requested)
+    try:
+        model_limit_value = int(model_limit or 0)
+    except (TypeError, ValueError):
+        model_limit_value = 0
+    if model_limit_value > 0:
+        effective = min(effective, model_limit_value)
+    return effective
+
+
+def _structured_output_budget(router: LLMRouter, *, stage: str) -> str:
+    requested = 16000 if stage == "skeleton" else 8000
+    effective = _configured_output_tokens(router, requested)
+    if stage == "skeleton":
+        compact_rule = (
+            "每个 title 不超过 34 个中文字符，concept_refs 最多 4 项，"
+            "user_code_refs 最多 2 项；只保留 schema 要求的字段。"
+        )
+    elif effective <= 4096:
+        compact_rule = (
+            "content_md 控制在 800-1000 个中文字符；exercises 恰好 2 道；"
+            "每道题的 intro、hint、explanation 各不超过 100 个中文字符；"
+            "完整 JSON 总体尽量控制在 3000 个中文字符以内。"
+        )
+    else:
+        compact_rule = (
+            "content_md 控制在 800-1300 个中文字符；exercises 恰好 2 道；"
+            "每道题保持短而完整，不重复正文。"
+        )
+    return (
+        "\n\n【结构化输出容量预算】\n"
+        f"- 当前请求可用输出上限约 {effective} tokens。\n"
+        f"- {compact_rule}\n"
+        "- 完整性优先于铺陈：必须先保证 JSON 最后的括号闭合，"
+        "不得在 JSON 外输出解释、Markdown 围栏或省略号。"
+    )
+
+
+def _generation_stage_timeout_seconds(stage: str) -> float:
+    defaults = {"skeleton": 240.0, "lesson_detail": 150.0}
+    default = defaults.get(stage, 150.0)
+    env_name = f"DEBRIEF_{stage.upper()}_TIMEOUT_SECONDS"
+    try:
+        value = float(os.environ.get(env_name, default))
+    except (TypeError, ValueError):
+        value = default
+    return max(0.01, min(value, 600.0))
+
+
+async def _await_generation_call(
+    factory: Callable[[], Awaitable[_T]],
+    *,
+    stage: str,
+    deadline: float,
+) -> _T:
+    remaining = deadline - asyncio.get_running_loop().time()
+    if remaining <= 0:
+        raise _model_call_error(stage, TimeoutError("generation stage deadline reached"))
+    try:
+        return await asyncio.wait_for(factory(), timeout=remaining)
+    except CurriculumModelError:
+        raise
+    except TimeoutError as exc:
+        raise _model_call_error(stage, exc) from exc
 
 
 def _queue_snapshot(task: str, active_index: int) -> list[dict[str, str]]:
@@ -3687,9 +3762,20 @@ async def generate_skeleton(
         language_advanced=language.advanced,
         language_syntax_note=language.syntax_note,
     )
+    prompt += _structured_output_budget(router, stage="skeleton")
+    deadline = (
+        asyncio.get_running_loop().time()
+        + _generation_stage_timeout_seconds("skeleton")
+    )
 
     primary_model = _fast_model_for(router)
-    data, raw = await _try_skeleton_one(router, prompt, primary_model, 16000, progress)
+    data, raw = await _await_generation_call(
+        lambda: _try_skeleton_one(
+            router, prompt, primary_model, 16000, progress,
+        ),
+        stage="skeleton",
+        deadline=deadline,
+    )
     report = assess_payload(
         data,
         model=primary_model,
@@ -3718,8 +3804,12 @@ async def generate_skeleton(
             message="；".join(report.issues[:3]),
             model=retry_model,
         )
-        data, raw2 = await _try_skeleton_one(
-            router, retry_prompt, retry_model, 16000, progress,
+        data, raw2 = await _await_generation_call(
+            lambda: _try_skeleton_one(
+                router, retry_prompt, retry_model, 16000, progress,
+            ),
+            stage="skeleton",
+            deadline=deadline,
         )
         retry_report = assess_payload(
             data,
@@ -4022,6 +4112,7 @@ async def generate_lesson_detail(
         + prompt
         + "\n\n【lesson 涉及的真实代码片段】\n"
         + ("\n\n".join(code_snippets) or "(无)")
+        + _structured_output_budget(router, stage="lesson_detail")
     )
 
     display_model = model_display_name(router.config.model)
@@ -4030,24 +4121,37 @@ async def generate_lesson_detail(
     )
     request_message = user_msg
     detail = LessonDetail()
+    deadline = (
+        asyncio.get_running_loop().time()
+        + _generation_stage_timeout_seconds("lesson_detail")
+    )
     for attempt in range(1, 4):
-        data, raw = await _request_lesson_detail_json(
-            router,
-            request_message,
-            progress=progress,
-            display_model=display_model,
-            lesson_id=lesson_id,
-            lesson_title=spec.title,
-            attempt=attempt,
+        data, raw = await _await_generation_call(
+            lambda: _request_lesson_detail_json(
+                router,
+                request_message,
+                progress=progress,
+                display_model=display_model,
+                lesson_id=lesson_id,
+                lesson_title=spec.title,
+                attempt=attempt,
+            ),
+            stage="lesson_detail",
+            deadline=deadline,
         )
         detail = _lesson_detail_from_data(data or {}, language.name)
         _ground_generated_lesson_detail(detail, spec)
+        structural_issues = []
+        if raw and not _raw_contains_complete_json_object(raw):
+            structural_issues.append(
+                "节点 JSON 输出中途截断，必须重新生成完整对象"
+            )
         report = assess_payload(
             data,
             model=str(router.config.model or ""),
             stage="lesson_detail",
             required_keys=("content_md", "exercises"),
-            semantic_issues=(
+            semantic_issues=structural_issues + (
                 lesson_detail_quality_issues(
                     detail,
                     spec,
@@ -4099,6 +4203,12 @@ async def generate_lesson_detail(
             lesson_id=lesson_id,
         )
         request_message = build_repair_prompt(user_msg, report)
+        if raw and not _raw_contains_complete_json_object(raw):
+            request_message += (
+                "\n\n【上次输出中断】\n"
+                "上次响应在 JSON 闭合前结束。不要续写残片；从头返回一个更短、"
+                "字段齐全且括号完整的新 JSON 对象。"
+            )
 
     curriculum.details[lesson_id] = detail
     _emit_progress(
