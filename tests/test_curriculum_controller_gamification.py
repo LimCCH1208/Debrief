@@ -942,6 +942,89 @@ def test_source_refresh_reconciles_progress_after_new_route_is_saved(
         db.close()
 
 
+def test_source_refresh_save_failure_leaves_old_progress_untouched(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_lesson = LessonSpec(
+        id="old-entry",
+        title="从 Python 项目入口读懂执行顺序",
+        part=1,
+        concept_refs=["main"],
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id=old_lesson.id,
+        part=1,
+        state="archived",
+        checkpoint_index=2,
+    )
+    db.upsert_learning_quest_run(
+        project_id=project_id,
+        lesson_id=old_lesson.id,
+        beat="lesson_complete",
+        best_chain=3,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    controller = CurriculumController(mw)
+    controller._pending_source_refresh_lessons = [old_lesson]
+    controller._pending_source_refresh_activity = {
+        old_lesson.id: [{"kind": "answer", "text": "old answer"}],
+    }
+    controller._pending_source_refresh_reason = "source_changed"
+    clear_calls: list[int] = []
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curr: False)
+    monkeypatch.setattr(
+        curriculum_planner,
+        "clear_curriculum_source_change",
+        lambda value: clear_calls.append(value),
+    )
+
+    try:
+        controller.on_skeleton_ok(Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-29T00:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="new-entry",
+                    title="从 Python 项目入口读懂执行顺序",
+                    part=1,
+                    concept_refs=["main"],
+                ),
+            ],
+        ))
+
+        old_node = db.get_learning_node_state(project_id, "old-entry")
+        old_run = db.get_learning_quest_run(project_id, "old-entry")
+        assert old_node is not None
+        assert old_node["state"] == "archived"
+        assert old_run is not None
+        assert old_run["beat"] == "lesson_complete"
+        assert db.get_learning_node_state(project_id, "new-entry") is None
+        assert db.get_learning_quest_run(project_id, "new-entry") is None
+        assert controller._pending_source_refresh_lessons is not None
+        assert controller._pending_source_refresh_reason == "source_changed"
+        assert clear_calls == []
+        assert "恢复记录尚未安全保存" in mw._status_label.text
+    finally:
+        db.close()
+
+
 def test_loaded_course_rechecks_referenced_source_when_reopened(
     monkeypatch, tmp_path,
 ) -> None:

@@ -433,12 +433,19 @@ class CurriculumController:
                 str(mw._project_root),
                 mw._concepts or [],
             )
-            self._reconcile_source_refresh_progress(mw._curriculum)
+            refresh_mapping = self._prepare_source_refresh_progress(
+                mw._curriculum
+            )
             saved = save_curriculum(mw._curriculum)
-            refresh_finalized = self._finalize_source_refresh(saved)
+            reconciled = self._apply_source_refresh_progress(
+                refresh_mapping
+            ) if saved is not False else False
+            refresh_finalized = self._finalize_source_refresh(
+                saved is not False and reconciled
+            )
             mw._curriculum_view.set_curriculum(mw._curriculum)
-            self._sync_game_states()
             if refresh_finalized:
+                self._sync_game_states()
                 self._announce_source_refresh()
             if regenerated_existing and self._pending_source_refresh_count <= 0:
                 mw._status_label.setText(
@@ -510,13 +517,18 @@ class CurriculumController:
             curr,
             mw._concepts or [],
         )
-        self._reconcile_source_refresh_progress(curr)
+        refresh_mapping = self._prepare_source_refresh_progress(curr)
         saved = curriculum_planner.save_curriculum(curr)
-        refresh_finalized = self._finalize_source_refresh(saved)
+        reconciled = self._apply_source_refresh_progress(
+            refresh_mapping
+        ) if saved is not False else False
+        refresh_finalized = self._finalize_source_refresh(
+            saved is not False and reconciled
+        )
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
-        self._sync_game_states()
         if refresh_finalized:
+            self._sync_game_states()
             self._announce_source_refresh()
         if regenerated_existing and self._pending_source_refresh_count <= 0:
             mw._status_label.setText(
@@ -525,19 +537,21 @@ class CurriculumController:
         self._regeneration_fallback_curriculum = None
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
-    def _reconcile_source_refresh_progress(self, curriculum) -> None:
+    def _prepare_source_refresh_progress(
+        self,
+        curriculum,
+    ) -> dict[str, str] | None:
         old_lessons = self._pending_source_refresh_lessons
         if old_lessons is None:
-            return
+            return None
         mw = self._mw
         new_lessons = curriculum.skeleton
         mapping = _source_refresh_lesson_map(old_lessons, new_lessons)
-        result = mw._db.reconcile_learning_route_state(mw._project_id, mapping)
         completed_ids = {
             new_id
-            for new_id in mapping.values()
+            for old_id, new_id in mapping.items()
             if (
-                (row := mw._db.get_learning_node_state(mw._project_id, new_id))
+                (row := mw._db.get_learning_node_state(mw._project_id, old_id))
                 and str(row.get("state") or "") == "archived"
             )
         }
@@ -579,6 +593,26 @@ class CurriculumController:
                 if fingerprint not in known:
                     destination.append(entry)
                     known.add(fingerprint)
+        return mapping
+
+    def _apply_source_refresh_progress(
+        self,
+        mapping: dict[str, str] | None,
+    ) -> bool:
+        if mapping is None:
+            return True
+        mw = self._mw
+        try:
+            result = mw._db.reconcile_learning_route_state(
+                mw._project_id,
+                mapping,
+            )
+        except Exception:
+            logger.exception("课程刷新后的学习状态迁移失败")
+            mw._status_label.setText(
+                "新课程已保存，但学习进度尚未安全迁移 · 可重新生成重试"
+            )
+            return False
         logger.info(
             "课程刷新后保留学习状态: lessons={} nodes={} runs={} events={} mastery={} answers={}",
             len(mapping),
@@ -586,8 +620,14 @@ class CurriculumController:
             result.get("quest_runs", 0),
             result.get("learning_events", 0),
             result.get("mastery_evidence", 0),
-            sum(len(entries) for entries in curriculum.recovery_activity.values()),
+            sum(
+                len(entries)
+                for entries in (
+                    self._pending_source_refresh_activity or {}
+                ).values()
+            ),
         )
+        return True
 
     def _finalize_source_refresh(self, saved: bool | None) -> bool:
         if self._pending_source_refresh_lessons is None:
@@ -627,13 +667,18 @@ class CurriculumController:
             if not curriculum.skeleton:
                 return False
             source_refresh_count = self._pending_source_refresh_count
-            self._reconcile_source_refresh_progress(curriculum)
+            refresh_mapping = self._prepare_source_refresh_progress(curriculum)
             saved = save_curriculum(curriculum)
-            refresh_finalized = self._finalize_source_refresh(saved)
+            reconciled = self._apply_source_refresh_progress(
+                refresh_mapping
+            ) if saved is not False else False
+            refresh_finalized = self._finalize_source_refresh(
+                saved is not False and reconciled
+            )
             mw._curriculum = curriculum
             mw._curriculum_view.set_curriculum(curriculum)
-            self._sync_game_states()
             if refresh_finalized:
+                self._sync_game_states()
                 self._announce_source_refresh()
             self._regeneration_fallback_curriculum = None
             self._pending_model_skeleton = False

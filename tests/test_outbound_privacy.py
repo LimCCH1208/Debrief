@@ -157,3 +157,39 @@ def test_sanitize_model_messages_recurses_into_structured_content() -> None:
     assert "db.example.com/course" in content[0]["text"]
     assert api_key not in content[1]["text"]
     assert "private-pass" in messages[0]["content"][0]["text"]
+
+
+def test_sanitize_model_messages_recurses_into_tool_metadata() -> None:
+    api_key = "sk-" + "tool-call-secret-value"
+    messages = [{
+        "role": "assistant",
+        "content": "准备调用工具",
+        "function_call": {
+            "name": "inspect_project",
+            "arguments": f'{{"api_key":"{api_key}"}}',
+        },
+        "tool_calls": [{
+            "id": "call_1",
+            "type": "function",
+            "function": {
+                "name": "inspect_project",
+                "arguments": (
+                    '{"database":"postgresql://student:private-pass@'
+                    'db.example.com/course"}'
+                ),
+            },
+        }],
+    }]
+
+    sanitized, report = sanitize_model_messages(messages)
+
+    assert report.total == 2
+    assert api_key not in sanitized[0]["function_call"]["arguments"]
+    assert "private-pass" not in (
+        sanitized[0]["tool_calls"][0]["function"]["arguments"]
+    )
+    assert "db.example.com/course" in (
+        sanitized[0]["tool_calls"][0]["function"]["arguments"]
+    )
+    assert api_key in messages[0]["function_call"]["arguments"]
+    assert sanitized[0]["tool_calls"] is not messages[0]["tool_calls"]

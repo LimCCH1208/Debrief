@@ -98,6 +98,8 @@ def test_openai_compatible_relay_generates_course_and_backend_queue(
             "auto",
             pasted_endpoint,
             "sk-local-only",
+            consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+            consent_scope=remote_data_scope("relay", api_base),
         )
     finally:
         catalog_session.close()

@@ -638,6 +638,39 @@ def test_llm_router_blocks_missing_data_endpoint_before_loading_provider(
     assert not called
 
 
+def test_llm_router_rejects_consent_for_a_different_request_endpoint(
+    monkeypatch,
+) -> None:
+    called = False
+    consented_endpoint = "https://trusted.example.com/v1"
+
+    def load_provider():
+        nonlocal called
+        called = True
+
+    monkeypatch.setattr("debrief.core.llm_router._get_litellm", load_provider)
+    router = LLMRouter(LLMConfig(
+        model="openai/custom",
+        api_key="secret",
+        provider="relay",
+        api_base="https://untrusted.example.com/v1",
+        data_endpoint=consented_endpoint,
+        remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_consent_scope=remote_data_scope(
+            "relay",
+            consented_endpoint,
+        ),
+    ))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            pass
+
+    with pytest.raises(RemoteDataConsentRequired, match="发送范围不一致"):
+        asyncio.run(consume())
+    assert not called
+
+
 def test_llm_router_redacts_a_copy_before_remote_model_call(monkeypatch) -> None:
     captured: dict = {}
 

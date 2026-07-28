@@ -15,9 +15,15 @@ from debrief.core.model_catalog import (
     parse_model_response,
     provider_connection_name,
     provider_model_name,
+    resolve_provider,
     runtime_api_base,
     routing_model_name,
     validate_api_base,
+)
+from debrief.core.outbound_privacy import (
+    CURRENT_REMOTE_DATA_CONSENT_VERSION,
+    RemoteDataConsentRequired,
+    remote_data_scope,
 )
 
 
@@ -223,9 +229,33 @@ class _SequenceSession:
         return next(self.responses)
 
 
+def _discover(
+    catalog: ModelCatalog,
+    provider_id: str,
+    api_base: str,
+    api_key: str,
+    **kwargs,
+):
+    provider = resolve_provider(provider_id, api_base)
+    base = (api_base or provider.default_base).strip()
+    return catalog.discover(
+        provider_id,
+        api_base,
+        api_key,
+        consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        consent_scope=remote_data_scope(provider.id, base),
+        **kwargs,
+    )
+
+
 def test_catalog_discovers_models_with_selected_protocol() -> None:
     session = _Session(_Response(200, {"data": [{"id": "deepseek-v4-flash", "owned_by": "deepseek"}]}))
-    result = ModelCatalog(session).discover("auto", "https://api.deepseek.com/v1", "sk-local")
+    result = _discover(
+        ModelCatalog(session),
+        "auto",
+        "https://api.deepseek.com/v1",
+        "sk-local",
+    )
 
     assert result.provider_id == "deepseek"
     assert result.provider_name == "DeepSeek 官方"
@@ -241,7 +271,8 @@ def test_catalog_bypasses_desktop_proxy_for_loopback_model_service() -> None:
         _Response(200, {"data": [{"id": "local-teacher", "owned_by": "local"}]})
     )
 
-    result = ModelCatalog(session).discover(
+    result = _discover(
+        ModelCatalog(session),
         "relay",
         "http://127.0.0.1:8080/v1",
         "local-key",
@@ -270,7 +301,8 @@ def test_catalog_labels_custom_provider_protocol_endpoint_as_compatible() -> Non
         )
     )
 
-    result = ModelCatalog(session).discover(
+    result = _discover(
+        ModelCatalog(session),
         "gemini",
         "https://gemini-relay.example.com/v1",
         "gem-key",
@@ -313,7 +345,7 @@ def test_catalog_reads_all_gemini_model_pages() -> None:
         ]
     )
 
-    result = ModelCatalog(session).discover("gemini", "", "gem-key")
+    result = _discover(ModelCatalog(session), "gemini", "", "gem-key")
 
     assert [model.model_id for model in result.models] == ["gemini-3.5-flash", "gemini-3.5-pro"]
     assert session.calls[0][1]["params"] == {"pageSize": 1000}
@@ -342,7 +374,7 @@ def test_catalog_reads_all_anthropic_model_pages() -> None:
         ]
     )
 
-    result = ModelCatalog(session).discover("anthropic", "", "ant-key")
+    result = _discover(ModelCatalog(session), "anthropic", "", "ant-key")
 
     assert [model.model_id for model in result.models] == ["claude-opus-4-6", "claude-sonnet-4-6"]
     assert session.calls[0][1]["params"] == {"limit": 1000}
@@ -375,7 +407,8 @@ def test_catalog_applies_one_total_deadline_across_official_pages(monkeypatch) -
     session = _SlowPagedSession()
 
     with pytest.raises(ModelDiscoveryError, match="读取模型目录超时"):
-        ModelCatalog(session).discover(
+        _discover(
+            ModelCatalog(session),
             "gemini",
             "",
             "gem-key",
@@ -397,14 +430,14 @@ def test_catalog_rejects_repeated_official_pagination_cursor() -> None:
     )
 
     with pytest.raises(ModelDiscoveryError, match="分页游标重复"):
-        ModelCatalog(session).discover("gemini", "", "gem-key")
+        _discover(ModelCatalog(session), "gemini", "", "gem-key")
 
 
 def test_catalog_rejects_missing_anthropic_pagination_cursor() -> None:
     session = _Session(_Response(200, {"data": [{"id": "claude-opus-4-6"}], "has_more": True}))
 
     with pytest.raises(ModelDiscoveryError, match="缺少下一页游标"):
-        ModelCatalog(session).discover("anthropic", "", "ant-key")
+        _discover(ModelCatalog(session), "anthropic", "", "ant-key")
 
 
 def test_catalog_does_not_follow_relay_pagination_metadata() -> None:
@@ -419,7 +452,12 @@ def test_catalog_does_not_follow_relay_pagination_metadata() -> None:
         )
     )
 
-    result = ModelCatalog(session).discover("relay", "https://relay.example.com/v1", "secret")
+    result = _discover(
+        ModelCatalog(session),
+        "relay",
+        "https://relay.example.com/v1",
+        "secret",
+    )
 
     assert [model.model_id for model in result.models] == ["relay-text-model"]
     assert len(session.calls) == 1
@@ -440,7 +478,8 @@ def test_catalog_retries_transient_status_and_recovers(monkeypatch, status: int)
         ]
     )
 
-    result = ModelCatalog(session).discover(
+    result = _discover(
+        ModelCatalog(session),
         "relay",
         "https://relay.example.com/v1",
         "secret",
@@ -465,7 +504,8 @@ def test_catalog_retries_transient_status_at_most_three_times(monkeypatch) -> No
     )
 
     with pytest.raises(ModelDiscoveryError, match="自动重试后仍未恢复"):
-        ModelCatalog(session).discover(
+        _discover(
+            ModelCatalog(session),
             "relay",
             "https://relay.example.com/v1",
             "secret",
@@ -498,7 +538,7 @@ def test_catalog_retries_transient_status_during_official_pagination(monkeypatch
         ]
     )
 
-    result = ModelCatalog(session).discover("gemini", "", "gem-key")
+    result = _discover(ModelCatalog(session), "gemini", "", "gem-key")
 
     assert [model.model_id for model in result.models] == [
         "gemini-first",
@@ -523,7 +563,8 @@ def test_catalog_stops_before_retry_when_discovery_is_cancelled() -> None:
         return checks >= 3
 
     with pytest.raises(ModelDiscoveryError, match="已停止读取模型目录"):
-        ModelCatalog(session).discover(
+        _discover(
+            ModelCatalog(session),
             "relay",
             "https://relay.example.com/v1",
             "secret",
@@ -536,14 +577,16 @@ def test_catalog_stops_before_retry_when_discovery_is_cancelled() -> None:
 @pytest.mark.parametrize("status", [401, 403])
 def test_catalog_returns_safe_auth_error(status: int) -> None:
     with pytest.raises(ModelDiscoveryError, match="API Key"):
-        ModelCatalog(_Session(_Response(status, {}))).discover(
+        _discover(
+            ModelCatalog(_Session(_Response(status, {}))),
             "relay", "https://relay.example.com/v1", "secret"
         )
 
 
 def test_catalog_explains_missing_models_endpoint() -> None:
     with pytest.raises(ModelDiscoveryError, match="手动模型名称"):
-        ModelCatalog(_Session(_Response(404, {}))).discover(
+        _discover(
+            ModelCatalog(_Session(_Response(404, {}))),
             "relay", "https://relay.example.com/v1", "secret"
         )
 
@@ -553,7 +596,8 @@ def test_catalog_never_forwards_api_key_through_redirects(provider_id: str) -> N
     session = _Session(_Response(307, {"location": "https://other.example.com/models"}))
 
     with pytest.raises(ModelDiscoveryError, match="不会自动携带密钥跳转"):
-        ModelCatalog(session).discover(
+        _discover(
+            ModelCatalog(session),
             provider_id,
             "https://relay.example.com/v1",
             "secret",
@@ -561,3 +605,16 @@ def test_catalog_never_forwards_api_key_through_redirects(provider_id: str) -> N
 
     assert len(session.calls) == 1
     assert session.calls[0][1]["allow_redirects"] is False
+
+
+def test_catalog_requires_consent_before_sending_api_key() -> None:
+    session = _Session(_Response(200, {"data": [{"id": "model"}]}))
+
+    with pytest.raises(RemoteDataConsentRequired, match="确认项目数据"):
+        ModelCatalog(session).discover(
+            "relay",
+            "https://relay.example.com/v1",
+            "secret",
+        )
+
+    assert session.calls == []

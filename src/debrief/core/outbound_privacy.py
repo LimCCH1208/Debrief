@@ -202,18 +202,15 @@ def redact_model_text(value: str) -> tuple[str, RedactionReport]:
 def sanitize_model_messages(
     messages: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], RedactionReport]:
-    """Copy model messages and redact common credentials and home-directory identities."""
+    """Deep-copy messages and redact credentials from every structured field."""
     sanitized: list[dict[str, Any]] = []
     total = 0
     kinds: set[str] = set()
     for message in messages:
-        copied = dict(message)
-        content = copied.get("content")
-        if isinstance(content, (str, list, tuple, dict)):
-            copied["content"], report = _sanitize_model_content(content)
-            total += report.total
-            kinds.update(report.kinds)
+        copied, report = _sanitize_model_content(message)
         sanitized.append(copied)
+        total += report.total
+        kinds.update(report.kinds)
     return sanitized, RedactionReport(total=total, kinds=tuple(sorted(kinds)))
 
 

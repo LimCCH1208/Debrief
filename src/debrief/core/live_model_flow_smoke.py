@@ -112,7 +112,14 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         micro_goal_for,
     )
 
-    discovered = ModelCatalog().discover("relay", api_base, api_key, timeout=5.0)
+    discovered = ModelCatalog().discover(
+        "relay",
+        api_base,
+        api_key,
+        consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        consent_scope=remote_data_scope("relay", api_base),
+        timeout=5.0,
+    )
     option = next(
         (candidate for candidate in discovered.models if candidate.model_id == _QA_MODEL_ID),
         None,

@@ -268,7 +268,16 @@ def test_model_picker_does_not_send_api_key_before_consent(monkeypatch) -> None:
     calls: list[tuple[str, str, str]] = []
 
     class _Catalog:
-        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
+        def discover(
+            self,
+            provider_id,
+            api_base,
+            api_key,
+            *,
+            consent_version=0,
+            consent_scope="",
+            cancelled=None,
+        ):
             calls.append((provider_id, api_base, api_key))
             return _result()
 
@@ -760,9 +769,23 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     class _Catalog:
-        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
+        def discover(
+            self,
+            provider_id,
+            api_base,
+            api_key,
+            *,
+            consent_version=0,
+            consent_scope="",
+            cancelled=None,
+        ):
             assert provider_id == "relay"
             assert api_key == "key"
+            assert consent_version == CURRENT_REMOTE_DATA_CONSENT_VERSION
+            assert consent_scope == remote_data_scope(
+                "relay",
+                "https://relay.example.com/v1",
+            )
             assert cancelled is not None
             return _result()
 
@@ -804,8 +827,22 @@ def test_model_picker_can_stop_discovery_and_ignore_late_result(monkeypatch) -> 
     stopped = Event()
 
     class _SlowCatalog:
-        def discover(self, provider_id, api_base, api_key, *, cancelled=None):
+        def discover(
+            self,
+            provider_id,
+            api_base,
+            api_key,
+            *,
+            consent_version=0,
+            consent_scope="",
+            cancelled=None,
+        ):
             started.set()
+            assert consent_version == CURRENT_REMOTE_DATA_CONSENT_VERSION
+            assert consent_scope == remote_data_scope(
+                "relay",
+                "https://relay.example.com/v1",
+            )
             assert cancelled is not None
             while not cancelled():
                 stopped.wait(0.01)

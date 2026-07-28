@@ -113,7 +113,7 @@ def _build_no_redirect_client(
 
         client = AsyncOpenAI(
             api_key=config.api_key or "__debrief_missing_key__",
-            base_url=config.api_base or data_endpoint,
+            base_url=data_endpoint,
             http_client=handler.client,
             max_retries=0,
         )
@@ -312,14 +312,23 @@ class LLMRouter:
 
         重试始终保持原 provider/model。流一旦输出过字符就不再重试，避免重复内容。
         """
-        data_endpoint = self.config.data_endpoint
-        if data_endpoint is None:
-            data_endpoint = self.config.api_base
-        if not str(data_endpoint or "").strip():
+        configured_api_base = str(self.config.api_base or "").strip()
+        configured_data_endpoint = str(self.config.data_endpoint or "").strip()
+        if not configured_api_base and not configured_data_endpoint:
             raise RemoteDataConsentRequired(
                 "模型服务数据端点未配置，无法发送项目数据"
             )
-        data_endpoint = validate_api_base(str(data_endpoint))
+        api_base = validate_api_base(
+            configured_api_base or configured_data_endpoint
+        )
+        if configured_data_endpoint:
+            data_endpoint = validate_api_base(configured_data_endpoint)
+            if data_endpoint != api_base:
+                raise RemoteDataConsentRequired(
+                    "模型服务地址与已确认的数据发送范围不一致，请重新选择复盘模型"
+                )
+        else:
+            data_endpoint = api_base
         ensure_loopback_proxy_bypass(data_endpoint)
         require_remote_data_consent(
             provider_id=self.config.provider,
@@ -382,8 +391,7 @@ class LLMRouter:
         }
         if self.config.api_key:
             kwargs["api_key"] = self.config.api_key
-        if self.config.api_base:
-            kwargs["api_base"] = validate_api_base(self.config.api_base)
+        kwargs["api_base"] = api_base
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         extra = _get_thinking_extra_body(kwargs["model"], json_mode=json_mode)

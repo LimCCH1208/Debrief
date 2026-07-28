@@ -67,6 +67,7 @@ class _DiscoveryTask(QRunnable):
         provider_id: str,
         api_base: str,
         api_key: str,
+        consent_scope: str,
     ):
         super().__init__()
         self.signals = _DiscoverySignals()
@@ -74,6 +75,7 @@ class _DiscoveryTask(QRunnable):
         self._provider_id = provider_id
         self._api_base = api_base
         self._api_key = api_key
+        self._consent_scope = consent_scope
         self._stop_requested = Event()
 
     def request_stop(self) -> None:
@@ -86,6 +88,8 @@ class _DiscoveryTask(QRunnable):
                 self._provider_id,
                 self._api_base,
                 self._api_key,
+                consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                consent_scope=self._consent_scope,
                 cancelled=self._stop_requested.is_set,
             )
         except ModelDiscoveryError as exc:
@@ -861,7 +865,13 @@ class ModelPickerDialog(QDialog):
         self._clear_model_list()
         self._sync_model_list_focus()
         self._set_catalog_state("loading")
-        task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
+        task = _DiscoveryTask(
+            self._catalog_factory,
+            provider_id,
+            api_base,
+            api_key,
+            self._current_consent_scope(),
+        )
         task.signals.succeeded.connect(
             lambda result, serial=serial: self._handle_discovery_result(serial, result)
         )

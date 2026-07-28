@@ -312,6 +312,8 @@ class ModelCatalog:
         api_base: str,
         api_key: str,
         *,
+        consent_version: int = 0,
+        consent_scope: str = "",
         timeout: float = 10.0,
         total_timeout: float = _DEFAULT_DISCOVERY_TOTAL_TIMEOUT,
         cancelled: Callable[[], bool] | None = None,
@@ -319,6 +321,14 @@ class ModelCatalog:
         self._raise_if_cancelled(cancelled)
         provider = resolve_provider(provider_id, api_base)
         base = (api_base or provider.default_base).strip()
+        from .outbound_privacy import require_remote_data_consent
+
+        require_remote_data_consent(
+            provider_id=provider.id,
+            api_base=base,
+            consent_version=consent_version,
+            consent_scope=consent_scope,
+        )
         endpoint = models_endpoint(provider.id, base)
         headers = discovery_headers(provider.id, base, api_key)
         payload = self._discover_payload(
