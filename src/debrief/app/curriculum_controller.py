@@ -2204,10 +2204,13 @@ class CurriculumController:
                         continue
                 lesson_key = f"{spec.id}#{index}"
                 try:
-                    persisted = mw._db.has_lesson_learning_event(
+                    from ..engine import learning_progress
+
+                    persisted = learning_progress.grade_event_recorded(
+                        mw._db,
                         project_id=mw._project_id,
-                        lesson_id=lesson_key,
-                        grades=(grade,),
+                        lesson_key=lesson_key,
+                        grade=grade,
                     )
                 except Exception:
                     persisted = False

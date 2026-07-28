@@ -42,6 +42,21 @@ def _grade_key(project_id: int, lesson_key: str, grade: str) -> str:
     return f"project:{int(project_id)}:lesson:{lesson_key}:grade:{grade}"
 
 
+def grade_event_recorded(
+    db,
+    *,
+    project_id: int,
+    lesson_key: str,
+    grade: str,
+) -> bool:
+    """Return whether this exact checkpoint grade has been committed."""
+    normalized = (grade or "").strip().lower()
+    lesson = (lesson_key or "").strip()
+    if normalized not in GRADE_XP or not lesson:
+        return False
+    return db.has_learning_event(_grade_key(project_id, lesson, normalized))
+
+
 def record_grade(
     db,
     *,

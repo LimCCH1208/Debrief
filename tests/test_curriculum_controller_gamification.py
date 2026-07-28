@@ -2710,6 +2710,89 @@ def test_course_open_reconciles_a_cached_grade_missing_from_sqlite(
         db.close()
 
 
+def test_course_open_reconciles_each_cached_checkpoint_independently(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        save_curriculum,
+    )
+
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_path = str(tmp_path / "project")
+    project_id = db.upsert_project(project_path, "project")
+    first_graded_at = "2026-07-23T09:30:00+08:00"
+    second_graded_at = "2026-07-23T09:35:00+08:00"
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at="2026-07-23T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口", status="current")],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[
+                    Exercise(
+                        grade="correct",
+                        feedback="第一道已完整结算",
+                        graded_at=first_graded_at,
+                    ),
+                    Exercise(
+                        grade="correct",
+                        feedback="第二道只来得及写入课程缓存",
+                        graded_at=second_graded_at,
+                    ),
+                ]
+            )
+        },
+    )
+    save_curriculum(curriculum)
+    learning_progress.record_grade(
+        db,
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        occurred_at=first_graded_at,
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = Path(project_path)
+    mw._curriculum = None
+    controller = CurriculumController(mw)
+    try:
+        controller.show_curriculum()
+        deadline = time.monotonic() + 3.0
+        while len(db.list_learning_events()) < 2 and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        app.processEvents()
+
+        events = db.list_learning_events()
+        assert {event["lesson_id"] for event in events} == {
+            "lesson-1#0",
+            "lesson-1#1",
+        }
+        assert db.get_learning_progress()["total_xp"] == 20
+    finally:
+        deadline = time.monotonic() + 3.0
+        while controller._progress_workers and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        db.close()
+
+
 def test_course_open_repairs_grade_derivatives_after_process_interruption(
     monkeypatch,
     tmp_path,
