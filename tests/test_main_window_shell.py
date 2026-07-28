@@ -1737,6 +1737,12 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
     app.processEvents()
 
     try:
+        window._show_split_view()
+        window._evidence_tools._buttons["practice"].click()
+        app.processEvents()
+        assert window._active_evidence_tool == "practice"
+        assert window._evidence_content.current_workspace() is window._exercise
+
         window._open_calendar()
         app.processEvents()
 
@@ -1755,6 +1761,13 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
 
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
+        assert window._active_evidence_tool == "review"
+        assert window._evidence_tools._buttons["review"].isChecked()
+        assert (
+            window._evidence_content.current_workspace()
+            is window._evidence_primary_workspace
+        )
+        assert window._code_panel.project_root() == project
         assert window._status_label.text() == (
             "已打开当前项目代码证据。选择一行，再点击右侧的复盘命令。"
         )

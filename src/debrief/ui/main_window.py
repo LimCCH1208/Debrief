@@ -2429,6 +2429,7 @@ class MainWindow(QMainWindow):
                 "先在项目记忆中选择一个项目，再开始第一次代码复盘。"
             )
             return
+        self._toggle_evidence_tool("review")
         self._show_split_view()
         self._status_label.setText(
             "已打开当前项目代码证据。选择一行，再点击右侧的复盘命令。"
