@@ -129,6 +129,36 @@ def test_quality_gate_accepts_common_numbered_example_headings() -> None:
     assert "三个递进示例没有逐一教会独立判断方法" not in issues
 
 
+def test_quality_gate_accepts_ordered_worked_example_headings() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = (
+        data["content_md"]
+        .replace("例子 1：", "### 第一个例子：")
+        .replace("例子 2：", "**第二步：**")
+        .replace("例子 3：", "3. **多个等待点：**")
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "缺少三个递进示例" not in issues
+    assert "三个递进示例没有逐一展示运行结果或状态变化" not in issues
+    assert "三个递进示例没有逐一解释结果是怎样推出来的" not in issues
+
+
 def test_quality_gate_accepts_equivalent_code_rule_and_order_reasoning() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

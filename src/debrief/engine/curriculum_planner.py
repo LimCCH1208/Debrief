@@ -267,16 +267,37 @@ def _numbered_lesson_section(content: str, number: int) -> str:
 
 def _lesson_example_blocks(section: str) -> list[str]:
     """Extract numbered worked examples so each one can be checked on its own."""
-    marker = (
+    labelled_marker = (
         r"(?:例子|示例)\s*"
         r"(?:\d+|[一二三四五六七八九十]+)"
         r"\s*(?:\*\*)?\s*[：:.、-]"
     )
+    labelled = [
+        match.group(0).strip()
+        for match in re.finditer(
+            rf"(?ms)^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{labelled_marker}.*?"
+            rf"(?=^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{labelled_marker}|\Z)",
+            section,
+        )
+    ]
+    if len(labelled) >= 3:
+        return labelled
+
+    # Models also naturally write "第一个例子", "第一步" or "1. 最小情况".
+    # Section 3 is already the worked-example section, so accept those ordered
+    # headings while keeping the per-block result and reasoning gates below.
+    ordered_marker = (
+        r"(?:"
+        r"第\s*(?:\d+|[一二三四五六七八九十]+)\s*"
+        r"(?:个\s*)?(?:例子|示例|步)"
+        r"|(?:\d+|[一二三四五六七八九十]+)\s*[.、：:]"
+        r")"
+    )
     return [
         match.group(0).strip()
         for match in re.finditer(
-            rf"(?ms)^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{marker}.*?"
-            rf"(?=^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{marker}|\Z)",
+            rf"(?ms)^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{ordered_marker}.*?"
+            rf"(?=^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{ordered_marker}|\Z)",
             section,
         )
     ]
