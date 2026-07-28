@@ -336,7 +336,7 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         title="程序从哪里开始运行",
         status="pending",
         part=1,
-        concept_refs=["entry_point"],
+        concept_refs=["entry_point", "zz_course_only"],
         user_code_refs=[
             SimpleNamespace(
                 file="main.py",
@@ -369,13 +369,13 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         assert row["file_path"] == "old.py"
         assert row["line"] == 2
         assert view._summary.text().startswith(
-            "当前课程 1 个概念 · 项目索引 2 项"
+            "当前课程 2 个概念 · 项目索引 2 项"
         )
-        assert "当前课程 1 个概念" in view._overview.accessibleDescription()
+        assert "当前课程 2 个概念" in view._overview.accessibleDescription()
         assert "项目索引 2 项" in view._overview.accessibleDescription()
         assert "项目索引 2 项" in view.accessibleDescription()
         assert view._tree.topLevelItem(0).text(0) == "当前课程"
-        assert view._tree.topLevelItem(0).child(0).childCount() == 1
+        assert view._tree.topLevelItem(0).child(0).childCount() == 2
         assert "当前焦点：程序入口" in view.accessibleDescription()
         assert "entry_point" not in view.accessibleDescription()
 

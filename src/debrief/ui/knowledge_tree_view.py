@@ -454,6 +454,9 @@ class _KnowledgeOverview(QFrame):
     def set_metrics(self, metrics: dict[str, int]) -> None:
         self._metrics = {
             "total": int(metrics.get("total", 0)),
+            "index_total": int(
+                metrics.get("index_total", metrics.get("total", 0))
+            ),
             "course_total": int(metrics.get("course_total", 0)),
             "learning": int(metrics.get("learning", 0)),
             "mastered": int(metrics.get("mastered", 0)),
@@ -486,6 +489,7 @@ class _KnowledgeOverview(QFrame):
 
     def _sync_accessible_description(self) -> None:
         total = self._metrics.get("total", 0)
+        index_total = self._metrics.get("index_total", total)
         course_total = self._metrics.get("course_total", 0)
         mastered = self._metrics.get("mastered", 0)
         learning = self._metrics.get("learning", 0)
@@ -500,7 +504,7 @@ class _KnowledgeOverview(QFrame):
             )
         if course_total:
             summary = (
-                f"当前课程 {course_total} 个概念, 项目索引 {total} 项, "
+                f"当前课程 {course_total} 个概念, 项目索引 {index_total} 项, "
                 f"{learning} 个复盘中, {mastered} 个已固化"
             )
         else:
@@ -519,6 +523,7 @@ class _KnowledgeOverview(QFrame):
         _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=9)
 
         total = self._metrics.get("total", 0)
+        index_total = self._metrics.get("index_total", total)
         course_total = self._metrics.get("course_total", 0)
         learning = self._metrics.get("learning", 0)
         mastered = self._metrics.get("mastered", 0)
@@ -529,6 +534,7 @@ class _KnowledgeOverview(QFrame):
             painter,
             rect,
             total,
+            index_total,
             course_total,
             learning,
             mastered,
@@ -542,6 +548,7 @@ class _KnowledgeOverview(QFrame):
         painter: QPainter,
         rect: QRectF,
         total: int,
+        index_total: int,
         course_total: int,
         learning: int,
         mastered: int,
@@ -586,7 +593,7 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(rate_font)
         painter.setPen(QColor(theme.FG_DIM))
         summary = (
-            f"当前课程 {course_total} 个概念 · 项目索引 {total} 项 · "
+            f"当前课程 {course_total} 个概念 · 项目索引 {index_total} 项 · "
             f"{learning} 复盘中 · {mastered} 已固化"
             if course_total
             else (
@@ -1915,6 +1922,7 @@ class KnowledgeTreeView(QWidget):
     def load_data(self, main_window) -> None:
         """Load user knowledge rows from MainWindow/DB into the grouped tree."""
         rows = self._read_rows(main_window)
+        project_index_total = len(rows)
         preferred_concepts, curriculum_context = self._curriculum_concept_context(
             main_window
         )
@@ -1926,6 +1934,7 @@ class KnowledgeTreeView(QWidget):
             return
         self._tree.clear()
         metrics = _atlas_metrics(rows)
+        metrics["index_total"] = project_index_total
         metrics["course_total"] = len(curriculum_context)
         self._overview.set_metrics(metrics)
         if not rows:
@@ -1958,7 +1967,8 @@ class KnowledgeTreeView(QWidget):
         course_total = len(curriculum_context)
         if course_total:
             self._summary.setText(
-                f"当前课程 {course_total} 个概念 · 项目索引 {total} 项 · "
+                f"当前课程 {course_total} 个概念 · "
+                f"项目索引 {project_index_total} 项 · "
                 f"{learning} 复盘中 · {mastered} 已固化"
             )
         else:
@@ -1983,7 +1993,7 @@ class KnowledgeTreeView(QWidget):
         if course_total:
             overview = (
                 f"概念账本，当前课程 {course_total} 个概念，"
-                f"项目索引 {total} 项，{learning} 个复盘中，"
+                f"项目索引 {project_index_total} 项，{learning} 个复盘中，"
                 f"{mastered} 个已固化。"
             )
         else:
@@ -2081,25 +2091,30 @@ class KnowledgeTreeView(QWidget):
         self._inspector.set_empty("还没有可查看的概念证据。")
 
     def _select_preferred_concept(self, concept_names: list[str]) -> bool:
-        preferred = {
-            str(name or "").strip().casefold()
+        preferred = [
+            normalized
             for name in concept_names
-            if str(name or "").strip()
-        }
+            if (normalized := str(name or "").strip().casefold())
+        ]
         if not preferred:
             return False
-        for top_index in range(self._tree.topLevelItemCount()):
-            domain = self._tree.topLevelItem(top_index)
-            for sub_index in range(domain.childCount()):
-                subdomain = domain.child(sub_index)
-                for concept_index in range(subdomain.childCount()):
-                    item = subdomain.child(concept_index)
-                    row = item.data(0, Qt.ItemDataRole.UserRole)
-                    name = str((row or {}).get("concept_name") or "").strip().casefold()
-                    if name in preferred:
-                        self._tree.setCurrentItem(item)
-                        self._tree.scrollToItem(item)
-                        return True
+        for preferred_name in dict.fromkeys(preferred):
+            for top_index in range(self._tree.topLevelItemCount()):
+                domain = self._tree.topLevelItem(top_index)
+                for sub_index in range(domain.childCount()):
+                    subdomain = domain.child(sub_index)
+                    for concept_index in range(subdomain.childCount()):
+                        item = subdomain.child(concept_index)
+                        row = item.data(0, Qt.ItemDataRole.UserRole)
+                        name = (
+                            str((row or {}).get("concept_name") or "")
+                            .strip()
+                            .casefold()
+                        )
+                        if name == preferred_name:
+                            self._tree.setCurrentItem(item)
+                            self._tree.scrollToItem(item)
+                            return True
         return False
 
     @staticmethod

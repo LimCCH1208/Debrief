@@ -224,6 +224,7 @@ def test_course_map_uses_local_project_outline_without_credentials(
     mw._debt_label = _DummyStatusLabel()
     mw._concepts = [
         {"file_path": "src/main.py", "line": 1, "name": "main", "kind": "function_def"},
+        {"file_path": "src/cli.py", "line": 6, "name": "Main", "kind": "call"},
         {"file_path": "src/service.py", "line": 8, "name": "Service", "kind": "class_def"},
     ]
 

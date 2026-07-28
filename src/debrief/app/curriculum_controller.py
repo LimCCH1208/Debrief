@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from ..util.async_worker import worker_is_active
+from .import_controller import count_project_concepts
 from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
@@ -275,7 +276,8 @@ class CurriculumController:
             memory_label = getattr(mw, "_debt_label", None)
             if memory_label is not None:
                 memory_label.setText(
-                    f"{mw._project_root.name} · {len(mw._concepts)} 个概念"
+                    f"{mw._project_root.name} · "
+                    f"{count_project_concepts(mw._concepts)} 个概念"
                 )
             mw._curriculum_view.set_project_context(mw._project_root)
             mw._show_page(mw._curriculum_view)

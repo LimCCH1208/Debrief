@@ -21,6 +21,17 @@ if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
 
+def count_project_concepts(concepts: list[dict]) -> int:
+    """Count semantic project concepts without collapsing their evidence rows."""
+    return len(
+        {
+            str(concept.get("name") or "").strip().casefold()
+            for concept in concepts
+            if str(concept.get("name") or "").strip()
+        }
+    )
+
+
 class ImportController:
     """处理: 项目导入 / 拖拽 / 知识负债 / agent 项目选择."""
 
@@ -105,9 +116,10 @@ class ImportController:
         if str(mw._cfg.get("last_project_path", "") or "") != str(root):
             mw._cfg.set("last_project_path", str(root))
         mw._concepts = mw._db.list_concepts(mw._project_id)
+        concept_count = count_project_concepts(mw._concepts)
         memory_label = getattr(mw, "_debt_label", None)
         if memory_label is not None:
-            memory_label.setText(f"{root.name} · {len(mw._concepts)} 个概念")
+            memory_label.setText(f"{root.name} · {concept_count} 个概念")
         return mw._concepts
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
@@ -387,7 +399,10 @@ class ImportController:
             self._activate_project_context(root, project_id)
             mw._concept_panel.set_concepts(mw._concepts)
             if hasattr(mw, "_repair_ribbon"):
-                mw._repair_ribbon.set_project(root, len(mw._concepts))
+                mw._repair_ribbon.set_project(
+                    root,
+                    count_project_concepts(mw._concepts),
+                )
             # 导入完成后直接进入项目复盘路线。
             mw._curriculum_ctrl.show_curriculum(source_scan_current=True)
             mw._remember_workspace_view("curriculum")
@@ -440,7 +455,9 @@ class ImportController:
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_project(
                 active_root,
-                len(getattr(mw, "_concepts", [])) if active_root is not None else 0,
+                count_project_concepts(getattr(mw, "_concepts", []))
+                if active_root is not None
+                else 0,
             )
         self._show_project_issue(
             "项目接入失败",
@@ -471,7 +488,10 @@ class ImportController:
             mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
         if hasattr(mw, "_repair_ribbon"):
-            mw._repair_ribbon.set_project(root, len(mw._concepts))
+            mw._repair_ribbon.set_project(
+                root,
+                count_project_concepts(mw._concepts),
+            )
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root)
         if show_course:
