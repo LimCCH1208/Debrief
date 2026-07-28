@@ -106,6 +106,8 @@ def exercise_generation_contract(language: str | None) -> str:
         return (
             "Python 练习必须是纯内存、确定性的最小代码：不要写任何 import；严禁 "
             "open/input、文件或目录操作、网络、线程、进程、反射和动态执行。"
+            "每段非空 exercise.code 必须能作为独立脚本直接运行，不得依赖项目里的 "
+            "agent/project/load_trace 等未定义对象，也不得把 await 写在最外层。"
             "即使本关正文讲 asyncio、文件、数据库或其它外部资源，exercise.code "
             "也不能调用对应 API；改用普通变量、list/dict 模拟状态。若模拟会歪曲规则，"
             '该题必须改成 type="mcq" 或 type="cloze" 且 code=""。'
@@ -114,7 +116,8 @@ def exercise_generation_contract(language: str | None) -> str:
         return (
             f"{normalized} 练习必须是纯内存、确定性的最小代码：严禁 import/require、"
             "process/Deno/Bun、fetch/WebSocket 等网络 API、Worker/WebAssembly、"
-            "eval/Function 和动态构造器。若本关讲模块、网络或进程能力，"
+            "eval/Function 和动态构造器。每段非空 exercise.code 必须能作为独立脚本"
+            "直接运行，不得依赖项目里未定义的变量或函数。若本关讲模块、网络或进程能力，"
             'exercise.code 不得直接调用它；改用普通变量/数组/对象模拟，或改成 '
             'type="mcq" / type="cloze" 且 code=""。'
         )
@@ -123,6 +126,30 @@ def exercise_generation_contract(language: str | None) -> str:
         "不得访问文件、网络、线程、进程或动态执行。若本关概念依赖这些能力，"
         '改成 type="mcq" 或 type="cloze" 且 code=""。'
     )
+
+
+def exercise_syntax_issue(
+    code: str,
+    language: str | None = "Python",
+) -> str | None:
+    """Return an actionable syntax issue for a generated executable checkpoint."""
+    if _normalized_language(language) != "Python":
+        return None
+    try:
+        compile(code, "<exercise>", "exec")
+    except SyntaxError as exc:
+        line = max(1, int(exc.lineno or 1))
+        message = str(exc.msg or "").casefold()
+        if "'await' outside function" in message:
+            detail = "await 不能直接写在练习最外层"
+        elif "'return' outside function" in message:
+            detail = "return 不能写在函数外"
+        elif "'yield' outside function" in message:
+            detail = "yield 不能写在函数外"
+        else:
+            detail = "代码结构不完整或符号位置不正确"
+        return f"Python 语法错误（第 {line} 行：{detail}）"
+    return None
 
 
 class ExerciseSandboxUnavailable(RuntimeError):

@@ -336,11 +336,11 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
             '"code":"print(2)","expected_output":"2","hint":"逐行读",'
             '"explanation":"先找到 print 括号里的数字，再按原样输出，所以结果是数字 2。",'
             '"options":[],"concept_refs":["print"]}',
-            '{"type":"predict_output","intro":"只观察 await 返回的数字。",'
-            '"code":"value = await load_value()\\nprint(value)",'
-            '"expected_output":"2","hint":"先看 await 等到的返回值",'
-            '"explanation":"先等待 await 完成并取得数字 2，再把 value 交给 print，'
-            '所以最终输出是 2。","options":[],"concept_refs":["await"]}',
+            '{"type":"predict_output","intro":"只观察：这里只定义函数，会不会立刻打印内容？",'
+            '"code":"async def read_value(): return 2\\nasync def main(): return await read_value()",'
+            '"expected_output":"无输出","hint":"先分清定义函数和调用函数",'
+            '"explanation":"先看到两行都只是在定义异步函数，再确认代码没有调用 main，'
+            '所以 await 尚未执行，屏幕不会输出内容。","options":[],"concept_refs":["await"]}',
     ]
 
     class _RetryRouter(_StreamingRouter):
@@ -391,7 +391,10 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     )
 
     assert exercise is not None
-    assert exercise.code == "value = await load_value()\nprint(value)"
+    assert exercise.code == (
+        "async def read_value(): return 2\n"
+        "async def main(): return await read_value()"
+    )
     assert exercise.concept_refs == ["await"]
     assert [call.get("model") for call in router.calls] == [
         "anthropic/claude-opus-4-6",

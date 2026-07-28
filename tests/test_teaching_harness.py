@@ -152,6 +152,28 @@ def test_lesson_prompt_separates_real_resource_teaching_from_executable_checks()
     assert 'resource_status = "已关闭"' in CURRICULUM_LESSON_DETAIL_PROMPT
 
 
+def test_lesson_repair_prompt_replaces_unrunnable_top_level_await() -> None:
+    from debrief.engine.teaching_harness import HarnessReport, build_repair_prompt
+
+    prompt = build_repair_prompt(
+        "ASYNC LESSON",
+        HarnessReport(
+            stage="lesson_detail",
+            model="deepseek/deepseek-chat",
+            family="deepseek",
+            issues=(
+                "练习 1 的 Python 代码无法运行: "
+                "Python 语法错误（第 1 行：await 不能直接写在练习最外层）",
+            ),
+        ),
+    )
+
+    assert "失败的是模型生成的练习代码，不是用户作答" in prompt
+    assert "不得依赖项目中的 agent、project、load_trace" in prompt
+    assert "await/return/yield 不能写在练习最外层" in prompt
+    assert '`code: ""`' in prompt
+
+
 def test_runtime_contracts_match_python_and_node_sandbox_boundaries() -> None:
     from debrief.engine.exercise_sandbox import exercise_generation_contract
 

@@ -579,16 +579,15 @@ def _retry_response(prompt: str) -> str:
                     "main();"
                     if node_language
                     else (
-                        "async def load_status():\n"
-                        "    return 'ready'\n"
-                        "status = await load_status()"
+                        "async def load_status(): return 'ready'\n"
+                        "async def main(): return await load_status()"
                     )
                 ),
-                "expected_output": "load_status 完成后，status 保存 ready",
-                "hint": "先看 await 右侧任务返回什么，再看等号左侧谁接结果。",
+                "expected_output": "调用 main 后，load_status 完成并返回 ready",
+                "hint": "先看 await 右侧任务返回什么，再看 main 会返回什么。",
                 "explanation": (
                     "先运行 async 定义的 load_status 任务，再由 await 等到 ready；"
-                    "然后把结果交给 status，所以当前任务可以带着 ready 继续。"
+                    "然后 main 返回这个结果，所以当前任务可以带着 ready 继续。"
                 ),
             })
     if exercise_type == "predict_output" and concept_key == "entrypoint":

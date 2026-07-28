@@ -28,7 +28,11 @@ from ..core.model_catalog import model_display_name
 from ..core.outbound_privacy import redact_model_text
 from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
-from .exercise_sandbox import exercise_generation_contract, validate_exercise_code
+from .exercise_sandbox import (
+    exercise_generation_contract,
+    exercise_syntax_issue,
+    validate_exercise_code,
+)
 from .project_scanner import (
     first_code_file,
     first_entry_file,
@@ -489,6 +493,9 @@ def _runtime_exercise_quality_issue(
         or not str(code or "").strip()
     ):
         return None
+    syntax_issue = exercise_syntax_issue(str(code), language)
+    if syntax_issue:
+        return f"无法运行: {syntax_issue}"
     blocked = validate_exercise_code(str(code), language)
     if blocked:
         return f"会被安全沙箱拦截: {blocked}"

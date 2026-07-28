@@ -134,12 +134,18 @@ class _ScriptedTeachingRouter:
         elif "同一个知识目标" in prompt:
             payload = {
                 "type": "predict_output",
-                "intro": "这次换一个等待对象，结果会交给哪个变量？",
-                "code": "memory = await agent.read_memory(project)",
+                "intro": "只观察：这里只定义异步函数，会不会立刻打印内容？",
+                "code": (
+                    "async def read_memory(): return 'ready'\n"
+                    "async def main(): return await read_memory()"
+                ),
                 "options": [],
-                "expected_output": "memory",
-                "hint": "先看等号左侧，不要先猜函数名。",
-                "explanation": "先等待右侧调用返回，再执行赋值，所以结果会交给左侧 memory。",
+                "expected_output": "无输出",
+                "hint": "先分清定义函数和调用函数。",
+                "explanation": (
+                    "先看到两行都只是在定义异步函数，再确认代码没有调用 main；"
+                    "所以 await 尚未执行，屏幕不会输出内容。"
+                ),
                 "concept_refs": ["await"],
             }
         else:
@@ -224,7 +230,11 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
             checkpoint_role="understanding",
             concept_refs=["async", "await"],
             intro="read_history 完成后，结果交给谁？",
-            code="trace = await agent.read_history(project)",
+            code=(
+                "async def replay(agent, project):\n"
+                "    trace = await agent.read_history(project)\n"
+                "    return trace"
+            ),
             expected_output="trace",
             hint="看等号左侧",
             explanation="先等待 read_history 返回，再看等号左侧，所以返回值会赋给 trace。",

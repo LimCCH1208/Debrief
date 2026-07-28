@@ -181,6 +181,17 @@ def build_repair_prompt(original_prompt: str, report: HarnessReport) -> str:
             "exercise.code 中。若不用该能力就无法准确出题，必须把对应练习改为 "
             '`type: "mcq"` 或 `type: "cloze"`，并令 `code: ""`；不得再次调用失败清单里的 API。'
         )
+    if any(
+        "代码无法运行" in issue or "Python 语法错误" in issue
+        for issue in report.issues
+    ):
+        targeted_requirements.append(
+            "失败的是模型生成的练习代码，不是用户作答。所有非空 exercise.code 必须能"
+            "作为独立脚本直接执行，不得依赖项目中的 agent、project、load_trace 等"
+            "未定义对象；await/return/yield 不能写在练习最外层。异步执行顺序请用普通"
+            "状态变量模拟。若去掉项目上下文会歪曲规则，必须把对应练习改为 "
+            '`type: "mcq"` 或 `type: "cloze"`，并令 `code: ""`。'
+        )
     targeted_block = (
         "\n".join(f"- {requirement}" for requirement in targeted_requirements)
         if targeted_requirements

@@ -109,6 +109,21 @@ def test_validator_blocks_common_keyword_filter_bypasses() -> None:
     assert exercise_sandbox.validate_exercise_code("import math, json\nprint(math.sqrt(9))\n") is None
 
 
+def test_generated_python_syntax_check_rejects_top_level_await() -> None:
+    assert exercise_sandbox.exercise_syntax_issue(
+        "trace = await agent.read_history(project)",
+        "Python",
+    ) == "Python 语法错误（第 1 行：await 不能直接写在练习最外层）"
+    assert exercise_sandbox.exercise_syntax_issue(
+        'status = "等待中"\nstatus = "已完成"',
+        "Python",
+    ) is None
+    assert exercise_sandbox.exercise_syntax_issue(
+        "const ready = true;",
+        "JavaScript",
+    ) is None
+
+
 @pytest.mark.parametrize(
     ("source", "blocked"),
     [

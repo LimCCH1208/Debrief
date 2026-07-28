@@ -51,14 +51,17 @@ def _valid_data() -> dict:
         ],
         "exercises": [
             {
-                "type": "predict_output",
+                "type": "describe_state",
                 "checkpoint_role": "understanding",
                 "concept_refs": ["await"],
-                "intro": "先判断 await 右侧完成后，结果会交给谁。",
-                "code": "trace = await agent.read_history(project)",
-                "expected_output": "trace 保存 read_history 返回的结果",
-                "hint": "先看等号左侧的变量",
-                "explanation": "先等待右侧调用返回，再把返回值赋给 trace，所以 trace 会保存读取结果。",
+                "intro": "任务从等待中变为已完成后，变量最后保存什么状态？",
+                "code": 'task_status = "等待中"\ntask_status = "已完成"',
+                "expected_output": "task_status 最后保存“已完成”",
+                "hint": "按赋值顺序看同一个变量最后一次收到什么值",
+                "explanation": (
+                    "先看 task_status 装入“等待中”，再看第二行用“已完成”覆盖旧值，"
+                    "所以最终状态是已完成。常见错误是只看第一行，没有继续执行到最后。"
+                ),
             },
             {
                 "type": "mcq",
@@ -784,6 +787,27 @@ def test_quality_gate_rejects_python_checkpoint_blocked_by_sandbox() -> None:
     assert "练习 1 的 Python 代码会被安全沙箱拦截: threading" in issues
 
 
+def test_quality_gate_rejects_unrunnable_top_level_await() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["code"] = "trace = await agent.read_history(project)"
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", concept_refs=["await"]),
+    )
+
+    assert (
+        "练习 1 的 Python 代码无法运行: "
+        "Python 语法错误（第 1 行：await 不能直接写在练习最外层）"
+    ) in issues
+
+
 def test_quality_gate_accepts_mcq_explanation_that_compares_options() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
@@ -954,7 +978,7 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
 
 
-def test_deepseek_lesson_retry_replaces_blocked_async_exercise(
+def test_deepseek_lesson_retry_replaces_unrunnable_top_level_await(
     monkeypatch, tmp_path,
 ) -> None:
     from debrief.engine.curriculum_planner import (
@@ -967,22 +991,8 @@ def test_deepseek_lesson_retry_replaces_blocked_async_exercise(
     project.mkdir()
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     blocked = _valid_data()
-    blocked["exercises"][0]["code"] = (
-        "import asyncio\n"
-        "asyncio.run(load_trace())"
-    )
+    blocked["exercises"][0]["code"] = "trace = await agent.read_history(project)"
     repaired = _valid_data()
-    repaired["exercises"][0].update({
-        "type": "describe_state",
-        "intro": "任务从等待中变为已完成后，变量最后保存什么状态？",
-        "code": 'task_status = "等待中"\ntask_status = "已完成"',
-        "expected_output": "task_status 最后保存“已完成”",
-        "hint": "按赋值顺序看同一个变量最后一次收到什么值",
-        "explanation": (
-            "先看 task_status 装入“等待中”，再看第二行用“已完成”覆盖旧值，"
-            "所以最终状态是已完成。常见错误是只看第一行，没有继续执行到最后。"
-        ),
-    })
     responses = [blocked, repaired]
 
     class _Router:
@@ -1018,7 +1028,8 @@ def test_deepseek_lesson_retry_replaces_blocked_async_exercise(
     repair_prompt = router.calls[1]["messages"][1]["content"]
     assert "即使本关正文讲 asyncio" in initial_prompt
     assert 'type="mcq"' in initial_prompt
-    assert "已拦截能力是：asyncio" in repair_prompt
+    assert "await 不能直接写在练习最外层" in repair_prompt
+    assert "不得依赖项目中的 agent、project、load_trace" in repair_prompt
     assert '`code: ""`' in repair_prompt
     assert detail.exercises[0].code == repaired["exercises"][0]["code"]
 
