@@ -399,6 +399,12 @@ class CurriculumController:
         mw = self._mw
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
+        if self._pending_source_refresh_reason == "source_changed":
+            if self._recover_with_local_curriculum(
+                "项目代码已更新，课程地图改用最新本地证据刷新。",
+                model_failed=False,
+            ):
+                return
         if not self._has_model_credentials():
             preserved = self._regeneration_fallback_curriculum
             if (
@@ -599,6 +605,60 @@ class CurriculumController:
         self._pending_source_refresh_reason = ""
         return True
 
+    def _recover_with_local_curriculum(
+        self,
+        err: str,
+        *,
+        model_failed: bool = True,
+    ) -> bool:
+        """Keep the course usable when a configured model cannot finish its map."""
+        mw = self._mw
+        try:
+            from ..engine.curriculum_planner import (
+                build_local_curriculum_outline,
+                save_curriculum,
+            )
+
+            curriculum = build_local_curriculum_outline(
+                mw._project_id,
+                str(mw._project_root),
+                mw._concepts or [],
+            )
+            if not curriculum.skeleton:
+                return False
+            source_refresh_count = self._pending_source_refresh_count
+            self._reconcile_source_refresh_progress(curriculum)
+            saved = save_curriculum(curriculum)
+            refresh_finalized = self._finalize_source_refresh(saved)
+            mw._curriculum = curriculum
+            mw._curriculum_view.set_curriculum(curriculum)
+            self._sync_game_states()
+            if refresh_finalized:
+                self._announce_source_refresh()
+            self._regeneration_fallback_curriculum = None
+            self._pending_model_skeleton = False
+            if saved:
+                if model_failed:
+                    status = (
+                        "模型暂时未完成路线 · 已按最新本地代码生成可继续学习的课程地图"
+                        if source_refresh_count
+                        else "模型暂时未完成路线 · 已从本地项目证据生成课程地图"
+                    )
+                else:
+                    status = "项目代码已更新 · 课程地图已按本地证据刷新"
+            else:
+                status = "本地课程地图已生成，但恢复记录尚未安全保存 · 可重新生成重试"
+            mw._status_label.setText(status)
+            log = logger.warning if model_failed else logger.info
+            log(
+                "recovered curriculum with local project evidence: {}",
+                str(err or "")[:160],
+            )
+            return True
+        except Exception:
+            logger.exception("本地课程路线恢复失败")
+            return False
+
     def _announce_source_refresh(self) -> None:
         count = self._pending_source_refresh_count
         if count <= 0:
@@ -627,6 +687,11 @@ class CurriculumController:
             self._mw._status_label.setText(
                 "重新编排未完成 · 原课程和学习进度已保留"
             )
+            return
+        if (
+            not self._requires_model_setup(error_kind, err)
+            and self._recover_with_local_curriculum(err)
+        ):
             return
         if self._requires_model_setup(error_kind, err):
             self._mw._curriculum_view.show_model_required(

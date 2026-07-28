@@ -359,6 +359,82 @@ def test_changed_course_evidence_rescans_before_rebuilding_route(
     assert curriculum_source_change_pending(16)
 
 
+def test_source_refresh_uses_local_evidence_without_waiting_for_model(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    save_curriculum(
+        Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-25T00:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="old-entry",
+                    title="程序从哪里开始运行",
+                    concept_refs=["entry_point"],
+                    user_code_refs=[CodeRef(file="main.py", lines=[1])],
+                )
+            ],
+        )
+    )
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._concepts = [
+        {
+            "file_path": "main.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        }
+    ]
+    imported: list[Path] = []
+    mw._import_ctrl = SimpleNamespace(import_project=imported.append)
+    controller = CurriculumController(mw)
+
+    try:
+        controller.show_curriculum()
+        assert imported == [project]
+        assert curriculum_source_change_pending(project_id)
+
+        controller.show_curriculum(source_scan_current=True)
+
+        assert mw._curriculum_worker is None
+        assert mw._curriculum is not None
+        assert mw._curriculum.outline_source == "local"
+        assert not curriculum_source_change_pending(project_id)
+        assert mw._status_label.text == (
+            "项目代码已更新 · 课程地图已按本地证据刷新"
+        )
+        restored = load_curriculum(project_id, expected_project_path=project)
+        assert restored is not None
+        assert restored.outline_source == "local"
+    finally:
+        db.close()
+
+
 def test_no_model_source_refresh_keeps_answer_until_new_detail_is_ready(
     monkeypatch, tmp_path,
 ) -> None:
@@ -478,6 +554,110 @@ def test_no_model_source_refresh_keeps_answer_until_new_detail_is_ready(
         assert exercise.grade == "partial"
         assert exercise.feedback == "还要说明调用顺序。"
         assert restored.recovery_activity == {}
+    finally:
+        db.close()
+
+
+def test_model_failure_after_source_change_persists_local_route_for_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        curriculum_source_change_pending,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    save_curriculum(
+        Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-25T00:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="old-entry",
+                    title="程序从哪里开始运行",
+                    concept_refs=["entry_point"],
+                    user_code_refs=[CodeRef(file="main.py", lines=[1])],
+                    status="current",
+                )
+            ],
+            details={
+                "old-entry": LessonDetail(
+                    exercises=[
+                        Exercise(
+                            checkpoint_role="understanding",
+                            user_answer="先找到 main",
+                            grade="partial",
+                        )
+                    ]
+                )
+            },
+        )
+    )
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+    concepts = [
+        {
+            "file_path": "main.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        }
+    ]
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._concepts = concepts
+    mw._import_ctrl = SimpleNamespace(import_project=lambda _path: None)
+    controller = CurriculumController(mw)
+    controller.kick_off_skeleton_worker = lambda: None
+
+    try:
+        controller.show_curriculum(source_scan_current=True)
+        assert curriculum_source_change_pending(project_id)
+
+        controller.on_skeleton_err("LLM 没返回合法 JSON")
+
+        assert mw._curriculum is not None
+        assert mw._curriculum.outline_source == "local"
+        assert not curriculum_source_change_pending(project_id)
+        assert sum(
+            len(entries)
+            for entries in mw._curriculum.recovery_activity.values()
+        ) == 1
+        assert "已按最新本地代码生成" in mw._status_label.text
+
+        restarted = _DummyMainWindow(home_widget=None)
+        restarted._db = db
+        restarted._project_id = project_id
+        restarted._project_root = project
+        restarted._concepts = concepts
+        restarted._import_ctrl = SimpleNamespace(import_project=lambda _path: None)
+        CurriculumController(restarted).show_curriculum()
+
+        assert restarted._curriculum is not None
+        assert restarted._curriculum.outline_source == "local"
+        assert restarted._curriculum_view.curriculum is restarted._curriculum
+        restored = load_curriculum(project_id, expected_project_path=project)
+        assert restored is not None
+        assert restored.outline_source == "local"
+        assert sum(len(entries) for entries in restored.recovery_activity.values()) == 1
     finally:
         db.close()
 
@@ -1671,20 +1851,45 @@ def test_skeleton_model_error_resumes_after_model_setup() -> None:
     assert not controller._pending_model_skeleton
 
 
-def test_transient_skeleton_error_keeps_retry_local_instead_of_model_setup() -> None:
+def test_transient_skeleton_error_recovers_with_local_project_route(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import load_curriculum
 
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "def main():\n    return 1\n",
+        encoding="utf-8",
+    )
     mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 27
+    mw._project_root = project
+    mw._concepts = [
+        {
+            "file_path": "main.py",
+            "line": 1,
+            "name": "main",
+            "kind": "function_def",
+        }
+    ]
     controller = CurriculumController(mw)
 
     controller.on_skeleton_err("模型连接暂时不可用", "connection")
 
-    assert controller._pending_model_skeleton
+    assert not controller._pending_model_skeleton
     assert mw._curriculum_view.course_model_required == []
-    assert mw._curriculum_view.course_errors == [
-        "复盘路线生成失败: 模型连接暂时不可用\n"
-        "当前项目证据已经保留，重新生成即可从这里继续。"
-    ]
+    assert mw._curriculum_view.course_errors == []
+    assert mw._curriculum is not None
+    assert mw._curriculum.outline_source == "local"
+    assert mw._curriculum_view.curriculum is mw._curriculum
+    assert "已从本地项目证据生成课程地图" in mw._status_label.text
+    restored = load_curriculum(27, expected_project_path=project)
+    assert restored is not None
+    assert restored.outline_source == "local"
 
 
 def test_model_setup_resumes_pending_retry() -> None:
