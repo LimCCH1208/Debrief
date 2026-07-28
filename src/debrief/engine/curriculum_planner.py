@@ -496,11 +496,16 @@ def _runtime_exercise_quality_issue(
 def _has_reproducible_exercise_explanation(
     exercise_type: str,
     explanation: str,
+    *,
+    minimum_reasoning_markers: int = 1,
 ) -> bool:
     text = str(explanation or "").strip()
     if len(text) < 24:
         return False
-    if sum(marker in text for marker in _REASONING_MARKERS) >= 2:
+    if sum(marker in text for marker in _REASONING_MARKERS) >= max(
+        1,
+        int(minimum_reasoning_markers),
+    ):
         return True
     if str(exercise_type or "").strip().lower() != "mcq":
         return False
@@ -1091,6 +1096,7 @@ def retry_exercise_quality_issues(
     if explanation and not _has_reproducible_exercise_explanation(
         exercise_type,
         explanation,
+        minimum_reasoning_markers=2,
     ):
         issues.append("修复题解释没有给出可复现的推理步骤")
 
