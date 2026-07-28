@@ -124,6 +124,113 @@ def test_generated_python_syntax_check_rejects_top_level_await() -> None:
     ) is None
 
 
+def test_generated_node_syntax_check_only_parses_javascript_and_typescript(
+    monkeypatch,
+) -> None:
+    calls: list[tuple[list[str], str]] = []
+
+    def fake_run(command, **kwargs):
+        source = str(kwargs.get("input") or "")
+        calls.append((list(command), source))
+        if "= ;" not in source:
+            return subprocess.CompletedProcess(command, 0, "", "")
+        language = (
+            "TypeScript"
+            if "--experimental-strip-types" in command
+            else "JavaScript"
+        )
+        diagnostic = (
+            ":1\nSyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: Expression expected"
+            if language == "TypeScript"
+            else "[stdin]:1\nSyntaxError: Unexpected token ';'"
+        )
+        return subprocess.CompletedProcess(command, 1, "", diagnostic)
+
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_node_syntax_executable",
+        lambda _language: Path("/fake/node"),
+    )
+    monkeypatch.setattr(exercise_sandbox.subprocess, "run", fake_run)
+
+    assert exercise_sandbox.exercise_syntax_issue(
+        "const value = ;",
+        "JavaScript",
+    ) == (
+        "JavaScript 语法错误（第 1 行："
+        "代码结构不完整或符号位置不正确）"
+    )
+    assert exercise_sandbox.exercise_syntax_issue(
+        "const value: number = ;",
+        "TypeScript",
+    ) == (
+        "TypeScript 语法错误（第 1 行："
+        "代码结构不完整或符号位置不正确）"
+    )
+    assert exercise_sandbox.exercise_syntax_issue(
+        "const value = 2;",
+        "JavaScript",
+    ) is None
+    assert all("--no-warnings" in command for command, _source in calls)
+    assert any("--check" in command for command, _source in calls)
+    assert any(
+        "--experimental-strip-types" in command
+        for command, _source in calls
+    )
+
+
+@pytest.mark.parametrize(
+    ("label", "supported"),
+    [
+        ("v22.12.0", False),
+        ("v22.13.0", True),
+        ("v23.1.0", False),
+        ("v23.2.0", True),
+        ("v24.0.0", True),
+    ],
+)
+def test_typescript_parser_requires_a_compatible_node_version(
+    label,
+    supported,
+) -> None:
+    assert exercise_sandbox._node_supports_typescript_parser(label) is supported
+
+
+def test_typescript_runtime_skips_an_older_node_when_a_compatible_one_exists(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    older = tmp_path / "node-22.12"
+    compatible = tmp_path / "node-24"
+    older.touch(mode=0o755)
+    compatible.touch(mode=0o755)
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_node_candidates",
+        lambda: [older, compatible],
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_node_version",
+        lambda path: (
+            (22, "v22.12.0")
+            if path == older.resolve()
+            else (24, "v24.14.0")
+        ),
+    )
+    exercise_sandbox.exercise_runtime_support.cache_clear()
+    try:
+        support = exercise_sandbox.exercise_runtime_support("TypeScript")
+    finally:
+        exercise_sandbox.exercise_runtime_support.cache_clear()
+
+    assert support.available is True
+    assert support.runtime_label == "Node.js v24.14.0"
+    assert support.executable == str(compatible.resolve())
+
+
 @pytest.mark.parametrize(
     ("source", "blocked"),
     [

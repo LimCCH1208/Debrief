@@ -808,6 +808,39 @@ def test_quality_gate_rejects_unrunnable_top_level_await() -> None:
     ) in issues
 
 
+def test_quality_gate_rejects_unrunnable_javascript_checkpoint(
+    monkeypatch,
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["code"] = "const value = ;"
+    monkeypatch.setattr(
+        curriculum_planner,
+        "exercise_syntax_issue",
+        lambda _code, language: (
+            "JavaScript 语法错误（第 1 行：代码结构不完整或符号位置不正确）"
+            if language == "JavaScript"
+            else None
+        ),
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data, "JavaScript"),
+        LessonSpec(id="l1", title="等待", concept_refs=["await"]),
+    )
+
+    assert (
+        "练习 1 的 JavaScript 代码无法运行: "
+        "JavaScript 语法错误（第 1 行：代码结构不完整或符号位置不正确）"
+    ) in issues
+
+
 def test_quality_gate_accepts_mcq_explanation_that_compares_options() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

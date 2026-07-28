@@ -189,7 +189,9 @@ def build_repair_prompt(original_prompt: str, report: HarnessReport) -> str:
             "失败的是模型生成的练习代码，不是用户作答。所有非空 exercise.code 必须能"
             "作为独立脚本直接执行，不得依赖项目中的 agent、project、load_trace 等"
             "未定义对象；await/return/yield 不能写在练习最外层。异步执行顺序请用普通"
-            "状态变量模拟。若去掉项目上下文会歪曲规则，必须把对应练习改为 "
+            "状态变量模拟。JavaScript/TypeScript 代码也必须符合对应语言语法，不能"
+            "留下缺失表达式、括号或初始化值的片段。若去掉项目上下文会歪曲规则，"
+            "必须把对应练习改为 "
             '`type: "mcq"` 或 `type: "cloze"`，并令 `code: ""`。'
         )
     targeted_block = (

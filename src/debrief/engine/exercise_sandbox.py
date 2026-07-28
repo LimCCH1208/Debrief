@@ -97,6 +97,14 @@ _BLOCKED_NODE_PATTERNS = (
     (re.compile(r"\b(?:Worker|SharedWorker|WebAssembly)\b"), "并行或二进制执行"),
     (re.compile(r"\bconstructor\b"), "动态构造器"),
 )
+_TYPESCRIPT_SYNTAX_CHECK_SCRIPT = (
+    "const fs = require('node:fs');"
+    "const vm = require('node:vm');"
+    "const { stripTypeScriptTypes } = require('node:module');"
+    "const source = fs.readFileSync(0, 'utf8');"
+    "const stripped = stripTypeScriptTypes(source, { mode: 'strip' });"
+    "new vm.Script(stripped, { filename: '<exercise>' });"
+)
 
 
 def exercise_generation_contract(language: str | None) -> str:
@@ -133,7 +141,10 @@ def exercise_syntax_issue(
     language: str | None = "Python",
 ) -> str | None:
     """Return an actionable syntax issue for a generated executable checkpoint."""
-    if _normalized_language(language) != "Python":
+    normalized = _normalized_language(language)
+    if normalized in {"JavaScript", "TypeScript"}:
+        return _node_syntax_issue(code, normalized)
+    if normalized != "Python":
         return None
     try:
         compile(code, "<exercise>", "exec")
@@ -243,6 +254,89 @@ def _node_version(executable: Path) -> tuple[int, str] | None:
     return int(match.group(1)), completed.stdout.strip()
 
 
+def _node_supports_typescript_parser(label: str) -> bool:
+    try:
+        version = tuple(
+            int(part) for part in str(label).removeprefix("v").split(".")
+        )
+    except ValueError:
+        return False
+    version = (*version, 0, 0)[:3]
+    major, minor, _patch = version
+    return (
+        (major == 22 and minor >= 13)
+        or (major == 23 and minor >= 2)
+        or major >= 24
+    )
+
+
+@lru_cache(maxsize=2)
+def _node_syntax_executable(language: str) -> Path | None:
+    for candidate in _node_candidates():
+        try:
+            if not candidate.is_file() or not os.access(candidate, os.X_OK):
+                continue
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        version = _node_version(resolved)
+        if version is None:
+            continue
+        if language == "TypeScript" and not _node_supports_typescript_parser(
+            version[1]
+        ):
+            continue
+        if language == "JavaScript" and version[0] < 18:
+            continue
+        return resolved
+    return None
+
+
+def _node_syntax_issue(code: str, language: str) -> str | None:
+    """Parse generated Node exercises without evaluating learner code."""
+    executable = _node_syntax_executable(language)
+    if executable is None:
+        return None
+    command = [str(executable), "--no-warnings"]
+    if language == "TypeScript":
+        command.extend((
+            "--experimental-strip-types",
+            "-e",
+            _TYPESCRIPT_SYNTAX_CHECK_SCRIPT,
+        ))
+    else:
+        command.append("--check")
+    try:
+        completed = subprocess.run(
+            command,
+            input=code,
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+            env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode == 0:
+        return None
+    diagnostic = str(completed.stderr or "")
+    if (
+        "SyntaxError" not in diagnostic
+        and "ERR_INVALID_TYPESCRIPT_SYNTAX" not in diagnostic
+    ):
+        return None
+    line_match = re.search(
+        r"(?m)^(?:\[stdin\]|<exercise>|):(\d+)\s*$",
+        diagnostic,
+    )
+    line = max(1, int(line_match.group(1))) if line_match else 1
+    return (
+        f"{language} 语法错误（第 {line} 行："
+        "代码结构不完整或符号位置不正确）"
+    )
+
+
 @lru_cache(maxsize=8)
 def exercise_runtime_support(language: str | None) -> ExerciseRuntimeSupport:
     """Return the truthful local runtime contract for one course language."""
@@ -284,6 +378,7 @@ def exercise_runtime_support(language: str | None) -> ExerciseRuntimeSupport:
         return ExerciseRuntimeSupport(
             False, normalized, "Node.js", "请安装 bubblewrap (bwrap)"
         )
+    incompatible_typescript_label = ""
     for candidate in _node_candidates():
         try:
             if not candidate.is_file() or not os.access(candidate, os.X_OK):
@@ -299,19 +394,24 @@ def exercise_runtime_support(language: str | None) -> ExerciseRuntimeSupport:
         if version is None:
             continue
         major, label = version
-        if normalized == "TypeScript" and major < 22:
-            return ExerciseRuntimeSupport(
-                False,
-                normalized,
-                f"Node.js {label}",
-                "TypeScript 运行验证需要 Node.js 22 或更高版本",
-                str(resolved),
-            )
+        if (
+            normalized == "TypeScript"
+            and not _node_supports_typescript_parser(label)
+        ):
+            incompatible_typescript_label = label
+            continue
         return ExerciseRuntimeSupport(
             True,
             normalized,
             f"Node.js {label}",
             executable=str(resolved),
+        )
+    if incompatible_typescript_label:
+        return ExerciseRuntimeSupport(
+            False,
+            normalized,
+            f"Node.js {incompatible_typescript_label}",
+            "TypeScript 运行验证需要 Node.js 22.13 或更高的兼容版本",
         )
     return ExerciseRuntimeSupport(
         False,

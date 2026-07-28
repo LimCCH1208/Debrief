@@ -171,6 +171,7 @@ def test_lesson_repair_prompt_replaces_unrunnable_top_level_await() -> None:
     assert "失败的是模型生成的练习代码，不是用户作答" in prompt
     assert "不得依赖项目中的 agent、project、load_trace" in prompt
     assert "await/return/yield 不能写在练习最外层" in prompt
+    assert "JavaScript/TypeScript 代码也必须符合对应语言语法" in prompt
     assert '`code: ""`' in prompt
 
 
