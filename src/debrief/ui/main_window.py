@@ -694,6 +694,7 @@ class MainWindow(QMainWindow):
         self._debt_worker = None
         self._lesson_workers: dict[str, QThread] = {}
         self._grade_workers: dict[str, QThread] = {}
+        self._daily_workers: set[QThread] = set()
         self._last_daily_worker = None
 
         self._agent_scan_worker: AgentScanWorker | None = None
@@ -1794,6 +1795,7 @@ class MainWindow(QMainWindow):
             self._debt_worker,
             self._curriculum_worker,
             getattr(self, "_last_daily_worker", None),
+            *getattr(self, "_daily_workers", set()),
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
@@ -1832,6 +1834,7 @@ class MainWindow(QMainWindow):
             self._curriculum_worker,
             self._debt_worker,
             self._last_daily_worker,
+            *getattr(self, "_daily_workers", set()),
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
@@ -1869,6 +1872,7 @@ class MainWindow(QMainWindow):
         self._curriculum_worker = None
         self._debt_worker = None
         self._last_daily_worker = None
+        getattr(self, "_daily_workers", set()).clear()
         self._lesson_workers.clear()
         self._grade_workers.clear()
         self._curriculum_ctrl._retry_workers.clear()
@@ -1913,11 +1917,13 @@ class MainWindow(QMainWindow):
             if worker_is_active(worker)
         }
         debt = self._debt_worker if worker_is_active(self._debt_worker) else None
-        daily = (
-            self._last_daily_worker
-            if worker_is_active(self._last_daily_worker)
-            else None
-        )
+        daily_workers = {
+            worker
+            for worker in getattr(self, "_daily_workers", set())
+            if worker_is_active(worker)
+        }
+        if worker_is_active(self._last_daily_worker):
+            daily_workers.add(self._last_daily_worker)
 
         resume_needed = active_skeleton
         if active_skeleton:
@@ -1954,7 +1960,7 @@ class MainWindow(QMainWindow):
             *active_grades.values(),
             *active_retries.values(),
             debt,
-            daily,
+            *daily_workers,
         ]
         for worker in dict.fromkeys(item for item in workers if item is not None):
             request_stop = getattr(worker, "request_stop", None)
@@ -1971,6 +1977,7 @@ class MainWindow(QMainWindow):
         self._curriculum_worker = None
         self._debt_worker = None
         self._last_daily_worker = None
+        getattr(self, "_daily_workers", set()).clear()
         self._lesson_workers.clear()
         self._grade_workers.clear()
         controller._retry_workers.clear()
@@ -2477,7 +2484,12 @@ class MainWindow(QMainWindow):
 
         if existing and existing.get("summary"):
             dlg.set_summary(existing["summary"])
-            dlg._regen.clicked.connect(lambda: self._generate_summary_for(date_str, msgs, dlg))
+            model_ready = has_model_credentials(self._cfg, self._router)
+            dlg._regen.setEnabled(model_ready)
+            if model_ready:
+                dlg._regen.clicked.connect(
+                    lambda: self._generate_summary_for(date_str, msgs, dlg)
+                )
         else:
             if not msgs:
                 dlg.set_empty()
@@ -2522,9 +2534,17 @@ class MainWindow(QMainWindow):
                 worker, dlg.set_error, error
             )
         )
+        self._daily_workers.add(worker)
+        worker.finished.connect(
+            lambda worker=worker: self._release_daily_worker(worker)
+        )
         worker.start()
-        # 持引用避免被 gc
         self._last_daily_worker = worker
+
+    def _release_daily_worker(self, worker) -> None:
+        self._daily_workers.discard(worker)
+        if self._last_daily_worker is worker:
+            self._last_daily_worker = None
 
     def _on_daily_ok(
         self,

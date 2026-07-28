@@ -180,3 +180,174 @@ def test_daily_summary_from_previous_project_is_discarded(monkeypatch, tmp_path)
     finally:
         worker.request_stop()
         window.close()
+
+
+def test_daily_summary_workers_remain_tracked_until_each_finishes(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+        def emit(self, *args) -> None:
+            for callback in list(self.callbacks):
+                callback(*args)
+
+    class _DailyWorker:
+        instances = []
+
+        def __init__(self, *_args) -> None:
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.finished = _Signal()
+            self.running = False
+            self.instances.append(self)
+
+        def start(self) -> None:
+            self.running = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self.running
+
+        def request_stop(self) -> None:
+            self.running = False
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+        def finish(self) -> None:
+            self.running = False
+            self.finished.emit()
+
+    class _Dialog:
+        def set_generating(self) -> None:
+            pass
+
+        def apply_generation_progress(self, _event) -> None:
+            pass
+
+        def set_error(self, _error: str) -> None:
+            pass
+
+        def set_summary(self, _summary: str) -> None:
+            pass
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "DailySummaryWorker", _DailyWorker)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+
+    try:
+        window._generate_summary_for("2026-07-20", [], _Dialog())
+        first = _DailyWorker.instances[-1]
+        window._generate_summary_for("2026-07-21", [], _Dialog())
+        second = _DailyWorker.instances[-1]
+
+        assert window._daily_workers == {first, second}
+        assert window._last_daily_worker is second
+
+        first.finish()
+        assert window._daily_workers == {second}
+        assert window._last_daily_worker is second
+
+        second.finish()
+        assert window._daily_workers == set()
+        assert window._last_daily_worker is None
+    finally:
+        for worker in _DailyWorker.instances:
+            worker.request_stop()
+        window.close()
+
+
+def test_existing_daily_summary_disables_regeneration_without_a_model(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+    class _Button:
+        def __init__(self) -> None:
+            self.enabled = True
+            self.clicked = _Signal()
+
+        def setEnabled(self, enabled: bool) -> None:  # noqa: N802
+            self.enabled = enabled
+
+    class _Dialog:
+        instances = []
+
+        def __init__(self, *_args) -> None:
+            self._regen = _Button()
+            self.summary = ""
+            self.meta = None
+            self.instances.append(self)
+
+        def set_meta(self, sessions: int, messages: int) -> None:
+            self.meta = (sessions, messages)
+
+        def set_summary(self, summary: str) -> None:
+            self.summary = summary
+            self._regen.setEnabled(True)
+
+        def exec(self) -> int:
+            return 0
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "DaySummaryDialog", _Dialog)
+    monkeypatch.setattr(
+        main_window_module,
+        "has_model_credentials",
+        lambda *_args: False,
+    )
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    project = tmp_path / "project"
+    project.mkdir()
+    project_id = db.upsert_project(str(project), project.name)
+    db.upsert_daily_summary(
+        project_id,
+        "2026-07-20",
+        "今天理清了入口函数。",
+        1,
+        2,
+        1,
+    )
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window._project_id = project_id
+    window._project_root = project
+
+    try:
+        window._show_day_summary("2026-07-20", window)
+        dialog = _Dialog.instances[-1]
+        assert dialog.summary == "今天理清了入口函数。"
+        assert dialog._regen.enabled is False
+        assert dialog._regen.clicked.callbacks == []
+    finally:
+        window.close()

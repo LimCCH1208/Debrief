@@ -1148,6 +1148,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     retry = _Task()
     progress = _Task()
     daily = _Task()
+    daily_extra = _Task()
     chat = _ChatTask()
     exercise = _Task()
     curriculum_view = _Task()
@@ -1162,6 +1163,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
             "_curriculum_worker": skeleton,
             "_debt_worker": debt,
             "_last_daily_worker": daily,
+            "_daily_workers": {daily, daily_extra},
             "_lesson_workers": {"lesson-1": lesson},
             "_grade_workers": {"lesson-1#0": grade},
             "_curriculum_ctrl": curriculum_controller,
@@ -1179,7 +1181,16 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert window._project_epoch == 4
     assert all(
         task.stop_requested
-        for task in (skeleton, debt, daily, lesson, grade, retry, progress)
+        for task in (
+            skeleton,
+            debt,
+            daily,
+            daily_extra,
+            lesson,
+            grade,
+            retry,
+            progress,
+        )
     )
     assert chat.retired_for_project and not chat.stop_requested
     assert exercise.stop_requested and curriculum_view.stop_requested
@@ -1187,6 +1198,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert window._curriculum_worker is None
     assert window._debt_worker is None
     assert window._last_daily_worker is None
+    assert window._daily_workers == set()
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert curriculum_controller._retry_workers == {}
@@ -1198,6 +1210,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
         skeleton,
         debt,
         daily,
+        daily_extra,
         lesson,
         grade,
         retry,
@@ -1256,6 +1269,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     progress = _Task()
     debt = _Task()
     daily = _Task()
+    daily_extra = _Task()
     chat_panel = _ChatPanel()
     chat_controller = _ChatController()
     controller = type(
@@ -1280,6 +1294,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
             "_curriculum_worker": None,
             "_debt_worker": debt,
             "_last_daily_worker": daily,
+            "_daily_workers": {daily, daily_extra},
             "_lesson_workers": {"lesson-1": lesson, "lesson-2": prefetch},
             "_grade_workers": {"lesson-1#0": grade},
             "_retired_project_workers": [],
@@ -1295,17 +1310,18 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     assert chat_controller.retired
     assert all(
         task.stop_requested
-        for task in (lesson, prefetch, grade, retry, debt, daily)
+        for task in (lesson, prefetch, grade, retry, debt, daily, daily_extra)
     )
     assert window._debt_worker is None
     assert window._last_daily_worker is None
+    assert window._daily_workers == set()
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert controller._retry_workers == {}
     assert controller._progress_workers == {"lesson-1#0:correct": progress}
     assert not progress.stop_requested
     assert set(window._retired_project_workers) == {
-        lesson, prefetch, grade, retry, debt, daily,
+        lesson, prefetch, grade, retry, debt, daily, daily_extra,
     }
 
 
