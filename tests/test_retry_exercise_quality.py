@@ -48,6 +48,40 @@ def test_retry_quality_gate_rejects_python_code_blocked_by_sandbox() -> None:
     assert "修复题的 Python 代码会被安全沙箱拦截: threading" in issues
 
 
+def test_retry_quality_gate_accepts_mcq_option_comparison() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    issues = retry_exercise_quality_issues(
+        _payload(
+            type="mcq",
+            code="result = await task",
+            options=[
+                "A. 删除任务",
+                "B. 等待结果",
+                "C. 跳过结果",
+                "D. 关闭程序",
+            ],
+            expected_output="B",
+            concept_refs=["await"],
+            explanation=(
+                "B 符合等待结果后继续执行的规则。"
+                "A 会删掉任务，C 会丢失结果，D 会结束整个程序。"
+            ),
+        ),
+        Exercise(
+            type="mcq",
+            intro="await 做什么？",
+            code="value = await load()",
+            concept_refs=["await"],
+        ),
+        expected_type="mcq",
+        retry_level=1,
+        lesson_concepts=["await"],
+    )
+
+    assert issues == []
+
+
 def test_retry_quality_gate_rejects_answer_leak_and_repeated_evidence() -> None:
     from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
 

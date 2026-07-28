@@ -493,6 +493,23 @@ def _runtime_exercise_quality_issue(
     return None
 
 
+def _has_reproducible_exercise_explanation(
+    exercise_type: str,
+    explanation: str,
+) -> bool:
+    text = str(explanation or "").strip()
+    if len(text) < 24:
+        return False
+    if sum(marker in text for marker in _REASONING_MARKERS) >= 2:
+        return True
+    if str(exercise_type or "").strip().lower() != "mcq":
+        return False
+    compared_options = set(
+        re.findall(r"(?<![A-Za-z])[A-D](?![A-Za-z])", text.upper())
+    )
+    return len(compared_options) >= 3
+
+
 def lesson_detail_quality_issues(
     detail: LessonDetail,
     spec: LessonSpec,
@@ -724,9 +741,9 @@ def lesson_detail_quality_issues(
         ]
         if exercise.type == "mcq" and len(exercise.options) != 4:
             missing_fields.append("四个选项")
-        if exercise.explanation.strip() and (
-            len(exercise.explanation.strip()) < 24
-            or not any(marker in exercise.explanation for marker in reasoning_markers)
+        if exercise.explanation.strip() and not _has_reproducible_exercise_explanation(
+            exercise.type,
+            exercise.explanation,
         ):
             issues.append(f"练习 {index} 的错因解释没有给出可复现的推理步骤")
         if missing_fields:
@@ -1071,9 +1088,9 @@ def retry_exercise_quality_issues(
 
     if hint and expected and hint.casefold() == expected.casefold():
         issues.append("提示直接泄露了标准答案")
-    if explanation and (
-        len(explanation) < 24
-        or sum(marker in explanation for marker in _REASONING_MARKERS) < 2
+    if explanation and not _has_reproducible_exercise_explanation(
+        exercise_type,
+        explanation,
     ):
         issues.append("修复题解释没有给出可复现的推理步骤")
 

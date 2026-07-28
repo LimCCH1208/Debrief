@@ -784,6 +784,26 @@ def test_quality_gate_rejects_python_checkpoint_blocked_by_sandbox() -> None:
     assert "练习 1 的 Python 代码会被安全沙箱拦截: threading" in issues
 
 
+def test_quality_gate_accepts_mcq_explanation_that_compares_options() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][-1]["explanation"] = (
+        "选项 B 符合等待结束后继续执行的规则。"
+        "A 只指出单词，没有说明恢复位置；C 错把当前任务说成整个程序；"
+        "D 忽略了 profile 的来源。"
+    )
+
+    assert lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", concept_refs=["await"]),
+    ) == []
+
+
 def test_cache_keeps_a_complete_beginner_lesson(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,
