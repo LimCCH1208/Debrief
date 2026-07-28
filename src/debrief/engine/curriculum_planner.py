@@ -965,7 +965,7 @@ def retry_exercise_quality_issues(
     return issues
 
 
-CURRICULUM_PROMPT_VERSION = 10  # v10: 模型路线必须保持单一、可恢复的线性解锁顺序
+CURRICULUM_PROMPT_VERSION = 11  # v11: 本地路线按零基础教学坡度组织项目证据
 CURRICULUM_DETAIL_PROMPT_VERSION = 11  # v11: 每道核心练习绑定本关概念
 
 ProgressCallback = Callable[[dict], None]
@@ -2241,15 +2241,26 @@ def _format_concept_list(concepts: list[dict], max_items: int = 40) -> str:
 
 
 _LOCAL_OUTLINE_KIND_PRIORITY = {
-    "class_def": 0,
-    "async_def": 1,
-    "function_def": 2,
-    "def": 2,
-    "context_mgr": 3,
-    "decorator": 4,
-    "call": 5,
+    "variable": 0,
+    "function_def": 1,
+    "def": 1,
+    "call": 2,
+    "class_def": 3,
+    "async_def": 4,
+    "context_mgr": 5,
+    "decorator": 6,
     "import": 9,
 }
+
+_LOCAL_OUTLINE_TEACHING_STAGES = (
+    ("variable",),
+    ("function_def", "def"),
+    ("call",),
+    ("class_def",),
+    ("async_def",),
+    ("context_mgr",),
+    ("decorator",),
+)
 
 _LOCAL_OUTLINE_AUXILIARY_PREFIXES = (
     ".github/",
@@ -2261,20 +2272,53 @@ _LOCAL_OUTLINE_AUXILIARY_PREFIXES = (
     "tools/",
 )
 
+_LOCAL_OUTLINE_AUXILIARY_FILE_MARKERS = (
+    "_flow_smoke.",
+    "_smoke.",
+)
+
+_LOCAL_OUTLINE_FILL_KIND_ORDER = (
+    "class_def",
+    "async_def",
+    "class_def",
+    "async_def",
+    "call",
+    "context_mgr",
+    "decorator",
+    "function_def",
+    "def",
+    "variable",
+)
+
 
 def _local_outline_file(concept: dict) -> str:
     return str(concept.get("file") or concept.get("file_path") or "").strip()
 
 
 def _local_outline_is_auxiliary(concept: dict) -> bool:
-    return _local_outline_file(concept).replace("\\", "/").startswith(
-        _LOCAL_OUTLINE_AUXILIARY_PREFIXES
+    file = _local_outline_file(concept).replace("\\", "/")
+    return (
+        file.startswith(_LOCAL_OUTLINE_AUXILIARY_PREFIXES)
+        or any(
+            marker in Path(file).name
+            for marker in _LOCAL_OUTLINE_AUXILIARY_FILE_MARKERS
+        )
     )
 
 
 def _local_outline_name(concept: dict) -> str:
     name = str(concept.get("name") or "").strip()
+    for prefix in ("async def ", "def ", "class "):
+        if name.startswith(prefix):
+            name = name[len(prefix):].strip()
+            break
+    name = name.split("(", 1)[0].strip()
     return name.rsplit(".", 1)[-1].strip() or name
+
+
+def _local_outline_is_teachable(concept: dict) -> bool:
+    name = _local_outline_name(concept)
+    return bool(name) and (not name.startswith("_") or name == "__init__")
 
 
 def _local_outline_ref(concept: dict, why: str) -> CodeRef | None:
@@ -2605,6 +2649,7 @@ def build_local_curriculum_outline(
         minutes: int,
         *,
         semantic_concepts: tuple[str, ...] = (),
+        concept_name_limit: int = 4,
     ) -> None:
         index = len(lessons) + 1
         unique_selected: list[dict] = []
@@ -2629,9 +2674,11 @@ def build_local_curriculum_outline(
                 if str(value or "").strip()
             ]
             + [
-                str(row.get("name") or "").strip()
-                for row in unique_selected[:4]
-                if str(row.get("name") or "").strip()
+                _local_outline_name(row)
+                for row in unique_selected[:concept_name_limit]
+                if _local_outline_is_teachable(row)
+                and _local_outline_name(row) != "__init__"
+                and str(row.get("kind") or "") != "import"
             ]
         ))
         lessons.append(LessonSpec(
@@ -2676,11 +2723,73 @@ def build_local_curriculum_outline(
         row
         for row in meaningful
         if not _local_outline_is_auxiliary(row)
+        and _local_outline_is_teachable(row)
     ]
     selection_groups = [primary_rows]
     if len(primary_rows) < project_lesson_target:
-        selection_groups.append(meaningful)
+        selection_groups.append([
+            row for row in meaningful
+            if _local_outline_is_teachable(row)
+        ])
+
+    def row_area(row: dict) -> str:
+        file = _local_outline_file(row).replace("\\", "/")
+        parts = Path(file).parts
+        if len(parts) >= 3 and parts[0] == "src":
+            return parts[2]
+        return parts[0] if parts else file
+
+    def add_candidate(row: dict) -> bool:
+        file = _local_outline_file(row).replace("\\", "/")
+        area = row_area(row)
+        name = _local_outline_name(row)
+        if not _local_outline_is_teachable(row) or name in used_names:
+            return False
+        picked.append(row)
+        used_areas.add(area)
+        used_files.add(file)
+        used_names.add(name)
+        return True
+
+    for stage_kinds in _LOCAL_OUTLINE_TEACHING_STAGES:
+        if len(picked) >= project_lesson_target:
+            break
+        stage_rows = [
+            row for row in primary_rows
+            if str(row.get("kind") or "") in stage_kinds
+            and _local_outline_name(row) not in used_names
+        ]
+        if not stage_rows:
+            continue
+        if stage_kinds == ("call",):
+            stage_rows = [
+                row for row in stage_rows
+                if "." not in str(row.get("name") or "")
+            ]
+            if not stage_rows:
+                continue
+        stage_rows.sort(key=source_rank)
+        add_candidate(stage_rows[0])
+
+    for kind in _LOCAL_OUTLINE_FILL_KIND_ORDER:
+        if len(picked) >= project_lesson_target:
+            break
+        kind_rows = [
+            row for row in primary_rows
+            if str(row.get("kind") or "") == kind
+            and _local_outline_name(row) not in used_names
+        ]
+        kind_rows.sort(key=lambda row: (
+            row_area(row) in used_areas,
+            _local_outline_file(row).replace("\\", "/") in used_files,
+            source_rank(row),
+        ))
+        if kind_rows:
+            add_candidate(kind_rows[0])
+
     for candidates in selection_groups:
+        if len(picked) >= project_lesson_target:
+            break
         for prefer_new_area, prefer_new_file in (
             (True, False),
             (False, True),
@@ -2688,51 +2797,95 @@ def build_local_curriculum_outline(
         ):
             for row in candidates:
                 file = _local_outline_file(row).replace("\\", "/")
-                parts = Path(file).parts
-                area = (
-                    parts[2]
-                    if len(parts) >= 3 and parts[0] == "src"
-                    else parts[0]
-                    if parts
-                    else file
-                )
+                area = row_area(row)
                 name = _local_outline_name(row)
-                if not name or name.startswith("_") or name in used_names:
+                if not _local_outline_is_teachable(row) or name in used_names:
                     continue
                 if prefer_new_area and area in used_areas:
                     continue
                 if prefer_new_file and file in used_files:
                     continue
-                picked.append(row)
-                used_areas.add(area)
-                used_files.add(file)
-                used_names.add(name)
-                if len(picked) == project_lesson_target:
+                add_candidate(row)
+                if len(picked) >= project_lesson_target:
                     break
-            if len(picked) == project_lesson_target:
+            if len(picked) >= project_lesson_target:
                 break
-        if len(picked) == project_lesson_target:
+        if len(picked) >= project_lesson_target:
             break
 
-    title_templates = {
-        "class_def": "读懂 {name} 的职责与状态",
-        "async_def": "追踪 {name} 的异步执行路径",
-        "context_mgr": "看清 {name} 的资源生命周期",
-        "decorator": "理解 {name} 如何改变函数行为",
-        "call": "沿 {name} 追踪一次真实调用",
+    title_templates: dict[str, tuple[str, tuple[str, ...]]] = {
+        "variable": (
+            "从 {name} 看懂变量怎样保存和传递数据",
+            ("变量", "状态", "赋值"),
+        ),
+        "function_def": (
+            "从 {name} 看懂函数怎样接收输入并返回结果",
+            ("函数", "输入", "返回值"),
+        ),
+        "def": (
+            "从 {name} 看懂函数怎样接收输入并返回结果",
+            ("函数", "输入", "返回值"),
+        ),
+        "call": (
+            "看懂程序怎样调用一个现成工具",
+            ("函数调用", "输入", "返回值"),
+        ),
+        "class_def": (
+            "在 {name} 里分清对象的状态和职责",
+            ("对象", "状态", "职责"),
+        ),
+        "async_def": (
+            "看懂程序为什么会等待后台任务",
+            ("异步任务", "等待", "执行顺序"),
+        ),
+        "context_mgr": (
+            "看懂文件和资源为什么要及时关闭",
+            ("资源生命周期", "打开", "关闭"),
+        ),
+        "decorator": (
+            "看懂一层包装如何改变函数行为",
+            ("装饰器", "包装", "行为"),
+        ),
     }
+    kind_occurrences: dict[str, int] = {}
     for row in picked:
         name = _local_outline_name(row)
         kind = str(row.get("kind") or "")
-        if kind == "context_mgr" and name.casefold() == "open":
-            title = "看清文件读写的资源生命周期"
+        kind_occurrences[kind] = kind_occurrences.get(kind, 0) + 1
+        if name == "__init__":
+            title = "从初始化开始看懂对象怎样保存状态"
+            semantic_concepts = ("对象", "初始化", "状态")
         else:
-            title = title_templates.get(kind, "拆解 {name} 在项目里的作用").format(name=name)
+            template, semantic_concepts = title_templates.get(
+                kind,
+                (
+                    "从 {name} 看懂这段代码在项目里的作用",
+                    ("代码作用", "执行顺序"),
+                ),
+            )
+            title = template.format(name=name)
+            if kind == "async_def" and kind_occurrences[kind] == 2:
+                title = "追踪后台任务怎样返回结果"
+            elif kind == "async_def" and kind_occurrences[kind] >= 3:
+                title = "把多个异步步骤串成完整流程"
         related = [
             item for item in meaningful
             if _local_outline_file(item) == _local_outline_file(row)
+            and _local_outline_is_teachable(item)
         ]
-        append_lesson(title, 2, [row, *related], 8)
+        related.sort(
+            key=lambda item: abs(
+                int(item.get("line") or 1) - int(row.get("line") or 1)
+            )
+        )
+        append_lesson(
+            title,
+            2,
+            [row, *related],
+            8,
+            semantic_concepts=semantic_concepts,
+            concept_name_limit=1,
+        )
 
     cross_file = picked[:3] or meaningful[:3]
     append_lesson("沿模块边界追踪数据如何流动", 3, cross_file, 10)

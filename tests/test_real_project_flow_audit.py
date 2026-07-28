@@ -168,6 +168,34 @@ def test_real_project_state_rejects_out_of_range_evidence(tmp_path: Path) -> Non
         inspect_import_state(data_dir, project)
 
 
+def test_real_project_state_rejects_private_symbol_in_local_course_title(
+    tmp_path: Path,
+) -> None:
+    project, data_dir = _write_audit_state(tmp_path)
+    curriculum_path = next((data_dir / "curriculum").glob("curriculum_*.json"))
+    curriculum = json.loads(curriculum_path.read_text(encoding="utf-8"))
+    curriculum["skeleton"][1]["title"] = "读懂 _NativeStruct 的职责与状态"
+    curriculum_path.write_text(json.dumps(curriculum), encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="private implementation symbol"):
+        inspect_import_state(data_dir, project)
+
+
+def test_real_project_state_rejects_repeated_symbol_list_without_learning_slope(
+    tmp_path: Path,
+) -> None:
+    project, data_dir = _write_audit_state(tmp_path)
+    curriculum_path = next((data_dir / "curriculum").glob("curriculum_*.json"))
+    curriculum = json.loads(curriculum_path.read_text(encoding="utf-8"))
+    for index, lesson in enumerate(curriculum["skeleton"], 1):
+        lesson["part"] = 2
+        lesson["title"] = f"读懂 Service{index} 的职责与状态"
+    curriculum_path.write_text(json.dumps(curriculum), encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="beginner learning slope"):
+        inspect_import_state(data_dir, project)
+
+
 def test_real_project_state_rejects_mismatched_active_project(tmp_path: Path) -> None:
     project, data_dir = _write_audit_state(tmp_path)
     (data_dir / "config.json").write_text(

@@ -153,7 +153,7 @@ def test_local_outline_does_not_call_arbitrary_source_a_project_entry(tmp_path) 
     }])
 
     first = curriculum.skeleton[0]
-    assert first.title == "从 async def consume 看懂一段真实执行路径"
+    assert first.title == "从 consume 看懂一段真实执行路径"
     assert first.user_code_refs[0].file == "src/worker.py"
 
 
@@ -226,6 +226,78 @@ def test_local_outline_prefers_distinct_production_files_for_core_quests(
     ]
     assert len(project_lessons) == 6
     assert len(set(selected_files)) == len(selected_files)
+
+
+def test_local_outline_teaches_beginner_concepts_before_internal_symbols(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "teaching-client"
+    project.mkdir()
+    concepts = [
+        {
+            "file_path": "src/native.py",
+            "line": 1,
+            "name": "_NativeStruct",
+            "kind": "class_def",
+        },
+        {
+            "file_path": "src/controller.py",
+            "line": 3,
+            "name": "__init__",
+            "kind": "function_def",
+        },
+        {
+            "file_path": "src/runner.py",
+            "line": 8,
+            "name": "run_once",
+            "kind": "call",
+        },
+        {
+            "file_path": "src/controller.py",
+            "line": 12,
+            "name": "ChatController",
+            "kind": "class_def",
+        },
+        {
+            "file_path": "src/worker.py",
+            "line": 5,
+            "name": "wait_for_result",
+            "kind": "async_def",
+        },
+        {
+            "file_path": "src/store.py",
+            "line": 9,
+            "name": "open",
+            "kind": "context_mgr",
+        },
+        {
+            "file_path": "src/routes.py",
+            "line": 4,
+            "name": "route_guard",
+            "kind": "decorator",
+        },
+    ]
+
+    curriculum = build_local_curriculum_outline(24, str(project), concepts)
+    project_lessons = [lesson for lesson in curriculum.skeleton if lesson.part == 2]
+
+    assert [lesson.title for lesson in project_lessons[:4]] == [
+        "从初始化开始看懂对象怎样保存状态",
+        "看懂程序怎样调用一个现成工具",
+        "在 ChatController 里分清对象的状态和职责",
+        "看懂程序为什么会等待后台任务",
+    ]
+    assert all(
+        "_NativeStruct" not in lesson.title
+        and "_NativeStruct" not in lesson.concept_refs
+        and "__init__" not in lesson.concept_refs
+        for lesson in project_lessons
+    )
+    assert project_lessons[0].concept_refs[:3] == ["对象", "初始化", "状态"]
+    assert project_lessons[1].concept_refs[:3] == ["函数调用", "输入", "返回值"]
+    assert project_lessons[3].concept_refs[:3] == ["异步任务", "等待", "执行顺序"]
 
 
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(

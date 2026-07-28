@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -272,6 +273,32 @@ def inspect_import_state(data_dir: Path, project_dir: Path) -> dict[str, Any]:
             if any(int(line) < 1 or int(line) > line_count for line in lines):
                 raise RuntimeError(f"course evidence line is out of range: {relative}")
             reference_count += 1
+
+    if str(curriculum.get("outline_source") or "") == "local":
+        project_lessons = [
+            lesson for lesson in skeleton
+            if isinstance(lesson, dict) and int(lesson.get("part") or 0) == 2
+        ]
+        titles = [str(lesson.get("title") or "") for lesson in project_lessons]
+        if any(re.search(r"(?<!\w)_[A-Za-z]\w*", title) for title in titles):
+            raise RuntimeError("local course exposes a private implementation symbol in a title")
+        teaching_markers = (
+            "变量",
+            "初始化",
+            "函数",
+            "对象",
+            "异步",
+            "资源",
+            "装饰器",
+        )
+        covered = {
+            marker for marker in teaching_markers
+            if any(marker in title for title in titles)
+        }
+        if len(project_lessons) >= 4 and len(covered) < 2:
+            raise RuntimeError(
+                "local course repeats project symbols without a beginner learning slope"
+            )
 
     config = json.loads((data_dir / "config.json").read_text(encoding="utf-8"))
     if _path_identity(str(config.get("last_project_path") or "")) != _path_identity(
