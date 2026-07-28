@@ -2058,6 +2058,65 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 )
             capture(restart_window, "07b-replay-trail.png")
 
+            _arm_qa_relay_failures(
+                api_base,
+                count=1,
+                prompt_contains=(
+                    "今天持久化下来的代码对话、课程练习和学习事件"
+                ),
+                mode="delay_success",
+                delay_seconds=0.12,
+            )
+
+            def close_day_summary_while_generating() -> None:
+                outcome = {"closed": False, "error": ""}
+
+                def inspect_dialog(attempt: int = 0) -> None:
+                    modal = app.activeModalWidget()
+                    if isinstance(modal, DaySummaryDialog):
+                        if modal.summary_status() == "生成中":
+                            try:
+                                capture(
+                                    modal,
+                                    "07b0-day-summary-generating.png",
+                                )
+                                outcome["closed"] = True
+                            except Exception as exc:
+                                outcome["error"] = str(exc)
+                            finally:
+                                modal._close_btn.click()
+                            return
+                        if modal.summary_status() == "失败":
+                            outcome["error"] = (
+                                modal._summary_error_field._message.text()
+                            )
+                            modal._close_btn.click()
+                            return
+                    if attempt >= 400:
+                        outcome["error"] = (
+                            "单日复盘没有进入可见的生成中状态"
+                        )
+                        if isinstance(modal, DaySummaryDialog):
+                            modal._close_btn.click()
+                        return
+                    schedule_for(
+                        restart_window,
+                        5,
+                        lambda: inspect_dialog(attempt + 1),
+                    )
+
+                schedule_for(restart_window, 0, inspect_dialog)
+                restart_window._show_day_summary(replay_day_value, restart_window)
+                if outcome["error"]:
+                    raise RuntimeError(
+                        "single-day replay early close failed: "
+                        f"{outcome['error']}"
+                    )
+                if not outcome["closed"]:
+                    raise RuntimeError(
+                        "single-day replay did not close while generating"
+                    )
+
             def open_day_summary_and_capture(name: str) -> None:
                 outcome = {"captured": False, "error": ""}
 
@@ -2102,6 +2161,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                         "single-day replay summary closed without visible evidence"
                     )
 
+            close_day_summary_while_generating()
+            if len(restart_window._daily_workers) != 1:
+                raise RuntimeError(
+                    "closing a generating day summary retired its model worker"
+                )
             open_day_summary_and_capture("07b1-day-summary-generated.png")
             wait_until(
                 lambda: not restart_window._daily_workers,
@@ -2417,6 +2481,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                                 replay_day.get("learning_count") or 0
                             ),
                             "daily_summary_generated_verified": True,
+                            "daily_summary_early_close_reused_worker": True,
                             "daily_summary_restart_open_verified": True,
                             "daily_summary_worker_retired": True,
                             "project_runtime_expected": runtime_expected,

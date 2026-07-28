@@ -258,18 +258,143 @@ def test_daily_summary_workers_remain_tracked_until_each_finishes(
         second = _DailyWorker.instances[-1]
 
         assert window._daily_workers == {first, second}
+        assert window._daily_workers_by_key == {
+            (None, "2026-07-20"): first,
+            (None, "2026-07-21"): second,
+        }
         assert window._last_daily_worker is second
 
         first.finish()
         assert window._daily_workers == {second}
+        assert window._daily_workers_by_key == {
+            (None, "2026-07-21"): second,
+        }
         assert window._last_daily_worker is second
 
         second.finish()
         assert window._daily_workers == set()
+        assert window._daily_workers_by_key == {}
         assert window._last_daily_worker is None
     finally:
         for worker in _DailyWorker.instances:
             worker.request_stop()
+        window.close()
+
+
+def test_reopened_daily_summary_reuses_the_active_model_worker(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callbacks = []
+
+        def connect(self, callback) -> None:
+            self.callbacks.append(callback)
+
+        def emit(self, *args) -> None:
+            for callback in list(self.callbacks):
+                callback(*args)
+
+    class _DailyWorker:
+        instances = []
+
+        def __init__(self, *_args) -> None:
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+            self.finished = _Signal()
+            self.running = False
+            self.instances.append(self)
+
+        def start(self) -> None:
+            self.running = True
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return self.running
+
+        def request_stop(self) -> None:
+            self.running = False
+
+        def wait(self, _wait_ms: int) -> bool:
+            return True
+
+        def finish(self) -> None:
+            self.running = False
+            self.finished.emit()
+
+    class _Dialog:
+        def __init__(self) -> None:
+            self.generating = 0
+            self.progress_events = []
+            self.summary = ""
+            self.error = ""
+
+        def set_generating(self) -> None:
+            self.generating += 1
+
+        def apply_generation_progress(self, event) -> None:
+            self.progress_events.append(event)
+
+        def set_error(self, error: str) -> None:
+            self.error = error
+
+        def set_summary(self, summary: str) -> None:
+            self.summary = summary
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "DailySummaryWorker", _DailyWorker)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    project = tmp_path / "project"
+    project.mkdir()
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window._project_id = project_id
+    window._project_root = project
+    first_dialog = _Dialog()
+    reopened_dialog = _Dialog()
+    evidence = [{"evidence_type": "learning", "content": "完成第一关"}]
+
+    try:
+        window._generate_summary_for("2026-07-20", evidence, first_dialog)
+        worker = _DailyWorker.instances[-1]
+        window._generate_summary_for("2026-07-20", evidence, reopened_dialog)
+
+        assert len(_DailyWorker.instances) == 1
+        assert window._daily_workers == {worker}
+        assert window._daily_workers_by_key == {
+            (project_id, "2026-07-20"): worker,
+        }
+        worker.progress.emit({"task": "daily_summary", "chars": 24})
+        assert first_dialog.progress_events == [
+            {"task": "daily_summary", "chars": 24}
+        ]
+        assert reopened_dialog.progress_events == [
+            {"task": "daily_summary", "chars": 24}
+        ]
+
+        worker.finished_ok.emit("今天完成了第一关。")
+        app.processEvents()
+        assert first_dialog.summary == "今天完成了第一关。"
+        assert reopened_dialog.summary == "今天完成了第一关。"
+        assert db.get_daily_summary(project_id, "2026-07-20")["summary"] == (
+            "今天完成了第一关。"
+        )
+
+        worker.finish()
+        assert window._daily_workers == set()
+        assert window._daily_workers_by_key == {}
+    finally:
+        worker.request_stop()
         window.close()
 
 

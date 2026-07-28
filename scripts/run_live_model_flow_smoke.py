@@ -37,6 +37,7 @@ _EXPECTED_SCREENSHOTS = {
     "04-settlement.png",
     "05a-restart-resume-entry.png",
     "07b-replay-trail.png",
+    "07b0-day-summary-generating.png",
     "07b1-day-summary-generated.png",
     "07b2-day-summary-reopened.png",
     "07c-agent-return.png",
@@ -301,6 +302,7 @@ def validate_evidence(
         report.get(key)
         for key in (
             "daily_summary_generated_verified",
+            "daily_summary_early_close_reused_worker",
             "daily_summary_restart_open_verified",
             "daily_summary_worker_retired",
         )

@@ -188,6 +188,13 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         and row.get("failure_mode") == "partial_stream"
         for row in posts
     ) == 1
+    assert sum(
+        row.get("status") == 200
+        and row.get("failure_mode") == "delay_success"
+        and row.get("daily_summary_request")
+        for row in posts
+    ) == 1
+    assert sum(bool(row.get("daily_summary_request")) for row in posts) == 1
     assert any(row.get("status") == 200 for row in posts)
     assert not any(
         row.get("synthetic_source_secret_present")
@@ -281,6 +288,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
             journey["replay_trail_learning_count"],
         )
     )
+    assert journey["daily_summary_generated_verified"] is True
+    assert journey["daily_summary_early_close_reused_worker"] is True
+    assert journey["daily_summary_restart_open_verified"] is True
+    assert journey["daily_summary_worker_retired"] is True
     assert journey["prefetch_suppressed"] == []
     assert journey["failed_prefetch_not_repeated"] is True
     assert journey["initial_model_picker_verified"] is True

@@ -695,6 +695,10 @@ class MainWindow(QMainWindow):
         self._lesson_workers: dict[str, QThread] = {}
         self._grade_workers: dict[str, QThread] = {}
         self._daily_workers: set[QThread] = set()
+        self._daily_workers_by_key: dict[
+            tuple[int | None, str],
+            QThread,
+        ] = {}
         self._last_daily_worker = None
 
         self._agent_scan_worker: AgentScanWorker | None = None
@@ -1873,6 +1877,7 @@ class MainWindow(QMainWindow):
         self._debt_worker = None
         self._last_daily_worker = None
         getattr(self, "_daily_workers", set()).clear()
+        getattr(self, "_daily_workers_by_key", {}).clear()
         self._lesson_workers.clear()
         self._grade_workers.clear()
         self._curriculum_ctrl._retry_workers.clear()
@@ -1978,6 +1983,7 @@ class MainWindow(QMainWindow):
         self._debt_worker = None
         self._last_daily_worker = None
         getattr(self, "_daily_workers", set()).clear()
+        getattr(self, "_daily_workers_by_key", {}).clear()
         self._lesson_workers.clear()
         self._grade_workers.clear()
         controller._retry_workers.clear()
@@ -2510,9 +2516,17 @@ class MainWindow(QMainWindow):
 
     def _generate_summary_for(self, date_str: str, day_messages: list[dict], dlg) -> None:
         dlg.set_generating()
+        project_id = self._project_id
+        worker_key = (project_id, date_str)
+        active_worker = self._daily_workers_by_key.get(worker_key)
+        if worker_is_active(active_worker):
+            self._attach_daily_dialog(active_worker, dlg)
+            return
+        if active_worker is not None:
+            self._daily_workers_by_key.pop(worker_key, None)
+
         worker = DailySummaryWorker(self._router, date_str, day_messages)
         self._import_ctrl._stamp_project_worker(worker)
-        project_id = self._project_id
         worker.progress.connect(
             lambda event, worker=worker: self._import_ctrl._dispatch_project_worker(
                 worker, dlg.apply_generation_progress, event
@@ -2535,14 +2549,50 @@ class MainWindow(QMainWindow):
             )
         )
         self._daily_workers.add(worker)
+        self._daily_workers_by_key[worker_key] = worker
         worker.finished.connect(
-            lambda worker=worker: self._release_daily_worker(worker)
+            lambda worker=worker, worker_key=worker_key: self._release_daily_worker(
+                worker,
+                worker_key,
+            )
         )
         worker.start()
         self._last_daily_worker = worker
 
-    def _release_daily_worker(self, worker) -> None:
+    def _attach_daily_dialog(self, worker, dlg) -> None:
+        worker.progress.connect(
+            lambda event, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker,
+                dlg.apply_generation_progress,
+                event,
+            )
+        )
+        worker.finished_ok.connect(
+            lambda summary, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker,
+                dlg.set_summary,
+                summary,
+            )
+        )
+        worker.finished_err.connect(
+            lambda error, worker=worker: self._import_ctrl._dispatch_project_worker(
+                worker,
+                dlg.set_error,
+                error,
+            )
+        )
+
+    def _release_daily_worker(
+        self,
+        worker,
+        worker_key: tuple[int | None, str] | None = None,
+    ) -> None:
         self._daily_workers.discard(worker)
+        if (
+            worker_key is not None
+            and self._daily_workers_by_key.get(worker_key) is worker
+        ):
+            self._daily_workers_by_key.pop(worker_key, None)
         if self._last_daily_worker is worker:
             self._last_daily_worker = None
 

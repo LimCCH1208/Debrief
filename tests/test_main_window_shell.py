@@ -1164,6 +1164,10 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
             "_debt_worker": debt,
             "_last_daily_worker": daily,
             "_daily_workers": {daily, daily_extra},
+            "_daily_workers_by_key": {
+                (1, "2026-07-20"): daily,
+                (1, "2026-07-21"): daily_extra,
+            },
             "_lesson_workers": {"lesson-1": lesson},
             "_grade_workers": {"lesson-1#0": grade},
             "_curriculum_ctrl": curriculum_controller,
@@ -1199,6 +1203,7 @@ def test_project_switch_retires_running_model_tasks_and_resets_controllers() -> 
     assert window._debt_worker is None
     assert window._last_daily_worker is None
     assert window._daily_workers == set()
+    assert window._daily_workers_by_key == {}
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert curriculum_controller._retry_workers == {}
@@ -1295,6 +1300,10 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
             "_debt_worker": debt,
             "_last_daily_worker": daily,
             "_daily_workers": {daily, daily_extra},
+            "_daily_workers_by_key": {
+                (1, "2026-07-20"): daily,
+                (1, "2026-07-21"): daily_extra,
+            },
             "_lesson_workers": {"lesson-1": lesson, "lesson-2": prefetch},
             "_grade_workers": {"lesson-1#0": grade},
             "_retired_project_workers": [],
@@ -1315,6 +1324,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     assert window._debt_worker is None
     assert window._last_daily_worker is None
     assert window._daily_workers == set()
+    assert window._daily_workers_by_key == {}
     assert window._lesson_workers == {}
     assert window._grade_workers == {}
     assert controller._retry_workers == {}
