@@ -830,8 +830,14 @@ def test_lesson_switch_cancels_and_settles_real_checkpoint_worker(monkeypatch) -
 
     entered = Event()
 
-    def run_until_cancelled(_code, timeout=5.0, stop_event=None):
+    def run_until_cancelled(
+        _code,
+        timeout=5.0,
+        stop_event=None,
+        language="Python",
+    ):
         _ = timeout
+        _ = language
         entered.set()
         assert stop_event is not None and stop_event.wait(1.0)
         return ExerciseRunResult(130, "", "练习已取消", 20)

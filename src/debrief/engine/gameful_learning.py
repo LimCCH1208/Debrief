@@ -5,6 +5,8 @@ import ast
 from dataclasses import dataclass
 import re
 
+from .exercise_sandbox import exercise_runtime_support
+
 
 NODE_STATES = {
     "locked-risk",
@@ -780,12 +782,21 @@ def checkpoint_resolved(
 
 
 def checkpoint_runtime_required(exercise: object) -> bool:
+    language = str(
+        getattr(exercise, "language", "Python") or "Python"
+    ).strip()
+    language_supported = (
+        language.casefold() == "python"
+        or (
+            language.casefold() in {"javascript", "typescript"}
+            and exercise_runtime_support(language).available
+        )
+    )
     return bool(
         not getattr(exercise, "review", False)
         and str(getattr(exercise, "type", "") or "").lower()
         in {"predict_output", "describe_state"}
-        and str(getattr(exercise, "language", "Python") or "Python").lower()
-        == "python"
+        and language_supported
         and str(getattr(exercise, "code", "") or "").strip()
     )
 

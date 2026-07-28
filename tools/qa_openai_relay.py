@@ -399,6 +399,29 @@ def _lesson_response_for_prompt(prompt: str, lesson_id: str) -> dict[str, Any]:
             source_id = "lesson_05"
 
     response = json.loads(json.dumps(LESSON_RESPONSES[source_id], ensure_ascii=False))
+    language_match = re.search(
+        r"(?:课程语言|本项目主语言|项目主语言|语言):\s*"
+        r"(JavaScript|TypeScript)",
+        prompt,
+    )
+    if language_match:
+        for exercise in response.get("exercises", []):
+            if exercise.get("type") != "predict_output":
+                continue
+            code = str(exercise.get("code") or "")
+            if code:
+                exercise["code"] = re.sub(
+                    r"(?m)^print\((.+)\)$",
+                    r"console.log(\1);",
+                    code,
+                )
+                exercise["hint"] = str(exercise.get("hint") or "").replace(
+                    "print",
+                    "console.log",
+                )
+                exercise["explanation"] = str(
+                    exercise.get("explanation") or ""
+                ).replace("print", "console.log")
     if concepts:
         for exercise in response.get("exercises", []):
             exercise["concept_refs"] = list(concepts)
@@ -525,17 +548,41 @@ def _retry_response(prompt: str) -> str:
         },
     }
     response = dict(fixtures.get(exercise_type, fixtures["predict_output"]))
+    language_match = re.search(
+        r"(?:课程语言|本项目主语言|项目主语言|语言):\s*"
+        r"(JavaScript|TypeScript)",
+        prompt,
+    )
+    node_language = language_match.group(1) if language_match else ""
+    if node_language and exercise_type == "predict_output":
+        response.update({
+            "code": "console.log('ready');",
+            "hint": "先看 console.log 括号里交给输出的文字。",
+            "explanation": (
+                "先读取 console.log 括号里的字符串 ready，再把它输出到屏幕；"
+                "所以最终结果是 ready。"
+            ),
+        })
     response["concept_refs"] = concept_refs[:1] or ["entry_point"]
     concept = response["concept_refs"][0]
     concept_key = re.sub(r"[\s_-]+", "", concept.casefold())
     if concept_key in {"async", "await", "异步任务"}:
-        response.update(
-            {
+        response.update({
                 "intro": "只看 await 这一行：任务完成后，status 会保存什么状态？",
                 "code": (
-                    "async def load_status():\n"
-                    "    return 'ready'\n"
-                    "status = await load_status()"
+                    "async function loadStatus() {\n"
+                    "  return 'ready';\n"
+                    "}\n"
+                    "async function main() {\n"
+                    "  const status = await loadStatus();\n"
+                    "}\n"
+                    "main();"
+                    if node_language
+                    else (
+                        "async def load_status():\n"
+                        "    return 'ready'\n"
+                        "status = await load_status()"
+                    )
                 ),
                 "expected_output": "load_status 完成后，status 保存 ready",
                 "hint": "先看 await 右侧任务返回什么，再看等号左侧谁接结果。",
@@ -543,17 +590,22 @@ def _retry_response(prompt: str) -> str:
                     "先运行 async 定义的 load_status 任务，再由 await 等到 ready；"
                     "然后把结果交给 status，所以当前任务可以带着 ready 继续。"
                 ),
-            }
-        )
+            })
     if exercise_type == "predict_output" and concept_key == "entrypoint":
         response.update(
             {
                 "intro": "只观察 main 这个程序入口被调用后输出的文字。",
-                "code": "def main():\n    print('ready')\nmain()",
+                "code": (
+                    "function main() {\n  console.log('ready');\n}\nmain();"
+                    if node_language
+                    else "def main():\n    print('ready')\nmain()"
+                ),
                 "expected_output": "ready",
-                "hint": "先找到 main() 这次入口调用，再进入函数体。",
+                "hint": (
+                    "先找到 main() 这次入口调用，再进入函数体。"
+                ),
                 "explanation": (
-                    "先执行 main() 这次入口调用，再进入 main 函数运行 print；"
+                    "先执行 main() 这次入口调用，再进入 main 函数运行输出语句；"
                     "所以标准输出是 ready，不能跳过入口直接猜结果。"
                 ),
             }

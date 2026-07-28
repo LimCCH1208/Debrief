@@ -107,6 +107,7 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     from debrief.engine.exercise_sandbox import run_exercise_code
     from debrief.engine.gameful_learning import (
         checkpoint_progress,
+        checkpoint_runtime_required,
         current_quest_brief,
         micro_goal_for,
     )
@@ -121,12 +122,8 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
 
     progress_events: list[dict] = []
 
-    def uses_python_runtime(exercise) -> bool:
-        return bool(
-            exercise.type == "predict_output"
-            and str(exercise.language or "").casefold() == "python"
-            and str(exercise.code or "").strip()
-        )
+    def uses_local_runtime(exercise) -> bool:
+        return checkpoint_runtime_required(exercise)
 
     consent_scope = remote_data_scope(discovered.provider_id, api_base)
     router = LLMRouter(
@@ -259,8 +256,12 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         detail.exercises[0].user_answer = detail.exercises[0].expected_output
         detail.exercises[0].grade = first_grade
         detail.exercises[0].feedback = first_feedback
-        if uses_python_runtime(detail.exercises[0]):
-            first_runtime = run_exercise_code(detail.exercises[0].code, timeout=5.0)
+        if uses_local_runtime(detail.exercises[0]):
+            first_runtime = run_exercise_code(
+                detail.exercises[0].code,
+                timeout=5.0,
+                language=detail.exercises[0].language,
+            )
             record_runtime_evidence(
                 detail.exercises[0],
                 stdout=first_runtime.stdout,
@@ -286,9 +287,13 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         missed.user_answer = wrong_answer
         missed.grade = wrong_grade
         missed.feedback = wrong_feedback
-        runtime_expected = uses_python_runtime(missed)
+        runtime_expected = uses_local_runtime(missed)
         if runtime_expected:
-            runtime = run_exercise_code(missed.code, timeout=5.0)
+            runtime = run_exercise_code(
+                missed.code,
+                timeout=5.0,
+                language=missed.language,
+            )
             record_runtime_evidence(
                 missed,
                 stdout=runtime.stdout,
@@ -301,7 +306,9 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
                 raise RuntimeError("live model flow did not capture the checkpoint's real stdout")
         elif missed.runtime_status:
             db.close()
-            raise RuntimeError("non-Python checkpoint claimed a local runtime receipt")
+            raise RuntimeError(
+                "checkpoint without a supported runtime claimed a local receipt"
+            )
 
         repair = await generate_retry_exercise(
             router,
@@ -332,8 +339,12 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         repair.user_answer = repair.expected_output.casefold()
         repair.grade = repair_grade
         repair.feedback = repair_feedback
-        if uses_python_runtime(repair):
-            repair_runtime = run_exercise_code(repair.code, timeout=5.0)
+        if uses_local_runtime(repair):
+            repair_runtime = run_exercise_code(
+                repair.code,
+                timeout=5.0,
+                language=repair.language,
+            )
             record_runtime_evidence(
                 repair,
                 stdout=repair_runtime.stdout,
@@ -346,7 +357,9 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
                 raise RuntimeError("live model flow did not validate the repair checkpoint")
         elif repair.runtime_status:
             db.close()
-            raise RuntimeError("non-Python repair claimed a local runtime receipt")
+            raise RuntimeError(
+                "repair without a supported runtime claimed a local receipt"
+            )
         post_repair_issues = lesson_detail_quality_issues(detail, first)
         if post_repair_issues:
             db.close()

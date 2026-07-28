@@ -13,6 +13,7 @@ from debrief.core.live_model_flow_smoke import (
     _qa_relay_base,
     run_packaged_live_model_resume_smoke,
 )
+from debrief.engine.exercise_sandbox import exercise_runtime_support
 from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog, _response_for_payload
 
 
@@ -64,7 +65,10 @@ def test_live_model_smoke_rejects_non_loopback_relays() -> None:
         _qa_relay_base("http://127.0.0.1:18791/api")
 
 
-@pytest.mark.parametrize("project_language", ["fixture", "python", "javascript"])
+@pytest.mark.parametrize(
+    "project_language",
+    ["fixture", "python", "javascript", "typescript"],
+)
 def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch,
     tmp_path,
@@ -95,15 +99,23 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     backend_report = tmp_path / "backend-journey.json"
     real_project = tmp_path / "real-project"
     real_project.mkdir()
-    replay_file = "main.js" if project_language == "javascript" else "app.py"
+    replay_file = {
+        "javascript": "main.js",
+        "typescript": "main.ts",
+    }.get(project_language, "app.py")
     replay_source = (
-        "const status = 'ready';\n"
+        (
+            "const status: string = 'ready';\n"
+            if project_language == "typescript"
+            else "const status = 'ready';\n"
+        )
+        +
         "async function main() {\n"
         "  const trace = await readHistory();\n"
         "  return trace;\n"
         "}\n"
         "main();\n"
-        if project_language == "javascript"
+        if project_language in {"javascript", "typescript"}
         else (
             "status = 'ready'\n"
             "async def build_route(agent, project):\n"
@@ -190,7 +202,12 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         if row.get("retry_request") and row.get("status") == 200
     ]
     assert repair_posts
-    runtime_expected = project_language != "javascript"
+    runtime_expected = (
+        project_language not in {"javascript", "typescript"}
+        or exercise_runtime_support(
+            "TypeScript" if project_language == "typescript" else "JavaScript"
+        ).available
+    )
     assert any(row.get("runtime_evidence") for row in repair_posts) is runtime_expected
     journey = json.loads(journey_report.read_text(encoding="utf-8"))
     backend = json.loads(backend_report.read_text(encoding="utf-8"))

@@ -371,7 +371,9 @@ def test_predict_output_binds_real_sandbox_stdout_into_theatre(monkeypatch) -> N
     monkeypatch.setattr(
         lesson_page,
         "run_exercise_code",
-        lambda _code, timeout, stop_event=None: ExerciseRunResult(0, "4\n", "", 17),
+        lambda _code, timeout, stop_event=None, language="Python": ExerciseRunResult(
+            0, "4\n", "", 17
+        ),
     )
     app = QApplication.instance() or QApplication([])
     widget = lesson_page.PredictOutputWidget(
@@ -418,7 +420,9 @@ def test_describe_state_runs_code_without_claiming_stdout_as_answer(monkeypatch)
     monkeypatch.setattr(
         lesson_page,
         "run_exercise_code",
-        lambda _code, timeout, stop_event=None: ExerciseRunResult(0, "", "", 13),
+        lambda _code, timeout, stop_event=None, language="Python": ExerciseRunResult(
+            0, "", "", 13
+        ),
     )
     app = QApplication.instance() or QApplication([])
     widget = lesson_page.PredictOutputWidget(
@@ -492,10 +496,21 @@ def test_non_python_checkpoint_does_not_claim_python_sandbox(monkeypatch) -> Non
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget
+    from debrief.engine.exercise_sandbox import ExerciseRuntimeSupport
+    from debrief.ui import lesson_page
 
     app = QApplication.instance() or QApplication([])
-    widget = PredictOutputWidget(
+    monkeypatch.setattr(
+        lesson_page,
+        "exercise_runtime_support",
+        lambda language: ExerciseRuntimeSupport(
+            False,
+            str(language),
+            "Node.js",
+            "未找到 Node.js",
+        ),
+    )
+    widget = lesson_page.PredictOutputWidget(
         intro="预测输出",
         code="console.log(4);",
         ex_type="predict_output",
@@ -512,6 +527,73 @@ def test_non_python_checkpoint_does_not_claim_python_sandbox(monkeypatch) -> Non
     assert widget._execution_theatre._source.text() == "验证来源 · 课程模型 + 项目证据"
     widget.close()
     app.processEvents()
+
+
+def test_typescript_checkpoint_passes_language_to_local_runtime(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import (
+        ExerciseRunResult,
+        ExerciseRuntimeSupport,
+    )
+    from debrief.ui import lesson_page
+
+    app = QApplication.instance() or QApplication([])
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        lesson_page,
+        "exercise_runtime_support",
+        lambda language: ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v24.0.0",
+            executable="/usr/bin/node",
+        ),
+    )
+    monkeypatch.setattr(
+        lesson_page,
+        "run_exercise_code",
+        lambda code, timeout, stop_event=None, language="Python": (
+            calls.append((code, language))
+            or ExerciseRunResult(0, "4\n", "", 11)
+        ),
+    )
+    widget = lesson_page.PredictOutputWidget(
+        intro="预测输出",
+        code="const answer: number = 4;\nconsole.log(answer);",
+        ex_type="predict_output",
+        language="TypeScript",
+    )
+    widget._answer_input.setText("4")
+    widget.show()
+    app.processEvents()
+
+    try:
+        widget._on_submit()
+        deadline = time.monotonic() + 2
+        while widget._runtime_receipt is None and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+
+        assert widget._runtime_receipt is not None
+        assert calls == [
+            (
+                "const answer: number = 4;\nconsole.log(answer);",
+                "TypeScript",
+            )
+        ]
+        widget.show_feedback(
+            "correct",
+            "判断成立。",
+            "4",
+            "console.log 输出 4。",
+        )
+        assert widget._execution_theatre._trace.runtime_status == "passed"
+        assert "安全沙箱" in widget._execution_theatre._source.text()
+    finally:
+        widget.close()
+        app.processEvents()
 
 
 def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> None:

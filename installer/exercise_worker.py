@@ -5,7 +5,11 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from debrief.engine.exercise_sandbox import run_sandbox_probe_worker, run_worker_file
+from debrief.engine.exercise_sandbox import (
+    run_node_worker_file,
+    run_sandbox_probe_worker,
+    run_worker_file,
+)
 
 
 def _write_result(stdout_path: str, stderr_path: str, callback) -> int:
@@ -23,6 +27,15 @@ def main() -> int:
         return run_worker_file(sys.argv[2])
     if len(sys.argv) == 4 and sys.argv[1] == "--probe":
         return run_sandbox_probe_worker(sys.argv[2], int(sys.argv[3]))
+    if len(sys.argv) == 5 and sys.argv[1] == "--node-run":
+        return run_node_worker_file(sys.argv[2], sys.argv[3], sys.argv[4])
+    if len(sys.argv) == 5 and sys.argv[1] == "--node-probe-run":
+        return run_node_worker_file(
+            sys.argv[2],
+            sys.argv[3],
+            sys.argv[4],
+            trusted_probe=True,
+        )
     if len(sys.argv) == 5 and sys.argv[1] == "--run-to-files":
         return _write_result(
             sys.argv[3],

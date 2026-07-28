@@ -36,6 +36,65 @@ def test_source_runner_allows_pathlib_lexical_operations_inside_real_macos_sandb
     assert result.stdout == ".py\n"
 
 
+def test_source_runner_executes_javascript_inside_real_macos_sandbox() -> None:
+    support = exercise_sandbox.exercise_runtime_support("JavaScript")
+    if platform.system() != "Darwin" or not support.available:
+        return
+
+    result = exercise_sandbox.run_exercise_code(
+        "const values = [2, 3, 4];\n"
+        "console.log(values.reduce((total, value) => total + value, 0));\n",
+        timeout=2.0,
+        language="JavaScript",
+    )
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "9\n"
+
+
+def test_source_runner_executes_typescript_inside_real_macos_sandbox() -> None:
+    support = exercise_sandbox.exercise_runtime_support("TypeScript")
+    if platform.system() != "Darwin" or not support.available:
+        return
+
+    result = exercise_sandbox.run_exercise_code(
+        "const answer: number = 6 * 7;\nconsole.log(answer);\n",
+        timeout=2.0,
+        language="TypeScript",
+    )
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "42\n"
+
+
+def test_node_runtime_denies_files_and_network_inside_real_macos_sandbox() -> None:
+    support = exercise_sandbox.exercise_runtime_support("JavaScript")
+    if platform.system() != "Darwin" or not support.available:
+        return
+
+    passed, detail = exercise_sandbox.run_node_sandbox_boundary_probe()
+
+    assert passed, detail
+    assert "file_denied=true network_denied=true" in detail
+
+
+def test_node_runtime_enforces_declared_timeout_inside_real_macos_sandbox() -> None:
+    support = exercise_sandbox.exercise_runtime_support("JavaScript")
+    if platform.system() != "Darwin" or not support.available:
+        return
+    started = time.monotonic()
+
+    result = exercise_sandbox.run_exercise_code(
+        "while (true) {}\n",
+        timeout=0.1,
+        language="JavaScript",
+    )
+
+    assert result.exit_code == -1
+    assert "超过 0.1s 超时" in result.stderr
+    assert time.monotonic() - started < 0.8
+
+
 def test_validator_blocks_common_keyword_filter_bypasses() -> None:
     assert exercise_sandbox.validate_exercise_code("import os\n") == "os"
     assert exercise_sandbox.validate_exercise_code(
@@ -48,6 +107,38 @@ def test_validator_blocks_common_keyword_filter_bypasses() -> None:
     assert exercise_sandbox.validate_exercise_code("print((1).__class__)\n") == "__class__"
     assert exercise_sandbox.validate_exercise_code("open('secret.txt').read()\n") == "open"
     assert exercise_sandbox.validate_exercise_code("import math, json\nprint(math.sqrt(9))\n") is None
+
+
+@pytest.mark.parametrize(
+    ("source", "blocked"),
+    [
+        ("const fs = require('fs');", "模块加载"),
+        ("await import('node:fs');", "动态模块加载"),
+        ("fetch('https://example.com');", "网络访问"),
+        ("console.log(process.env.HOME);", "进程环境"),
+        ("eval('2 + 2');", "动态执行"),
+    ],
+)
+def test_node_validator_blocks_host_and_network_capabilities(
+    source,
+    blocked,
+) -> None:
+    assert (
+        exercise_sandbox.validate_exercise_code(source, "JavaScript")
+        == blocked
+    )
+
+
+def test_node_validator_allows_beginner_javascript_and_typescript() -> None:
+    assert exercise_sandbox.validate_exercise_code(
+        "const total = [1, 2, 3].reduce((sum, value) => sum + value, 0);\n"
+        "console.log(total);\n",
+        "JavaScript",
+    ) is None
+    assert exercise_sandbox.validate_exercise_code(
+        "const label: string = 'ready';\nconsole.log(label);\n",
+        "TypeScript",
+    ) is None
 
 
 def test_macos_profile_denies_by_default_and_only_writes_to_work_dir(tmp_path) -> None:
@@ -125,6 +216,46 @@ def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch,
     assert "_PYI_ARCHIVE_FILE" not in environment
 
 
+def test_packaged_macos_node_command_keeps_resource_worker(monkeypatch, tmp_path) -> None:
+    node = tmp_path / "node-runtime" / "bin" / "node"
+    node.parent.mkdir(parents=True)
+    node.touch(mode=0o755)
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(
+        exercise_sandbox.sys,
+        "executable",
+        "/Applications/debrief.app/Contents/MacOS/debrief",
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v24.0.0",
+            executable=str(node),
+        ),
+    )
+    script = tmp_path / "exercise.ts"
+    command = exercise_sandbox.build_exercise_command(
+        script,
+        tmp_path,
+        "TypeScript",
+    )
+
+    assert command[0] == "/usr/bin/sandbox-exec"
+    assert "(deny default)" in command[2]
+    assert str(node.resolve()) in command[2]
+    assert command[-5:] == [
+        "/Applications/debrief.app/Contents/MacOS/debrief-exercise-worker",
+        "--node-run",
+        str(node),
+        str(script),
+        "TypeScript",
+    ]
+
+
 def test_packaged_linux_command_uses_bubblewrap_without_host_network(
     monkeypatch,
     tmp_path,
@@ -160,6 +291,52 @@ def test_packaged_linux_command_uses_bubblewrap_without_host_network(
         "/app/debrief-exercise-worker",
         "--run",
         "/work/exercise.py",
+    ]
+
+
+def test_packaged_linux_node_command_uses_worker_and_system_runtime(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    bundle = tmp_path / "debrief"
+    bundle.mkdir()
+    executable = bundle / "debrief"
+    worker = bundle / "debrief-exercise-worker"
+    executable.touch()
+    worker.touch()
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    script = work_dir / "exercise.js"
+    script.write_text("console.log(12);\n", encoding="utf-8")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox.sys, "executable", str(executable))
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(exercise_sandbox.shutil, "which", lambda _name: "/usr/bin/bwrap")
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v22.0.0",
+            executable="/usr/bin/node",
+        ),
+    )
+
+    command = exercise_sandbox.build_exercise_command(
+        script,
+        work_dir,
+        "JavaScript",
+    )
+
+    assert "--unshare-all" in command
+    assert "--share-net" not in command
+    assert command[-5:] == [
+        "/app/debrief-exercise-worker",
+        "--node-run",
+        "/usr/bin/node",
+        "/work/exercise.js",
+        "JavaScript",
     ]
 
 
@@ -379,6 +556,16 @@ def test_parent_runner_cancels_active_child(monkeypatch) -> None:
 def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> None:
     monkeypatch.setattr(
         exercise_sandbox,
+        "exercise_runtime_support",
+        lambda _language: exercise_sandbox.ExerciseRuntimeSupport(
+            False,
+            "JavaScript",
+            "Node.js",
+            "not installed",
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
         "run_exercise_code",
         lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
     )
@@ -398,6 +585,50 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
         lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
     )
     monkeypatch.setattr(exercise_sandbox, "run_sandbox_boundary_probe", lambda: (False, "network allowed"))
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+
+def test_packaged_sandbox_smoke_gates_optional_node_runtime(monkeypatch) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v24.0.0",
+            executable="/usr/bin/node",
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout, language="Python": (
+            exercise_sandbox.ExerciseRunResult(
+                0,
+                "42\n" if language == "JavaScript" else "12\n",
+                "",
+                14,
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_sandbox_boundary_probe",
+        lambda: (True, "passed"),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_node_sandbox_boundary_probe",
+        lambda: (True, "file_denied=true network_denied=true"),
+    )
+
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 0
+
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_node_sandbox_boundary_probe",
+        lambda: (False, "network allowed"),
+    )
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
 
 

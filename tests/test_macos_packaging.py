@@ -111,6 +111,9 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "run_worker_file(sys.argv[2])" in worker
     assert 'sys.argv[1] == "--probe"' in worker
     assert "run_sandbox_probe_worker(sys.argv[2], int(sys.argv[3]))" in worker
+    assert 'sys.argv[1] == "--node-run"' in worker
+    assert 'sys.argv[1] == "--node-probe-run"' in worker
+    assert "run_node_worker_file" in worker
     assert 'sys.argv[1] == "--run-to-files"' in worker
     assert 'sys.argv[1] == "--probe-to-files"' in worker
     assert 'name="debrief-exercise-worker"' in spec

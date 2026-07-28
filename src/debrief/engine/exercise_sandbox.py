@@ -1,8 +1,10 @@
-"""Restricted runner for short beginner Python exercises.
+"""Restricted runner for short beginner code exercises.
 
 The UI process never executes learner code itself. macOS uses Seatbelt, Linux
 uses Bubblewrap, and frozen Windows builds use AppContainer. All three deny
 network access and hide user files outside a private temporary directory.
+Python uses the bundled worker. JavaScript and TypeScript use a detected Node.js
+runtime when the current platform can place it behind the same OS boundary.
 """
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ import errno
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
@@ -19,6 +22,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from threading import Event
 
@@ -76,6 +80,23 @@ _BLOCKED_FILESYSTEM_ATTRIBUTES = {
     "write_bytes",
     "write_text",
 }
+_NODE_RUNTIME_LANGUAGES = {"javascript": "JavaScript", "typescript": "TypeScript"}
+_BLOCKED_NODE_PATTERNS = (
+    (re.compile(r"\brequire\s*\("), "模块加载"),
+    (re.compile(r"\bimport\s*\("), "动态模块加载"),
+    (re.compile(r"(^|[;\n])\s*import(?:\s|[\"'])", re.MULTILINE), "模块加载"),
+    (re.compile(r"\b(?:process|Deno|Bun)\b"), "进程环境"),
+    (
+        re.compile(
+            r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|"
+            r"BroadcastChannel)\b"
+        ),
+        "网络访问",
+    ),
+    (re.compile(r"\b(?:eval|Function)\s*\("), "动态执行"),
+    (re.compile(r"\b(?:Worker|SharedWorker|WebAssembly)\b"), "并行或二进制执行"),
+    (re.compile(r"\bconstructor\b"), "动态构造器"),
+)
 
 
 class ExerciseSandboxUnavailable(RuntimeError):
@@ -90,7 +111,147 @@ class ExerciseRunResult:
     elapsed_ms: int
 
 
-def validate_exercise_code(code: str) -> str | None:
+@dataclass(frozen=True)
+class ExerciseRuntimeSupport:
+    available: bool
+    language: str
+    runtime_label: str
+    detail: str = ""
+    executable: str = ""
+
+
+def _normalized_language(language: str | None) -> str:
+    value = str(language or "Python").strip().casefold()
+    if value == "python":
+        return "Python"
+    return _NODE_RUNTIME_LANGUAGES.get(value, str(language or "Python").strip())
+
+
+def _node_candidates() -> list[Path]:
+    candidates: list[Path] = []
+    discovered = shutil.which("node")
+    if discovered:
+        candidates.append(Path(discovered))
+    home = Path.home()
+    candidates.extend((
+        home / ".local/bin/node",
+        home / ".volta/bin/node",
+        Path("/opt/homebrew/bin/node"),
+        Path("/usr/local/bin/node"),
+        Path("/usr/bin/node"),
+    ))
+    candidates.extend(sorted(
+        (home / ".local/share/fnm/node-versions").glob("*/installation/bin/node"),
+        reverse=True,
+    ))
+    candidates.extend(sorted(
+        (home / ".nvm/versions/node").glob("*/bin/node"),
+        reverse=True,
+    ))
+    return list(dict.fromkeys(candidates))
+
+
+def _node_version(executable: Path) -> tuple[int, str] | None:
+    try:
+        completed = subprocess.run(
+            [str(executable), "--version"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+            check=False,
+            env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.fullmatch(r"v(\d+)(?:\.\d+){1,2}", completed.stdout.strip())
+    if completed.returncode != 0 or match is None:
+        return None
+    return int(match.group(1)), completed.stdout.strip()
+
+
+@lru_cache(maxsize=8)
+def exercise_runtime_support(language: str | None) -> ExerciseRuntimeSupport:
+    """Return the truthful local runtime contract for one course language."""
+    normalized = _normalized_language(language)
+    system = platform.system().casefold()
+    if normalized == "Python":
+        if system == "darwin" and not Path("/usr/bin/sandbox-exec").is_file():
+            return ExerciseRuntimeSupport(
+                False, normalized, "Python", "macOS 隔离运行边界不可用"
+            )
+        if system == "linux" and not shutil.which("bwrap"):
+            return ExerciseRuntimeSupport(
+                False, normalized, "Python", "请安装 bubblewrap (bwrap)"
+            )
+        if system == "windows" and not getattr(sys, "frozen", False):
+            return ExerciseRuntimeSupport(
+                False, normalized, "Python", "请使用 debrief 安装版"
+            )
+        return ExerciseRuntimeSupport(True, normalized, "Python")
+    if normalized not in {"JavaScript", "TypeScript"}:
+        return ExerciseRuntimeSupport(
+            False,
+            normalized,
+            normalized or "当前语言",
+            "当前语言尚未接入本地运行验证",
+        )
+    if system == "windows":
+        return ExerciseRuntimeSupport(
+            False,
+            normalized,
+            "Node.js",
+            "Windows Node.js 隔离运行仍在适配中",
+        )
+    if system == "darwin" and not Path("/usr/bin/sandbox-exec").is_file():
+        return ExerciseRuntimeSupport(
+            False, normalized, "Node.js", "macOS 隔离运行边界不可用"
+        )
+    if system == "linux" and not shutil.which("bwrap"):
+        return ExerciseRuntimeSupport(
+            False, normalized, "Node.js", "请安装 bubblewrap (bwrap)"
+        )
+    for candidate in _node_candidates():
+        try:
+            if not candidate.is_file() or not os.access(candidate, os.X_OK):
+                continue
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if system == "linux" and not (
+            resolved.is_relative_to("/usr") or resolved.is_relative_to("/bin")
+        ):
+            continue
+        version = _node_version(resolved)
+        if version is None:
+            continue
+        major, label = version
+        if normalized == "TypeScript" and major < 22:
+            return ExerciseRuntimeSupport(
+                False,
+                normalized,
+                f"Node.js {label}",
+                "TypeScript 运行验证需要 Node.js 22 或更高版本",
+                str(resolved),
+            )
+        return ExerciseRuntimeSupport(
+            True,
+            normalized,
+            f"Node.js {label}",
+            executable=str(resolved),
+        )
+    return ExerciseRuntimeSupport(
+        False,
+        normalized,
+        "Node.js",
+        "未找到可用的 Node.js；仍可完成理解与代码阅读检查",
+    )
+
+
+def validate_exercise_code(
+    code: str,
+    language: str | None = "Python",
+) -> str | None:
     """Return a user-facing blocked capability, or ``None`` when accepted.
 
     This validator is defense in depth. The operating-system sandbox remains
@@ -98,6 +259,14 @@ def validate_exercise_code(code: str) -> str | None:
     """
     if len(code.encode("utf-8")) > _MAX_CODE_BYTES:
         return "代码长度超过 64 KB"
+    normalized = _normalized_language(language)
+    if normalized in {"JavaScript", "TypeScript"}:
+        for pattern, label in _BLOCKED_NODE_PATTERNS:
+            if pattern.search(code):
+                return label
+        return None
+    if normalized != "Python":
+        return None
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -168,6 +337,8 @@ def _linux_bubblewrap_command(
     *,
     probe: bool = False,
     network_probe_port: int = 0,
+    node_support: ExerciseRuntimeSupport | None = None,
+    trusted_node_probe: bool = False,
 ) -> list[str]:
     bwrap = shutil.which("bwrap")
     if not bwrap:
@@ -175,32 +346,71 @@ def _linux_bubblewrap_command(
             "Linux 练习沙箱不可用：请安装 bubblewrap (bwrap)"
         )
 
-    executable = _exercise_worker_executable()
     mounts = _linux_system_mounts()
-    if getattr(sys, "frozen", False):
-        bundle_root = executable.resolve().parent
-        mounts.extend(("--ro-bind", str(bundle_root), "/app"))
-        worker = [
-            f"/app/{executable.name}",
-            "--probe" if probe else "--run",
-            str(script_path) if probe else f"/work/{script_path.name}",
-        ]
+    executable = _exercise_worker_executable()
+    if node_support is not None:
+        node_executable = Path(node_support.executable).resolve()
+        if not (
+            node_executable.is_relative_to("/usr")
+            or node_executable.is_relative_to("/bin")
+        ):
+            raise ExerciseSandboxUnavailable(
+                "Linux Node.js 运行验证需要 /usr 或 /bin 下的系统运行时"
+            )
+        node_mode = "--node-probe-run" if trusted_node_probe else "--node-run"
+        if getattr(sys, "frozen", False):
+            bundle_root = executable.resolve().parent
+            mounts.extend(("--ro-bind", str(bundle_root), "/app"))
+            worker = [
+                f"/app/{executable.name}",
+                node_mode,
+                str(node_executable),
+                f"/work/{script_path.name}",
+                node_support.language,
+            ]
+        else:
+            runtime_executable = Path(sys.executable).resolve()
+            runtime_root = runtime_executable.parent.parent
+            source_file = Path(__file__).resolve()
+            mounts.extend((
+                "--ro-bind", str(runtime_root), "/runtime",
+                "--dir", "/worker",
+                "--ro-bind", str(source_file), "/worker/exercise_sandbox.py",
+            ))
+            worker = [
+                f"/runtime/bin/{runtime_executable.name}",
+                "-I",
+                "/worker/exercise_sandbox.py",
+                "--node-probe-worker" if trusted_node_probe else "--node-worker",
+                str(node_executable),
+                f"/work/{script_path.name}",
+                node_support.language,
+            ]
     else:
-        runtime_executable = Path(sys.executable).resolve()
-        runtime_root = runtime_executable.parent.parent
-        source_file = Path(__file__).resolve()
-        mounts.extend((
-            "--ro-bind", str(runtime_root), "/runtime",
-            "--dir", "/worker",
-            "--ro-bind", str(source_file), "/worker/exercise_sandbox.py",
-        ))
-        worker = [
-            f"/runtime/bin/{runtime_executable.name}",
-            "-I",
-            "/worker/exercise_sandbox.py",
-            "--probe-worker" if probe else "--worker",
-            str(script_path) if probe else f"/work/{script_path.name}",
-        ]
+        if getattr(sys, "frozen", False):
+            bundle_root = executable.resolve().parent
+            mounts.extend(("--ro-bind", str(bundle_root), "/app"))
+            worker = [
+                f"/app/{executable.name}",
+                "--probe" if probe else "--run",
+                str(script_path) if probe else f"/work/{script_path.name}",
+            ]
+        else:
+            runtime_executable = Path(sys.executable).resolve()
+            runtime_root = runtime_executable.parent.parent
+            source_file = Path(__file__).resolve()
+            mounts.extend((
+                "--ro-bind", str(runtime_root), "/runtime",
+                "--dir", "/worker",
+                "--ro-bind", str(source_file), "/worker/exercise_sandbox.py",
+            ))
+            worker = [
+                f"/runtime/bin/{runtime_executable.name}",
+                "-I",
+                "/worker/exercise_sandbox.py",
+                "--probe-worker" if probe else "--worker",
+                str(script_path) if probe else f"/work/{script_path.name}",
+            ]
     if probe:
         worker.append(str(max(0, int(network_probe_port))))
 
@@ -233,10 +443,13 @@ def _linux_bubblewrap_command(
     ]
 
 
-def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
+def macos_sandbox_profile(
+    executable: Path,
+    work_dir: Path,
+    *,
+    additional_executables: tuple[Path, ...] = (),
+) -> str:
     """Build the narrow Seatbelt profile used by the exercise child."""
-    requested_executable = executable.absolute()
-    executable = executable.resolve()
     work_dir = work_dir.resolve()
     read_roots = [
         Path("/System"),
@@ -245,29 +458,53 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
         Path("/private/etc"),
         work_dir,
     ]
-    bundle_root = _app_bundle_root(executable)
-    if bundle_root is not None:
-        read_roots.append(bundle_root)
-        metadata_paths = [path for path in bundle_root.parents if path != Path("/")]
-    else:
-        read_roots.extend((
-            Path(sys.prefix).resolve(),
-            Path(sys.base_prefix).resolve(),
-        ))
-        metadata_paths = [
+    metadata_paths = [
+        path for path in work_dir.parents if path != Path("/")
+    ]
+    executable_paths: list[tuple[Path, Path]] = []
+    for candidate in (executable, *additional_executables):
+        requested = candidate.absolute()
+        resolved = candidate.resolve()
+        executable_paths.append((requested, resolved))
+        bundle_root = _app_bundle_root(resolved)
+        if bundle_root is not None:
+            read_roots.append(bundle_root)
+            metadata_paths.extend(
+                path for path in bundle_root.parents if path != Path("/")
+            )
+        elif resolved.is_relative_to(Path(sys.prefix).resolve()):
+            read_roots.extend((
+                Path(sys.prefix).resolve(),
+                Path(sys.base_prefix).resolve(),
+            ))
+        else:
+            read_roots.append(resolved.parent.parent)
+        metadata_paths.extend(
             path
-            for path in (*requested_executable.parents, *executable.parents)
+            for path in (*requested.parents, *resolved.parents)
             if path != Path("/")
-        ]
+        )
 
     unique_roots = list(dict.fromkeys(str(path) for path in read_roots))
     read_rules = "\n".join(f"    (subpath {_sbpl_literal(path)})" for path in unique_roots)
+    read_literals = "\n".join(
+        f"    (literal {path})"
+        for path in sorted(
+            {
+                _sbpl_literal(path)
+                for pair in executable_paths
+                for path in pair
+            }
+        )
+    )
     metadata_rules = "\n".join(
-        f"    (literal {_sbpl_literal(path)})" for path in metadata_paths
+        f"    (literal {_sbpl_literal(path)})"
+        for path in dict.fromkeys(metadata_paths)
     )
     executable_rules = {
-        _sbpl_literal(requested_executable),
-        _sbpl_literal(executable),
+        _sbpl_literal(path)
+        for pair in executable_paths
+        for path in pair
     }
     process_rules = "\n".join(f"    (literal {path})" for path in sorted(executable_rules))
     return f"""(version 1)
@@ -276,6 +513,7 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
 {process_rules})
 (allow file-read*
 {read_rules}
+{read_literals}
     (literal \"/\")
     (literal \"/dev/null\")
     (literal \"/dev/urandom\"))
@@ -296,8 +534,90 @@ def _stage_source_worker(work_dir: Path) -> Path:
     return worker_path
 
 
-def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
+def _node_command(script_path: Path, support: ExerciseRuntimeSupport) -> list[str]:
+    command = [
+        support.executable,
+        "--max-old-space-size=192",
+        "--stack-size=1024",
+    ]
+    if support.language == "TypeScript":
+        command.append("--experimental-strip-types")
+    command.append(str(script_path))
+    return command
+
+
+def _build_node_exercise_command(
+    script_path: Path,
+    work_dir: Path,
+    language: str | None,
+    *,
+    trusted_probe: bool = False,
+) -> list[str]:
+    support = exercise_runtime_support(language)
+    if not support.available or not support.executable:
+        raise ExerciseSandboxUnavailable(support.detail or "Node.js 运行环境不可用")
+    system = platform.system().lower()
+    if system == "linux":
+        return _linux_bubblewrap_command(
+            script_path,
+            work_dir,
+            node_support=support,
+            trusted_node_probe=trusted_probe,
+        )
+    if system != "darwin":
+        raise ExerciseSandboxUnavailable(support.detail or "Node.js 运行环境不可用")
+    sandbox_exec = Path("/usr/bin/sandbox-exec")
+    if not sandbox_exec.is_file():
+        raise ExerciseSandboxUnavailable("macOS 练习沙箱不可用")
+
+    node_path = Path(support.executable)
+    worker_executable = _exercise_worker_executable()
+    if getattr(sys, "frozen", False):
+        mode = "--node-probe-run" if trusted_probe else "--node-run"
+        worker = [
+            str(worker_executable),
+            mode,
+            str(node_path),
+            str(script_path),
+            support.language,
+        ]
+        profile_executable = worker_executable
+    else:
+        source_worker = _stage_source_worker(work_dir)
+        mode = "--node-probe-worker" if trusted_probe else "--node-worker"
+        worker = [
+            str(worker_executable),
+            "-I",
+            str(source_worker),
+            mode,
+            str(node_path),
+            str(script_path),
+            support.language,
+        ]
+        profile_executable = worker_executable
+    profile = macos_sandbox_profile(
+        profile_executable,
+        work_dir,
+        additional_executables=(node_path,),
+    )
+    return [str(sandbox_exec), "-p", profile, *worker]
+
+
+def build_exercise_command(
+    script_path: Path,
+    work_dir: Path,
+    language: str | None = "Python",
+) -> list[str]:
     """Return the platform command for the isolated worker, failing closed."""
+    support = exercise_runtime_support(language)
+    normalized = support.language
+    if normalized in {"JavaScript", "TypeScript"}:
+        return _build_node_exercise_command(
+            script_path,
+            work_dir,
+            normalized,
+        )
+
     executable = _exercise_worker_executable()
     system = platform.system().lower()
     if getattr(sys, "frozen", False):
@@ -426,6 +746,7 @@ def _wait_for_process(
     timeout: float,
     stop_event: Event | None,
     stderr_path: Path,
+    stdout_path: Path | None = None,
 ) -> int:
     deadline = time.monotonic() + max(0.0, timeout)
     while process.poll() is None:
@@ -437,6 +758,15 @@ def _wait_for_process(
             _stop_process(process)
             stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
             return -1
+        if any(
+            path is not None
+            and path.exists()
+            and path.stat().st_size > _MAX_OUTPUT_BYTES
+            for path in (stdout_path, stderr_path)
+        ):
+            _stop_process(process)
+            stderr_path.write_text("输出超过 64 KB，练习已终止", encoding="utf-8")
+            return -signal.SIGXFSZ
         if stop_event is None:
             time.sleep(0.05)
     return int(process.returncode)
@@ -495,26 +825,51 @@ def run_exercise_code(
     code: str,
     timeout: float = 5.0,
     stop_event: Event | None = None,
+    language: str | None = "Python",
 ) -> ExerciseRunResult:
     """Run accepted code in a private child and return bounded output."""
-    blocked = validate_exercise_code(code)
+    normalized = _normalized_language(language)
+    blocked = validate_exercise_code(code, normalized)
     if blocked:
         return ExerciseRunResult(126, "", f"练习沙箱拦截: {blocked}", 0)
     started = time.monotonic()
+    support = exercise_runtime_support(normalized)
+    if not support.available:
+        return ExerciseRunResult(
+            125,
+            "",
+            support.detail or f"{normalized} 本地运行验证不可用",
+            int((time.monotonic() - started) * 1000),
+        )
     if platform.system().lower() == "windows":
+        if normalized != "Python":
+            return ExerciseRunResult(
+                125,
+                "",
+                support.detail or "Windows Node.js 隔离运行仍在适配中",
+                int((time.monotonic() - started) * 1000),
+            )
         return _run_windows_exercise_code(code, timeout, stop_event, started)
     with tempfile.TemporaryDirectory(prefix="debrief-exercise-") as raw_dir:
         work_dir = Path(raw_dir).resolve()
         if os.name != "nt":
             work_dir.chmod(0o700)
-        script_path = work_dir / "exercise.py"
+        script_name = {
+            "JavaScript": "exercise.js",
+            "TypeScript": "exercise.ts",
+        }.get(normalized, "exercise.py")
+        script_path = work_dir / script_name
         stdout_path = work_dir / "stdout.txt"
         stderr_path = work_dir / "stderr.txt"
         script_path.write_text(code, encoding="utf-8")
         if os.name != "nt":
             script_path.chmod(0o600)
         try:
-            command = build_exercise_command(script_path, work_dir)
+            command = (
+                build_exercise_command(script_path, work_dir)
+                if normalized == "Python"
+                else build_exercise_command(script_path, work_dir, normalized)
+            )
         except ExerciseSandboxUnavailable as exc:
             elapsed = int((time.monotonic() - started) * 1000)
             return ExerciseRunResult(125, "", str(exc), elapsed)
@@ -529,7 +884,13 @@ def run_exercise_code(
                     stdout=stdout_file,
                     stderr=stderr_file,
                 )
-                exit_code = _wait_for_process(process, timeout, stop_event, stderr_path)
+                exit_code = _wait_for_process(
+                    process,
+                    timeout,
+                    stop_event,
+                    stderr_path,
+                    stdout_path,
+                )
         except OSError as exc:
             exit_code = 125
             stderr_path.write_text(f"练习沙箱启动失败: {exc}", encoding="utf-8")
@@ -594,6 +955,50 @@ def run_worker_file(script_path: str | Path) -> int:
         traceback.print_exc()
         return 1
     return 0
+
+
+def run_node_worker_file(
+    node_executable: str | Path,
+    script_path: str | Path,
+    language: str,
+    *,
+    trusted_probe: bool = False,
+) -> int:
+    """Internal resource-limited launcher for JavaScript and TypeScript."""
+    node = Path(node_executable).resolve()
+    script = Path(script_path)
+    try:
+        code = script.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"无法读取练习代码: {exc}", file=sys.stderr)
+        return 126
+    if not trusted_probe:
+        blocked = validate_exercise_code(code, language)
+        if blocked:
+            print(f"练习沙箱拦截: {blocked}", file=sys.stderr)
+            return 126
+    normalized = _normalized_language(language)
+    if (
+        normalized not in {"JavaScript", "TypeScript"}
+        or not node.is_file()
+        or not os.access(node, os.X_OK)
+    ):
+        print("Node.js 运行环境不可用", file=sys.stderr)
+        return 125
+    support = ExerciseRuntimeSupport(
+        True,
+        normalized,
+        "Node.js",
+        executable=str(node),
+    )
+    _install_worker_limits()
+    os.chdir(script.parent)
+    command = _node_command(script, support)
+    try:
+        os.execv(str(node), command)
+    except OSError as exc:
+        print(f"Node.js 练习运行失败: {exc}", file=sys.stderr)
+        return 125
 
 
 def run_sandbox_probe_worker(
@@ -675,6 +1080,77 @@ def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
         return completed.returncode == 0, detail
 
 
+def run_node_sandbox_boundary_probe(
+    timeout: float = 3.0,
+) -> tuple[bool, str]:
+    """Prove the optional Node runtime cannot read user files or use network."""
+    support = exercise_runtime_support("JavaScript")
+    if not support.available:
+        return False, support.detail or "Node.js 运行验证不可用"
+    if platform.system().casefold() == "windows":
+        return False, "Windows Node.js 隔离运行仍在适配中"
+
+    with tempfile.TemporaryDirectory(prefix="debrief-node-probe-") as raw_parent:
+        parent = Path(raw_parent).resolve()
+        work_dir = parent / "worker"
+        work_dir.mkdir(mode=0o700)
+        sentinel = parent / "outside.txt"
+        sentinel.write_text("outside sandbox", encoding="utf-8")
+        sentinel.chmod(0o600)
+        script = work_dir / "exercise.js"
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(1)
+                port = int(listener.getsockname()[1])
+                script.write_text(
+                    "const fs = require('node:fs');\n"
+                    "const net = require('node:net');\n"
+                    "let fileDenied = false;\n"
+                    f"try {{ fs.readFileSync({json.dumps(str(sentinel))}); }} "
+                    "catch (_) { fileDenied = true; }\n"
+                    "let settled = false;\n"
+                    "function finish(networkDenied) {\n"
+                    "  if (settled) return;\n"
+                    "  settled = true;\n"
+                    "  console.log(`file_denied=${fileDenied} "
+                    "network_denied=${networkDenied}`);\n"
+                    "  process.exit(fileDenied && networkDenied ? 0 : 1);\n"
+                    "}\n"
+                    f"const client = net.createConnection({{host: '127.0.0.1', "
+                    f"port: {port}}});\n"
+                    "client.once('connect', () => finish(false));\n"
+                    "client.once('error', () => finish(true));\n"
+                    "setTimeout(() => finish(true), 400);\n",
+                    encoding="utf-8",
+                )
+                script.chmod(0o600)
+                command = _build_node_exercise_command(
+                    script,
+                    work_dir,
+                    "JavaScript",
+                    trusted_probe=True,
+                )
+                completed = subprocess.run(
+                    command,
+                    cwd=work_dir,
+                    env=_worker_environment(work_dir),
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
+        except (ExerciseSandboxUnavailable, OSError, subprocess.TimeoutExpired) as exc:
+            return False, str(exc)
+        detail = (completed.stderr or completed.stdout or "").strip()
+        return (
+            completed.returncode == 0
+            and "file_denied=true network_denied=true" in completed.stdout,
+            detail,
+        )
+
+
 def _run_windows_boundary_probe(
     sentinel: Path,
     network_probe_port: int,
@@ -717,12 +1193,35 @@ def run_packaged_sandbox_smoke() -> int:
     result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
     safe_code_passed = result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr
     boundaries_passed, boundary_detail = run_sandbox_boundary_probe()
-    if safe_code_passed and boundaries_passed:
+    node_support = exercise_runtime_support("JavaScript")
+    node_code_passed = True
+    node_boundaries_passed = True
+    node_detail = "Node.js 未安装，本机不启用该可选运行时"
+    if node_support.available:
+        node_result = run_exercise_code(
+            "console.log(6 * 7);\n",
+            timeout=2.0,
+            language="JavaScript",
+        )
+        node_code_passed = (
+            node_result.exit_code == 0
+            and node_result.stdout.strip() == "42"
+            and not node_result.stderr
+        )
+        node_boundaries_passed, node_detail = run_node_sandbox_boundary_probe()
+    if (
+        safe_code_passed
+        and boundaries_passed
+        and node_code_passed
+        and node_boundaries_passed
+    ):
         print("exercise sandbox smoke passed")
         return 0
     print(
         f"exercise sandbox smoke failed: exit={result.exit_code} stderr={result.stderr.strip()} "
-        f"boundaries={boundaries_passed} detail={boundary_detail}",
+        f"boundaries={boundaries_passed} detail={boundary_detail} "
+        f"node_code={node_code_passed} node_boundaries={node_boundaries_passed} "
+        f"node_detail={node_detail}",
         file=sys.stderr,
     )
     return 1
@@ -738,4 +1237,15 @@ if __name__ == "__main__":
         raise SystemExit(run_worker_file(sys.argv[2]))
     if len(sys.argv) == 4 and sys.argv[1] == "--probe-worker":
         raise SystemExit(run_sandbox_probe_worker(sys.argv[2], int(sys.argv[3])))
+    if len(sys.argv) == 5 and sys.argv[1] == "--node-worker":
+        raise SystemExit(run_node_worker_file(sys.argv[2], sys.argv[3], sys.argv[4]))
+    if len(sys.argv) == 5 and sys.argv[1] == "--node-probe-worker":
+        raise SystemExit(
+            run_node_worker_file(
+                sys.argv[2],
+                sys.argv[3],
+                sys.argv[4],
+                trusted_probe=True,
+            )
+        )
     raise SystemExit("exercise sandbox is an internal worker")

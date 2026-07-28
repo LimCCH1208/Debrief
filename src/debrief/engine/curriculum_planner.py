@@ -164,9 +164,10 @@ def runtime_evidence_block(exercise: Exercise, user_answer: str) -> str:
     exercise_type = str(exercise.type or "").strip().lower()
     if (
         exercise_type not in {"predict_output", "describe_state"}
-        or exercise.language.lower() != "python"
+        or exercise.language.casefold()
+        not in {"python", "javascript", "typescript"}
     ):
-        return "未执行：当前题型或项目语言不使用 Python 安全沙箱。"
+        return "未执行：当前题型或项目语言没有启用本地安全运行验证。"
     if status == "passed":
         actual = exercise.runtime_stdout or "（没有标准输出）"
         if exercise_type == "describe_state":
@@ -479,15 +480,16 @@ def _runtime_exercise_quality_issue(
     language: str,
     code: str,
 ) -> str | None:
-    """Reject generated Python checks that the local verifier cannot run."""
+    """Reject generated checks that an available local verifier cannot run."""
+    normalized_language = str(language or "Python").strip().casefold()
     if (
         str(exercise_type or "").strip().lower()
         not in {"predict_output", "describe_state"}
-        or str(language or "Python").strip().lower() != "python"
+        or normalized_language not in {"python", "javascript", "typescript"}
         or not str(code or "").strip()
     ):
         return None
-    blocked = validate_exercise_code(str(code))
+    blocked = validate_exercise_code(str(code), language)
     if blocked:
         return f"会被安全沙箱拦截: {blocked}"
     return None
@@ -735,7 +737,9 @@ def lesson_detail_quality_issues(
             code=exercise.code,
         )
         if runtime_issue:
-            issues.append(f"练习 {index} 的 Python 代码{runtime_issue}")
+            issues.append(
+                f"练习 {index} 的 {exercise.language} 代码{runtime_issue}"
+            )
         missing_fields = [
             name for name, value in (
                 ("题面", exercise.intro),
@@ -1056,7 +1060,7 @@ def retry_exercise_quality_issues(
         code=code,
     )
     if runtime_issue:
-        issues.append(f"修复题的 Python 代码{runtime_issue}")
+        issues.append(f"修复题的 {old_exercise.language} 代码{runtime_issue}")
     missing = [
         label for label, value in (
             ("题面", intro),

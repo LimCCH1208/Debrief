@@ -410,20 +410,38 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     assert "第 1 行第 1 个字符开始不同" in prompt
 
 
-def test_runtime_evidence_never_claims_non_python_execution() -> None:
+def test_runtime_evidence_never_claims_unsupported_language_execution() -> None:
     from debrief.engine.curriculum_planner import Exercise, runtime_evidence_block
 
     exercise = Exercise(
         type="predict_output",
-        language="TypeScript",
+        language="Go",
         runtime_status="passed",
         runtime_stdout="invented",
     )
 
     evidence = runtime_evidence_block(exercise, "guess")
 
-    assert evidence == "未执行：当前题型或项目语言不使用 Python 安全沙箱。"
+    assert evidence == "未执行：当前题型或项目语言没有启用本地安全运行验证。"
     assert "invented" not in evidence
+
+
+def test_runtime_evidence_carries_typescript_stdout_into_repair_prompt() -> None:
+    from debrief.engine.curriculum_planner import Exercise, runtime_evidence_block
+
+    exercise = Exercise(
+        type="predict_output",
+        language="TypeScript",
+        runtime_status="passed",
+        runtime_stdout="4",
+        runtime_elapsed_ms=12,
+    )
+
+    evidence = runtime_evidence_block(exercise, "3")
+
+    assert "来源：debrief 本地安全沙箱" in evidence
+    assert "真实 stdout：4" in evidence
+    assert "第 1 行第 1 个字符开始不同" in evidence
 
 
 def test_runtime_failure_is_attributed_to_the_generated_question() -> None:

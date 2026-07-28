@@ -28,7 +28,11 @@ from loguru import logger
 from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
-from ..engine.exercise_sandbox import run_exercise_code, validate_exercise_code
+from ..engine.exercise_sandbox import (
+    exercise_runtime_support,
+    run_exercise_code,
+    validate_exercise_code,
+)
 from ..engine.gameful_learning import (
     CourseQuestBrief,
     ExecutionTrace,
@@ -2211,9 +2215,15 @@ class _LessonSandboxWorker(QObject):
 
     finished = Signal(int, str, str, int)
 
-    def __init__(self, code: str, timeout: float = 5.0):
+    def __init__(
+        self,
+        code: str,
+        language: str = "Python",
+        timeout: float = 5.0,
+    ):
         super().__init__()
         self._code = code
+        self._language = language
         self._timeout = timeout
         self._stop_requested = Event()
 
@@ -2226,6 +2236,7 @@ class _LessonSandboxWorker(QObject):
                 self._code,
                 timeout=self._timeout,
                 stop_event=self._stop_requested,
+                language=self._language,
             )
             self.finished.emit(
                 result.exit_code,
@@ -2282,13 +2293,17 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._runtime_thread: QThread | None = None
         self._runtime_worker: _LessonSandboxWorker | None = None
         auto_runtime_required = ex_type in {"predict_output", "describe_state"}
+        runtime_supported = (
+            self._language_name == "Python"
+            or exercise_runtime_support(self._language_name).available
+        )
         self._runtime_eligible = bool(
             (
                 auto_runtime_required
                 if runtime_required is None
                 else runtime_required
             )
-            and self._language_name.lower() == "python"
+            and runtime_supported
             and self._exercise_code.strip()
         )
         self._repair_queue: _ExerciseRepairQueue | None = None
@@ -2554,7 +2569,10 @@ class PredictOutputWidget(_SourceFieldFrame):
             return
         if self._runtime_thread is not None:
             return
-        blocked = validate_exercise_code(self._exercise_code)
+        blocked = validate_exercise_code(
+            self._exercise_code,
+            self._language_name,
+        )
         if blocked:
             schedule_owned_callback(
                 self,
@@ -2568,7 +2586,11 @@ class PredictOutputWidget(_SourceFieldFrame):
             )
             return
         self._runtime_thread = QThread(self)
-        self._runtime_worker = _LessonSandboxWorker(self._exercise_code, timeout=5.0)
+        self._runtime_worker = _LessonSandboxWorker(
+            self._exercise_code,
+            self._language_name,
+            timeout=5.0,
+        )
         self._runtime_worker.moveToThread(self._runtime_thread)
         self._runtime_thread.started.connect(self._runtime_worker.run)
         self._runtime_worker.finished.connect(self._on_runtime_done)
