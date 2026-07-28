@@ -111,6 +111,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--runtime-budget-warmup-ms", type=int, default=4000, help=argparse.SUPPRESS)
     p.add_argument("--runtime-budget-sample-ms", type=int, default=8000, help=argparse.SUPPRESS)
     p.add_argument("--qa-screenshot", help=argparse.SUPPRESS)
+    p.add_argument("--qa-lesson-id", help=argparse.SUPPRESS)
     p.add_argument(
         "--qa-screenshot-timeout-ms",
         type=int,
@@ -204,6 +205,8 @@ def _schedule_qa_screenshot(app, win, args: argparse.Namespace) -> None:
 
     destination = Path(configured).expanduser().resolve()
     deadline = time.monotonic() + max(1000, int(args.qa_screenshot_timeout_ms)) / 1000
+    lesson_id = str(getattr(args, "qa_lesson_id", "") or "").strip()
+    requested_lesson = False
     win.resize(1280, 820)
 
     def capture() -> None:
@@ -217,6 +220,12 @@ def _schedule_qa_screenshot(app, win, args: argparse.Namespace) -> None:
         app.quit()
 
     def wait_for_course() -> None:
+        nonlocal requested_lesson
+        if time.monotonic() >= deadline:
+            target = f"lesson {lesson_id}" if lesson_id else "course surface"
+            logger.error("QA screenshot timed out before {} was ready", target)
+            app.exit(3)
+            return
         import_worker = getattr(win, "_import_worker", None)
         import_running = bool(
             import_worker is not None
@@ -227,11 +236,28 @@ def _schedule_qa_screenshot(app, win, args: argparse.Namespace) -> None:
             and getattr(win, "_curriculum", None) is not None
             and not import_running
         ):
+            if lesson_id:
+                curriculum = win._curriculum
+                known_lessons = {
+                    str(getattr(spec, "id", "") or "")
+                    for spec in getattr(curriculum, "skeleton", [])
+                }
+                if lesson_id not in known_lessons:
+                    logger.error("QA lesson does not exist: {}", lesson_id)
+                    app.exit(5)
+                    return
+                if not requested_lesson:
+                    requested_lesson = True
+                    win._curriculum_view.resume_course_lesson(lesson_id)
+                detail = getattr(curriculum, "details", {}).get(lesson_id)
+                if (
+                    detail is None
+                    or getattr(win._curriculum_view, "_active_lesson_id", None)
+                    != lesson_id
+                ):
+                    QTimer.singleShot(50, wait_for_course)
+                    return
             QTimer.singleShot(250, capture)
-            return
-        if time.monotonic() >= deadline:
-            logger.error("QA screenshot timed out before the course surface was ready")
-            app.exit(3)
             return
         QTimer.singleShot(50, wait_for_course)
 

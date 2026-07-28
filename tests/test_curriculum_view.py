@@ -426,10 +426,10 @@ def test_course_map_uses_compact_state_bound_route(monkeypatch) -> None:
         locked = view._quest_map._nodes["l3"]
         assert available.uses_chapter_world_palette()
         assert available.uses_state_bound_beacon()
-        assert available.width() >= 430 and available.height() == 128
+        assert available.width() > 430 and available.height() == 132
         assert available.x() == locked.x() == 54
-        assert locked.y() - available.y() == 140
-        assert available.anchor().y() == available.y() + 64
+        assert locked.y() - available.y() == 144
+        assert available.anchor().y() == available.y() + 66
         assert view._quest_map._launch_dock.x() > available.geometry().right()
         assert view._quest_map._daily_pulse.x() == view._quest_map._launch_dock.x()
         assert available.isEnabled()

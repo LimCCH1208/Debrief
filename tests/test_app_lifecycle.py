@@ -75,12 +75,15 @@ def test_hidden_real_project_screenshot_arguments_are_parsed() -> None:
         "/tmp/project",
         "--qa-screenshot",
         "/tmp/course.png",
+        "--qa-lesson-id",
+        "local_04",
         "--qa-screenshot-timeout-ms",
         "45000",
     ])
 
     assert args.import_path == "/tmp/project"
     assert args.qa_screenshot == "/tmp/course.png"
+    assert args.qa_lesson_id == "local_04"
     assert args.qa_screenshot_timeout_ms == 45000
 
 

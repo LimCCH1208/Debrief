@@ -1805,7 +1805,7 @@ class _QuestMapNode(QPushButton):
         )
         self._active = False
         self._phase = 0.0
-        self.setFixedSize(430, 128)
+        self.setFixedSize(430, 132)
         self.setFlat(True)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
         self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
@@ -1913,7 +1913,7 @@ class _QuestMapNode(QPushButton):
         painter.setFont(_ui_font(16, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG if not locked else "#737A7E"))
         painter.drawText(
-            QRectF(62, 40, 322, 34),
+            QRectF(62, 38, max(322, self.width() - 86), 40),
             Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.spec.title,
         )
@@ -1924,7 +1924,7 @@ class _QuestMapNode(QPushButton):
         if len(sidebar_meta) > 1:
             visual_meta = f"{visual_meta}\n{sidebar_meta[1]}"
         painter.drawText(
-            QRectF(62, 78, 336, 38),
+            QRectF(62, 82, max(336, self.width() - 86), 38),
             Qt.TextFlag.TextWordWrap
             | Qt.AlignmentFlag.AlignLeft
             | Qt.AlignmentFlag.AlignVCenter,
@@ -2559,7 +2559,7 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(state.get("state") or "available"))
             node.show()
             self._nodes[spec.id] = node
-        self.setMinimumHeight(max(640, 180 + len(self._lessons) * 140))
+        self.setMinimumHeight(max(640, 180 + len(self._lessons) * 144))
         self._sync_launch_dock()
         self._layout_nodes()
         self.update()
@@ -2687,8 +2687,10 @@ class _CourseQuestMap(QWidget):
         self._launch_dock.setGeometry(detail_left, 150, detail_width, 144)
         self._daily_pulse.move(detail_left, 310)
         self._recovery_archive.setGeometry(detail_left, 408, detail_width, 104)
+        node_width = min(620, max(430, detail_left - 90))
         for index, node in enumerate(self._nodes.values()):
-            node.move(54, 142 + index * 140)
+            node.setFixedWidth(node_width)
+            node.move(54, 142 + index * 144)
 
     def _sync_launch_dock(self) -> None:
         brief = current_quest_brief(self._lessons, self._states)
