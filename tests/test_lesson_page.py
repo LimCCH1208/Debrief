@@ -486,6 +486,14 @@ def test_persisted_teaching_handoff_restores_first_checkpoint(monkeypatch) -> No
         assert page._teaching_gate is not None
         assert not page._teaching_gate.isVisibleTo(page._content)
         assert page._exercise_widgets[0].isVisibleTo(page._content)
+        assert page._stepper._current == 1
+        assert page._stepper._caption.text() == (
+            "当前检查点: 先确认理解，再完成迁移"
+        )
+        assert page._cockpit._primary_button.text() == "继续当前检查"
+        assert page._cockpit._primary_button.accessibleName() == (
+            "回到当前尚未完成的检查点"
+        )
     finally:
         page.close()
 

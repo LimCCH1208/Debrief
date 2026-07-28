@@ -5090,17 +5090,16 @@ class LessonPage(QWidget):
             )
         if self._action_dock is not None:
             self._action_dock.setVisible(progress.total == 0 or progress.complete)
-        if self._stepper is not None and progress.complete:
-            self._stepper.set_step(2)
-        if self._cockpit is not None and progress.complete:
-            self._cockpit.set_stage(2)
-        elif (
-            self._cockpit is not None
-            and self._teaching_complete
-            and not self._paragraph_widgets
-            and active is not None
-        ):
-            self._cockpit.set_stage(1)
+        if self._stepper is not None:
+            if progress.complete:
+                self._stepper.set_step(2)
+            elif self._teaching_complete and active is not None:
+                self._stepper.set_step(1)
+        if self._cockpit is not None:
+            if progress.complete:
+                self._cockpit.set_stage(2)
+            elif self._teaching_complete and active is not None:
+                self._cockpit.set_stage(1)
 
     def _advance_from_checkpoint(self, index: int) -> None:
         if index != self._active_exercise_index:
