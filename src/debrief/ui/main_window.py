@@ -1,7 +1,6 @@
 """debrief 主窗口 — UI 构造 + Qt event handlers, 业务逻辑全部走 controller."""
 from __future__ import annotations
 
-import platform
 import re
 import math
 import time
@@ -734,20 +733,10 @@ class MainWindow(QMainWindow):
             logger.exception("HomeWidget 初始化失败")
             self._home_widget = None
 
-        # Hotfix 4: 最简方案 — 先 setStyleSheet (GLOBAL_QSS 已删 QWidget font-family),
-        # 再统一 setFont. 不再用多个 setStyleSheet 反复设, 避免渲染 bug.
+        # The launcher has already selected an available platform font. Keep
+        # that verified application font instead of replacing it with a family
+        # that may not exist on this Windows or Linux machine.
         self.setStyleSheet(theme.GLOBAL_QSS)
-
-        _system = platform.system().lower()
-        if _system == "darwin":
-            _font_family = "PingFang SC"
-        elif _system == "windows":
-            _font_family = "Microsoft YaHei"
-        else:
-            _font_family = "Noto Sans CJK SC"
-        _zh_font = QFont(_font_family, 10)  # 用主 face 名 (无 UI 后缀, 兼容性最好)
-        self.setFont(_zh_font)
-        self._shell_commands.setFont(_zh_font)
 
         self._import_worker: ImportWorker | None = None
         self._debt_worker: DebtWorker | None = None

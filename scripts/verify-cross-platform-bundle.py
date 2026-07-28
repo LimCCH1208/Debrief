@@ -76,6 +76,18 @@ def _verify_font_report(path: Path) -> None:
     report = json.loads(path.read_text(encoding="utf-8"))
     bundled = set(report.get("bundled_families") or ())
     selected = str(report.get("selected_family") or "")
+    inherited = {
+        str(report.get("application_family") or ""),
+        str(report.get("window_family") or ""),
+        str(report.get("shell_command_family") or ""),
+    }
+    if inherited != {selected}:
+        raise SystemExit(
+            "frozen app replaced the selected UI font after startup: "
+            f"selected={selected!r}, inherited={sorted(inherited)!r}"
+        )
+    if not str(report.get("window_resolved_family") or ""):
+        raise SystemExit("frozen app did not resolve a window UI font")
     system = platform.system().lower()
     if "Noto Sans CJK SC" not in bundled:
         raise SystemExit("frozen app did not load the bundled CJK UI font")

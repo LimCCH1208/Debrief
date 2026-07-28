@@ -300,12 +300,23 @@ def main() -> int:
     )
     app.setFont(QFont(family, 10))
     font_report_path = os.environ.get("DEBRIEF_FONT_REPORT", "").strip()
+
+    from .ui.main_window import MainWindow
+
+    win = MainWindow(config, db, restore_workspace=not bool(args.import_path))
+    win.show()
     if font_report_path:
+        from PySide6.QtGui import QFontInfo
+
         Path(font_report_path).write_text(
             json.dumps(
                 {
                     "platform": system,
                     "selected_family": family,
+                    "application_family": app.font().family(),
+                    "window_family": win.font().family(),
+                    "window_resolved_family": QFontInfo(win.font()).family(),
+                    "shell_command_family": win._shell_commands.font().family(),
                     "bundled_families": list(bundled_font_families),
                 },
                 ensure_ascii=False,
@@ -314,11 +325,6 @@ def main() -> int:
             + "\n",
             encoding="utf-8",
         )
-
-    from .ui.main_window import MainWindow
-
-    win = MainWindow(config, db, restore_workspace=not bool(args.import_path))
-    win.show()
     _schedule_runtime_budget_report(app, win, args)
     _schedule_qa_screenshot(app, win, args)
 

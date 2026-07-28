@@ -46,6 +46,36 @@ def test_main_window_starts_agent_scan_after_shell_construction(
         window.close()
 
 
+def test_main_window_preserves_launcher_selected_ui_font(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    previous_font = QFont(app.font())
+    selected_font = QFont("DejaVu Sans", 11)
+    app.setFont(selected_font)
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        db,
+        restore_workspace=False,
+    )
+
+    try:
+        assert window.font().family() == selected_font.family()
+        assert window._shell_commands.font().family() == selected_font.family()
+    finally:
+        window.close()
+        db.close()
+        app.setFont(previous_font)
+
+
 def test_agent_refresh_queues_one_followup_scan(monkeypatch) -> None:
     from debrief.ui import main_window
     from debrief.ui.main_window import MainWindow

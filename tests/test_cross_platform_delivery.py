@@ -303,6 +303,8 @@ def test_bundle_verifier_runs_real_course_and_product_smokes() -> None:
     assert 'parser.add_argument("--dist-dir"' in source
     assert "native credential-store startup failed" in source
     assert "frozen app did not load the bundled CJK UI font" in source
+    assert "frozen app replaced the selected UI font after startup" in source
+    assert "frozen app did not resolve a window UI font" in source
     assert '"run_live_model_flow_smoke.py"' in source
     assert "cross-platform live model flow failed" in source
     assert '"debrief-build-provenance.json"' in source
