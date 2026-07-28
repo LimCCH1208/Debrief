@@ -159,6 +159,158 @@ def test_quality_gate_accepts_equivalent_code_rule_and_order_reasoning() -> None
     assert "三个递进示例没有逐一解释结果是怎样推出来的" not in issues
 
 
+def test_quality_gate_accepts_natural_observable_result_phrases() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = (
+        data["content_md"]
+        .replace("执行后，result 装的是 fetch 返回的值。", "运行后，result 会接住 fetch 返回的值。")
+        .replace("执行后，程序从 await 的下一行继续。", "运行结果是程序从 await 的下一行继续。")
+        .replace("所以执行后，first 和 second 分别保存各自返回值。", "所以最后得到 first 和 second 各自保存对应返回值。")
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "三个递进示例没有逐一展示运行结果或状态变化" not in issues
+
+
+def test_quality_gate_accepts_full_natural_explanations_without_fixed_connectors() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "因为每个结果都只属于对应的任务，所以执行后，first 和 second 分别保存各自返回值。你可以这样判断：沿赋值箭头逐行追踪，不要把两个返回值混在一起。",
+        "每个等待位置对应自己的任务。执行后，first 和 second 分别保存各自返回值。两个变量不会交换内容。你可以这样判断：沿赋值箭头逐行追踪，确认每个名字接住哪个结果。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "三个递进示例没有逐一解释结果是怎样推出来的" not in issues
+
+
+def test_quality_gate_accepts_execution_order_as_an_observable_result() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = (
+        data["content_md"]
+        .replace(
+            "执行后，程序从 await 的下一行继续。",
+            "Python 先执行第一行，x 装 5；再执行第二行，y 装 10。顺序就是从上到下。",
+        )
+        .replace(
+            "所以执行后，first 和 second 分别保存各自返回值。",
+            "Python 从第一行开始执行，然后第二行，最后执行第三行。每一行按顺序发生。",
+        )
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "三个递进示例没有逐一展示运行结果或状态变化" not in issues
+
+
+def test_generated_lesson_uses_only_scanner_verified_code_references() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _ground_generated_lesson_detail,
+        _lesson_detail_from_data,
+    )
+
+    data = _valid_data()
+    data["user_code_refs"] = [
+        {
+            "file": "invented.py",
+            "lines": [1],
+            "why_relevant": "模型猜测的证据",
+        },
+    ]
+    detail = _lesson_detail_from_data(data)
+    spec = LessonSpec(
+        id="l1",
+        title="等待",
+        part=2,
+        concept_refs=["await"],
+        user_code_refs=[
+            CodeRef(
+                file="main.py",
+                lines=[5],
+                why_relevant="程序入口",
+            ),
+        ],
+    )
+
+    assert _ground_generated_lesson_detail(detail, spec) is True
+    assert [(ref.file, ref.lines) for ref in detail.user_code_refs] == [
+        ("main.py", [5]),
+    ]
+    assert "`main.py` 第 5 行" in detail.content_md
+    assert "invented.py" not in detail.content_md
+
+
+def test_quality_gate_still_rejects_short_answer_only_examples() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "例子 2：如果前一行先创建任务，下一行再 await task，创建只代表工作已登记，await 才是等待结果的时刻。执行后，程序从 await 的下一行继续。你可以这样判断：创建和等待是两个动作，不要看见 create 就认为结果已经回来。",
+        "例子 2：执行后，答案是下一行。你可以这样判断：记住答案。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "三个递进示例没有逐一解释结果是怎样推出来的" in issues
+
+
 def test_quality_gate_rejects_a_fake_previous_lesson_for_first_quest() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

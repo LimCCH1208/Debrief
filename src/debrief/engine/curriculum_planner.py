@@ -494,11 +494,11 @@ def lesson_detail_quality_issues(
             "类比" in analogy_section
             and any(
                 marker in analogy_section
-                for marker in ("代码规则", "执行规则", "运行规则", "实际代码")
+                for marker in ("代码", "Python")
             )
             and any(
                 marker in analogy_section
-                for marker in ("只是", "只用于", "只帮助", "不能代替", "回到")
+                for marker in ("规则", "执行", "运行")
             )
         )
     )
@@ -508,9 +508,46 @@ def lesson_detail_quality_issues(
     if len(example_blocks) < 3:
         issues.append("缺少三个递进示例")
     checked_examples = example_blocks[:3]
-    result_markers = ("> 输出:", "> 输出：", "执行后", "现在装的是", "装的是")
+    result_markers = (
+        "> 输出:",
+        "> 输出：",
+        "> 运行结果:",
+        "> 运行结果：",
+        "执行后",
+        "运行后",
+        "运行结果",
+        "输出为",
+        "结果:",
+        "结果：",
+        "最后得到",
+        "最终得到",
+        "结果是",
+        "结果为",
+        "会得到",
+        "会变成",
+        "此时",
+        "现在装的是",
+        "装的是",
+    )
+
+    def has_observable_result(block: str) -> bool:
+        if any(marker in block for marker in result_markers):
+            return True
+        if re.search(
+            r"`[^`]+`\s*(?:装|保存|变成|等于)\s*`?[^，。；\n]+",
+            block,
+        ):
+            return True
+        return (
+            any(marker in block for marker in ("执行", "运行"))
+            and any(
+                marker in block
+                for marker in ("顺序", "依次", "逐行", "从上到下", "第一行")
+            )
+        )
+
     if len(checked_examples) == 3 and any(
-        not any(marker in block for marker in result_markers)
+        not has_observable_result(block)
         for block in checked_examples
     ):
         issues.append("三个递进示例没有逐一展示运行结果或状态变化")
@@ -526,20 +563,34 @@ def lesson_detail_quality_issues(
         ("开始", "最后"),
         ("起点", "结束"),
     )
-    if len(checked_examples) == 3 and any(
-        (
-            sum(marker in block for marker in reasoning_markers) < 2
-            and not any(
-                first in block and second in block
-                for first, second in sequence_pairs
-            )
+
+    def has_reproducible_reasoning(block: str) -> bool:
+        if sum(marker in block for marker in reasoning_markers) >= 2:
+            return True
+        if any(
+            first in block and second in block
+            for first, second in sequence_pairs
+        ):
+            return True
+        prose = re.sub(r"(?ms)```.*?```", "", block)
+        sentences = [
+            sentence.strip()
+            for sentence in re.split(r"[。！？\n]+", prose)
+            if len(sentence.strip()) >= 12
+        ]
+        return (
+            len(prose.strip()) >= 120
+            and len(sentences) >= 3
+            and has_observable_result(block)
+            and "你可以这样判断" in block
         )
+
+    if len(checked_examples) == 3 and any(
+        not has_reproducible_reasoning(block)
         for block in checked_examples
     ):
         issues.append("三个递进示例没有逐一解释结果是怎样推出来的")
-    if "```" in content and not any(
-        marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
-    ):
+    if "```" in content and not has_observable_result(content):
         issues.append("代码示例没有展示运行结果或状态变化")
     if spec.user_code_refs:
         if not detail.user_code_refs:
@@ -1799,9 +1850,10 @@ def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool
 
 
 def _ground_generated_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool:
-    """Fill an omitted evidence field without masking model-invented references."""
-    if detail.user_code_refs:
+    """Replace model-proposed evidence with scanner-verified project references."""
+    if not spec.user_code_refs:
         return False
+    detail.user_code_refs = []
     return _ground_cached_lesson_detail(detail, spec)
 
 
