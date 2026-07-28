@@ -377,6 +377,8 @@ def build_execution_trace(
     if runtime_verified and kind == "predict_output":
         result = runtime_receipt.output
         source_label = "安全沙箱 + 课程模型 + 项目证据"
+    elif runtime_verified:
+        source_label = "安全沙箱 + 课程模型 + 项目证据"
     elif runtime_status in {"failed", "timeout"} and kind == "predict_output":
         result = runtime_receipt.output
         source_label = "安全沙箱 + 课程模型 + 项目证据"
@@ -384,8 +386,14 @@ def build_execution_trace(
         result = "安全沙箱未执行"
 
     if normalized_grade == "correct":
-        if runtime_verified and _first_text_divergence(prediction, result) == "未发现文本分岔":
+        if (
+            runtime_verified
+            and kind == "predict_output"
+            and _first_text_divergence(prediction, result) == "未发现文本分岔"
+        ):
             divergence = "安全沙箱输出一致 · 预测已被执行证实"
+        elif runtime_verified and kind == "describe_state":
+            divergence = "课程判分通过 · 代码已在安全沙箱执行"
         elif runtime_verified:
             divergence = "课程判分通过 · 沙箱输出已记录"
         else:
@@ -770,7 +778,8 @@ def checkpoint_resolved(
 def checkpoint_runtime_required(exercise: object) -> bool:
     return bool(
         not getattr(exercise, "review", False)
-        and str(getattr(exercise, "type", "") or "").lower() == "predict_output"
+        and str(getattr(exercise, "type", "") or "").lower()
+        in {"predict_output", "describe_state"}
         and str(getattr(exercise, "language", "Python") or "Python").lower()
         == "python"
         and str(getattr(exercise, "code", "") or "").strip()

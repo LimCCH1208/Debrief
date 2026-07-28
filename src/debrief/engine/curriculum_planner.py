@@ -160,10 +160,22 @@ def record_runtime_evidence(
 def runtime_evidence_block(exercise: Exercise, user_answer: str) -> str:
     """Provider-neutral runtime facts for adaptive repair generation."""
     status = str(exercise.runtime_status or "").strip().lower()
-    if exercise.type != "predict_output" or exercise.language.lower() != "python":
+    exercise_type = str(exercise.type or "").strip().lower()
+    if (
+        exercise_type not in {"predict_output", "describe_state"}
+        or exercise.language.lower() != "python"
+    ):
         return "未执行：当前题型或项目语言不使用 Python 安全沙箱。"
     if status == "passed":
         actual = exercise.runtime_stdout or "（没有标准输出）"
+        if exercise_type == "describe_state":
+            return (
+                "来源：debrief 本地安全沙箱 + 课程模型 + 项目证据\n"
+                f"状态：代码运行通过，{exercise.runtime_elapsed_ms}ms\n"
+                f"真实 stdout：{actual}\n"
+                "判定边界：沙箱只证明代码能够执行；对象状态的含义"
+                "仍由课程模型结合项目证据核对。"
+            )
         return (
             "来源：debrief 本地安全沙箱（事实优先于课程预设答案）\n"
             f"状态：运行通过，{exercise.runtime_elapsed_ms}ms\n"

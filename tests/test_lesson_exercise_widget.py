@@ -408,6 +408,60 @@ def test_predict_output_binds_real_sandbox_stdout_into_theatre(monkeypatch) -> N
         app.processEvents()
 
 
+def test_describe_state_runs_code_without_claiming_stdout_as_answer(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import ExerciseRunResult
+    from debrief.ui import lesson_page
+
+    monkeypatch.setattr(
+        lesson_page,
+        "run_exercise_code",
+        lambda _code, timeout, stop_event=None: ExerciseRunResult(0, "", "", 13),
+    )
+    app = QApplication.instance() or QApplication([])
+    widget = lesson_page.PredictOutputWidget(
+        intro="对象保存了什么？",
+        code=(
+            "class Counter:\n"
+            "    def __init__(self):\n"
+            "        self.count = 0\n\n"
+            "c = Counter()"
+        ),
+        ex_type="describe_state",
+        language="Python",
+    )
+    widget._answer_input.setText("c.count 保存数字 0")
+    widget.show()
+    app.processEvents()
+
+    try:
+        widget._on_submit()
+        deadline = time.monotonic() + 2
+        while widget._runtime_receipt is None and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        assert widget._runtime_receipt is not None
+
+        widget.show_feedback(
+            "correct",
+            "状态判断正确。",
+            "c.count 保存数字 0",
+            "初始化时把 0 保存到了 count。",
+        )
+
+        trace = widget._execution_theatre._trace
+        assert trace is not None
+        assert trace.validated_result == "c.count 保存数字 0"
+        assert trace.divergence == "课程判分通过 · 代码已在安全沙箱执行"
+        assert trace.runtime_status == "passed"
+        assert "安全沙箱" in widget._execution_theatre._source.text()
+    finally:
+        widget.close()
+        app.processEvents()
+
+
 def test_late_sandbox_result_upgrades_existing_model_trace(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -318,6 +318,25 @@ def test_python_checkpoint_requires_successful_runtime_evidence() -> None:
     assert progress.runtime_failed == 0
 
 
+def test_python_describe_state_checkpoint_requires_successful_runtime() -> None:
+    exercise = Exercise(
+        type="describe_state",
+        language="Python",
+        code="value = 4",
+        grade="correct",
+        runtime_status="running",
+    )
+
+    progress = checkpoint_progress([exercise])
+    assert not progress.complete
+    assert progress.runtime_pending == 1
+
+    exercise.runtime_status = "passed"
+    progress = checkpoint_progress([exercise])
+    assert progress.complete
+    assert progress.runtime_pending == 0
+
+
 def test_role_aware_checkpoint_progress_requires_verified_transfer() -> None:
     malformed = [
         Exercise(grade="correct", checkpoint_role="understanding"),
@@ -430,6 +449,27 @@ def test_execution_trace_prefers_verified_sandbox_stdout() -> None:
     assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
     assert trace.runtime_status == "passed"
     assert trace.runtime_label == "安全沙箱通过 · 23ms"
+
+
+def test_describe_state_trace_keeps_semantic_answer_and_reports_runtime() -> None:
+    receipt = build_runtime_receipt(
+        exit_code=0,
+        stdout="",
+        stderr="",
+        elapsed_ms=11,
+    )
+    trace = build_execution_trace(
+        exercise_type="describe_state",
+        user_answer="c.count 是 0",
+        expected_output="对象状态 count 保存数字 0",
+        grade="correct",
+        runtime_receipt=receipt,
+    )
+
+    assert trace.validated_result == "对象状态 count 保存数字 0"
+    assert trace.divergence == "课程判分通过 · 代码已在安全沙箱执行"
+    assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
+    assert trace.runtime_status == "passed"
 
 
 def test_failed_sandbox_run_remains_distinct_from_learning_grade() -> None:

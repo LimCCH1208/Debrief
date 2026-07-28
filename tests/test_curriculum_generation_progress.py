@@ -442,6 +442,25 @@ def test_runtime_failure_is_attributed_to_the_generated_question() -> None:
     assert "不得据此责备学习者" in evidence
 
 
+def test_describe_state_runtime_evidence_preserves_semantic_boundary() -> None:
+    from debrief.engine.curriculum_planner import Exercise, runtime_evidence_block
+
+    exercise = Exercise(
+        type="describe_state",
+        language="Python",
+        code="value = 4",
+        runtime_status="passed",
+        runtime_stdout="",
+        runtime_elapsed_ms=12,
+    )
+
+    evidence = runtime_evidence_block(exercise, "value 保存数字 4")
+
+    assert "代码运行通过，12ms" in evidence
+    assert "沙箱只证明代码能够执行" in evidence
+    assert "对象状态的含义" in evidence
+
+
 def test_retry_harness_repairs_parseable_but_unteachable_question(
     tmp_path, monkeypatch,
 ) -> None:

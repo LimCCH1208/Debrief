@@ -35,6 +35,7 @@ from ..engine.gameful_learning import (
     RuntimeReceipt,
     build_execution_trace,
     build_runtime_receipt,
+    checkpoint_runtime_required,
 )
 from ..engine.project_language import profile_for_language
 from . import theme
@@ -2256,7 +2257,8 @@ class PredictOutputWidget(_SourceFieldFrame):
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
                  options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE",
-                 user_answer: str = "", language: str = "Python"):
+                 user_answer: str = "", language: str = "Python",
+                 runtime_required: bool | None = None):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
         self._ex_type = ex_type
         self._exercise_code = str(code or "")
@@ -2274,8 +2276,13 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._runtime_receipt: RuntimeReceipt | None = None
         self._runtime_thread: QThread | None = None
         self._runtime_worker: _LessonSandboxWorker | None = None
+        auto_runtime_required = ex_type in {"predict_output", "describe_state"}
         self._runtime_eligible = bool(
-            ex_type == "predict_output"
+            (
+                auto_runtime_required
+                if runtime_required is None
+                else runtime_required
+            )
             and self._language_name.lower() == "python"
             and self._exercise_code.strip()
         )
@@ -2315,11 +2322,15 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;"
         )
-        subtitle = QLabel(
-            "先预测，再由安全沙箱和课程证据双重验证"
-            if self._runtime_eligible
-            else "先预测，再让课程模型对照代码证据给出复盘反馈"
-        )
+        if self._runtime_eligible and ex_type == "describe_state":
+            subtitle_text = (
+                "先判断，再由安全沙箱确认代码可执行，课程模型核对状态含义"
+            )
+        elif self._runtime_eligible:
+            subtitle_text = "先预测，再由安全沙箱和课程证据双重验证"
+        else:
+            subtitle_text = "先预测，再让课程模型对照代码证据给出复盘反馈"
+        subtitle = QLabel(subtitle_text)
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
@@ -4796,6 +4807,7 @@ class LessonPage(QWidget):
                 eyebrow_text=eyebrow_text,
                 user_answer=getattr(ex, "user_answer", ""),
                 language=getattr(ex, "language", self._language_name),
+                runtime_required=checkpoint_runtime_required(ex),
             )
             # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
             idx = i
