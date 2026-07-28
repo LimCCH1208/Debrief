@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
+    _ConceptFocusLens,
     _ConceptRepairActionButton,
     _KnowledgeBackCommandButton,
     _KnowledgeTreeItemDelegate,
@@ -38,6 +39,20 @@ def test_knowledge_tree_atlas_metrics_group_rows() -> None:
         "mastered": 1,
         "domains": 3,
     }
+
+
+def test_concept_focus_reading_geometry_keeps_labels_and_xp_clear() -> None:
+    rect = QRectF(0, 0, 360, 270)
+    line_start, line_end, marker, telemetry_text = _ConceptFocusLens._telemetry_layout(rect)
+
+    assert line_start.x() < line_end.x()
+    assert marker.right() < telemetry_text.left()
+    assert line_end.x() < telemetry_text.left()
+
+    reactor = QRectF(rect).adjusted(18, 78, -18, -102)
+    points = _ConceptFocusLens._reactor_points(reactor)
+    assert points[0].x() - 39 >= reactor.left()
+    assert points[-1].x() + 39 <= reactor.right()
 
 
 def test_knowledge_tree_translates_extractor_kinds_for_beginners() -> None:
@@ -184,9 +199,11 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         domain_index = view._tree.indexFromItem(view._tree.topLevelItem(0))
         subdomain_index = view._tree.indexFromItem(view._tree.topLevelItem(0).child(0))
         concept_index = view._tree.indexFromItem(view._tree.topLevelItem(0).child(0).child(0))
-        assert delegate.sizeHint(option, domain_index).height() >= 64
-        assert delegate.sizeHint(option, subdomain_index).height() >= 44
-        assert delegate.sizeHint(option, concept_index).height() >= 76
+        assert delegate.sizeHint(option, domain_index).height() >= 68
+        assert delegate.sizeHint(option, subdomain_index).height() >= 48
+        assert delegate.sizeHint(option, concept_index).height() >= 82
+        assert view._inspector._lens.minimumHeight() >= 270
+        assert view._inspector._lens._action_button.minimumHeight() >= 38
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"

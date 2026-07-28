@@ -274,7 +274,7 @@ class _ConceptRepairActionButton(QPushButton):
         self.setObjectName("conceptRepairActionButton")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumHeight(34)
+        self.setMinimumHeight(38)
         self.setStyleSheet("QPushButton#conceptRepairActionButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
@@ -557,7 +557,7 @@ class _KnowledgeOverview(QFrame):
         )
 
         subtitle_font = QFont()
-        subtitle_font.setPointSize(12)
+        subtitle_font.setPointSize(13)
         subtitle_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(subtitle_font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -568,7 +568,7 @@ class _KnowledgeOverview(QFrame):
         )
 
         meta_font = QFont()
-        meta_font.setPointSize(12)
+        meta_font.setPointSize(13)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta_text = "把 AI 开发痕迹里的概念、证据和掌握度接成可回看的项目记忆图谱"
@@ -582,7 +582,7 @@ class _KnowledgeOverview(QFrame):
             )
 
         rate_font = QFont()
-        rate_font.setPointSize(11)
+        rate_font.setPointSize(12)
         painter.setFont(rate_font)
         painter.setPen(QColor(theme.FG_DIM))
         summary = (
@@ -620,7 +620,7 @@ class _KnowledgeOverview(QFrame):
         painter.drawRect(QRectF(node.x() - 2.4, node.y() - 2.4, 4.8, 4.8))
 
         label_font = QFont()
-        label_font.setPointSize(10)
+        label_font.setPointSize(11)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -630,7 +630,7 @@ class _KnowledgeOverview(QFrame):
             "下一次实践",
         )
 
-        result_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 12)
+        result_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 13)
         result_font.setWeight(QFont.Weight.DemiBold)
         result_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.0)
         painter.setFont(result_font)
@@ -660,8 +660,8 @@ class _ConceptFocusLens(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(256)
-        self.setMaximumHeight(300)
+        self.setMinimumHeight(270)
+        self.setMaximumHeight(316)
         self.setAccessibleName("概念焦点镜")
         self.setStyleSheet("background: transparent;")
         self._empty = True
@@ -804,10 +804,10 @@ class _ConceptFocusLens(QWidget):
             tooltip = f"打开 {self._concept} 的课程代码证据"
         self._action_button.setAccessibleDescription(description)
         self._action_button.setToolTip(tooltip)
-        reactor_rect = QRectF(self.rect()).adjusted(18, 78, -18, -92)
+        reactor_rect = QRectF(self.rect()).adjusted(18, 78, -18, -102)
         center = QPointF(reactor_rect.center().x(), reactor_rect.top() + reactor_rect.height() * 0.42)
         width = min(148, max(116, int(self.width() * 0.38)))
-        height = 36
+        height = 38
         x = int(center.x() - width / 2)
         y = int(center.y() - height / 2)
         self._action_button.setGeometry(x, y, width, height)
@@ -831,8 +831,8 @@ class _ConceptFocusLens(QWidget):
         )
 
         self._paint_header(painter, rect, tone)
-        self._paint_reactor(painter, rect.adjusted(18, 78, -18, -92), tone)
-        self._paint_next_action(painter, rect.adjusted(18, rect.height() - 82, -18, -12), tone)
+        self._paint_reactor(painter, rect.adjusted(18, 78, -18, -102), tone)
+        self._paint_next_action(painter, rect.adjusted(18, rect.height() - 94, -18, -12), tone)
         painter.end()
 
     def _paint_header(self, painter: QPainter, rect: QRectF, tone: str) -> None:
@@ -846,37 +846,44 @@ class _ConceptFocusLens(QWidget):
 
         draw_pixel_title(
             painter,
-            QRectF(rect.left() + 14, rect.top() + 31, rect.width() - 28, 22),
+            QRectF(rect.left() + 14, rect.top() + 31, rect.width() - 140, 24),
             _shorten(self._concept, 18),
-            16,
+            17,
         )
 
         meta = QFont()
-        meta.setPointSize(13)
+        meta.setPointSize(14)
         painter.setFont(meta)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 14, rect.top() + 55, rect.width() - 28, 16),
+            QRectF(rect.left() + 14, rect.top() + 55, rect.width() - 28, 20),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(f"{self._status} · {self._domain}", 34),
         )
 
         if not self._empty:
-            telemetry_y = rect.top() + 23
+            line_start, line_end, marker, telemetry_text = self._telemetry_layout(rect)
             painter.setPen(QPen(_alpha(tone, 30), 0.44))
-            painter.drawLine(
-                QPointF(rect.right() - 92, telemetry_y),
-                QPointF(rect.right() - 22, telemetry_y),
-            )
+            painter.drawLine(line_start, line_end)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(_alpha(tone, 158))
-            painter.drawRect(QRectF(rect.right() - 73.4, telemetry_y - 1.4, 2.8, 2.8))
+            painter.drawRect(marker)
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(
-                QRectF(rect.right() - 62, rect.top() + 14, 44, 17),
+                telemetry_text,
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 f"XP {self._xp}",
             )
+
+    @staticmethod
+    def _telemetry_layout(rect: QRectF) -> tuple[QPointF, QPointF, QRectF, QRectF]:
+        telemetry_y = rect.top() + 23
+        return (
+            QPointF(rect.right() - 110, telemetry_y),
+            QPointF(rect.right() - 76, telemetry_y),
+            QRectF(rect.right() - 83.4, telemetry_y - 1.4, 2.8, 2.8),
+            QRectF(rect.right() - 68, rect.top() + 13, 50, 20),
+        )
 
     def _paint_reactor(self, painter: QPainter, rect: QRectF, tone: str) -> None:
         painter.save()
@@ -884,13 +891,9 @@ class _ConceptFocusLens(QWidget):
         center = QPointF(rect.center().x(), rect.top() + rect.height() * 0.42)
         progress = 0.18 if self._empty else max(0.28, min(1.0, (self._level + 1) / 4))
 
-        left = rect.left() + 24
-        right = rect.right() - 24
-        points = [
-            QPointF(left, center.y()),
-            center,
-            QPointF(right, center.y()),
-        ]
+        points = self._reactor_points(rect, center)
+        left = points[0].x()
+        right = points[2].x()
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.68))
         painter.drawLine(points[0], points[2])
@@ -898,7 +901,7 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(points[0], QPointF(left + (right - left) * progress, center.y()))
 
         label_font = QFont()
-        label_font.setPointSize(12)
+        label_font.setPointSize(13)
         painter.setFont(label_font)
         for index, ((label, _step_tone), point) in enumerate(zip(self._STEPS, points)):
             current = (not self._empty) and index == min(2, self._level)
@@ -911,11 +914,23 @@ class _ConceptFocusLens(QWidget):
             painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
             painter.setPen(QColor(theme.FG if current or done else theme.FG_DIM))
             painter.drawText(
-                QRectF(point.x() - 39, rect.bottom() - 18, 78, 16),
+                QRectF(point.x() - 39, rect.bottom() - 20, 78, 18),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
         painter.restore()
+
+    @staticmethod
+    def _reactor_points(rect: QRectF, center: QPointF | None = None) -> list[QPointF]:
+        route_center = center or QPointF(
+            rect.center().x(),
+            rect.top() + rect.height() * 0.42,
+        )
+        return [
+            QPointF(rect.left() + 42, route_center.y()),
+            route_center,
+            QPointF(rect.right() - 42, route_center.y()),
+        ]
 
     def _reactor_route_point(self, rect: QRectF, points: list[QPointF], t: float) -> QPointF:
         if t <= 0.5:
@@ -962,10 +977,10 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
         row_h = rect.height() / 3
         font_label = QFont()
-        font_label.setPointSize(12)
+        font_label.setPointSize(13)
         font_label.setBold(True)
         font_value = QFont()
-        font_value.setPointSize(13)
+        font_value.setPointSize(14)
         for index, (label, value) in enumerate(rows):
             y = rect.top() + index * row_h
             current_h = row_h
@@ -1427,11 +1442,11 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
         kind = index.data(_ROW_KIND_ROLE)
         if kind == "domain":
-            return QSize(option.rect.width(), 64)
+            return QSize(option.rect.width(), 68)
         if kind == "subdomain":
-            return QSize(option.rect.width(), 44)
+            return QSize(option.rect.width(), 48)
         if kind == "concept":
-            return QSize(option.rect.width(), 76)
+            return QSize(option.rect.width(), 82)
         return super().sizeHint(option, index)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
@@ -1471,7 +1486,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         title_font = QFont()
-        title_font.setPointSize(14)
+        title_font.setPointSize(15)
         title_font.setBold(True)
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG))
@@ -1482,7 +1497,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         meta_font = QFont()
-        meta_font.setPointSize(13)
+        meta_font.setPointSize(14)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -1522,7 +1537,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             size=2.4,
         )
         font = QFont()
-        font.setPointSize(13)
+        font.setPointSize(14)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -1613,22 +1628,22 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             color=code_color,
         )
 
-        title_rect = QRectF(rect.left() + 66, rect.top() + 10, rect.width() * 0.38, 17)
+        title_rect = QRectF(rect.left() + 66, rect.top() + 10, rect.width() * 0.38, 19)
         draw_pixel_title(
             painter,
             title_rect,
             _shorten(_concept_display_name(row.get("concept_name") or index.data()), 24),
-            15,
+            16,
             accent_light=selected,
         )
 
         meta_font = QFont()
         meta_font.setFamilies(list(theme.FONT_MONO_FAMILIES))
-        meta_font.setPointSize(13)
+        meta_font.setPointSize(14)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 66, rect.top() + 34, rect.width() * 0.38, 16),
+            QRectF(rect.left() + 66, rect.top() + 36, rect.width() * 0.38, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(f"{status} / {source}", 32),
         )
@@ -1649,7 +1664,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
 
         steps = ("概念", "证据", "练习")
         font = QFont()
-        font.setPointSize(12)
+        font.setPointSize(13)
         painter.setFont(font)
         for index, label in enumerate(steps):
             x = left + (right - left) * index / 2
