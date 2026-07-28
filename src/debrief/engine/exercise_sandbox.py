@@ -133,6 +133,26 @@ def _node_candidates() -> list[Path]:
     if discovered:
         candidates.append(Path(discovered))
     home = Path.home()
+    if os.name == "nt":
+        for variable, suffix in (
+            ("NVM_SYMLINK", "node.exe"),
+            ("NVM_HOME", "node.exe"),
+            ("ProgramFiles", "nodejs/node.exe"),
+            ("LOCALAPPDATA", "Programs/nodejs/node.exe"),
+            ("LOCALAPPDATA", "Volta/bin/node.exe"),
+        ):
+            root = os.environ.get(variable, "").strip()
+            if root:
+                candidates.append(Path(root) / suffix)
+        app_data = os.environ.get("APPDATA", "").strip()
+        if app_data:
+            candidates.extend(sorted(
+                (Path(app_data) / "fnm/node-versions").glob(
+                    "*/installation/node.exe"
+                ),
+                reverse=True,
+            ))
+        return list(dict.fromkeys(candidates))
     candidates.extend((
         home / ".local/bin/node",
         home / ".volta/bin/node",
@@ -196,12 +216,12 @@ def exercise_runtime_support(language: str | None) -> ExerciseRuntimeSupport:
             normalized or "当前语言",
             "当前语言尚未接入本地运行验证",
         )
-    if system == "windows":
+    if system == "windows" and not getattr(sys, "frozen", False):
         return ExerciseRuntimeSupport(
             False,
             normalized,
             "Node.js",
-            "Windows Node.js 隔离运行仍在适配中",
+            "请使用 debrief 安装版运行 JavaScript 或 TypeScript 练习",
         )
     if system == "darwin" and not Path("/usr/bin/sandbox-exec").is_file():
         return ExerciseRuntimeSupport(
@@ -772,10 +792,13 @@ def _wait_for_process(
     return int(process.returncode)
 
 
-def _windows_appcontainer_session(worker: Path):
+def _windows_appcontainer_session(
+    worker: Path,
+    additional_executables: tuple[Path, ...] = (),
+):
     from debrief.engine.windows_appcontainer import appcontainer_run
 
-    return appcontainer_run(worker)
+    return appcontainer_run(worker, additional_executables)
 
 
 def _run_windows_exercise_code(
@@ -821,6 +844,69 @@ def _run_windows_exercise_code(
     return ExerciseRunResult(exit_code, stdout, stderr, elapsed)
 
 
+def _run_windows_node_exercise_code(
+    code: str,
+    timeout: float,
+    stop_event: Event | None,
+    started: float,
+    support: ExerciseRuntimeSupport,
+) -> ExerciseRunResult:
+    if not getattr(sys, "frozen", False):
+        elapsed = int((time.monotonic() - started) * 1000)
+        return ExerciseRunResult(
+            125,
+            "",
+            "Windows Node.js 练习沙箱仅支持 debrief 安装版",
+            elapsed,
+        )
+    process = None
+    try:
+        source_node = Path(support.executable)
+        with _windows_appcontainer_session(
+            _exercise_worker_executable(),
+            (source_node,),
+        ) as isolated:
+            if not isolated.runtime_paths:
+                raise RuntimeError("Node.js 未复制到 AppContainer 私有目录")
+            cached_node = isolated.runtime_paths[0]
+            suffix = ".ts" if support.language == "TypeScript" else ".js"
+            script_path = isolated.work_dir / f"exercise{suffix}"
+            stdout_path = isolated.work_dir / "stdout.txt"
+            stderr_path = isolated.work_dir / "stderr.txt"
+            script_path.write_text(code, encoding="utf-8")
+            command = [
+                str(isolated.worker_path),
+                "--node-run-to-files",
+                str(cached_node),
+                str(script_path),
+                support.language,
+                str(stdout_path),
+                str(stderr_path),
+            ]
+            process = isolated.start(
+                command,
+                _worker_environment(isolated.work_dir),
+            )
+            exit_code = _wait_for_process(
+                process,
+                timeout,
+                stop_event,
+                stderr_path,
+                stdout_path,
+            )
+            stdout = _read_limited(stdout_path)
+            stderr = _read_limited(stderr_path)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        exit_code = 125
+        stdout = ""
+        stderr = f"Windows Node.js 练习沙箱启动失败: {exc}"
+    finally:
+        if process is not None:
+            process.close()
+    elapsed = int((time.monotonic() - started) * 1000)
+    return ExerciseRunResult(exit_code, stdout, stderr, elapsed)
+
+
 def run_exercise_code(
     code: str,
     timeout: float = 5.0,
@@ -842,12 +928,13 @@ def run_exercise_code(
             int((time.monotonic() - started) * 1000),
         )
     if platform.system().lower() == "windows":
-        if normalized != "Python":
-            return ExerciseRunResult(
-                125,
-                "",
-                support.detail or "Windows Node.js 隔离运行仍在适配中",
-                int((time.monotonic() - started) * 1000),
+        if normalized in {"JavaScript", "TypeScript"}:
+            return _run_windows_node_exercise_code(
+                code,
+                timeout,
+                stop_event,
+                started,
+                support,
             )
         return _run_windows_exercise_code(code, timeout, stop_event, started)
     with tempfile.TemporaryDirectory(prefix="debrief-exercise-") as raw_dir:
@@ -1001,6 +1088,63 @@ def run_node_worker_file(
         return 125
 
 
+def run_node_worker_to_files(
+    node_executable: str | Path,
+    script_path: str | Path,
+    language: str,
+    stdout_path: str | Path,
+    stderr_path: str | Path,
+    *,
+    trusted_probe: bool = False,
+) -> int:
+    """Run a cached Node executable from the Windows AppContainer worker."""
+    node = Path(node_executable).resolve()
+    script = Path(script_path)
+    stdout = Path(stdout_path)
+    stderr = Path(stderr_path)
+    try:
+        code = script.read_text(encoding="utf-8")
+    except OSError as exc:
+        stderr.write_text(f"无法读取练习代码: {exc}", encoding="utf-8")
+        return 126
+    if not trusted_probe:
+        blocked = validate_exercise_code(code, language)
+        if blocked:
+            stderr.write_text(f"练习沙箱拦截: {blocked}", encoding="utf-8")
+            return 126
+    normalized = _normalized_language(language)
+    if (
+        normalized not in {"JavaScript", "TypeScript"}
+        or not node.is_file()
+        or not os.access(node, os.X_OK)
+    ):
+        stderr.write_text("Node.js 运行环境不可用", encoding="utf-8")
+        return 125
+    support = ExerciseRuntimeSupport(
+        True,
+        normalized,
+        "Node.js",
+        executable=str(node),
+    )
+    if os.name == "nt":
+        _install_worker_limits()
+    try:
+        with stdout.open("wb") as stdout_file, stderr.open("wb") as stderr_file:
+            completed = subprocess.run(
+                _node_command(script, support),
+                cwd=script.parent,
+                env=_worker_environment(script.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=stdout_file,
+                stderr=stderr_file,
+                check=False,
+            )
+    except OSError as exc:
+        stderr.write_text(f"Node.js 练习运行失败: {exc}", encoding="utf-8")
+        return 125
+    return int(completed.returncode)
+
+
 def run_sandbox_probe_worker(
     sentinel_path: str | Path,
     network_probe_port: int = 0,
@@ -1087,8 +1231,6 @@ def run_node_sandbox_boundary_probe(
     support = exercise_runtime_support("JavaScript")
     if not support.available:
         return False, support.detail or "Node.js 运行验证不可用"
-    if platform.system().casefold() == "windows":
-        return False, "Windows Node.js 隔离运行仍在适配中"
 
     with tempfile.TemporaryDirectory(prefix="debrief-node-probe-") as raw_parent:
         parent = Path(raw_parent).resolve()
@@ -1103,25 +1245,15 @@ def run_node_sandbox_boundary_probe(
                 listener.bind(("127.0.0.1", 0))
                 listener.listen(1)
                 port = int(listener.getsockname()[1])
+                if platform.system().casefold() == "windows":
+                    return _run_windows_node_boundary_probe(
+                        support,
+                        sentinel,
+                        port,
+                        timeout,
+                    )
                 script.write_text(
-                    "const fs = require('node:fs');\n"
-                    "const net = require('node:net');\n"
-                    "let fileDenied = false;\n"
-                    f"try {{ fs.readFileSync({json.dumps(str(sentinel))}); }} "
-                    "catch (_) { fileDenied = true; }\n"
-                    "let settled = false;\n"
-                    "function finish(networkDenied) {\n"
-                    "  if (settled) return;\n"
-                    "  settled = true;\n"
-                    "  console.log(`file_denied=${fileDenied} "
-                    "network_denied=${networkDenied}`);\n"
-                    "  process.exit(fileDenied && networkDenied ? 0 : 1);\n"
-                    "}\n"
-                    f"const client = net.createConnection({{host: '127.0.0.1', "
-                    f"port: {port}}});\n"
-                    "client.once('connect', () => finish(false));\n"
-                    "client.once('error', () => finish(true));\n"
-                    "setTimeout(() => finish(true), 400);\n",
+                    _node_boundary_probe_source(sentinel, port),
                     encoding="utf-8",
                 )
                 script.chmod(0o600)
@@ -1149,6 +1281,84 @@ def run_node_sandbox_boundary_probe(
             and "file_denied=true network_denied=true" in completed.stdout,
             detail,
         )
+
+
+def _node_boundary_probe_source(sentinel: Path, port: int) -> str:
+    return (
+        "const fs = require('node:fs');\n"
+        "const net = require('node:net');\n"
+        "let fileDenied = false;\n"
+        f"try {{ fs.readFileSync({json.dumps(str(sentinel))}); }} "
+        "catch (_) { fileDenied = true; }\n"
+        "let settled = false;\n"
+        "function finish(networkDenied) {\n"
+        "  if (settled) return;\n"
+        "  settled = true;\n"
+        "  console.log(`file_denied=${fileDenied} "
+        "network_denied=${networkDenied}`);\n"
+        "  process.exit(fileDenied && networkDenied ? 0 : 1);\n"
+        "}\n"
+        f"const client = net.createConnection({{host: '127.0.0.1', port: {port}}});\n"
+        "client.once('connect', () => finish(false));\n"
+        "client.once('error', () => finish(true));\n"
+        "setTimeout(() => finish(true), 400);\n"
+    )
+
+
+def _run_windows_node_boundary_probe(
+    support: ExerciseRuntimeSupport,
+    sentinel: Path,
+    network_probe_port: int,
+    timeout: float,
+) -> tuple[bool, str]:
+    if not getattr(sys, "frozen", False):
+        return False, "Windows Node.js 边界探针仅支持 debrief 安装版"
+    process = None
+    try:
+        with _windows_appcontainer_session(
+            _exercise_worker_executable(),
+            (Path(support.executable),),
+        ) as isolated:
+            if not isolated.runtime_paths:
+                return False, "Node.js 未复制到 AppContainer 私有目录"
+            script = isolated.work_dir / "boundary-probe.js"
+            stdout_path = isolated.work_dir / "stdout.txt"
+            stderr_path = isolated.work_dir / "stderr.txt"
+            script.write_text(
+                _node_boundary_probe_source(sentinel, network_probe_port),
+                encoding="utf-8",
+            )
+            command = [
+                str(isolated.worker_path),
+                "--node-probe-to-files",
+                str(isolated.runtime_paths[0]),
+                str(script),
+                "JavaScript",
+                str(stdout_path),
+                str(stderr_path),
+            ]
+            process = isolated.start(
+                command,
+                _worker_environment(isolated.work_dir),
+            )
+            try:
+                exit_code = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _stop_process(process)
+                return False, "Windows Node.js AppContainer 边界探针超时"
+            stdout = _read_limited(stdout_path)
+            stderr = _read_limited(stderr_path)
+            detail = (stderr or stdout).strip()
+            return (
+                exit_code == 0
+                and "file_denied=true network_denied=true" in stdout,
+                detail,
+            )
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    finally:
+        if process is not None:
+            process.close()
 
 
 def _run_windows_boundary_probe(

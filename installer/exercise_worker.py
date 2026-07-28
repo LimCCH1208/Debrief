@@ -7,6 +7,7 @@ from pathlib import Path
 
 from debrief.engine.exercise_sandbox import (
     run_node_worker_file,
+    run_node_worker_to_files,
     run_sandbox_probe_worker,
     run_worker_file,
 )
@@ -34,6 +35,23 @@ def main() -> int:
             sys.argv[2],
             sys.argv[3],
             sys.argv[4],
+            trusted_probe=True,
+        )
+    if len(sys.argv) == 7 and sys.argv[1] == "--node-run-to-files":
+        return run_node_worker_to_files(
+            sys.argv[2],
+            sys.argv[3],
+            sys.argv[4],
+            sys.argv[5],
+            sys.argv[6],
+        )
+    if len(sys.argv) == 7 and sys.argv[1] == "--node-probe-to-files":
+        return run_node_worker_to_files(
+            sys.argv[2],
+            sys.argv[3],
+            sys.argv[4],
+            sys.argv[5],
+            sys.argv[6],
             trusted_probe=True,
         )
     if len(sys.argv) == 5 and sys.argv[1] == "--run-to-files":

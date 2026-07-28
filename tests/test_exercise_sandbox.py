@@ -369,6 +369,31 @@ def test_windows_frozen_worker_keeps_the_exe_suffix(monkeypatch) -> None:
     assert worker.name == "debrief-exercise-worker.exe"
 
 
+def test_windows_frozen_runtime_discovers_node_for_javascript(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    node = tmp_path / "node.exe"
+    node.touch(mode=0o755)
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox, "_node_candidates", lambda: [node])
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_node_version",
+        lambda _path: (22, "v22.14.0"),
+    )
+    exercise_sandbox.exercise_runtime_support.cache_clear()
+    try:
+        support = exercise_sandbox.exercise_runtime_support("JavaScript")
+    finally:
+        exercise_sandbox.exercise_runtime_support.cache_clear()
+
+    assert support.available is True
+    assert support.executable == str(node.resolve())
+    assert support.runtime_label == "Node.js v22.14.0"
+
+
 def test_windows_frozen_runner_uses_appcontainer_private_files(monkeypatch, tmp_path) -> None:
     class FakeProcess:
         returncode = 0
@@ -404,6 +429,77 @@ def test_windows_frozen_runner_uses_appcontainer_private_files(monkeypatch, tmp_
 
     assert result.exit_code == 0
     assert result.stdout == "12\n"
+    assert result.stderr == ""
+
+
+def test_windows_frozen_node_runner_uses_cached_appcontainer_runtime(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    source_node = tmp_path / "node.exe"
+    source_node.touch()
+
+    class FakeProcess:
+        returncode = 0
+
+        def poll(self):
+            return 0
+
+        def close(self):
+            return None
+
+    class FakeRun:
+        worker_path = tmp_path / "debrief-exercise-worker.exe"
+        runtime_paths = (tmp_path / "container" / "node.exe",)
+        work_dir = tmp_path / "container"
+
+        def start(self, command, environment):
+            self.work_dir.mkdir(exist_ok=True)
+            assert command[1] == "--node-run-to-files"
+            assert Path(command[2]) == self.runtime_paths[0]
+            assert command[4] == "TypeScript"
+            assert environment["TEMP"] == str(self.work_dir)
+            Path(command[5]).write_text("42\n", encoding="utf-8")
+            Path(command[6]).write_text("", encoding="utf-8")
+            return FakeProcess()
+
+    def fake_session(worker, additional_executables=()):
+        assert worker.name == "debrief-exercise-worker.exe"
+        assert additional_executables == (source_node,)
+        return nullcontext(FakeRun())
+
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        exercise_sandbox.sys,
+        "executable",
+        r"C:\debrief\debrief.exe",
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda _language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            "TypeScript",
+            "Node.js v22.14.0",
+            executable=str(source_node),
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_windows_appcontainer_session",
+        fake_session,
+    )
+    FakeRun.work_dir.mkdir()
+
+    result = exercise_sandbox.run_exercise_code(
+        "const answer: number = 6 * 7;\nconsole.log(answer);\n",
+        timeout=2.0,
+        language="TypeScript",
+    )
+
+    assert result.exit_code == 0
+    assert result.stdout == "42\n"
     assert result.stderr == ""
 
 
@@ -462,6 +558,40 @@ def test_worker_file_output_entry_supports_windows_appcontainer_launch(tmp_path)
     assert completed.stdout == ""
     assert completed.stderr == ""
     assert stdout.read_text(encoding="utf-8") == "11\n"
+    assert stderr.read_text(encoding="utf-8") == ""
+
+
+def test_node_worker_output_entry_supports_windows_appcontainer_launch(
+    tmp_path,
+) -> None:
+    support = exercise_sandbox.exercise_runtime_support("JavaScript")
+    if not support.available:
+        return
+    script = tmp_path / "safe.js"
+    stdout = tmp_path / "stdout.txt"
+    stderr = tmp_path / "stderr.txt"
+    script.write_text("console.log(6 * 7);\n", encoding="utf-8")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "installer/exercise_worker.py",
+            "--node-run-to-files",
+            support.executable,
+            str(script),
+            "JavaScript",
+            str(stdout),
+            str(stderr),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0
+    assert completed.stdout == ""
+    assert completed.stderr == ""
+    assert stdout.read_text(encoding="utf-8") == "42\n"
     assert stderr.read_text(encoding="utf-8") == ""
 
 
@@ -630,6 +760,70 @@ def test_packaged_sandbox_smoke_gates_optional_node_runtime(monkeypatch) -> None
         lambda: (False, "network allowed"),
     )
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+
+def test_windows_node_boundary_probe_uses_the_same_appcontainer(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    source_node = tmp_path / "node.exe"
+    source_node.touch()
+
+    class FakeProcess:
+        returncode = 0
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            return 0
+
+        def close(self):
+            return None
+
+    class FakeRun:
+        worker_path = tmp_path / "debrief-exercise-worker.exe"
+        runtime_paths = (tmp_path / "container" / "node.exe",)
+        work_dir = tmp_path / "container"
+
+        def start(self, command, _environment):
+            self.work_dir.mkdir(exist_ok=True)
+            assert command[1] == "--node-probe-to-files"
+            Path(command[5]).write_text(
+                "file_denied=true network_denied=true\n",
+                encoding="utf-8",
+            )
+            Path(command[6]).write_text("", encoding="utf-8")
+            return FakeProcess()
+
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        exercise_sandbox.sys,
+        "executable",
+        r"C:\debrief\debrief.exe",
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda _language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            "JavaScript",
+            "Node.js v22.14.0",
+            executable=str(source_node),
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_windows_appcontainer_session",
+        lambda _worker, _runtimes=(): nullcontext(FakeRun()),
+    )
+    FakeRun.work_dir.mkdir()
+
+    passed, detail = exercise_sandbox.run_node_sandbox_boundary_probe()
+
+    assert passed is True
+    assert detail == "file_denied=true network_denied=true"
 
 
 def test_packaged_contract_requires_the_real_sandbox_smoke(monkeypatch) -> None:

@@ -203,13 +203,18 @@ def _worker_digest(path: Path) -> str:
     return digest.hexdigest()[:16]
 
 
-def _cache_worker(source: Path, profile_folder: Path) -> Path:
+def _cache_executable(
+    source: Path,
+    profile_folder: Path,
+    *,
+    name: str,
+) -> Path:
     source = source.resolve()
     if not source.is_file():
-        raise WindowsAppContainerUnavailable("Windows 练习 worker 不存在")
+        raise WindowsAppContainerUnavailable(f"Windows 练习运行时不存在: {name}")
     runtime_dir = profile_folder / "LocalState" / "debrief-runtime"
     runtime_dir.mkdir(parents=True, exist_ok=True)
-    destination = runtime_dir / f"debrief-exercise-worker-{_worker_digest(source)}.exe"
+    destination = runtime_dir / f"{name}-{_worker_digest(source)}.exe"
     if not destination.is_file() or destination.stat().st_size != source.stat().st_size:
         temporary = destination.with_suffix(f".{os.getpid()}.tmp")
         try:
@@ -220,7 +225,7 @@ def _cache_worker(source: Path, profile_folder: Path) -> Path:
                 temporary.unlink()
             except OSError:
                 pass
-    for stale in runtime_dir.glob("debrief-exercise-worker-*.exe"):
+    for stale in runtime_dir.glob(f"{name}-*.exe"):
         if stale != destination:
             try:
                 stale.unlink()
@@ -290,6 +295,7 @@ class WindowsAppContainerProcess:
 class WindowsAppContainerRun:
     worker_path: Path
     work_dir: Path
+    runtime_paths: tuple[Path, ...] = ()
 
     def start(
         self,
@@ -368,16 +374,31 @@ class WindowsAppContainerRun:
 
 
 @contextmanager
-def appcontainer_run(worker_source: Path) -> Iterator[WindowsAppContainerRun]:
+def appcontainer_run(
+    worker_source: Path,
+    additional_executables: Sequence[Path] = (),
+) -> Iterator[WindowsAppContainerRun]:
     """Create one private run directory and expose a cached self-contained worker."""
     api = _windows_api()
     sid, _sid_text, profile_folder = _profile_identity(api)
     api.advapi32.FreeSid(sid)
-    worker_path = _cache_worker(worker_source, profile_folder)
+    worker_path = _cache_executable(
+        worker_source,
+        profile_folder,
+        name="debrief-exercise-worker",
+    )
+    runtime_paths = tuple(
+        _cache_executable(
+            source,
+            profile_folder,
+            name=f"debrief-runtime-{index}",
+        )
+        for index, source in enumerate(additional_executables, start=1)
+    )
     temp_root = profile_folder / "Temp"
     temp_root.mkdir(parents=True, exist_ok=True)
     work_dir = Path(tempfile.mkdtemp(prefix="debrief-exercise-", dir=temp_root))
     try:
-        yield WindowsAppContainerRun(worker_path, work_dir)
+        yield WindowsAppContainerRun(worker_path, work_dir, runtime_paths)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
