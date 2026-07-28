@@ -1163,7 +1163,7 @@ def retry_exercise_quality_issues(
 
 
 CURRICULUM_PROMPT_VERSION = 11  # v11: 本地路线按零基础教学坡度组织项目证据
-CURRICULUM_DETAIL_PROMPT_VERSION = 12  # v12: Python 检查点必须通过本地沙箱门禁
+CURRICULUM_DETAIL_PROMPT_VERSION = 13  # v13: 沙箱修复题改用无副作用状态模拟
 
 ProgressCallback = Callable[[dict], None]
 

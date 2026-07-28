@@ -120,3 +120,30 @@ def test_lesson_repair_prompt_turns_example_failures_into_literal_checkpoints() 
     assert "`> 推导：先...再...所以...`" in prompt
     assert "`你可以这样判断：...`" in prompt
     assert "每个代码块后立刻写" in prompt
+
+
+def test_lesson_repair_prompt_replaces_blocked_resource_code_with_state_simulation() -> None:
+    from debrief.engine.teaching_harness import HarnessReport, build_repair_prompt
+
+    prompt = build_repair_prompt(
+        "RESOURCE LIFECYCLE LESSON",
+        HarnessReport(
+            stage="lesson_detail",
+            model="deepseek/deepseek-v4-pro",
+            family="deepseek",
+            issues=("练习 1 的 Python 代码会被安全沙箱拦截: open",),
+        ),
+    )
+
+    assert "失败的是练习代码，不是课程正文" in prompt
+    assert "纯内存、无副作用" in prompt
+    assert "resource_status = \"已关闭\"" in prompt
+    assert "不得再次调用失败清单里的 API" in prompt
+
+
+def test_lesson_prompt_separates_real_resource_teaching_from_executable_checks() -> None:
+    from debrief.engine.debrief_prompter import CURRICULUM_LESSON_DETAIL_PROMPT
+
+    assert "正文和项目证据可以讲 `open()`" in CURRICULUM_LESSON_DETAIL_PROMPT
+    assert "可执行练习不能直接调用这些真实资源" in CURRICULUM_LESSON_DETAIL_PROMPT
+    assert 'resource_status = "已关闭"' in CURRICULUM_LESSON_DETAIL_PROMPT

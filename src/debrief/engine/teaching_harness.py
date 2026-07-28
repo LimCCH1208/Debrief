@@ -164,6 +164,15 @@ def build_repair_prompt(original_prompt: str, report: HarnessReport) -> str:
             "每个代码块后立刻写 `> 运行结果：...`；即使没有输出语句，也要写明"
             "变量、对象或执行位置发生了什么变化。"
         )
+    if any("安全沙箱拦截" in issue for issue in report.issues):
+        targeted_requirements.append(
+            "失败的是练习代码，不是课程正文。正文和项目证据仍可解释真实文件、数据库、"
+            "网络、线程或异步 API；但所有 `predict_output` / `describe_state` 练习代码"
+            "必须改成纯内存、无副作用的最小代码。严禁 import、open、input、文件读写、"
+            "网络、线程、进程和动态执行。资源生命周期题请用变量模拟，例如先写 "
+            '`resource_status = "使用中"`，再写 `resource_status = "已关闭"`，让用户判断'
+            "最终状态；不得再次调用失败清单里的 API。"
+        )
     targeted_block = (
         "\n".join(f"- {requirement}" for requirement in targeted_requirements)
         if targeted_requirements
