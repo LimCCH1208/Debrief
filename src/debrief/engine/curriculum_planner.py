@@ -3836,62 +3836,25 @@ async def generate_lesson_detail(
     )
 
     display_model = model_display_name(router.config.model)
-    data, _raw = await _request_lesson_detail_json(
-        router,
-        user_msg,
-        progress=progress,
-        display_model=display_model,
-        lesson_id=lesson_id,
-        lesson_title=spec.title,
-        attempt=1,
-    )
-    detail = _lesson_detail_from_data(data or {}, language.name)
-    _ground_generated_lesson_detail(detail, spec)
     is_first_lesson = bool(
         curriculum.skeleton and curriculum.skeleton[0].id == lesson_id
     )
-    semantic_issues = (
-        lesson_detail_quality_issues(
-            detail,
-            spec,
-            is_first_lesson=is_first_lesson,
-        )
-        if data
-        else []
-    )
-    report = assess_payload(
-        data,
-        model=str(router.config.model or ""),
-        stage="lesson_detail",
-        required_keys=("content_md", "exercises"),
-        semantic_issues=semantic_issues,
-    )
-    if not report.passed:
-        issues = list(report.issues)
-        logger.warning("lesson {} 教学质量未达标，自动重做: {}", lesson_id, "; ".join(issues))
-        _emit_progress(
-            progress,
-            task="lesson_detail",
-            active_index=2,
-            title="教学质量校验未通过，正在自动重做",
-            message="；".join(issues[:3]),
-            model=router.config.model,
-            lesson_id=lesson_id,
-        )
-        retry_message = build_repair_prompt(user_msg, report)
-        repaired_data, _repaired_raw = await _request_lesson_detail_json(
+    request_message = user_msg
+    detail = LessonDetail()
+    for attempt in range(1, 4):
+        data, _raw = await _request_lesson_detail_json(
             router,
-            retry_message,
+            request_message,
             progress=progress,
             display_model=display_model,
             lesson_id=lesson_id,
             lesson_title=spec.title,
-            attempt=2,
+            attempt=attempt,
         )
-        detail = _lesson_detail_from_data(repaired_data or {}, language.name)
+        detail = _lesson_detail_from_data(data or {}, language.name)
         _ground_generated_lesson_detail(detail, spec)
-        repaired_report = assess_payload(
-            repaired_data,
+        report = assess_payload(
+            data,
             model=str(router.config.model or ""),
             stage="lesson_detail",
             required_keys=("content_md", "exercises"),
@@ -3901,17 +3864,46 @@ async def generate_lesson_detail(
                     spec,
                     is_first_lesson=is_first_lesson,
                 )
-                if repaired_data
+                if data
                 else []
             ),
         )
-        if not repaired_report.passed:
+        if report.passed:
+            break
+
+        issues = list(report.issues)
+        if attempt == 3:
             logger.warning(
-                "lesson {} 自动重做后仍未达标: {}",
+                "lesson {} 两次自动重做后仍未达标: {}",
                 lesson_id,
-                "; ".join(repaired_report.issues),
+                "; ".join(issues),
             )
             return None
+
+        logger.warning(
+            "lesson {} {}: {}",
+            lesson_id,
+            (
+                "教学质量未达标，自动重做"
+                if attempt == 1
+                else "第一次自动重做仍未达标，最后重试"
+            ),
+            "; ".join(issues),
+        )
+        _emit_progress(
+            progress,
+            task="lesson_detail",
+            active_index=2,
+            title=(
+                "教学质量校验未通过，正在自动重做"
+                if attempt == 1
+                else "自动重做仍未通过，正在最后重试"
+            ),
+            message="；".join(issues[:3]),
+            model=router.config.model,
+            lesson_id=lesson_id,
+        )
+        request_message = build_repair_prompt(user_msg, report)
 
     curriculum.details[lesson_id] = detail
     _emit_progress(

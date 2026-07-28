@@ -882,6 +882,71 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
 
 
+def test_generation_uses_a_final_targeted_retry_before_recovery(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "async def replay(agent, project):\n"
+        "    trace = await agent.read_history(project)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    responses = [
+        {"content_md": "第一份不完整课程", "exercises": []},
+        {"content_md": "第二份仍不完整课程", "exercises": []},
+        _valid_data(),
+    ]
+
+    class _Router:
+        config = SimpleNamespace(model="test/provider-model")
+
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    router = _Router()
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-28T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="等待项目历史",
+                part=2,
+                concept_refs=["await"],
+                user_code_refs=[CodeRef(file="app.py", lines=[2])],
+            )
+        ],
+    )
+    events: list[dict] = []
+
+    detail = asyncio.run(
+        generate_lesson_detail(router, curriculum, "l1", progress=events.append)
+    )
+
+    assert detail is not None
+    assert responses == []
+    assert len(router.calls) == 3
+    assert any(
+        event["title"] == "自动重做仍未通过，正在最后重试"
+        for event in events
+    )
+    assert "课程正文不足 800 字" in router.calls[2]["messages"][1]["content"]
+
+
 def test_generation_fills_omitted_verified_evidence_without_retry(
     monkeypatch, tmp_path,
 ) -> None:

@@ -403,7 +403,7 @@ def test_non_python_lesson_prompt_and_exercises_keep_project_language(
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     project = tmp_path / "rust-app"
     project.mkdir()
-    responses = [json.dumps({"content_md": "太短", "exercises": []}, ensure_ascii=False)] * 2
+    responses = [json.dumps({"content_md": "太短", "exercises": []}, ensure_ascii=False)] * 3
 
     class _Router:
         config = SimpleNamespace(model="openai/gpt-5-mini")
