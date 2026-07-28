@@ -534,6 +534,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         transfer_checkpoint_evidence,
     )
     from debrief.ui.main_window import MainWindow
+    from debrief.ui.calendar_panel import DaySummaryDialog
     from debrief.ui.model_picker_dialog import ModelPickerDialog
     from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
 
@@ -2057,6 +2058,69 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 )
             capture(restart_window, "07b-replay-trail.png")
 
+            def open_day_summary_and_capture(name: str) -> None:
+                outcome = {"captured": False, "error": ""}
+
+                def inspect_dialog(attempt: int = 0) -> None:
+                    modal = app.activeModalWidget()
+                    if isinstance(modal, DaySummaryDialog):
+                        status = modal.summary_status()
+                        if status == "已生成":
+                            try:
+                                capture(modal, name)
+                                outcome["captured"] = True
+                            except Exception as exc:
+                                outcome["error"] = str(exc)
+                            finally:
+                                modal._close_btn.click()
+                            return
+                        if status == "失败":
+                            outcome["error"] = (
+                                modal._summary_error_field._message.text()
+                            )
+                            modal._close_btn.click()
+                            return
+                    if attempt >= 1200:
+                        outcome["error"] = "单日复盘生成超时"
+                        if isinstance(modal, DaySummaryDialog):
+                            modal._close_btn.click()
+                        return
+                    schedule_for(
+                        restart_window,
+                        25,
+                        lambda: inspect_dialog(attempt + 1),
+                    )
+
+                schedule_for(restart_window, 0, inspect_dialog)
+                restart_window._show_day_summary(replay_day_value, restart_window)
+                if outcome["error"]:
+                    raise RuntimeError(
+                        f"single-day replay summary failed: {outcome['error']}"
+                    )
+                if not outcome["captured"]:
+                    raise RuntimeError(
+                        "single-day replay summary closed without visible evidence"
+                    )
+
+            open_day_summary_and_capture("07b1-day-summary-generated.png")
+            wait_until(
+                lambda: not restart_window._daily_workers,
+                "single-day replay summary worker did not retire after completion",
+            )
+            daily_summary = reopened.get_daily_summary(
+                project_id,
+                replay_day_value,
+            )
+            if not str((daily_summary or {}).get("summary") or "").strip():
+                raise RuntimeError(
+                    "single-day replay summary did not persist its model result"
+                )
+            open_day_summary_and_capture("07b2-day-summary-reopened.png")
+            if restart_window._daily_workers:
+                raise RuntimeError(
+                    "reopening a persisted day summary started another model worker"
+                )
+
             restart_window._curriculum_ctrl.show_curriculum()
             wait_until(
                 lambda: (
@@ -2352,6 +2416,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "replay_trail_learning_count": int(
                                 replay_day.get("learning_count") or 0
                             ),
+                            "daily_summary_generated_verified": True,
+                            "daily_summary_restart_open_verified": True,
+                            "daily_summary_worker_retired": True,
                             "project_runtime_expected": runtime_expected,
                             "project_runtime_attempts_verified": (
                                 runtime_attempts_valid if runtime_expected else False

@@ -3,12 +3,36 @@ from __future__ import annotations
 import json
 
 from tools.qa_openai_relay import (
+    DAILY_SUMMARY_RESPONSE,
     DEFAULT_RESPONSE,
     LESSON_RESPONSE,
     LESSON_RESPONSES,
     SKELETON_RESPONSE,
     _response_for_payload,
 )
+
+
+def test_qa_relay_returns_an_evidence_backed_daily_summary() -> None:
+    response = _response_for_payload(
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "下面是今天持久化下来的代码对话、课程练习和学习事件"
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": "[learning] [app.py:2] 已完成 await 迁移练习",
+                },
+            ]
+        }
+    )
+
+    assert response == DAILY_SUMMARY_RESPONSE
+    assert "`await`" in response
+    assert len(response.splitlines()) == 4
 
 
 def test_qa_relay_returns_a_valid_course_skeleton_without_logging_prompt_content() -> None:

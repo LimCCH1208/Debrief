@@ -37,6 +37,8 @@ _EXPECTED_SCREENSHOTS = {
     "04-settlement.png",
     "05a-restart-resume-entry.png",
     "07b-replay-trail.png",
+    "07b1-day-summary-generated.png",
+    "07b2-day-summary-reopened.png",
     "07c-agent-return.png",
     "07d-project-switch-course.png",
     "07e-original-project-restored.png",
@@ -295,6 +297,21 @@ def validate_evidence(
         )
     if not report.get("replay_trail_verified"):
         raise RuntimeError("live model flow did not verify the persisted replay trail")
+    if not all(
+        report.get(key)
+        for key in (
+            "daily_summary_generated_verified",
+            "daily_summary_restart_open_verified",
+            "daily_summary_worker_retired",
+        )
+    ):
+        raise RuntimeError(
+            "live model flow did not generate, persist, and reopen one day summary"
+        )
+    if sum(bool(row.get("daily_summary_request")) for row in posts) != 1:
+        raise RuntimeError(
+            "live model flow did not keep persisted day summary reopening model-free"
+        )
     dialogue_count = int(report.get("replay_trail_dialogue_count") or 0)
     exercise_count = int(report.get("replay_trail_exercise_count") or 0)
     learning_count = int(report.get("replay_trail_learning_count") or 0)

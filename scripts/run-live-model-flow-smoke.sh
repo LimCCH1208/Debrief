@@ -254,6 +254,8 @@ expected = {
     "03-repair-route.png",
     "04-settlement.png",
     "05a-restart-resume-entry.png",
+    "07b1-day-summary-generated.png",
+    "07b2-day-summary-reopened.png",
     "08-process-restarted-course-map.png",
     "09-process-restarted-next-quest.png",
     "10-process-restarted-next-lesson.png",

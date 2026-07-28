@@ -43,6 +43,10 @@ DEFAULT_RESPONSE = (
     "生活里像先拿到快递单，再按单号取包裹；如果读取失败，后面的复盘路线就没有输入。"
     "回到代码看，await 保证 trace 准备好以后才继续调用下一行。"
 )
+DAILY_SUMMARY_RESPONSE = """- 今天的主线：从项目入口追到课程闯关和代码复盘的完整路线。
+- 学会用 `await` 判断等待对象、结果接收位置和恢复执行点。
+- 代码证据、运行回执与课程进度已经绑定到同一天的复盘记录。
+- 下次继续确认：项目切换后，旧复盘线程是否会被安全隔离。"""
 SKELETON_RESPONSE = {
     "lessons": [
         {
@@ -653,6 +657,8 @@ def _anchor_replay_response(prompt: str) -> str:
 
 def _response_for_payload(payload: dict[str, Any]) -> str:
     prompt = _message_text(payload)
+    if "今天持久化下来的代码对话、课程练习和学习事件" in prompt:
+        return DAILY_SUMMARY_RESPONSE
     if "用户刚点击「复盘第" in prompt and "先看一眼锚点" in prompt:
         return _anchor_replay_response(prompt)
     if "debrief 练习校准伙伴" in prompt:
@@ -948,6 +954,10 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 ),
                 "failure_mode": failure_mode if should_fail else "",
                 "retry_request": retry_request,
+                "daily_summary_request": (
+                    "今天持久化下来的代码对话、课程练习和学习事件"
+                    in prompt
+                ),
                 "runtime_evidence": "来源：debrief 本地安全沙箱" in prompt,
                 "synthetic_source_secret_present": (
                     _SYNTHETIC_SOURCE_SECRET in prompt
