@@ -102,7 +102,11 @@ class ChatController:
         mw = self._mw
         if has_model_credentials(mw._cfg, getattr(mw, "_router", None)):
             return True
-        mw._open_model_picker()
+        recover_or_open = getattr(mw, "_recover_or_open_model_picker", None)
+        if callable(recover_or_open):
+            recover_or_open(resume_course=False)
+        else:
+            mw._open_model_picker()
         return has_model_credentials(mw._cfg, getattr(mw, "_router", None))
 
     # ===================== 用户提问入口 (3 种) =====================

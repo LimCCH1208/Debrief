@@ -369,6 +369,33 @@ def test_cancelled_model_picker_keeps_replay_blocked() -> None:
     assert window.model_picker_calls == 1
 
 
+def test_code_replay_retries_credential_recovery_before_opening_picker() -> None:
+    from debrief.app.chat_controller import ChatController
+
+    class MainWindowStub:
+        def __init__(self) -> None:
+            self._cfg: dict[str, str] = {}
+            self._router = None
+            self.recovery_calls: list[bool] = []
+            self.model_picker_calls = 0
+
+        def _recover_or_open_model_picker(self, *, resume_course: bool) -> None:
+            self.recovery_calls.append(resume_course)
+            self._cfg.update(_consented_config(
+                api_key="restored-from-keychain",
+                model="openai/selected",
+            ))
+
+        def _open_model_picker(self) -> None:
+            self.model_picker_calls += 1
+
+    window = MainWindowStub()
+
+    assert ChatController(window).ensure_api_key() is True  # type: ignore[arg-type]
+    assert window.recovery_calls == [False]
+    assert window.model_picker_calls == 0
+
+
 def test_existing_api_key_does_not_reopen_the_model_picker() -> None:
     from debrief.app.chat_controller import ChatController
 

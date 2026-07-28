@@ -2519,6 +2519,85 @@ def test_course_recovery_retries_keychain_before_opening_model_picker(
         window.close()
 
 
+def test_code_replay_keychain_recovery_stays_on_current_evidence(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+    from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _RecoveringBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            if self.reads == 1:
+                return "", -25293
+            return "fixture-restored-credential", 0
+
+    class _ForbiddenPicker:
+        def __init__(self, *_args, **_kwargs):
+            raise AssertionError("model picker should not open after Keychain recovery")
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _ForbiddenPicker)
+    api_base = "https://api.deepseek.com/v1"
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {
+                "provider": "deepseek",
+                "model": "deepseek/deepseek-chat",
+                "api_base": api_base,
+                "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                "remote_data_consent_scope": remote_data_scope(
+                    "deepseek", api_base
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg = ConfigManager(
+        path,
+        secret_store=MacKeychainSecretStore(backend=_RecoveringBackend()),
+    )
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    window._project_id = 1
+    window._project_root = project
+    window._show_split_view()
+    resumed: list[bool] = []
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+
+    try:
+        assert window._chat_ctrl.ensure_api_key() is True
+        app.processEvents()
+
+        assert cfg.get("api_key") == "fixture-restored-credential"
+        assert window._router.config.api_key == "fixture-restored-credential"
+        assert window._stack.currentWidget() is window._split_view
+        assert resumed == []
+        assert window._status_label.text() == (
+            "API Key 已从 macOS 钥匙串恢复 · 可以继续当前代码复盘"
+        )
+    finally:
+        window.close()
+
+
 def test_unlock_activation_silently_recovers_keychain_and_resumes_course(
     monkeypatch,
     tmp_path,
