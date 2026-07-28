@@ -1088,6 +1088,224 @@ def test_source_refresh_save_failure_leaves_old_progress_untouched(
         db.close()
 
 
+def test_source_refresh_retries_saved_route_migration_after_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("def main():\n    return 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-29T08:00:00",
+        skeleton=[
+            LessonSpec(
+                id="old-entry",
+                title="从 Python 项目入口读懂执行顺序",
+                part=1,
+                concept_refs=["main"],
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    )
+    assert save_curriculum(old_curriculum)
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="old-entry",
+        part=1,
+        state="archived",
+        checkpoint_index=2,
+    )
+    db.upsert_learning_quest_run(
+        project_id=project_id,
+        lesson_id="old-entry",
+        beat="lesson_complete",
+        best_chain=3,
+    )
+    source.write_text("def main():\n    return 2\n", encoding="utf-8")
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._concepts = []
+    mw._import_ctrl = SimpleNamespace(import_project=lambda _path: None)
+    controller = CurriculumController(mw)
+    controller.kick_off_skeleton_worker = lambda: None
+    controller.show_curriculum(source_scan_current=True)
+    assert curriculum_source_change_pending(project_id)
+
+    original_reconcile = db.reconcile_learning_route_state
+
+    def fail_reconcile(_project_id, _mapping):
+        raise OSError("simulated migration interruption")
+
+    monkeypatch.setattr(db, "reconcile_learning_route_state", fail_reconcile)
+    controller.on_skeleton_ok(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-29T09:00:00",
+        skeleton=[
+            LessonSpec(
+                id="new-entry",
+                title="从 Python 项目入口读懂执行顺序",
+                part=1,
+                concept_refs=["main"],
+                user_code_refs=[CodeRef(file="main.py", lines=[1])],
+            )
+        ],
+    ))
+    assert curriculum_source_change_pending(project_id)
+    assert db.get_learning_node_state(project_id, "old-entry") is not None
+    assert db.get_learning_node_state(project_id, "new-entry") is None
+
+    monkeypatch.setattr(
+        db,
+        "reconcile_learning_route_state",
+        original_reconcile,
+    )
+    restarted = _DummyMainWindow(home_widget=None)
+    restarted._db = db
+    restarted._project_id = project_id
+    restarted._project_root = project
+    restarted._concepts = []
+    restarted._import_ctrl = SimpleNamespace(import_project=lambda _path: None)
+
+    try:
+        CurriculumController(restarted).show_curriculum()
+
+        node = db.get_learning_node_state(project_id, "new-entry")
+        run = db.get_learning_quest_run(project_id, "new-entry")
+        assert node is not None
+        assert node["state"] == "archived"
+        assert node["checkpoint_index"] == 2
+        assert run is not None
+        assert run["beat"] == "lesson_complete"
+        assert run["best_chain"] == 3
+        assert restarted._curriculum.skeleton[0].status == "completed"
+        assert db.get_learning_node_state(project_id, "old-entry") is None
+        assert not curriculum_source_change_pending(project_id)
+    finally:
+        db.close()
+
+
+def test_manual_regeneration_retries_saved_route_migration_after_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+        read_curriculum_source_change,
+        save_curriculum,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-29T08:00:00",
+        skeleton=[
+            LessonSpec(
+                id="old-entry",
+                title="从项目入口读懂执行顺序",
+                concept_refs=["main"],
+            )
+        ],
+    )
+    assert save_curriculum(old_curriculum)
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="old-entry",
+        part=1,
+        state="archived",
+        checkpoint_index=3,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._curriculum = old_curriculum
+    controller = CurriculumController(mw)
+    controller.kick_off_skeleton_worker = lambda: None
+    controller.regenerate_curriculum()
+
+    marker = read_curriculum_source_change(project_id)
+    assert marker is not None
+    assert marker["refresh_reason"] == "manual_regeneration"
+    assert curriculum_source_change_pending(project_id)
+
+    original_reconcile = db.reconcile_learning_route_state
+
+    def fail_reconcile(_project_id, _mapping):
+        raise OSError("simulated process interruption")
+
+    monkeypatch.setattr(
+        db,
+        "reconcile_learning_route_state",
+        fail_reconcile,
+    )
+    controller.on_skeleton_ok(Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-29T09:00:00",
+        skeleton=[
+            LessonSpec(
+                id="new-entry",
+                title="从项目入口读懂执行顺序",
+                concept_refs=["main"],
+            )
+        ],
+    ))
+    assert db.get_learning_node_state(project_id, "old-entry") is not None
+    assert curriculum_source_change_pending(project_id)
+
+    monkeypatch.setattr(
+        db,
+        "reconcile_learning_route_state",
+        original_reconcile,
+    )
+    restarted = _DummyMainWindow(home_widget=None)
+    restarted._db = db
+    restarted._project_id = project_id
+    restarted._project_root = project
+
+    try:
+        CurriculumController(restarted).show_curriculum()
+
+        node = db.get_learning_node_state(project_id, "new-entry")
+        assert node is not None
+        assert node["state"] == "archived"
+        assert node["checkpoint_index"] == 3
+        assert restarted._curriculum.skeleton[0].status == "completed"
+        assert not curriculum_source_change_pending(project_id)
+    finally:
+        db.close()
+
+
 def test_loaded_course_rechecks_referenced_source_when_reopened(
     monkeypatch, tmp_path,
 ) -> None:

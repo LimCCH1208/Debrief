@@ -2463,6 +2463,7 @@ class DB:
             for old, new in lesson_id_map.items()
             if str(old).strip() and str(new).strip()
         }
+        mapped_lesson_ids = set(mapping.values())
         with self._lock:
             node_rows = [
                 dict(row)
@@ -2506,7 +2507,13 @@ class DB:
                 )
                 kept_nodes = 0
                 for row in node_rows:
-                    lesson_id = mapping.get(str(row["lesson_id"]))
+                    current_lesson_id = str(row["lesson_id"])
+                    lesson_id = mapping.get(current_lesson_id)
+                    if (
+                        lesson_id is None
+                        and current_lesson_id in mapped_lesson_ids
+                    ):
+                        lesson_id = current_lesson_id
                     if not lesson_id:
                         continue
                     self._conn.execute(
@@ -2524,7 +2531,13 @@ class DB:
                     kept_nodes += 1
                 kept_runs = 0
                 for row in run_rows:
-                    lesson_id = mapping.get(str(row["lesson_id"]))
+                    current_lesson_id = str(row["lesson_id"])
+                    lesson_id = mapping.get(current_lesson_id)
+                    if (
+                        lesson_id is None
+                        and current_lesson_id in mapped_lesson_ids
+                    ):
+                        lesson_id = current_lesson_id
                     if not lesson_id:
                         continue
                     self._conn.execute(

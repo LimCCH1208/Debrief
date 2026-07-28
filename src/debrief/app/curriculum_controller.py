@@ -264,6 +264,7 @@ class CurriculumController:
 
     def show_curriculum(self, *, source_scan_current: bool = False) -> None:
         mw = self._mw
+        recovered_route_replacement = False
         logger.info(
             "show_curriculum 触发: project_id={}, project_root={}",
             mw._project_id, mw._project_root,
@@ -294,18 +295,59 @@ class CurriculumController:
                     mw._project_id,
                     expected_project_path=mw._project_root,
                 )
-            if (
-                mw._curriculum is None
-                and curriculum_planner.curriculum_source_change_pending(
+            source_refresh_pending = (
+                curriculum_planner.curriculum_source_change_pending(
                     mw._project_id
+                )
+            )
+            notice = {}
+            if source_refresh_pending:
+                notice = (
+                    curriculum_planner.read_curriculum_source_change(
+                        mw._project_id
+                    )
+                    or {}
+                )
+            refresh_reason = str(
+                notice.get("refresh_reason") or "source_changed"
+            )
+            pending_refresh_was_loaded = (
+                self._pending_source_refresh_lessons is not None
+            )
+            if source_refresh_pending:
+                self._restore_pending_source_refresh_notice(notice)
+            if (
+                source_refresh_pending
+                and mw._curriculum is not None
+                and mw._curriculum.skeleton
+                and curriculum_planner.curriculum_route_replacement_matches(
+                    mw._curriculum
                 )
             ):
-                notice = curriculum_planner.read_curriculum_source_change(
-                    mw._project_id
-                ) or {}
-                refresh_reason = str(
-                    notice.get("refresh_reason") or "source_changed"
+                refresh_mapping = self._prepare_source_refresh_progress(
+                    mw._curriculum
                 )
+                if not self._apply_source_refresh_progress(refresh_mapping):
+                    mw._curriculum_view.set_curriculum(mw._curriculum)
+                    return
+                recovered_route_replacement = self._finalize_source_refresh(
+                    True
+                )
+            elif (
+                source_refresh_pending
+                and mw._curriculum is not None
+                and refresh_reason == "manual_regeneration"
+            ):
+                curriculum_planner.clear_curriculum_source_change(
+                    mw._project_id
+                )
+                self._pending_source_refresh_lessons = None
+                self._pending_source_refresh_activity = None
+                self._pending_source_refresh_reason = ""
+            if (
+                mw._curriculum is None
+                and source_refresh_pending
+            ):
                 refresh_message = (
                     (
                         "debrief 已升级课程结构，正在按新版教学标准重新编排路线；"
@@ -325,37 +367,12 @@ class CurriculumController:
                     mw._curriculum_view.show_generating(refresh_message)
                 if (
                     not source_scan_current
-                    and self._pending_source_refresh_lessons is None
+                    and not pending_refresh_was_loaded
                     and refresh_reason == "source_changed"
                 ):
                     mw._status_label.setText("项目代码已更新 · 正在重新扫描并刷新课程")
                     mw._import_ctrl.import_project(mw._project_root)
                     return
-                if self._pending_source_refresh_lessons is None:
-                    self._pending_source_refresh_count = len(
-                        notice.get("changed_files") or []
-                    )
-                    self._pending_source_refresh_reason = refresh_reason
-                    rows = notice.get("route_lessons")
-                    self._pending_source_refresh_lessons = (
-                        [dict(row) for row in rows if isinstance(row, dict)]
-                        if isinstance(rows, list)
-                        else []
-                    )
-                    activity = notice.get("recovery_activity")
-                    self._pending_source_refresh_activity = (
-                        {
-                            str(lesson_id): [
-                                dict(entry)
-                                for entry in entries
-                                if isinstance(entry, dict)
-                            ]
-                            for lesson_id, entries in activity.items()
-                            if isinstance(entries, list)
-                        }
-                        if isinstance(activity, dict)
-                        else {}
-                    )
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 self._reconcile_durable_lesson_completions()
                 if curriculum_planner.bind_curriculum_evidence(
@@ -365,6 +382,12 @@ class CurriculumController:
                 self._reconcile_runtime_receipts()
                 mw._curriculum_view.set_curriculum(mw._curriculum)
                 self._sync_game_states()
+                if recovered_route_replacement:
+                    self._announce_source_refresh()
+                    if self._pending_source_refresh_count <= 0:
+                        mw._status_label.setText(
+                            "课程已重新编排 · 学习进度和历史记录已恢复"
+                        )
                 self._reconcile_cached_grade_progress()
                 pending_submission = self._find_persisted_model_submission()
                 if pending_submission is not None:
@@ -392,6 +415,36 @@ class CurriculumController:
                 mw._show_page(mw._curriculum_view)
             except Exception:
                 logger.exception("show_curriculum fallback 也失败")
+
+    def _restore_pending_source_refresh_notice(self, notice: dict) -> None:
+        if self._pending_source_refresh_lessons is not None:
+            return
+        self._pending_source_refresh_count = len(
+            notice.get("changed_files") or []
+        )
+        self._pending_source_refresh_reason = str(
+            notice.get("refresh_reason") or "source_changed"
+        )
+        rows = notice.get("route_lessons")
+        self._pending_source_refresh_lessons = (
+            [dict(row) for row in rows if isinstance(row, dict)]
+            if isinstance(rows, list)
+            else []
+        )
+        activity = notice.get("recovery_activity")
+        self._pending_source_refresh_activity = (
+            {
+                str(lesson_id): [
+                    dict(entry)
+                    for entry in entries
+                    if isinstance(entry, dict)
+                ]
+                for lesson_id, entries in activity.items()
+                if isinstance(entries, list)
+            }
+            if isinstance(activity, dict)
+            else {}
+        )
 
     # ===================== 骨架生成 =====================
 
@@ -424,7 +477,6 @@ class CurriculumController:
                 return
             from ..engine.curriculum_planner import (
                 build_local_curriculum_outline,
-                save_curriculum,
             )
 
             regenerated_existing = self._regeneration_fallback_curriculum is not None
@@ -436,7 +488,10 @@ class CurriculumController:
             refresh_mapping = self._prepare_source_refresh_progress(
                 mw._curriculum
             )
-            saved = save_curriculum(mw._curriculum)
+            saved = self._save_curriculum_with_refresh_journal(
+                mw._curriculum,
+                refresh_mapping,
+            )
             reconciled = self._apply_source_refresh_progress(
                 refresh_mapping
             ) if saved is not False else False
@@ -518,7 +573,10 @@ class CurriculumController:
             mw._concepts or [],
         )
         refresh_mapping = self._prepare_source_refresh_progress(curr)
-        saved = curriculum_planner.save_curriculum(curr)
+        saved = self._save_curriculum_with_refresh_journal(
+            curr,
+            refresh_mapping,
+        )
         reconciled = self._apply_source_refresh_progress(
             refresh_mapping
         ) if saved is not False else False
@@ -629,6 +687,43 @@ class CurriculumController:
         )
         return True
 
+    def _save_curriculum_with_refresh_journal(
+        self,
+        curriculum,
+        mapping: dict[str, str] | None,
+    ) -> bool:
+        from ..engine import curriculum_planner
+
+        if mapping is None:
+            return curriculum_planner.save_curriculum(curriculum)
+        staged = curriculum_planner.stage_curriculum_route_replacement(
+            curriculum
+        )
+        if not staged and self._pending_source_refresh_lessons is not None:
+            staged = (
+                curriculum_planner.begin_curriculum_route_replacement_snapshot(
+                    self._mw._project_id,
+                    [
+                        dict(row) if isinstance(row, dict) else asdict(row)
+                        for row in self._pending_source_refresh_lessons
+                    ],
+                    self._pending_source_refresh_activity or {},
+                    refresh_reason=(
+                        self._pending_source_refresh_reason
+                        or "manual_regeneration"
+                    ),
+                )
+                and curriculum_planner.stage_curriculum_route_replacement(
+                    curriculum
+                )
+            )
+        if not staged:
+            self._mw._status_label.setText(
+                "课程刷新记录暂时无法安全保存 · 原课程和学习进度保持不变"
+            )
+            return False
+        return curriculum_planner.save_curriculum(curriculum)
+
     def _finalize_source_refresh(self, saved: bool | None) -> bool:
         if self._pending_source_refresh_lessons is None:
             return True
@@ -656,7 +751,6 @@ class CurriculumController:
         try:
             from ..engine.curriculum_planner import (
                 build_local_curriculum_outline,
-                save_curriculum,
             )
 
             curriculum = build_local_curriculum_outline(
@@ -668,7 +762,10 @@ class CurriculumController:
                 return False
             source_refresh_count = self._pending_source_refresh_count
             refresh_mapping = self._prepare_source_refresh_progress(curriculum)
-            saved = save_curriculum(curriculum)
+            saved = self._save_curriculum_with_refresh_journal(
+                curriculum,
+                refresh_mapping,
+            )
             reconciled = self._apply_source_refresh_progress(
                 refresh_mapping
             ) if saved is not False else False
@@ -803,6 +900,13 @@ class CurriculumController:
         if mw._curriculum is not None:
             from ..engine import curriculum_planner
 
+            if not curriculum_planner.begin_curriculum_route_replacement(
+                mw._curriculum
+            ):
+                mw._status_label.setText(
+                    "重新编排记录暂时无法安全保存 · 当前课程保持不变"
+                )
+                return
             self._regeneration_fallback_curriculum = mw._curriculum
             self._pending_source_refresh_lessons = [
                 asdict(spec) for spec in mw._curriculum.skeleton

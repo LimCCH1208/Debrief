@@ -1675,6 +1675,92 @@ def read_curriculum_source_change(project_id: int) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def begin_curriculum_route_replacement(
+    curriculum: Curriculum,
+    *,
+    refresh_reason: str = "manual_regeneration",
+) -> bool:
+    """Persist the old route before a replacement can overwrite its cache."""
+    return begin_curriculum_route_replacement_snapshot(
+        curriculum.project_id,
+        [asdict(spec) for spec in curriculum.skeleton],
+        curriculum_recovery_activity(
+            curriculum,
+            invalidate_runtime=False,
+        ),
+        refresh_reason=refresh_reason,
+    )
+
+
+def begin_curriculum_route_replacement_snapshot(
+    project_id: int,
+    route_lessons: list[dict],
+    recovery_activity: dict[str, list[dict]],
+    *,
+    refresh_reason: str,
+) -> bool:
+    try:
+        _atomic_write_text(
+            cache_source_change_path(project_id),
+            json.dumps(
+                {
+                    "project_id": int(project_id),
+                    "detected_at": datetime.now().astimezone().isoformat(),
+                    "refresh_reason": str(refresh_reason or "manual_regeneration"),
+                    "changed_files": [],
+                    "route_lessons": route_lessons,
+                    "recovery_activity": recovery_activity,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+        )
+        return True
+    except OSError as exc:
+        logger.warning("begin curriculum route replacement failed: {}", exc)
+        return False
+
+
+def _curriculum_route_identity(curriculum: Curriculum) -> dict:
+    return {
+        "project_id": int(curriculum.project_id),
+        "project_path": _project_path_identity(curriculum.project_path),
+        "generated_at": str(curriculum.generated_at or ""),
+        "lesson_ids": [str(spec.id or "") for spec in curriculum.skeleton],
+    }
+
+
+def stage_curriculum_route_replacement(curriculum: Curriculum) -> bool:
+    """Record the exact replacement before its cache is committed."""
+    marker = read_curriculum_source_change(curriculum.project_id)
+    if marker is None:
+        return False
+    marker["replacement_route"] = _curriculum_route_identity(curriculum)
+    marker["replacement_staged_at"] = datetime.now().astimezone().isoformat()
+    try:
+        _atomic_write_text(
+            cache_source_change_path(curriculum.project_id),
+            json.dumps(marker, ensure_ascii=False, indent=2),
+        )
+        return True
+    except OSError as exc:
+        logger.warning("stage curriculum route replacement failed: {}", exc)
+        return False
+
+
+def curriculum_route_replacement_matches(
+    curriculum: Curriculum,
+) -> bool:
+    marker = read_curriculum_source_change(curriculum.project_id)
+    if marker is None:
+        return False
+    replacement = marker.get("replacement_route")
+    return (
+        isinstance(replacement, dict)
+        and replacement == _curriculum_route_identity(curriculum)
+    )
+
+
 def clear_curriculum_source_change(project_id: int) -> None:
     marker = cache_source_change_path(project_id)
     try:

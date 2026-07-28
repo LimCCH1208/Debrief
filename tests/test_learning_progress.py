@@ -645,6 +645,18 @@ def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> N
             ":lesson:new-entry" in row["evidence_key"]
             for row in mastery_rows
         )
+        repeated = db.reconcile_learning_route_state(
+            project_id,
+            {"old-entry": "new-entry"},
+        )
+        assert repeated == {
+            "node_states": 1,
+            "quest_runs": 1,
+            "learning_events": 0,
+            "mastery_evidence": 0,
+        }
+        assert db.get_learning_node_state(project_id, "new-entry") is not None
+        assert db.get_learning_quest_run(project_id, "new-entry") is not None
         assert db.apply_mastery_evidence_batch(
             project_id=project_id,
             lesson_id="new-entry#0",
