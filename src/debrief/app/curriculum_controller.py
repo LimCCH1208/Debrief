@@ -1600,6 +1600,7 @@ class CurriculumController:
                 )
             else:
                 self._persist_game_state(lesson_key, "validating")
+                self._maybe_kick_runtime_repair(lesson_key)
         was_waiting = lesson_key in self._pending_runtime_retry_keys
         self._pending_runtime_retry_keys.discard(lesson_key)
         if was_waiting and exercise.grade in {"wrong", "partial"}:
@@ -2229,6 +2230,7 @@ class CurriculumController:
                 "模型判断已保存 · 本地代码验证通过后再计入学习进度"
             )
             self._sync_shell_learning_state()
+            self._maybe_kick_runtime_repair(lesson_id)
             return
         self._record_grade_progress(
             lesson_id,
@@ -2498,6 +2500,11 @@ class CurriculumController:
         if idx >= len(ex_list):
             return
         old_exercise = ex_list[idx]
+        runtime_repair = (
+            str(getattr(old_exercise, "grade", "") or "").lower() == "correct"
+            and str(getattr(old_exercise, "runtime_status", "") or "").lower()
+            == "blocked"
+        )
 
         if str(getattr(old_exercise, "runtime_status", "") or "") == "running":
             self._pending_runtime_retry_keys.add(lesson_key)
@@ -2510,8 +2517,18 @@ class CurriculumController:
             self._pending_model_lesson_id = lesson_id
             self._show_lesson_model_required(
                 lesson_id,
-                "错题证据已经保存。选择复盘模型后，debrief 会自动生成下一道修复题。",
-                status="错题证据已保存 · 等待选择复盘模型",
+                (
+                    "概念判断已经通过，但原验证代码被安全策略拦截。"
+                    "选择复盘模型后，debrief 会自动换成可运行的最小验证题。"
+                    if runtime_repair
+                    else "错题证据已经保存。选择复盘模型后，"
+                    "debrief 会自动生成下一道修复题。"
+                ),
+                status=(
+                    "判断已通过 · 等待生成可运行验证题"
+                    if runtime_repair
+                    else "错题证据已保存 · 等待选择复盘模型"
+                ),
             )
             return
 
@@ -2526,8 +2543,11 @@ class CurriculumController:
         feedback_text = old_exercise.feedback or ""
         user_answer = old_exercise.user_answer or ""
 
-        support_level = min(used + 1, self._MAX_SUPPORT_LEVEL)
-        self._retry_count[lesson_id] = support_level
+        support_level = (
+            1 if runtime_repair else min(used + 1, self._MAX_SUPPORT_LEVEL)
+        )
+        if not runtime_repair:
+            self._retry_count[lesson_id] = support_level
         from .workers import ExerciseRetryWorker
         w = ExerciseRetryWorker(
             mw._router, lesson_key, mw._curriculum, lesson_id,
@@ -2557,7 +2577,31 @@ class CurriculumController:
         self._retry_workers[lesson_key] = w
         w.start()
         logger.info("kick ExerciseRetryWorker for {} (第 {} 次重试)",
-                    lesson_key, self._retry_count[lesson_id])
+                    lesson_key, support_level)
+
+    def _maybe_kick_runtime_repair(self, lesson_key: str) -> None:
+        """Replace a model-generated checkpoint blocked by the safety policy."""
+        exercise = self._exercise_for_key(lesson_key)
+        if (
+            exercise is None
+            or str(getattr(exercise, "grade", "") or "").lower() != "correct"
+            or str(getattr(exercise, "runtime_status", "") or "").lower()
+            != "blocked"
+        ):
+            return
+        lesson_id, _, index_text = lesson_key.partition("#")
+        try:
+            root_index = int(index_text or 0)
+        except ValueError:
+            root_index = 0
+        detail = self._mw._curriculum.details.get(lesson_id)
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if any(
+            getattr(candidate, "repair_for", None) == root_index
+            for candidate in exercises
+        ):
+            return
+        self._maybe_kick_retry(lesson_key)
 
     def retry_repair_exercise(self, lesson_key: str) -> None:
         """Retry one failed repair without regrading or losing its evidence."""

@@ -1693,6 +1693,73 @@ def test_correct_grade_waits_for_runtime_before_mastery_and_verified_state(
     assert states == ["validating", "verified"]
 
 
+def test_correct_blocked_checkpoint_generates_runtime_repair_without_mistake(
+    monkeypatch,
+) -> None:
+    from debrief.app import workers
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    created: list[tuple[str, int]] = []
+
+    class _Signal:
+        def connect(self, _callback) -> None:
+            pass
+
+    class _RetryWorker:
+        def __init__(self, _router, lesson_key, *_args, retry_level: int, **_kwargs):
+            created.append((lesson_key, retry_level))
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return True
+
+        def start(self) -> None:
+            pass
+
+    monkeypatch.setattr(workers, "ExerciseRetryWorker", _RetryWorker)
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: True)
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="import threading\nprint(threading.Lock())",
+        expected_output="锁对象",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-28T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="锁状态")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "blocked-run")
+    controller.on_grade_ok("lesson-1#0", "correct", "判断正确")
+    assert created == []
+
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0",
+        exercise.code,
+        "",
+        "练习沙箱拦截: threading",
+        126,
+        0,
+        "blocked-run",
+    )
+
+    assert exercise.runtime_status == "blocked"
+    assert created == [("lesson-1#0", 1)]
+    assert controller._retry_count == {}
+
+
 def test_correct_python_grade_awards_progress_only_after_runtime_pass(
     monkeypatch,
     tmp_path,

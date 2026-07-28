@@ -28,6 +28,7 @@ from ..core.model_catalog import model_display_name
 from ..core.outbound_privacy import redact_model_text
 from ..util.platform_paths import ensure_private_directory, user_data_dir
 from . import debrief_prompter
+from .exercise_sandbox import validate_exercise_code
 from .project_scanner import (
     first_code_file,
     first_entry_file,
@@ -472,6 +473,26 @@ def _transfer_reuses_worked_example(exercise: Exercise, walkthrough: str) -> boo
     return len(anchors) >= 2 and all(anchor in lesson_signal for anchor in anchors)
 
 
+def _runtime_exercise_quality_issue(
+    *,
+    exercise_type: str,
+    language: str,
+    code: str,
+) -> str | None:
+    """Reject generated Python checks that the local verifier cannot run."""
+    if (
+        str(exercise_type or "").strip().lower()
+        not in {"predict_output", "describe_state"}
+        or str(language or "Python").strip().lower() != "python"
+        or not str(code or "").strip()
+    ):
+        return None
+    blocked = validate_exercise_code(str(code))
+    if blocked:
+        return f"会被安全沙箱拦截: {blocked}"
+    return None
+
+
 def lesson_detail_quality_issues(
     detail: LessonDetail,
     spec: LessonSpec,
@@ -686,6 +707,13 @@ def lesson_detail_quality_issues(
             issues.append("迁移检查复用了正文示例，没有换到新的代码或生活场景")
     for index, exercise in enumerate(core_exercises, start=1):
         issues.extend(_exercise_concept_binding_issues(exercise, spec, index=index))
+        runtime_issue = _runtime_exercise_quality_issue(
+            exercise_type=exercise.type,
+            language=exercise.language,
+            code=exercise.code,
+        )
+        if runtime_issue:
+            issues.append(f"练习 {index} 的 Python 代码{runtime_issue}")
         missing_fields = [
             name for name, value in (
                 ("题面", exercise.intro),
@@ -1000,6 +1028,13 @@ def retry_exercise_quality_issues(
         issues.append("修复题使用了不支持的题型")
     if exercise_type != expected_type:
         issues.append(f"修复题必须保持原题型 {expected_type}")
+    runtime_issue = _runtime_exercise_quality_issue(
+        exercise_type=exercise_type,
+        language=old_exercise.language,
+        code=code,
+    )
+    if runtime_issue:
+        issues.append(f"修复题的 Python 代码{runtime_issue}")
     missing = [
         label for label, value in (
             ("题面", intro),
@@ -1105,7 +1140,7 @@ def retry_exercise_quality_issues(
 
 
 CURRICULUM_PROMPT_VERSION = 11  # v11: 本地路线按零基础教学坡度组织项目证据
-CURRICULUM_DETAIL_PROMPT_VERSION = 11  # v11: 每道核心练习绑定本关概念
+CURRICULUM_DETAIL_PROMPT_VERSION = 12  # v12: Python 检查点必须通过本地沙箱门禁
 
 ProgressCallback = Callable[[dict], None]
 

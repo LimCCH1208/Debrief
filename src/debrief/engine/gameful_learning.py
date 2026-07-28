@@ -413,7 +413,11 @@ def build_execution_trace(
         next_action = "补上缺失的因果连接，再重新验证"
         tone = "repair"
 
-    if runtime_status in {"failed", "timeout"}:
+    if normalized_grade == "correct" and runtime_status == "blocked":
+        divergence = "概念判断已通过 · 代码示例被安全策略拦截"
+        next_action = "正在换成不访问系统资源的最小验证题"
+        tone = "runtime-repair"
+    elif runtime_status in {"failed", "timeout"}:
         divergence = "安全运行在产生预期输出前停止"
         next_action = "保留当前判断，换成可运行代码后再验证"
         tone = "repair"

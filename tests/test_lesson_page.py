@@ -724,6 +724,49 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     app.processEvents()
 
 
+def test_blocked_checkpoint_registers_runtime_token_before_receipt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    events: list[tuple[str, str]] = []
+    page.exercise_runtime_started.connect(
+        lambda lesson_key, token: events.append(("started", f"{lesson_key}:{token}"))
+    )
+    page.exercise_runtime_recorded.connect(
+        lambda lesson_key, *_args: events.append(("recorded", lesson_key))
+    )
+    page.show_lesson(
+        LessonSpec(id="blocked", title="锁状态"),
+        LessonDetail(
+            content_md="## 1. 观察\n\n先判断，再验证。",
+            exercises=[
+                Exercise(
+                    type="predict_output",
+                    intro="输出什么？",
+                    code="import threading\nprint(threading.Lock())",
+                    expected_output="锁对象",
+                )
+            ],
+        ),
+    )
+
+    widget = page._exercise_widgets[0]
+    widget._answer_input.setText("锁对象")
+    widget._on_submit()
+    app.processEvents()
+
+    assert [event[0] for event in events] == ["started", "recorded"]
+    assert events[0][1].startswith("blocked#0:")
+    assert events[0][1].split(":", 1)[1]
+    page.close()
+    app.processEvents()
+
+
 def test_lesson_page_retires_running_checkpoint_until_runtime_settles(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

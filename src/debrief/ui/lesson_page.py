@@ -2146,8 +2146,13 @@ class _ExecutionTheatre(QFrame):
         self._trace = trace
         self._phase = 1.0 if theme.reduce_motion_enabled() else 0.0
         repair = trace.tone == "repair"
-        accent = "#FFB86B" if repair else "#77E7C3"
-        self._status.setText("修复路线已生成" if repair else "预测与证据一致")
+        runtime_repair = trace.tone == "runtime-repair"
+        accent = "#FFB86B" if repair else (theme.FG if runtime_repair else "#77E7C3")
+        self._status.setText(
+            "判断通过 · 正在更换验证题"
+            if runtime_repair
+            else ("修复路线已生成" if repair else "预测与证据一致")
+        )
         self._status.setStyleSheet(f"color: {accent}; font-size: 12px; font-weight: 680;")
         self._divergence.setText(trace.divergence)
         self._explanation.setText(trace.explanation)
@@ -2551,7 +2556,16 @@ class PredictOutputWidget(_SourceFieldFrame):
             return
         blocked = validate_exercise_code(self._exercise_code)
         if blocked:
-            self._on_runtime_done(126, "", f"练习沙箱拦截: {blocked}", 0)
+            schedule_owned_callback(
+                self,
+                0,
+                lambda: self._on_runtime_done(
+                    126,
+                    "",
+                    f"练习沙箱拦截: {blocked}",
+                    0,
+                ),
+            )
             return
         self._runtime_thread = QThread(self)
         self._runtime_worker = _LessonSandboxWorker(self._exercise_code, timeout=5.0)

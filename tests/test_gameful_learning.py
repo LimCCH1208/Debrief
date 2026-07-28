@@ -318,6 +318,28 @@ def test_python_checkpoint_requires_successful_runtime_evidence() -> None:
     assert progress.runtime_failed == 0
 
 
+def test_correct_blocked_checkpoint_distinguishes_model_question_from_user_answer() -> None:
+    receipt = build_runtime_receipt(
+        exit_code=126,
+        stdout="",
+        stderr="练习沙箱拦截: threading",
+        elapsed_ms=0,
+    )
+
+    trace = build_execution_trace(
+        exercise_type="predict_output",
+        user_answer="False",
+        expected_output="False",
+        grade="correct",
+        runtime_receipt=receipt,
+        code="import threading",
+    )
+
+    assert trace.tone == "runtime-repair"
+    assert "概念判断已通过" in trace.divergence
+    assert "最小验证题" in trace.next_action
+
+
 def test_python_describe_state_checkpoint_requires_successful_runtime() -> None:
     exercise = Exercise(
         type="describe_state",

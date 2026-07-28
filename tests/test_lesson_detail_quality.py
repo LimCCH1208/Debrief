@@ -762,6 +762,28 @@ def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:
     assert lesson_detail_quality_issues(_lesson_detail_from_data(_valid_data()), spec) == []
 
 
+def test_quality_gate_rejects_python_checkpoint_blocked_by_sandbox() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["code"] = (
+        "import threading\n"
+        "lock = threading.Lock()\n"
+        "print(lock.acquire(blocking=False))"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", concept_refs=["await"]),
+    )
+
+    assert "练习 1 的 Python 代码会被安全沙箱拦截: threading" in issues
+
+
 def test_cache_keeps_a_complete_beginner_lesson(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

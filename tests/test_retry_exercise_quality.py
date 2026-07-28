@@ -30,6 +30,24 @@ def test_retry_quality_gate_accepts_a_smaller_evidence_based_question() -> None:
     assert issues == []
 
 
+def test_retry_quality_gate_rejects_python_code_blocked_by_sandbox() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    issues = retry_exercise_quality_issues(
+        _payload(code="import threading\nprint(threading.Lock())"),
+        Exercise(
+            type="predict_output",
+            intro="锁现在是什么状态？",
+            code="print(False)",
+        ),
+        expected_type="predict_output",
+        retry_level=1,
+        lesson_concepts=["print"],
+    )
+
+    assert "修复题的 Python 代码会被安全沙箱拦截: threading" in issues
+
+
 def test_retry_quality_gate_rejects_answer_leak_and_repeated_evidence() -> None:
     from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
 
