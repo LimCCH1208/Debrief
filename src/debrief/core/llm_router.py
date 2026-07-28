@@ -122,11 +122,14 @@ def _build_no_redirect_client(
     return handler, handler.close
 
 
-def _get_thinking_extra_body(model: str) -> dict | None:
-    """SC_DISABLE_THINKING=1 时关掉 Gemini 默认 thinking（慢且不稳定）。"""
+def _get_thinking_extra_body(model: str, *, json_mode: bool = False) -> dict | None:
+    """Keep structured output deterministic and honor the Gemini opt-out."""
+    lowered = (model or "").lower()
+    if json_mode and lowered.startswith("deepseek/deepseek-v4-"):
+        return {"thinking": {"type": "disabled"}}
     if os.environ.get("SC_DISABLE_THINKING", "0") != "1":
         return None
-    if "gemini" not in (model or "").lower():
+    if "gemini" not in lowered:
         return None
     return {
         "google": {
@@ -136,6 +139,33 @@ def _get_thinking_extra_body(model: str) -> dict | None:
             }
         }
     }
+
+
+def _stream_delta_text(chunk: object) -> tuple[str, str]:
+    """Return visible output and provider reasoning from object or dict chunks."""
+    try:
+        choices = (
+            chunk.get("choices", [])
+            if isinstance(chunk, dict)
+            else getattr(chunk, "choices", [])
+        )
+        choice = choices[0]
+        delta = (
+            choice.get("delta", {})
+            if isinstance(choice, dict)
+            else getattr(choice, "delta", None)
+        )
+        if delta is None:
+            return "", ""
+        if isinstance(delta, dict):
+            content = delta.get("content")
+            reasoning = delta.get("reasoning_content")
+        else:
+            content = getattr(delta, "content", None)
+            reasoning = getattr(delta, "reasoning_content", None)
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return "", ""
+    return str(content or ""), str(reasoning or "")
 
 
 def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
@@ -356,7 +386,7 @@ class LLMRouter:
             kwargs["api_base"] = validate_api_base(self.config.api_base)
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
-        extra = _get_thinking_extra_body(kwargs["model"])
+        extra = _get_thinking_extra_body(kwargs["model"], json_mode=json_mode)
         if extra:
             kwargs["extra_body"] = extra
 
@@ -368,6 +398,7 @@ class LLMRouter:
             response = None
             transport_close: TransportClose | None = None
             emitted_content = False
+            received_activity = False
             failure: Exception | None = None
             try:
                 litellm = _get_litellm()
@@ -396,7 +427,7 @@ class LLMRouter:
                 idle_deadline: float | None = None
                 while True:
                     now = loop.time()
-                    phase = "idle" if emitted_content else "first_token"
+                    phase = "idle" if received_activity else "first_token"
                     phase_deadline = idle_deadline or first_content_deadline
                     wait_s = min(total_deadline, phase_deadline) - now
                     if wait_s <= 0:
@@ -418,14 +449,12 @@ class LLMRouter:
                         raise LLMStreamTimeout(
                             phase, emitted_content=emitted_content,
                         ) from exc
-                    try:
-                        delta = chunk.choices[0].delta.content
-                    except (AttributeError, IndexError):
-                        delta = None
+                    delta, reasoning = _stream_delta_text(chunk)
                     if delta:
                         emitted_content = True
                         yield delta
-                    if emitted_content:
+                    if delta or reasoning:
+                        received_activity = True
                         idle_deadline = loop.time() + idle_timeout_s
             except asyncio.CancelledError:
                 raise

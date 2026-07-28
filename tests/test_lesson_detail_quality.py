@@ -98,6 +98,67 @@ def test_quality_gate_rejects_a_thin_lesson() -> None:
     assert "没有可验证练习" in issues
 
 
+def test_quality_gate_accepts_common_numbered_example_headings() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = (
+        data["content_md"]
+        .replace("例子 1：", "### 示例一：")
+        .replace("例子 2：", "**示例 2：**")
+        .replace("例子 3：", "- **例子三：**")
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+            user_code_refs=[],
+        ),
+    )
+
+    assert "缺少三个递进示例" not in issues
+    assert "三个递进示例没有逐一展示运行结果或状态变化" not in issues
+    assert "三个递进示例没有逐一教会独立判断方法" not in issues
+
+
+def test_quality_gate_accepts_equivalent_code_rule_and_order_reasoning() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "类比只帮助建立直觉，真正执行规则是：await 暂停当前任务，直到被等待的对象给出结果。",
+        "这个类比只是帮助你建立直觉，实际代码运行规则仍是：await 暂停当前任务，直到被等待的对象给出结果。",
+    ).replace(
+        "因为每个结果都只属于对应的任务，所以执行后，first 和 second 分别保存各自返回值。",
+        "第一行取得 first 对应的结果，第二行取得 second 对应的结果，最后两个变量分别保存各自返回值。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+        ),
+    )
+
+    assert "生活类比没有明确回到真实代码规则" not in issues
+    assert "三个递进示例没有逐一解释结果是怎样推出来的" not in issues
+
+
 def test_quality_gate_rejects_a_fake_previous_lesson_for_first_quest() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

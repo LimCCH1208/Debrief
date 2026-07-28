@@ -13,6 +13,7 @@ from debrief.core.llm_router import (
     LLMRouter,
     _build_no_redirect_client,
     _get_litellm,
+    _stream_delta_text,
 )
 from debrief.core.outbound_privacy import (
     CURRENT_REMOTE_DATA_CONSENT_VERSION,
@@ -151,6 +152,98 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     asyncio.run(consume())
 
     assert captured["timeout"] == 17.0
+
+
+def test_deepseek_v4_json_mode_disables_thinking(monkeypatch) -> None:
+    captured: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _Stream(['{"ok":true}'])
+
+    endpoint = "https://api.deepseek.com/v1"
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(
+        model="deepseek/deepseek-v4-pro",
+        provider="deepseek",
+        api_key="secret",
+        api_base=endpoint,
+        data_endpoint=endpoint,
+    ))
+
+    async def consume() -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "return json"}],
+                json_mode=True,
+            )
+        ])
+
+    assert asyncio.run(consume()) == '{"ok":true}'
+    assert captured["response_format"] == {"type": "json_object"}
+    assert captured["extra_body"] == {"thinking": {"type": "disabled"}}
+
+
+def test_stream_delta_text_supports_object_and_dict_reasoning_chunks() -> None:
+    object_chunk = SimpleNamespace(
+        choices=[SimpleNamespace(
+            delta=SimpleNamespace(content=None, reasoning_content="thinking")
+        )]
+    )
+    dict_chunk = {
+        "choices": [{
+            "delta": {"content": "answer", "reasoning_content": "reason"}
+        }]
+    }
+
+    assert _stream_delta_text(object_chunk) == ("", "thinking")
+    assert _stream_delta_text(dict_chunk) == ("answer", "reason")
+
+
+def test_reasoning_activity_uses_idle_timeout_until_content_arrives(monkeypatch) -> None:
+    async def fake_completion(**_kwargs):
+        async def chunks():
+            for _ in range(3):
+                await asyncio.sleep(0.008)
+                yield SimpleNamespace(
+                    choices=[SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            reasoning_content="thinking",
+                        )
+                    )]
+                )
+            await asyncio.sleep(0.008)
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(
+                    delta=SimpleNamespace(content="answer", reasoning_content=None)
+                )]
+            )
+
+        return chunks()
+
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.2")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.01")
+    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.02")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="test/model", api_key="secret"))
+
+    async def consume() -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+            )
+        ])
+
+    assert asyncio.run(consume()) == "answer"
 
 
 def test_llm_router_explains_blocked_provider_redirect(monkeypatch) -> None:

@@ -255,11 +255,16 @@ def _numbered_lesson_section(content: str, number: int) -> str:
 
 def _lesson_example_blocks(section: str) -> list[str]:
     """Extract numbered worked examples so each one can be checked on its own."""
+    marker = (
+        r"(?:例子|示例)\s*"
+        r"(?:\d+|[一二三四五六七八九十]+)"
+        r"\s*(?:\*\*)?\s*[：:.、-]"
+    )
     return [
         match.group(0).strip()
         for match in re.finditer(
-            r"(?ms)^[ \t]*(?:#{1,4}\s*)?例子\s*\d+\s*[：:].*?"
-            r"(?=^[ \t]*(?:#{1,4}\s*)?例子\s*\d+\s*[：:]|\Z)",
+            rf"(?ms)^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{marker}.*?"
+            rf"(?=^[ \t]*(?:#{{1,4}}\s*)?(?:[-*+]\s*)?(?:\*\*)?{marker}|\Z)",
             section,
         )
     ]
@@ -480,7 +485,24 @@ def lesson_detail_quality_issues(
         issues.append("生活类比过于简略，没有形成完整事件过程")
     if analogy_section.count("→") < 3:
         issues.append("生活类比没有完成角色、动作、结果三行映射")
-    if not all(marker in analogy_section for marker in ("类比只帮助建立直觉", "真正执行规则")):
+    returns_to_code_rule = (
+        all(
+            marker in analogy_section
+            for marker in ("类比只帮助建立直觉", "真正执行规则")
+        )
+        or (
+            "类比" in analogy_section
+            and any(
+                marker in analogy_section
+                for marker in ("代码规则", "执行规则", "运行规则", "实际代码")
+            )
+            and any(
+                marker in analogy_section
+                for marker in ("只是", "只用于", "只帮助", "不能代替", "回到")
+            )
+        )
+    )
+    if not returns_to_code_rule:
         issues.append("生活类比没有明确回到真实代码规则")
     example_blocks = _lesson_example_blocks(walkthrough_section)
     if len(example_blocks) < 3:
@@ -497,8 +519,21 @@ def lesson_detail_quality_issues(
     ):
         issues.append("三个递进示例没有逐一教会独立判断方法")
     reasoning_markers = ("先", "再", "然后", "因为", "所以", "这意味着")
+    sequence_pairs = (
+        ("第一行", "第二行"),
+        ("第一步", "第二步"),
+        ("前一行", "后一行"),
+        ("开始", "最后"),
+        ("起点", "结束"),
+    )
     if len(checked_examples) == 3 and any(
-        sum(marker in block for marker in reasoning_markers) < 2
+        (
+            sum(marker in block for marker in reasoning_markers) < 2
+            and not any(
+                first in block and second in block
+                for first, second in sequence_pairs
+            )
+        )
         for block in checked_examples
     ):
         issues.append("三个递进示例没有逐一解释结果是怎样推出来的")
