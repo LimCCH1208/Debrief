@@ -1975,6 +1975,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 and concept_states.get(replay_expected_concept) != "learning"
             ):
                 raise RuntimeError("successful code replay did not update its mentioned concept")
+            wait_until(
+                lambda: not restart_window._shell_chrome_repaint_timer.isActive(),
+                "code replay recovery did not settle the global shell repaint",
+            )
             capture(restart_window, "07-code-replay-recovered.png")
 
             active_days = reopened.list_active_days(project_id)

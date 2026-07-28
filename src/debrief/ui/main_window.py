@@ -908,6 +908,7 @@ class MainWindow(QMainWindow):
         self._code_panel.line_focused.connect(self._chat_ctrl.on_line_focused)
         self._chat_panel.user_sent.connect(self._chat_ctrl.on_user_question)
         self._chat_panel.assistant_finished.connect(self._chat_ctrl.on_assistant_done)
+        self._chat_panel.assistant_finished.connect(self._queue_shell_chrome_repaint)
         self._chat_panel.explain_line_requested.connect(self._chat_ctrl.on_replay_line_requested)
         self._chat_panel.retry_line_requested.connect(self._chat_ctrl.on_replay_retry_requested)
         self._chat_panel.expansion_requested.connect(self._chat_ctrl.on_expansion_requested)

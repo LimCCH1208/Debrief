@@ -1621,6 +1621,37 @@ def test_quest_beat_transition_repaints_global_shell(monkeypatch, tmp_path) -> N
         window.close()
 
 
+def test_code_replay_completion_repaints_global_shell(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    repaints: list[bool] = []
+    window._shell_chrome_repaint_timer.timeout.connect(lambda: repaints.append(True))
+    window.show()
+    QTest.qWait(50)
+    repaints.clear()
+
+    try:
+        window._chat_panel.assistant_finished.emit("复盘完成")
+        QTest.qWait(50)
+        app.processEvents()
+        assert repaints == [True]
+    finally:
+        window.close()
+
+
 def test_main_window_tracks_agent_memory_page_navigation(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
