@@ -942,6 +942,69 @@ def test_source_refresh_reconciles_progress_after_new_route_is_saved(
         db.close()
 
 
+def test_source_refresh_keeps_completed_lesson_due_for_review(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_lesson = LessonSpec(
+        id="old-entry",
+        title="从 Python 项目入口读懂执行顺序",
+        part=1,
+        concept_refs=["main"],
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id=old_lesson.id,
+        part=1,
+        state="review_due",
+        checkpoint_index=2,
+        review_due_at="2026-07-29T08:00:00",
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    controller = CurriculumController(mw)
+    controller._pending_source_refresh_lessons = [old_lesson]
+    controller._pending_source_refresh_activity = {}
+    controller._pending_source_refresh_reason = "source_changed"
+
+    try:
+        controller.on_skeleton_ok(Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at="2026-07-29T09:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="new-entry",
+                    title="从 Python 项目入口读懂执行顺序",
+                    part=1,
+                    concept_refs=["main"],
+                ),
+            ],
+        ))
+
+        node = db.get_learning_node_state(project_id, "new-entry")
+        assert node is not None
+        assert node["state"] == "review_due"
+        assert node["checkpoint_index"] == 2
+        assert node["review_due_at"] == "2026-07-29T08:00:00"
+        assert mw._curriculum.skeleton[0].status == "completed"
+        assert mw._curriculum_view.game_states[0]["state"] == "review_due"
+    finally:
+        db.close()
+
+
 def test_source_refresh_save_failure_leaves_old_progress_untouched(
     monkeypatch,
     tmp_path,
@@ -2901,6 +2964,17 @@ def test_lesson_completion_recovers_from_durable_state_when_cache_write_fails(
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None and node["state"] == "archived"
 
+        mw._curriculum.skeleton[0].status = "current"
+        assert controller._reconcile_durable_lesson_completions()
+        assert mw._curriculum.skeleton[0].status == "completed"
+
+        db.upsert_learning_node_state(
+            project_id=mw._project_id,
+            lesson_id="lesson-1",
+            part=1,
+            state="review_due",
+            review_due_at="2026-07-29T08:00:00",
+        )
         mw._curriculum.skeleton[0].status = "current"
         assert controller._reconcile_durable_lesson_completions()
         assert mw._curriculum.skeleton[0].status == "completed"

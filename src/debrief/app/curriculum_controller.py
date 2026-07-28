@@ -552,7 +552,7 @@ class CurriculumController:
             for old_id, new_id in mapping.items()
             if (
                 (row := mw._db.get_learning_node_state(mw._project_id, old_id))
-                and str(row.get("state") or "") == "archived"
+                and str(row.get("state") or "") in {"archived", "review_due"}
             )
         }
         for lesson in new_lessons:
@@ -3075,14 +3075,14 @@ class CurriculumController:
         mw = self._mw
         if mw._db is None or mw._project_id is None or not mw._curriculum:
             return False
-        archived = {
+        completed = {
             str(row.get("lesson_id") or "")
             for row in mw._db.list_learning_node_states(mw._project_id)
-            if str(row.get("state") or "") == "archived"
+            if str(row.get("state") or "") in {"archived", "review_due"}
         }
         changed = False
         for spec in mw._curriculum.skeleton:
-            if spec.id in archived and spec.status != "completed":
+            if spec.id in completed and spec.status != "completed":
                 spec.status = "completed"
                 changed = True
         if not changed:
@@ -3221,6 +3221,8 @@ class CurriculumController:
             for index, spec in enumerate(mw._curriculum.skeleton):
                 current = states.get(spec.id)
                 current_state = str(current.get("state") or "") if current else ""
+                if spec.status == "completed" and current_state == "review_due":
+                    continue
                 if spec.status == "completed":
                     desired_state = "archived"
                 elif current_state == "archived":
