@@ -762,12 +762,17 @@ def test_v7_python_course_migrates_without_losing_progress(monkeypatch, tmp_path
     assert loaded is not None
     assert loaded.language == "Python"
     assert loaded.skeleton[0].status == "completed"
-    assert loaded.details["lesson-1"].exercises[0].grade == "correct"
-    assert loaded.details["lesson-1"].exercises[0].checkpoint_role == "understanding"
+    assert loaded.details == {}
+    recovered = loaded.recovery_activity["lesson-1"][0]["exercise"]
+    assert recovered["grade"] == "correct"
+    assert recovered["checkpoint_role"] == "understanding"
     migrated = json.loads(cache_path(10).read_text(encoding="utf-8"))
     assert migrated["prompt_version"] == curriculum.prompt_version
     assert migrated["detail_prompt_version"] == curriculum.detail_prompt_version
     assert migrated["language"] == "Python"
+    assert migrated["recovery_activity"]["lesson-1"][0]["exercise"]["grade"] == (
+        "correct"
+    )
 
 
 def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
@@ -804,18 +809,22 @@ def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
     loaded = load_curriculum(23)
 
     assert loaded is not None
-    exercises = loaded.details["lesson-1"].exercises
-    assert [exercise.checkpoint_role for exercise in exercises] == [
+    assert loaded.details == {}
+    exercises = [
+        entry["exercise"]
+        for entry in loaded.recovery_activity["lesson-1"]
+    ]
+    assert [exercise["checkpoint_role"] for exercise in exercises] == [
         "understanding", "transfer",
     ]
-    assert exercises[0].user_answer == "入口"
-    assert exercises[0].grade == "correct"
-    assert exercises[1].user_answer == "新场景"
+    assert exercises[0]["user_answer"] == "入口"
+    assert exercises[0]["grade"] == "correct"
+    assert exercises[1]["user_answer"] == "新场景"
     migrated = json.loads(cache_path(23).read_text(encoding="utf-8"))
     assert migrated["detail_prompt_version"] == curriculum.detail_prompt_version
     assert [
-        exercise["checkpoint_role"]
-        for exercise in migrated["details"]["lesson-1"]["exercises"]
+        entry["exercise"]["checkpoint_role"]
+        for entry in migrated["recovery_activity"]["lesson-1"]
     ] == ["understanding", "transfer"]
 
 
@@ -912,10 +921,11 @@ def test_cache_drops_invalid_unstarted_detail_for_on_demand_regeneration(
     assert repaired["details"] == {}
 
 
-def test_cache_preserves_invalid_detail_with_learner_activity(
+def test_cache_regenerates_invalid_detail_without_losing_learner_activity(
     monkeypatch, tmp_path,
 ) -> None:
     from debrief.engine.curriculum_planner import (
+        apply_curriculum_recovery_activity,
         CodeRef,
         Curriculum,
         Exercise,
@@ -978,29 +988,31 @@ def test_cache_preserves_invalid_detail_with_learner_activity(
     loaded = load_curriculum(25)
 
     assert loaded is not None
-    detail = loaded.details["lesson-1"]
-    assert detail.exercises[0].user_answer == "程序从入口开始"
-    assert detail.exercises[0].concept_refs == ["entry_point"]
-    assert len(detail.exercises) == 2
-    assert detail.exercises[-1].checkpoint_role == "transfer"
-    assert detail.exercises[-1].type == "describe_state"
-    assert detail.exercises[-1].concept_refs == ["entry_point"]
-    assert "`main.py` 第 14 行" in detail.exercises[-1].intro
-    assert "if __name__ == '__main__':" in detail.exercises[-1].code
-    assert detail.exercises[-1].user_answer == ""
-    assert detail.user_code_refs == [CodeRef(
-        file="main.py",
-        lines=[14],
-        why_relevant="项目的实际启动入口",
-    )]
-    assert "## 4. 把这条判断带回你的项目" in detail.content_md
-    assert "`main.py` 第 14 行" in detail.content_md
+    assert loaded.details == {}
+    recovered = loaded.recovery_activity["lesson-1"]
+    assert len(recovered) == 1
+    assert recovered[0]["source_lesson_title"] == "入口顺序"
+    assert recovered[0]["exercise"]["user_answer"] == "程序从入口开始"
+    replacement = LessonDetail(
+        content_md="新的合格课程正文",
+        exercises=[
+            Exercise(checkpoint_role="understanding"),
+            Exercise(checkpoint_role="transfer"),
+        ],
+    )
+    assert apply_curriculum_recovery_activity(
+        loaded,
+        "lesson-1",
+        replacement,
+    ) == 1
+    assert replacement.exercises[0].user_answer == "程序从入口开始"
+    assert replacement.exercises[1].user_answer == ""
     repaired = json.loads(cache_path(25).read_text(encoding="utf-8"))
     assert repaired["detail_prompt_version"] == curriculum.detail_prompt_version
-    assert repaired["details"]["lesson-1"]["exercises"][0]["user_answer"] == "程序从入口开始"
-    assert repaired["details"]["lesson-1"]["exercises"][0]["concept_refs"] == [
-        "entry_point"
-    ]
+    assert repaired["details"] == {}
+    assert repaired["recovery_activity"]["lesson-1"][0]["exercise"][
+        "user_answer"
+    ] == "程序从入口开始"
 
 
 def test_cache_repairs_repetitive_prose_without_losing_learning_activity(

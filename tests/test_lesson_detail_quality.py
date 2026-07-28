@@ -476,6 +476,55 @@ def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:
     assert lesson_detail_quality_issues(_lesson_detail_from_data(_valid_data()), spec) == []
 
 
+def test_cache_keeps_a_complete_beginner_lesson(monkeypatch, tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        _lesson_detail_from_data,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "\ntrace = await agent.read_history(project)\n",
+        encoding="utf-8",
+    )
+    detail = _lesson_detail_from_data(_valid_data())
+    curriculum = Curriculum(
+        project_id=31,
+        project_path=str(project),
+        generated_at="2026-07-28T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="等待真实结果",
+                status="current",
+                concept_refs=["await"],
+                user_code_refs=[
+                    CodeRef(
+                        file="app.py",
+                        lines=[2],
+                        why_relevant="这里真实等待项目历史",
+                    )
+                ],
+            )
+        ],
+        details={"lesson-1": detail},
+    )
+    assert save_curriculum(curriculum) is True
+
+    loaded = load_curriculum(31)
+
+    assert loaded is not None
+    assert loaded.details["lesson-1"].content_md == detail.content_md
+    assert loaded.details["lesson-1"].exercises[0].concept_refs == ["await"]
+    assert loaded.recovery_activity == {}
+
+
 def test_quality_gate_rejects_model_invented_project_evidence() -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

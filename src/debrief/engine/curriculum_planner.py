@@ -1967,6 +1967,9 @@ def load_curriculum(
             or not cache_backup_path(project_id).exists()
             or not isinstance(data.get("source_revision"), dict)
         )
+        detail_cache_requires_regeneration = (
+            cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION
+        )
         migrating_detail_roles = cached_detail_ver == 8 or (
             migrating_python_v7 and cached_detail_ver == 7
         )
@@ -2002,6 +2005,19 @@ def load_curriculum(
                 exercise=ex,
                 exercises=exercises,
             )
+        recovery_activity = (
+            {
+                str(lesson_id): [
+                    dict(entry)
+                    for entry in entries
+                    if isinstance(entry, dict)
+                ]
+                for lesson_id, entries in data["recovery_activity"].items()
+                if isinstance(entries, list)
+            }
+            if isinstance(data.get("recovery_activity"), dict)
+            else {}
+        )
         specs_by_id = {spec.id: spec for spec in skeleton}
         for lesson_id, detail in list(details.items()):
             spec = specs_by_id.get(lesson_id)
@@ -2027,17 +2043,51 @@ def load_curriculum(
             if not issues:
                 continue
             if _detail_has_learning_activity(detail):
+                if not detail_cache_requires_regeneration:
+                    logger.warning(
+                        "preserve current lesson {} because it contains learner activity: {}",
+                        lesson_id,
+                        "; ".join(issues),
+                    )
+                    continue
+                recovered = _recovery_activity_from_payload(
+                    {
+                        "skeleton": [asdict(spec)],
+                        "details": {lesson_id: asdict(detail)},
+                    },
+                    invalidate_runtime=False,
+                ).get(lesson_id, [])
+                destination = recovery_activity.setdefault(lesson_id, [])
+                known = {
+                    json.dumps(
+                        entry,
+                        ensure_ascii=False,
+                        sort_keys=True,
+                        default=str,
+                    )
+                    for entry in destination
+                }
+                for entry in recovered:
+                    fingerprint = json.dumps(
+                        entry,
+                        ensure_ascii=False,
+                        sort_keys=True,
+                        default=str,
+                    )
+                    if fingerprint not in known:
+                        destination.append(entry)
+                        known.add(fingerprint)
                 logger.warning(
-                    "preserve stale lesson {} because it contains learner activity: {}",
+                    "drop stale lesson {} but preserve learner activity for regeneration: {}",
                     lesson_id,
                     "; ".join(issues),
                 )
-                continue
-            logger.info(
-                "drop stale unstarted lesson {} and regenerate on demand: {}",
-                lesson_id,
-                "; ".join(issues),
-            )
+            else:
+                logger.info(
+                    "drop stale unstarted lesson {} and regenerate on demand: {}",
+                    lesson_id,
+                    "; ".join(issues),
+                )
             details.pop(lesson_id, None)
             cache_repaired = True
         valid_lesson_ids = {spec.id for spec in skeleton}
@@ -2062,19 +2112,7 @@ def load_curriculum(
                 for relative, revision in (data.get("source_revision") or {}).items()
                 if isinstance(revision, dict)
             },
-            recovery_activity=(
-                {
-                    str(lesson_id): [
-                        dict(entry)
-                        for entry in entries
-                        if isinstance(entry, dict)
-                    ]
-                    for lesson_id, entries in data["recovery_activity"].items()
-                    if isinstance(entries, list)
-                }
-                if isinstance(data.get("recovery_activity"), dict)
-                else {}
-            ),
+            recovery_activity=recovery_activity,
         )
         for lesson_id, detail in curriculum.details.items():
             if apply_curriculum_recovery_activity(
