@@ -6409,5 +6409,4 @@ class AgentDiscoveryView(QWidget):
         return out
 
     def _on_project_activated(self, project_path: str) -> None:
-        if Path(project_path).exists():
-            self.project_selected.emit(project_path)
+        self.project_selected.emit(project_path)

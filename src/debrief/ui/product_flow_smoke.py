@@ -182,6 +182,8 @@ def run_packaged_product_flow_smoke() -> int:
                 "state = {'ready': True}\n",
                 encoding="utf-8",
             )
+            moved_project = root / "moved-lab"
+            moved_project.mkdir()
             data_dir = root / "data"
             os.environ["DEBRIEF_DATA_DIR"] = str(data_dir)
             os.environ["DEBRIEF_REDUCE_MOTION"] = "1"
@@ -302,6 +304,41 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("unlinked Agent records did not explain the recovery path")
                 if "暂未关联到有效项目" not in first_window._status_label.text():
                     raise RuntimeError("unlinked Agent records were not announced in the shell")
+                project_issues = []
+                first_window._import_ctrl._show_project_issue = (
+                    lambda title, detail, **kwargs: project_issues.append(
+                        (title, detail, kwargs)
+                    )
+                )
+                first_window._agent_view.set_agents([
+                    AgentInfo(
+                        id="codex",
+                        name="Codex",
+                        icon_path=None,
+                        projects=[
+                            project_record,
+                            AgentProject(
+                                path=str(moved_project),
+                                name="moved-lab",
+                                last_active="2026-07-15T12:00:00",
+                            ),
+                        ],
+                    )
+                ])
+                first_window._agent_view.open_agent("codex")
+                app.processEvents()
+                moved_project.rmdir()
+                stale_route = first_window._agent_view._project_list.route(0)
+                stale_route._route_gate.click()
+                app.processEvents()
+                if not project_issues or project_issues[-1][0] != "项目线索已失效":
+                    raise RuntimeError(
+                        "moved Agent project was silently ignored instead of opening recovery"
+                    )
+                if project_issues[-1][2].get("path_text") != str(moved_project):
+                    raise RuntimeError(
+                        "moved Agent project recovery lost the original project path"
+                    )
                 first_window._on_navigation_selected("split")
                 app.processEvents()
                 if first_window._stack.currentWidget() is not first_window._agent_page:

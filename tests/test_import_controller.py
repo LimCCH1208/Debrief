@@ -585,6 +585,37 @@ def test_delayed_project_restore_cannot_override_a_newer_selection(
     assert loaded == [42]
 
 
+def test_missing_agent_project_opens_recovery_instead_of_silently_stopping(
+    tmp_path,
+) -> None:
+    from debrief.app.import_controller import ImportController
+
+    missing = tmp_path / "moved-project"
+    mw = _MainWindow()
+    controller = ImportController(mw)
+    issues = []
+    controller._show_project_issue = lambda title, detail, **kwargs: issues.append(
+        (title, detail, kwargs)
+    )
+
+    controller.on_agent_project_selected(str(missing))
+
+    assert issues == [
+        (
+            "项目线索已失效",
+            f"找不到: {missing}",
+            {
+                "path_text": str(missing),
+                "recovery": (
+                    "这个 agent 记忆里的路径可能已经移动或删除。"
+                    "可以拖入新的项目文件夹重新建立复盘路径。"
+                ),
+                "failed_step": 0,
+            },
+        )
+    ]
+
+
 def test_delayed_lesson_resume_is_discarded_after_project_switch(
     monkeypatch, tmp_path,
 ) -> None:

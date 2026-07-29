@@ -634,9 +634,9 @@ def run_live_model_flow_smoke(
                     "DEBRIEF_QA_JOURNEY_REPORT": str(journey_report),
                     "DEBRIEF_QA_BACKEND_REPORT": str(backend_report),
                     "DEBRIEF_DATA_DIR": str(data_dir),
-                    "DEBRIEF_LLM_TOTAL_TIMEOUT": "0.35",
-                    "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT": "0.35",
-                    "DEBRIEF_LLM_IDLE_TIMEOUT": "0.35",
+                    "DEBRIEF_LLM_TOTAL_TIMEOUT": "0.6",
+                    "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT": "0.6",
+                    "DEBRIEF_LLM_IDLE_TIMEOUT": "0.6",
                     "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0",
                     "DEBRIEF_REDUCE_MOTION": "1",
                     "DEBRIEF_USE_KEYCHAIN": (

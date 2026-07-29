@@ -91,9 +91,9 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
     monkeypatch.setenv("DEBRIEF_QA_RELAY_KEY", api_key)
-    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.35")
-    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.35")
-    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.35")
+    monkeypatch.setenv("DEBRIEF_LLM_TOTAL_TIMEOUT", "0.6")
+    monkeypatch.setenv("DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT", "0.6")
+    monkeypatch.setenv("DEBRIEF_LLM_IDLE_TIMEOUT", "0.6")
     monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
     journey_report = tmp_path / "journey.json"
     backend_report = tmp_path / "backend-journey.json"

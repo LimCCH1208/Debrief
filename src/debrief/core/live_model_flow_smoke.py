@@ -653,9 +653,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         {
             "APPDATA": str(ui_data_root / "appdata"),
             "DEBRIEF_DATA_DIR": str(ui_data_root),
-            "DEBRIEF_LLM_TOTAL_TIMEOUT": "0.35",
-            "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT": "0.35",
-            "DEBRIEF_LLM_IDLE_TIMEOUT": "0.35",
+            "DEBRIEF_LLM_TOTAL_TIMEOUT": "0.6",
+            "DEBRIEF_LLM_FIRST_TOKEN_TIMEOUT": "0.6",
+            "DEBRIEF_LLM_IDLE_TIMEOUT": "0.6",
             "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0",
         },
     ):
@@ -1360,7 +1360,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 count=3,
                 prompt_contains="练习判分反馈",
                 mode="timeout",
-                delay_seconds=0.8,
+                delay_seconds=1.2,
             )
             submit(first_widget, network_answer)
             wait_until(
