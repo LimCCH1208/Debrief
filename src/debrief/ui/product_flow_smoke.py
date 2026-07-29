@@ -304,6 +304,91 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("unlinked Agent records did not explain the recovery path")
                 if "暂未关联到有效项目" not in first_window._status_label.text():
                     raise RuntimeError("unlinked Agent records were not announced in the shell")
+
+                visible_agent_specs = (
+                    ("hermes", "Hermes", 3, True),
+                    ("claude_code", "Claude Code", 3, True),
+                    ("cursor", "Cursor", 5, True),
+                    ("vscode", "VSCode", 1, True),
+                    ("codex", "Codex", 4, True),
+                    ("openclaw", "OpenClaw", 0, True),
+                    ("antigravity", "Antigravity", 0, True),
+                    ("gemini_cli", "Gemini CLI", 0, False),
+                    ("github_copilot", "GitHub Copilot", 0, True),
+                )
+                route_agents = []
+                route_indexes = {}
+                for agent_id, agent_name, project_count, has_local_records in visible_agent_specs:
+                    agent_projects = []
+                    for project_number in range(project_count):
+                        route_project = (
+                            root / f"agent-route-{agent_id}-{project_number + 1}"
+                        )
+                        route_project.mkdir()
+                        route_indexes[str(route_project)] = {
+                            "title": route_project.name,
+                            "tagline": f"{agent_name} 本地项目记忆",
+                            "detail": "验证 Agent 详情、项目归档与课程入口。",
+                            "cues": ["项目入口", "课程状态"],
+                            "tech": ["Python"],
+                        }
+                        agent_projects.append(
+                            AgentProject(
+                                path=str(route_project),
+                                name=route_project.name,
+                                last_active="2026-07-30T12:00:00",
+                            )
+                        )
+                    route_agents.append(
+                        AgentInfo(
+                            id=agent_id,
+                            name=agent_name,
+                            icon_path=None,
+                            projects=agent_projects,
+                            has_local_records=has_local_records,
+                        )
+                    )
+
+                first_window._agent_view.set_agents(
+                    route_agents,
+                    project_indexes=route_indexes,
+                )
+                app.processEvents()
+                for agent_id, agent_name, project_count, has_local_records in visible_agent_specs:
+                    source_cell = first_window._agent_view._source_cells.get(agent_id)
+                    if source_cell is None or not source_cell.isEnabled():
+                        raise RuntimeError(f"{agent_name} source entry is unavailable")
+                    source_cell.click()
+                    app.processEvents()
+                    if first_window._agent_view.is_showing_overview():
+                        raise RuntimeError(f"{agent_name} source entry did not open its detail")
+                    if first_window._agent_view._active_id != agent_id:
+                        raise RuntimeError(f"{agent_name} detail selected the wrong Agent")
+                    expected_subtitle = f"{project_count} 条项目记忆"
+                    if expected_subtitle not in first_window._agent_view._detail_subtitle.text():
+                        raise RuntimeError(f"{agent_name} detail lost its project count")
+                    if project_count:
+                        if not first_window._agent_view._diagnosis.isVisible():
+                            raise RuntimeError(f"{agent_name} hid its primary project route")
+                        if first_window._agent_view._project_list.count() != project_count - 1:
+                            raise RuntimeError(f"{agent_name} lost secondary project routes")
+                    else:
+                        if not first_window._agent_view._empty_state.isVisible():
+                            raise RuntimeError(f"{agent_name} did not show its empty state")
+                        expected_detail = (
+                            "本机发现开发记录 · 0 个可关联项目"
+                            if has_local_records
+                            else "本机未发现开发记录 · 0 个项目"
+                        )
+                        if expected_detail not in first_window._agent_view._empty_state._detail.text():
+                            raise RuntimeError(
+                                f"{agent_name} empty state misreported local evidence"
+                            )
+                    first_window._agent_view._detail_back.click()
+                    app.processEvents()
+                    if not first_window._agent_view.is_showing_overview():
+                        raise RuntimeError(f"{agent_name} detail could not return to all Agents")
+
                 project_issues = []
                 first_window._import_ctrl._show_project_issue = (
                     lambda title, detail, **kwargs: project_issues.append(
