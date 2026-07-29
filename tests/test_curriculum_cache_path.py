@@ -1775,6 +1775,46 @@ def test_cached_manifest_evidence_uses_its_own_syntax_fence(tmp_path) -> None:
     assert "```python\n" not in section
 
 
+def test_class_evidence_window_includes_first_method(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _verified_project_evidence_section,
+    )
+
+    project = tmp_path / "project"
+    source = project / "src" / "demo.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "from __future__ import annotations\n"
+        "\n"
+        "\n"
+        "class DemoController:\n"
+        "    \"\"\"Keep project state.\"\"\"\n"
+        "\n"
+        "    def __init__(self):\n"
+        "        self.ready = False\n",
+        encoding="utf-8",
+    )
+
+    section = _verified_project_evidence_section(
+        LessonSpec(
+            id="class",
+            title="class 类与对象",
+            part=3,
+            concept_refs=["class", "object", "instance", "method"],
+            user_code_refs=[
+                CodeRef(file="src/demo.py", lines=[4])
+            ],
+        ),
+        str(project),
+        "Python",
+    )
+
+    assert "   4 → class DemoController:" in section
+    assert "   7       def __init__(self):" in section
+
+
 def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(
     monkeypatch,
     tmp_path,

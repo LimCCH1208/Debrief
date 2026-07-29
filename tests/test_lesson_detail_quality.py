@@ -278,6 +278,98 @@ def test_quality_gate_rejects_command_entry_metadata_misconceptions() -> None:
     assert "项目模块名被武断换算成了错误的源码相对路径" in issues
 
 
+def test_quality_gate_rejects_class_misconceptions_and_thin_progression() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n方法定义时第一个参数必须是 `self`。"
+        "\n类里面的函数叫方法，第一个参数固定写 `self`。"
+        "\n方法定义里第一个参数必须写 `self`。"
+        "\n最后 `print(my_cup)` 打印出这个对象的内存地址。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="class",
+            title="class 类与对象",
+            part=3,
+            concept_refs=["class", "object", "instance", "method"],
+        ),
+    )
+
+    assert "self 被误说成 Python 语法强制的参数名" in issues
+    assert "对象默认显示被误说成真实内存地址" in issues
+    assert "类与对象属于复杂概念，至少需要五道递进验证" in issues
+
+
+def test_cached_class_lesson_repairs_self_and_object_display_claims() -> None:
+    from debrief.engine.curriculum_planner import (
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        _repair_known_python_teaching_errors,
+        lesson_detail_quality_issues,
+    )
+
+    exercise = Exercise(
+        type="cloze",
+        intro="补全方法参数。",
+        code="def introduce(___):\n    print(self.name)",
+        expected_output="self",
+        hint="方法定义时第一个参数必须是什么？它代表调用方法的那个对象。",
+        explanation=(
+            "Python 规定实例方法的第一个参数必须明确写出，"
+            "且习惯上命名为 `self`。"
+        ),
+    )
+    detail = LessonDetail(
+        content_md=(
+            "最后 `print(my_cup)` 打印出这个对象的内存地址。\n"
+            "注意方法定义时第一个参数必须是 `self`，"
+            "它代表“调用这个方法的那个具体对象”。\n"
+            "类里面的函数叫方法，第一个参数固定写 `self`，"
+            "它会在调用时自动接收对象本身。\n"
+            "方法定义里第一个参数必须写 `self`，虽然调用时不用传，"
+            "但定义时漏掉会导致调用出错。\n"
+            "方法定义第一个参数是 `self`。\n"
+            "- 定义方法时忘记写 `self` 参数：`def fill():` 会报错，"
+            "因为 Python 需要知道这个方法是属于哪个对象的。\n"
+            "- `方法` 是类里的函数，第一个参数必须是 `self`"
+        ),
+        exercise=exercise,
+        exercises=[exercise],
+    )
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "打印出这个对象的内存地址" not in detail.content_md
+    assert "显示对象的默认表示" in detail.content_md
+    assert "`self` 本身不是保留字" in detail.content_md
+    assert "固定写 `self`" not in detail.content_md
+    assert "第一个参数必须写 `self`" not in detail.content_md
+    assert "通常按约定命名为 `self`" in detail.content_md
+    assert "参数数量不匹配" in detail.content_md
+    assert "通常命名为 `self`" in detail.content_md
+    assert "按约定写成什么" in detail.exercises[0].hint
+    assert "Python 会把实例传给" in detail.exercises[0].explanation
+    issues = lesson_detail_quality_issues(
+        detail,
+        LessonSpec(
+            id="class",
+            title="class 类与对象",
+            part=3,
+            concept_refs=["class", "object", "instance", "method"],
+        ),
+    )
+    assert "self 被误说成 Python 语法强制的参数名" not in issues
+    assert "对象默认显示被误说成真实内存地址" not in issues
+
+
 def test_quality_gate_rejects_toml_as_python_runtime_exercise() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

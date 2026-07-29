@@ -72,6 +72,11 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "`ModuleNotFoundError`" in prompt
     assert "`AttributeError`" in prompt
     assert "Windows 上不创建控制台窗口" in prompt
+    assert "`self` 不是保留字" in prompt
+    assert "第一个参数接收调用它的实例" in prompt
+    assert "不能把 `print(obj)` 的结果承诺成真实内存地址" in prompt
+    assert "复杂概念" in prompt
+    assert "5-10 道" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt
