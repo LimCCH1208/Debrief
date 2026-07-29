@@ -2396,7 +2396,12 @@ def _verified_project_evidence_section(
     """Render project evidence from local files instead of model prose."""
     evidence_blocks = []
     profile = profile_for_language(language)
-    for ref in (spec.user_code_refs or [])[:2]:
+    capstone_lesson = (
+        spec.part >= 4
+        and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+    )
+    evidence_limit = 3 if capstone_lesson else 2
+    for ref in (spec.user_code_refs or [])[:evidence_limit]:
         file_rel = str(ref.file or "").strip()
         lines = []
         for raw_line in ref.lines or []:
@@ -2431,10 +2436,23 @@ def _verified_project_evidence_section(
         for concept in spec.concept_refs
         if str(concept).strip()
     ) or "本关规则"
+    if capstone_lesson:
+        introduction = (
+            "下面是 debrief 从本地项目直接读取的复盘检查点。按顺序先确认"
+            "程序从哪里进入，再看状态或数据怎样交给下一个模块；每一步都只"
+            "使用片段实际出现的内容。\n\n"
+        )
+    else:
+        introduction = (
+            f"下面是 debrief 从本地项目直接读取的证据。本关用「{concepts}」"
+            "的判断方法来读它，但只把片段实际出现的内容当成项目事实。\n\n"
+        )
     return (
-        "## 4. 把这条判断带回你的项目\n"
-        f"下面是 debrief 从本地项目直接读取的证据。本关用「{concepts}」"
-        "的判断方法来读它，但只把片段实际出现的内容当成项目事实。\n\n"
+        "## 4. 沿真实代码完成综合复盘\n"
+        if capstone_lesson
+        else "## 4. 把这条判断带回你的项目\n"
+    ) + (
+        introduction
         + "\n\n".join(evidence_blocks)
         + "\n\n片段没有出现的函数、调用或运行结果，不视为已经证实。"
         "需要继续确认时，沿片段中的函数名打开定义，或在项目中找到对应关键字的真实代码后再下结论。\n\n"
@@ -3856,6 +3874,11 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
 
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
+        signal = " ".join([spec.title, *spec.concept_refs]).casefold()
+        capstone_lesson = (
+            spec.part >= 4
+            and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+        )
         manifest_refs = _python_script_manifest_refs(project_root, spec)
         if manifest_refs:
             refs = _verified_lesson_code_refs(
@@ -3870,17 +3893,12 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
         verified_refs = _verified_lesson_code_refs(
             project_root,
             spec.user_code_refs,
-            spec,
+            None if capstone_lesson and spec.status == "completed" else spec,
         )
         if verified_refs != spec.user_code_refs:
             spec.user_code_refs = verified_refs
             sync_detail(spec)
             changed = True
-        signal = " ".join([spec.title, *spec.concept_refs]).casefold()
-        capstone_lesson = (
-            spec.part >= 4
-            and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
-        )
         explicit_entry_lesson = (
             not capstone_lesson
             and any(
@@ -4304,10 +4322,20 @@ def build_local_curriculum_outline(
             if len(validation_rows) == 3:
                 break
         append_lesson("用测试与错误路径验证项目行为", 3, validation_rows, 9)
+    capstone_rows: list[dict] = []
+    capstone_files: set[str] = set()
+    for row in ([entry] if entry else []) + picked + meaningful:
+        file = _local_outline_file(row).replace("\\", "/")
+        if not file or file in capstone_files:
+            continue
+        capstone_rows.append(row)
+        capstone_files.add(file)
+        if len(capstone_rows) == 3:
+            break
     append_lesson(
         "用真实代码完成一次综合复盘",
         4,
-        picked[:3] or meaningful[:3],
+        capstone_rows,
         8,
         semantic_concepts=("control_flow",),
         concept_name_limit=0,
@@ -4355,6 +4383,8 @@ def reconcile_generated_curriculum_evidence(
             and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
             and spec.concept_refs != ["control_flow"]
         ):
+            if spec.status == "completed":
+                continue
             preserve_activity(spec)
             spec.concept_refs = ["control_flow"]
             curriculum.details.pop(spec.id, None)
@@ -4365,16 +4395,42 @@ def reconcile_generated_curriculum_evidence(
     # exact project line. Later parts promise project evidence, but repairing
     # them must stay inside the same part or the validated route topology can
     # become invalid after generation.
+    project_root = Path(curriculum.project_path)
+    entry_path = first_entry_file(project_root) if project_root.is_dir() else None
+    entry_file = (
+        entry_path.relative_to(project_root).as_posix()
+        if entry_path is not None
+        else ""
+    )
+    available_files = {
+        _local_outline_file(row).replace("\\", "/")
+        for row in _verified_concept_rows(project_root, concepts)
+        if _local_outline_file(row)
+    }
+    cross_file_capstone = len(available_files) >= 2
+
     unsupported = []
     for spec in curriculum.skeleton:
         capstone_lesson = (
             spec.part >= 4
             and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
         )
+        referenced_files = {
+            str(ref.file or "").replace("\\", "/")
+            for ref in spec.user_code_refs
+            if str(ref.file or "").strip()
+        }
+        capstone_missing_route = capstone_lesson and (
+            not referenced_files
+            or (cross_file_capstone and len(referenced_files) < 2)
+            or (entry_file and entry_file not in referenced_files)
+        )
         if spec.part > 1 and (
             not spec.user_code_refs
-            or (capstone_lesson and len(spec.user_code_refs) < 2)
+            or capstone_missing_route
         ):
+            if spec.status == "completed":
+                continue
             unsupported.append(spec)
     if not unsupported:
         return changed

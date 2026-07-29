@@ -1815,6 +1815,44 @@ def test_class_evidence_window_includes_first_method(tmp_path) -> None:
     assert "   7       def __init__(self):" in section
 
 
+def test_capstone_evidence_renders_all_three_route_checkpoints(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _verified_project_evidence_section,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    for filename, source in (
+        ("main.py", "def main():\n    return load_state()\n"),
+        ("store.py", "def load_state():\n    return validate_state()\n"),
+        ("validate.py", "def validate_state():\n    return True\n"),
+    ):
+        (project / filename).write_text(source, encoding="utf-8")
+
+    section = _verified_project_evidence_section(
+        LessonSpec(
+            id="final",
+            title="用真实代码完成一次综合复盘",
+            part=4,
+            concept_refs=["control_flow"],
+            user_code_refs=[
+                CodeRef(file="main.py", lines=[1]),
+                CodeRef(file="store.py", lines=[1]),
+                CodeRef(file="validate.py", lines=[1]),
+            ],
+        ),
+        str(project),
+        "Python",
+    )
+
+    assert section.startswith("## 4. 沿真实代码完成综合复盘")
+    assert "### `main.py` · 第 1 行" in section
+    assert "### `store.py` · 第 1 行" in section
+    assert "### `validate.py` · 第 1 行" in section
+
+
 def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(
     monkeypatch,
     tmp_path,
@@ -2485,7 +2523,23 @@ def test_reconcile_preserves_answers_when_replacing_unsupported_final_lesson(
         ),
     )
 
-    assert reconcile_generated_curriculum_evidence(curriculum, [])
+    assert reconcile_generated_curriculum_evidence(
+        curriculum,
+        [
+            {
+                "file_path": "main.py",
+                "line": 1,
+                "name": "main",
+                "kind": "function_def",
+            },
+            {
+                "file_path": "worker.py",
+                "line": 1,
+                "name": "load_state",
+                "kind": "function_def",
+            },
+        ],
+    )
     assert curriculum.skeleton[0].title == replacement.title
     assert curriculum.skeleton[0].concept_refs == ["control_flow"]
     assert curriculum.skeleton[0].user_code_refs == replacement.user_code_refs
@@ -2494,3 +2548,127 @@ def test_reconcile_preserves_answers_when_replacing_unsupported_final_lesson(
         curriculum.recovery_activity["final"][0]["exercise"]["user_answer"]
         == "先找到真实定义"
     )
+
+
+def test_reconcile_replaces_disconnected_capstone_without_project_entry(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from worker import run\n\n"
+        "def main():\n"
+        "    return run()\n\n"
+        'if __name__ == "__main__":\n'
+        "    main()\n",
+        encoding="utf-8",
+    )
+    (project / "worker.py").write_text(
+        "def run():\n    return load_state()\n",
+        encoding="utf-8",
+    )
+    (project / "store.py").write_text(
+        "def load_state():\n    return 'ready'\n",
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=36,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="final",
+                title="用真实代码完成一次综合复盘",
+                part=4,
+                concept_refs=["control_flow"],
+                user_code_refs=[
+                    CodeRef(file="worker.py", lines=[1]),
+                    CodeRef(file="store.py", lines=[1]),
+                ],
+            )
+        ],
+    )
+    concepts = [
+        {
+            "file_path": "main.py",
+            "line": 3,
+            "name": "main",
+            "kind": "function_def",
+        },
+        {
+            "file_path": "worker.py",
+            "line": 1,
+            "name": "run",
+            "kind": "function_def",
+        },
+        {
+            "file_path": "store.py",
+            "line": 1,
+            "name": "load_state",
+            "kind": "function_def",
+        },
+    ]
+
+    assert reconcile_generated_curriculum_evidence(curriculum, concepts)
+    final = curriculum.skeleton[0]
+    assert final.user_code_refs[0].file == "main.py"
+    assert {ref.file for ref in final.user_code_refs} >= {"main.py", "worker.py"}
+
+
+def test_reconcile_keeps_completed_capstone_history_stable(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("def main():\n    return 0\n", encoding="utf-8")
+    (project / "worker.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+    original_refs = [CodeRef(file="worker.py", lines=[1])]
+    curriculum = Curriculum(
+        project_id=37,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="final",
+                title="用真实代码完成一次综合复盘",
+                part=4,
+                concept_refs=["legacy_concept"],
+                user_code_refs=list(original_refs),
+                status="completed",
+            )
+        ],
+    )
+
+    changed = reconcile_generated_curriculum_evidence(
+        curriculum,
+        [
+            {
+                "file_path": "main.py",
+                "line": 1,
+                "name": "main",
+                "kind": "function_def",
+            },
+            {
+                "file_path": "worker.py",
+                "line": 1,
+                "name": "run",
+                "kind": "function_def",
+            },
+        ],
+    )
+
+    assert not changed
+    assert curriculum.skeleton[0].concept_refs == ["legacy_concept"]
+    assert curriculum.skeleton[0].user_code_refs == original_refs

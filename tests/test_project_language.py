@@ -116,6 +116,59 @@ def test_local_outline_binds_first_lesson_to_declared_console_entry(tmp_path) ->
     assert first.user_code_refs[0].file == "agent_cli/main.py"
 
 
+def test_local_outline_capstone_starts_at_entry_and_crosses_files(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "agent"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from worker import run\n\n"
+        "def main():\n"
+        "    return run()\n\n"
+        'if __name__ == "__main__":\n'
+        "    main()\n",
+        encoding="utf-8",
+    )
+    (project / "worker.py").write_text(
+        "def run():\n    return load_state()\n",
+        encoding="utf-8",
+    )
+    (project / "store.py").write_text(
+        "def load_state():\n    return 'ready'\n",
+        encoding="utf-8",
+    )
+
+    curriculum = build_local_curriculum_outline(
+        26,
+        str(project),
+        [
+            {
+                "file_path": "main.py",
+                "line": 3,
+                "name": "main",
+                "kind": "function_def",
+            },
+            {
+                "file_path": "worker.py",
+                "line": 1,
+                "name": "run",
+                "kind": "function_def",
+            },
+            {
+                "file_path": "store.py",
+                "line": 1,
+                "name": "load_state",
+                "kind": "function_def",
+            },
+        ],
+    )
+
+    final = curriculum.skeleton[-1]
+    assert final.title == "用真实代码完成一次综合复盘"
+    assert final.user_code_refs[0].file == "main.py"
+    assert len({ref.file for ref in final.user_code_refs}) == 3
+
+
 def test_local_outline_uses_main_guard_instead_of_nearby_import(tmp_path) -> None:
     from debrief.engine.curriculum_planner import build_local_curriculum_outline
 
