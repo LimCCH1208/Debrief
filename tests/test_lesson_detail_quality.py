@@ -103,6 +103,41 @@ def test_quality_gate_rejects_a_thin_lesson() -> None:
     assert "没有可验证练习" in issues
 
 
+def test_quality_gate_rejects_python_assignment_as_always_true_claim() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n把 `==` 写成 `=`：写错会导致条件永远为真或报错。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="条件判断", part=1, concept_refs=["if"]),
+    )
+
+    assert "Python 条件赋值错误被误说成条件永远为真" in issues
+
+
+def test_cached_python_lesson_repairs_assignment_condition_misconception() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        _repair_known_python_teaching_errors,
+    )
+
+    detail = LessonDetail(
+        content_md="把 `==` 写成 `=`：写错会导致条件永远为真或报错。"
+    )
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "永远为真" not in detail.content_md
+    assert "通常会直接触发 SyntaxError" in detail.content_md
+
+
 def test_quality_gate_accepts_common_numbered_example_headings() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

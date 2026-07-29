@@ -14,6 +14,23 @@ def test_inline_markdown_uses_explicit_code_font_without_qt_alias() -> None:
     assert "value &lt; limit" in rendered
 
 
+def test_inline_markdown_preserves_fenced_python_indentation() -> None:
+    from debrief.ui import theme
+    from debrief.ui.inline_review_widget import _mini_md_to_html
+
+    rendered = _mini_md_to_html(
+        "先判断：\n```python\nif ready:\n    print(\"go\")\n```\n再继续。"
+    )
+
+    assert "```" not in rendered
+    assert "python<br" not in rendered
+    assert f"font-family:{theme.FONT_MONO}" in rendered
+    assert "if ready:" in rendered
+    assert "&nbsp;&nbsp;&nbsp;&nbsp;print(&quot;go&quot;)" in rendered
+    assert "先判断：" in rendered
+    assert "再继续。" in rendered
+
+
 def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

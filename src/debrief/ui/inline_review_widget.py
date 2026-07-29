@@ -20,12 +20,11 @@ _NODE_HOT = "#F2F5F8"
 _NODE_WARN = "#D3D8DE"
 
 
-def _mini_md_to_html(md: str) -> str:
-    """Tiny markdown renderer used by lesson paragraph labels."""
+def _mini_md_prose_to_html(md: str) -> str:
     out = html.escape(md or "")
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(
-        r"`([^`]+)`",
+        r"`([^`\n]+)`",
         lambda match: (
             f"<span style='font-family:{theme.FONT_MONO}'>"
             f"{match.group(1)}</span>"
@@ -40,6 +39,37 @@ def _mini_md_to_html(md: str) -> str:
         else:
             lines.append(s)
     return "<br/>".join(lines)
+
+
+def _fenced_code_to_html(code: str) -> str:
+    rows = []
+    for raw in str(code or "").replace("\t", "    ").splitlines():
+        leading = len(raw) - len(raw.lstrip(" "))
+        escaped = html.escape(raw[leading:])
+        rows.append(("&nbsp;" * leading) + escaped if raw else "&nbsp;")
+    body = "<br/>".join(rows)
+    return (
+        f"<div style='font-family:{theme.FONT_MONO}; "
+        "white-space:pre-wrap; margin-top:8px; margin-bottom:8px'>"
+        f"{body}</div>"
+    )
+
+
+def _mini_md_to_html(md: str) -> str:
+    """Tiny markdown renderer that preserves fenced-code indentation."""
+    source = str(md or "")
+    parts: list[str] = []
+    cursor = 0
+    for match in re.finditer(
+        r"```[A-Za-z0-9_+.-]*[ \t]*\n(.*?)\n?[ \t]*```",
+        source,
+        flags=re.DOTALL,
+    ):
+        parts.append(_mini_md_prose_to_html(source[cursor:match.start()]))
+        parts.append(_fenced_code_to_html(match.group(1)))
+        cursor = match.end()
+    parts.append(_mini_md_prose_to_html(source[cursor:]))
+    return "".join(parts)
 
 
 class _QuestionInput(QLineEdit):

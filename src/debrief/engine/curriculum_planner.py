@@ -585,6 +585,11 @@ def lesson_detail_quality_issues(
     )
     if any(marker in content for marker in obvious_repetitions):
         issues.append("课程正文出现明显的机械重复表达")
+    if (
+        "把 `==` 写成 `=`" in content
+        and "永远为真" in content
+    ):
+        issues.append("Python 条件赋值错误被误说成条件永远为真")
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
     required_sections = (
@@ -2450,6 +2455,19 @@ def _repair_obvious_prose_repetitions(detail: LessonDetail) -> bool:
     return True
 
 
+def _repair_known_python_teaching_errors(detail: LessonDetail) -> bool:
+    """Correct narrow, deterministic misconceptions in preserved model prose."""
+    content = str(detail.content_md or "")
+    repaired = content.replace(
+        "写错会导致条件永远为真或报错。",
+        "在 Python 的 if 条件里这样写通常会直接触发 SyntaxError。",
+    )
+    if repaired == content:
+        return False
+    detail.content_md = repaired
+    return True
+
+
 def _repair_unanswered_reused_transfer(
     detail: LessonDetail,
     spec: LessonSpec,
@@ -2748,6 +2766,8 @@ def load_curriculum(
             if spec is None:
                 continue
             if _repair_obvious_prose_repetitions(detail):
+                cache_repaired = True
+            if _repair_known_python_teaching_errors(detail):
                 cache_repaired = True
             if _backfill_cached_exercise_concept_refs(detail, spec):
                 cache_repaired = True
