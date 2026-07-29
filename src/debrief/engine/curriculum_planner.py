@@ -815,6 +815,22 @@ def lesson_detail_quality_issues(
         ]
         if exercise.type == "mcq" and len(exercise.options) != 4:
             missing_fields.append("四个选项")
+        if exercise.type == "cloze":
+            blank_count = exercise.code.count("___")
+            if blank_count != 1:
+                issues.append(
+                    f"练习 {index} 的填空题必须且只能包含一个 ___ 占位符"
+                )
+            target = _explicit_cloze_target_identifier(exercise.intro)
+            expected = exercise.expected_output.strip()
+            if (
+                target
+                and expected.isidentifier()
+                and target != expected
+            ):
+                issues.append(
+                    f"练习 {index} 的题干目标变量与标准答案冲突"
+                )
         if exercise.explanation.strip() and not _has_reproducible_exercise_explanation(
             exercise.type,
             exercise.explanation,
@@ -2511,6 +2527,71 @@ def _repair_unanswered_reused_transfer(
     return True
 
 
+def _explicit_cloze_target_identifier(intro: str) -> str:
+    match = re.search(
+        r"(?:想让|要让|使)\s*`?([A-Za-z_][A-Za-z0-9_]*)`?"
+        r"[^。！？\n]{0,40}?(?:装着|保存|等于|变成)",
+        str(intro or ""),
+    )
+    return match.group(1) if match else ""
+
+
+def _repair_unanswered_variable_cloze(
+    detail: LessonDetail,
+    spec: LessonSpec,
+) -> bool:
+    """Replace a contradictory untouched variable cloze without losing progress."""
+    lesson_concepts = {
+        _concept_binding_key(concept)
+        for concept in spec.concept_refs
+        if _concept_binding_key(concept)
+    }
+    if not lesson_concepts.intersection({"variable", "assignment", "变量", "赋值"}):
+        return False
+
+    changed = False
+    for exercise in detail.exercises:
+        if (
+            str(exercise.type or "").strip().lower() != "cloze"
+            or _exercise_payload_has_learning_activity(asdict(exercise))
+        ):
+            continue
+        target = _explicit_cloze_target_identifier(exercise.intro)
+        expected = str(exercise.expected_output or "").strip()
+        invalid_blank_count = str(exercise.code or "").count("___") != 1
+        target_mismatch = (
+            bool(target)
+            and expected.isidentifier()
+            and expected != target
+        )
+        if not (invalid_blank_count or target_mismatch):
+            continue
+        number_match = re.search(
+            r"(?:数字|等于|保存|装着)\s*`?(-?\d+(?:\.\d+)?)`?",
+            str(exercise.intro or ""),
+        )
+        if not target or number_match is None:
+            continue
+        value = number_match.group(1)
+        exercise.intro = (
+            f"我们想创建变量 `{target}`，让它保存数字 {value}。"
+            "横线处该填什么变量名？"
+        )
+        exercise.code = f"___ = {value}\nprint({target})"
+        exercise.expected_output = target
+        exercise.hint = (
+            "等号左边要写变量名；再看 print() 使用的是哪个名字。"
+        )
+        exercise.explanation = (
+            f"先看右边的数字 {value}，再看最后一行读取的是变量 `{target}`，"
+            f"所以等号左边应填写 `{target}`。这样赋值后，print() 会输出 {value}。"
+        )
+        changed = True
+    if changed and detail.exercises:
+        detail.exercise = detail.exercises[0]
+    return changed
+
+
 def load_curriculum(
     project_id: int,
     *,
@@ -2682,6 +2763,8 @@ def load_curriculum(
                 spec,
                 str(data.get("project_path") or ""),
             ):
+                cache_repaired = True
+            if _repair_unanswered_variable_cloze(detail, spec):
                 cache_repaired = True
             issues = lesson_detail_quality_issues(
                 detail,

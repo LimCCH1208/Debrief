@@ -760,6 +760,78 @@ def test_quality_gate_ignores_runtime_repair_and_review_checkpoints() -> None:
     ) == []
 
 
+def test_quality_gate_rejects_contradictory_multi_blank_cloze() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][-1] = {
+        "type": "cloze",
+        "checkpoint_role": "transfer",
+        "concept_refs": ["await"],
+        "intro": "我们想让 `result` 最后保存数字 8，横线处填什么变量名？",
+        "code": "x = 5\n___ = x\nprint(___)",
+        "expected_output": "x",
+        "hint": "看等号左边",
+        "explanation": "先看赋值目标，再看打印读取的名字，所以可以确定答案。",
+    }
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1, concept_refs=["await"]),
+    )
+
+    assert "练习 2 的填空题必须且只能包含一个 ___ 占位符" in issues
+    assert "练习 2 的题干目标变量与标准答案冲突" in issues
+
+
+def test_cached_variable_lesson_repairs_only_unanswered_bad_cloze() -> None:
+    from debrief.engine.curriculum_planner import (
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        _repair_unanswered_variable_cloze,
+    )
+
+    answered = Exercise(
+        type="predict_output",
+        user_answer="你好",
+        grade="correct",
+        feedback="实际输出一致",
+        runtime_status="passed",
+    )
+    bad_transfer = Exercise(
+        type="cloze",
+        checkpoint_role="transfer",
+        intro="我们想让 `result` 最后装着数字 8，横线处该填什么变量名？",
+        code="x = 5\ny = 3\n___ = x\ny = 8\nprint(___ + y)",
+        expected_output="x",
+        hint="旧提示",
+        explanation="先看 x，再看 y，所以填写 x。",
+    )
+    detail = LessonDetail(exercise=answered, exercises=[answered, bad_transfer])
+
+    assert _repair_unanswered_variable_cloze(
+        detail,
+        LessonSpec(
+            id="lesson_03",
+            title="变量",
+            concept_refs=["variable", "assignment", "value"],
+        ),
+    )
+    assert answered.user_answer == "你好"
+    assert answered.grade == "correct"
+    assert answered.runtime_status == "passed"
+    assert bad_transfer.intro == (
+        "我们想创建变量 `result`，让它保存数字 8。横线处该填什么变量名？"
+    )
+    assert bad_transfer.code == "___ = 8\nprint(result)"
+    assert bad_transfer.expected_output == "result"
+
+
 def test_role_migration_corrects_legacy_runtime_checkpoint_roles() -> None:
     from debrief.engine.curriculum_planner import Exercise, _normalize_checkpoint_roles
 
