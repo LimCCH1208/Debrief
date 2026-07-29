@@ -1300,7 +1300,11 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     )
     workers = project / "src" / "workers.py"
     workers.parent.mkdir()
-    workers.write_text("async def fetch():\n    return 1\n", encoding="utf-8")
+    workers.write_text(
+        "async def fetch():\n"
+        "    return await load_result()\n",
+        encoding="utf-8",
+    )
     curriculum = Curriculum(
         project_id=21,
         project_path=str(project),
@@ -1329,6 +1333,118 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     assert curriculum.skeleton[2].user_code_refs[0].lines == [5]
     assert curriculum.skeleton[3].user_code_refs[0].file == "src/workers.py"
     assert curriculum.skeleton[3].user_code_refs[0].lines == [1]
+
+
+def test_part_one_print_lesson_drops_unrelated_call_without_losing_activity(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "import sys\n"
+        "from app import main\n\n"
+        'if __name__ == "__main__":\n'
+        "    sys.exit(main())\n",
+        encoding="utf-8",
+    )
+    wrong_ref = CodeRef(
+        file="main.py",
+        lines=[5],
+        why_relevant="项目入口中的函数调用",
+    )
+    answered = Exercise(
+        checkpoint_role="understanding",
+        user_answer="hello",
+        grade="correct",
+    )
+    curriculum = Curriculum(
+        project_id=22,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="print",
+                title="用 print 让程序说话",
+                part=1,
+                concept_refs=["print", "function_call", "output"],
+                user_code_refs=[wrong_ref],
+            )
+        ],
+        details={
+            "print": LessonDetail(
+                content_md=(
+                    "## 3. 用法逐步拆\n先学习 print 的基本规则。\n"
+                    "## 4. 你的项目里在哪用了\n"
+                    "旧课程把 main.py 第 5 行当成 print 证据。\n"
+                    "## 5. 容易踩的坑\n不要忘记括号。"
+                ),
+                user_code_refs=[wrong_ref],
+                exercises=[answered],
+            )
+        },
+    )
+
+    changed = bind_curriculum_evidence(curriculum, [])
+
+    assert changed
+    assert curriculum.skeleton[0].user_code_refs == []
+    detail = curriculum.details["print"]
+    assert detail.user_code_refs == []
+    assert detail.exercises[0].user_answer == "hello"
+    assert detail.exercises[0].grade == "correct"
+    assert "当前项目索引没有提供能直接支持" in detail.content_md
+    assert "不会拿无关文件或行号充当项目证据" in detail.content_md
+    assert "全局搜索 `print`" in detail.content_md
+    assert "main.py 第 5 行" not in detail.content_md
+
+
+def test_part_one_print_lesson_keeps_direct_print_evidence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        'message = "hello"\nprint(message)\n',
+        encoding="utf-8",
+    )
+    ref = CodeRef(
+        file="main.py",
+        lines=[2],
+        why_relevant="项目中的真实输出",
+    )
+    curriculum = Curriculum(
+        project_id=23,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="print",
+                title="用 print 让程序说话",
+                part=1,
+                concept_refs=["print", "function_call", "output"],
+                user_code_refs=[ref],
+            )
+        ],
+    )
+
+    assert bind_curriculum_evidence(curriculum, []) is False
+    assert curriculum.skeleton[0].user_code_refs == [ref]
 
 
 def test_cached_course_repairs_wrong_existing_entry_without_losing_learning_activity(

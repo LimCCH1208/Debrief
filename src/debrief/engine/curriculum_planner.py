@@ -2120,6 +2120,128 @@ def _cached_language(data: dict) -> str:
     return detect_project_language(data.get("project_path") or "", evidence).name
 
 
+_ABSTRACT_EVIDENCE_CONCEPTS = frozenset({
+    "assignment",
+    "boolean",
+    "call",
+    "comparison",
+    "condition",
+    "control_flow",
+    "data",
+    "entry_point",
+    "error",
+    "execution",
+    "float",
+    "function",
+    "function_call",
+    "instruction",
+    "int",
+    "number",
+    "object",
+    "output",
+    "program",
+    "return_value",
+    "state",
+    "string",
+    "type",
+    "value",
+    "variable",
+})
+_SHORT_LITERAL_CODE_TERMS = frozenset({"if"})
+
+
+def _lesson_literal_code_terms(spec: LessonSpec) -> list[str]:
+    """Return concrete syntax anchors that must be visible in project evidence."""
+    terms: list[str] = []
+    for concept in spec.concept_refs or []:
+        for term in re.findall(
+            r"[A-Za-z_][A-Za-z0-9_.]*",
+            str(concept or "").casefold(),
+        ):
+            if term in _ABSTRACT_EVIDENCE_CONCEPTS:
+                continue
+            if len(term) < 3 and term not in _SHORT_LITERAL_CODE_TERMS:
+                continue
+            if term not in terms:
+                terms.append(term)
+    return terms
+
+
+def _code_ref_supports_lesson(
+    project_path: str | Path,
+    ref: CodeRef,
+    spec: LessonSpec,
+) -> bool:
+    """Reject a real line when it does not support the lesson's concrete syntax."""
+    terms = _lesson_literal_code_terms(spec)
+    if not terms:
+        return True
+    snippet = _read_code_snippet(
+        str(project_path),
+        str(ref.file or ""),
+        list(ref.lines or []),
+        context_each_side=2,
+    ).casefold()
+    if not snippet:
+        return False
+    return any(
+        re.search(
+            rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])",
+            snippet,
+        )
+        for term in terms
+    )
+
+
+def _replace_project_lesson_section(content: str, section: str) -> str:
+    existing = re.search(
+        r"(?ms)^## 4\..*?(?=^## \d+\.|\Z)",
+        content,
+    )
+    if existing:
+        return (
+            content[:existing.start()]
+            + section
+            + content[existing.end():]
+        ).strip()
+    next_heading = re.search(r"(?m)^## 5\.", content)
+    if next_heading:
+        return (
+            content[:next_heading.start()]
+            + section
+            + content[next_heading.start():]
+        ).strip()
+    return (content + "\n\n" + section.rstrip()).strip()
+
+
+def _project_search_method_section(spec: LessonSpec) -> str:
+    concepts = "、".join(
+        str(concept).strip()
+        for concept in spec.concept_refs
+        if str(concept).strip()
+    ) or "本关规则"
+    terms = _lesson_literal_code_terms(spec)
+    if terms:
+        formatted = "、".join(f"`{term}`" for term in terms[:3])
+        search_step = (
+            f"在 IDE 里全局搜索 {formatted}。只有搜索结果里的真实代码，"
+            "才能用来判断它在这个项目中做了什么。"
+        )
+    else:
+        search_step = (
+            "先在项目中寻找与本关规则对应的真实语句，再沿相邻代码确认输入、"
+            "动作和结果。"
+        )
+    return (
+        "## 4. 把这条判断带回你的项目\n"
+        f"这是一节前置基础课。当前项目索引没有提供能直接支持「{concepts}」"
+        "的代码片段，因此 debrief 不会拿无关文件或行号充当项目证据。\n\n"
+        f"{search_step}\n\n"
+        "如果没有搜索结果，也只说明当前项目没有提供这条直接证据，"
+        "不影响先用本关练习掌握基础规则。\n\n"
+    )
+
+
 def _verified_project_evidence_section(
     spec: LessonSpec,
     project_path: str,
@@ -2199,14 +2321,23 @@ def _ground_cached_lesson_detail(
                 lines=lines,
                 why_relevant=str(ref.why_relevant or "").strip(),
             ))
-    if not refs:
-        return False
 
     changed = detail.user_code_refs != refs
     if changed:
         detail.user_code_refs = refs
 
     content = str(detail.content_md or "").strip()
+    if not refs:
+        if project_path and spec.part == 1:
+            grounded_content = _replace_project_lesson_section(
+                content,
+                _project_search_method_section(spec),
+            )
+            if grounded_content != content:
+                detail.content_md = grounded_content
+                changed = True
+        return changed
+
     verified_section = (
         _verified_project_evidence_section(
             spec,
@@ -2217,25 +2348,10 @@ def _ground_cached_lesson_detail(
         else ""
     )
     if verified_section:
-        existing_section = re.search(
-            r"(?ms)^## 4\..*?(?=^## \d+\.|\Z)",
+        grounded_content = _replace_project_lesson_section(
             content,
+            verified_section,
         )
-        if existing_section:
-            grounded_content = (
-                content[:existing_section.start()]
-                + verified_section
-                + content[existing_section.end():]
-            ).strip()
-        else:
-            next_heading = re.search(r"(?m)^## 5\.", content)
-            grounded_content = (
-                content[:next_heading.start()]
-                + verified_section
-                + content[next_heading.start():]
-                if next_heading
-                else content + "\n\n" + verified_section.rstrip()
-            ).strip()
         if grounded_content != content:
             detail.content_md = grounded_content
             changed = True
@@ -2288,8 +2404,6 @@ def _ground_generated_lesson_detail(
     language: str = "Python",
 ) -> bool:
     """Replace model-proposed evidence with scanner-verified project references."""
-    if not spec.user_code_refs:
-        return False
     detail.user_code_refs = []
     return _ground_cached_lesson_detail(
         detail,
@@ -2954,6 +3068,7 @@ def _verified_concept_rows(project_root: Path, concepts: list[dict]) -> list[dic
 def _verified_lesson_code_refs(
     project_root: Path,
     refs: list[CodeRef],
+    spec: LessonSpec | None = None,
 ) -> list[CodeRef]:
     """Keep only references that still resolve to real lines in this project."""
     verified: list[CodeRef] = []
@@ -2987,11 +3102,18 @@ def _verified_lesson_code_refs(
         if key in seen:
             continue
         seen.add(key)
-        verified.append(CodeRef(
+        verified_ref = CodeRef(
             file=file_rel,
             lines=lines,
             why_relevant=str(ref.why_relevant or "").strip(),
-        ))
+        )
+        if spec is not None and not _code_ref_supports_lesson(
+            project_root,
+            verified_ref,
+            spec,
+        ):
+            continue
+        verified.append(verified_ref)
     return verified
 
 
@@ -3092,6 +3214,7 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
         verified_refs = _verified_lesson_code_refs(
             project_root,
             spec.user_code_refs,
+            spec,
         )
         if verified_refs != spec.user_code_refs:
             spec.user_code_refs = verified_refs
@@ -3103,7 +3226,11 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
             for marker in ("entry", "入口", "开始运行", "control_flow", "执行路线")
         )
         entry_lesson = index == 0 or explicit_entry_lesson
-        if explicit_entry_lesson and entry_ref is not None:
+        if (
+            explicit_entry_lesson
+            and entry_ref is not None
+            and _code_ref_supports_lesson(project_root, entry_ref, spec)
+        ):
             has_current_entry = any(
                 str(ref.file or "").replace("\\", "/") == entry_ref.file
                 and str(entry_ref.lines[0]) in {str(line).strip() for line in ref.lines}
@@ -3139,6 +3266,7 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
                 ref = _local_outline_ref(row, f"项目索引中与「{spec.title}」对应的代码位置")
                 if ref is not None:
                     refs.append(ref)
+        refs = _verified_lesson_code_refs(project_root, refs, spec)
         if refs:
             spec.user_code_refs = refs
             sync_detail(spec)
