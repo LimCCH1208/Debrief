@@ -504,6 +504,45 @@ def _runtime_exercise_quality_issue(
     return None
 
 
+def _convert_blocked_runtime_checks_to_read_only_mcq(
+    detail: LessonDetail,
+) -> list[tuple[int, str]]:
+    """Keep sound teaching while preventing blocked generated code from running."""
+    converted: list[tuple[int, str]] = []
+    exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+    for index, exercise in enumerate(exercises, start=1):
+        if (
+            str(exercise.type or "").strip().lower()
+            not in {"predict_output", "describe_state"}
+            or not str(exercise.code or "").strip()
+            or exercise_syntax_issue(exercise.code, exercise.language)
+        ):
+            continue
+        blocked = validate_exercise_code(exercise.code, exercise.language)
+        if not blocked:
+            continue
+        expected = " ".join(str(exercise.expected_output or "").split())
+        if not expected:
+            continue
+        exercise.type = "mcq"
+        exercise.intro = (
+            str(exercise.intro or "").strip()
+            + f"\n这道题只检查你对代码行为的判断，不会在本机执行受限的 {blocked} 调用。"
+            "请选择最符合预期结果的一项。"
+        ).strip()
+        exercise.options = [
+            f"A. {expected}",
+            "B. 这段代码不会执行任何一步",
+            "C. 每一步会同时发生，无法判断先后",
+            "D. 必须真的访问外部资源后才能判断代码规则",
+        ]
+        exercise.expected_output = "A"
+        converted.append((index, blocked))
+    if detail.exercises:
+        detail.exercise = detail.exercises[0]
+    return converted
+
+
 def _has_reproducible_exercise_explanation(
     exercise_type: str,
     explanation: str,
@@ -4166,6 +4205,43 @@ async def generate_lesson_detail(
 
         issues = list(report.issues)
         if attempt == 3:
+            converted = _convert_blocked_runtime_checks_to_read_only_mcq(detail)
+            if converted:
+                repaired_report = assess_payload(
+                    data,
+                    model=str(router.config.model or ""),
+                    stage="lesson_detail",
+                    required_keys=("content_md", "exercises"),
+                    semantic_issues=structural_issues + lesson_detail_quality_issues(
+                        detail,
+                        spec,
+                        is_first_lesson=is_first_lesson,
+                    ),
+                )
+                if repaired_report.passed:
+                    converted_label = "、".join(
+                        f"练习 {index}（{blocked}）"
+                        for index, blocked in converted
+                    )
+                    logger.warning(
+                        "lesson {} 的 {} 已转为只读判断题并通过完整教学验收",
+                        lesson_id,
+                        converted_label,
+                    )
+                    _emit_progress(
+                        progress,
+                        task="lesson_detail",
+                        active_index=2,
+                        title="受限练习已转换为只读判断题",
+                        message=(
+                            f"{converted_label} 不会在本机执行；课程正文、项目证据和"
+                            "检查点结构已重新验收。"
+                        ),
+                        model=router.config.model,
+                        lesson_id=lesson_id,
+                    )
+                    break
+                issues = list(repaired_report.issues)
             if raw:
                 _dump_raw_for_debug(
                     f"lesson_detail_{lesson_id}_final",

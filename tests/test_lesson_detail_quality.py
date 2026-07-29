@@ -789,6 +789,37 @@ def test_quality_gate_rejects_python_checkpoint_blocked_by_sandbox() -> None:
     assert "练习 1 的 Python 代码会被安全沙箱拦截: threading" in issues
 
 
+def test_blocked_runtime_check_can_become_a_read_only_mcq() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _convert_blocked_runtime_checks_to_read_only_mcq,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["code"] = (
+        'with open("state.txt", encoding="utf-8") as handle:\n'
+        "    task_status = handle.read()"
+    )
+    detail = _lesson_detail_from_data(data)
+
+    converted = _convert_blocked_runtime_checks_to_read_only_mcq(detail)
+
+    assert converted == [(1, "open")]
+    exercise = detail.exercises[0]
+    assert exercise.type == "mcq"
+    assert exercise.expected_output == "A"
+    assert exercise.options[0] == "A. task_status 最后保存“已完成”"
+    assert len(exercise.options) == 4
+    assert "不会在本机执行受限的 open 调用" in exercise.intro
+    assert "open(" in exercise.code
+    assert lesson_detail_quality_issues(
+        detail,
+        LessonSpec(id="l1", title="等待", concept_refs=["await"]),
+    ) == []
+
+
 def test_quality_gate_rejects_unrunnable_top_level_await() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
@@ -1067,6 +1098,126 @@ def test_deepseek_lesson_retry_replaces_unrunnable_top_level_await(
     assert "不得依赖项目中的 agent、project、load_trace" in repair_prompt
     assert '`code: ""`' in repair_prompt
     assert detail.exercises[0].code == repaired["exercises"][0]["code"]
+
+
+def test_generation_keeps_valid_lesson_when_only_final_runtime_check_is_blocked(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+        lesson_detail_quality_issues,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    blocked = _valid_data()
+    blocked["exercises"][0]["code"] = (
+        'with open("state.txt", encoding="utf-8") as handle:\n'
+        "    task_status = handle.read()"
+    )
+    responses = [blocked, blocked, blocked]
+
+    class _Router:
+        config = SimpleNamespace(model="deepseek/deepseek-v4-pro")
+
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    router = _Router()
+    spec = LessonSpec(
+        id="l1",
+        title="看懂资源状态",
+        part=1,
+        concept_refs=["await"],
+    )
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[spec],
+    )
+    events: list[dict] = []
+
+    detail = asyncio.run(
+        generate_lesson_detail(
+            router,
+            curriculum,
+            "l1",
+            progress=events.append,
+            persist=False,
+        )
+    )
+
+    assert detail is not None
+    assert len(router.calls) == 3
+    assert responses == []
+    assert detail.exercises[0].type == "mcq"
+    assert detail.exercises[0].expected_output == "A"
+    assert lesson_detail_quality_issues(detail, spec) == []
+    assert any(
+        event["title"] == "受限练习已转换为只读判断题"
+        for event in events
+    )
+
+
+def test_generation_does_not_salvage_a_thin_lesson_with_blocked_code(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    blocked = _valid_data()
+    blocked["content_md"] = "只有一句话。"
+    blocked["exercises"][0]["code"] = (
+        'with open("state.txt", encoding="utf-8") as handle:\n'
+        "    task_status = handle.read()"
+    )
+    responses = [blocked, blocked, blocked]
+
+    class _Router:
+        config = SimpleNamespace(model="deepseek/deepseek-v4-pro")
+
+        async def ask_with_messages(self, messages, **kwargs):
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="看懂资源状态",
+                part=1,
+                concept_refs=["await"],
+            )
+        ],
+    )
+
+    detail = asyncio.run(
+        generate_lesson_detail(
+            _Router(),
+            curriculum,
+            "l1",
+            persist=False,
+        )
+    )
+
+    assert detail is None
+    assert responses == []
 
 
 def test_generation_uses_a_final_targeted_retry_before_recovery(
