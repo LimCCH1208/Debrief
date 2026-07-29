@@ -1447,6 +1447,63 @@ def test_part_one_print_lesson_keeps_direct_print_evidence(tmp_path) -> None:
     assert curriculum.skeleton[0].user_code_refs == [ref]
 
 
+def test_cached_lesson_drops_blank_reference_and_deduplicates_evidence(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from __future__ import annotations\n"
+        "\n"
+        "\n"
+        "import sys\n"
+        "from pathlib import Path\n",
+        encoding="utf-8",
+    )
+    old_ref = CodeRef(file="main.py", lines=[3, 4])
+    curriculum = Curriculum(
+        project_id=24,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="imports",
+                title="认识 import",
+                part=1,
+                concept_refs=["import", "sys", "pathlib"],
+                user_code_refs=[old_ref],
+            )
+        ],
+        details={
+            "imports": LessonDetail(
+                content_md=(
+                    "## 3. 用法逐步拆\n先理解 import。\n"
+                    "## 4. 回到项目\n旧证据。\n"
+                    "## 5. 容易踩的坑\n注意大小写。"
+                ),
+                user_code_refs=[old_ref],
+            )
+        },
+    )
+
+    assert bind_curriculum_evidence(curriculum, [])
+    assert curriculum.skeleton[0].user_code_refs[0].lines == [4]
+    detail = curriculum.details["imports"]
+    assert detail.user_code_refs[0].lines == [4]
+    assert detail.content_md.count("import sys") == 1
+    assert "   3 →" not in detail.content_md
+    assert "   4 → import sys" in detail.content_md
+
+
 def test_cached_course_repairs_wrong_existing_entry_without_losing_learning_activity(
     tmp_path,
 ) -> None:

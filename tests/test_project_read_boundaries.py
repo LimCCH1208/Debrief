@@ -16,6 +16,32 @@ def test_curriculum_never_reads_symlink_or_parent_traversal(tmp_path) -> None:
     assert _read_code_snippet(str(project), "app.py", [1]) == ""
 
 
+def test_code_snippet_merges_overlapping_reference_context(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from __future__ import annotations\n"
+        "\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "\n"
+        "print(Path.cwd())\n",
+        encoding="utf-8",
+    )
+
+    snippet = _read_code_snippet(
+        str(project),
+        "main.py",
+        [3, 4],
+        context_each_side=2,
+    )
+
+    assert snippet.count("import sys") == 1
+    assert snippet.count("from pathlib import Path") == 1
+    assert snippet.count("→") == 2
+    assert "\n---\n" not in snippet
+
+
 def test_project_index_never_reads_symlinked_metadata(tmp_path) -> None:
     project = tmp_path / "project"
     project.mkdir()

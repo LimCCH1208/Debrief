@@ -3,6 +3,28 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def test_lesson_markdown_splits_examples_into_accessible_sections() -> None:
+    from debrief.ui.lesson_page import _split_md_into_paragraphs
+
+    paragraphs = _split_md_into_paragraphs(
+        "## 3. 用法逐步拆\n"
+        "先理解规则。\n\n"
+        "### 例子 1：导入整个模块\n"
+        "第一段内容。\n\n"
+        "### 例子 2：只导入一个名字\n"
+        "第二段内容。\n\n"
+        "## 4. 回到项目\n"
+        "查看真实证据。"
+    )
+
+    assert [part.splitlines()[0] for part in paragraphs] == [
+        "## 3. 用法逐步拆",
+        "### 例子 1：导入整个模块",
+        "### 例子 2：只导入一个名字",
+        "## 4. 回到项目",
+    ]
+
+
 def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -3194,11 +3194,17 @@ def _verified_lesson_code_refs(
         if not requested:
             continue
         try:
-            with candidate.open("r", encoding="utf-8", errors="replace") as source:
-                line_count = sum(1 for _ in source)
+            source_lines = candidate.read_text(
+                encoding="utf-8",
+                errors="replace",
+            ).splitlines()
         except OSError:
             continue
-        lines = [line for line in requested if line <= line_count]
+        lines = [
+            line
+            for line in requested
+            if line <= len(source_lines) and source_lines[line - 1].strip()
+        ]
         if not lines:
             continue
         key = (file_rel, tuple(lines))
@@ -4362,14 +4368,27 @@ def _read_code_snippet(project_path: str, file_rel: str, lines: list[int],
         src = f.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return ""
-    out = []
-    for ln in lines[:5]:  # 最多 5 个引用
-        idx = max(0, ln - 1)
+    targets = sorted({
+        int(line) - 1
+        for line in lines[:5]
+        if str(line).strip().isdigit() and 0 < int(line) <= len(src)
+    })
+    if not targets:
+        return ""
+    windows: list[tuple[int, int]] = []
+    for idx in targets:
         lo = max(0, idx - context_each_side)
         hi = min(len(src), idx + context_each_side + 1)
+        if windows and lo <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], max(windows[-1][1], hi))
+        else:
+            windows.append((lo, hi))
+    target_set = set(targets)
+    out = []
+    for lo, hi in windows:
         block = []
         for i in range(lo, hi):
-            mark = "→" if i == idx else " "
+            mark = "→" if i in target_set else " "
             block.append(f"{i+1:4d} {mark} {src[i].rstrip()}")
         out.append("\n".join(block))
     return "\n---\n".join(out)

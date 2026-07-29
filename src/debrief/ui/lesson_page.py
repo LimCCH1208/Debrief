@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 import time
 from threading import Event
 from uuid import uuid4
@@ -131,7 +132,7 @@ def _restored_runtime_receipt(exercise) -> RuntimeReceipt | None:
 
 
 def _split_md_into_paragraphs(md: str) -> list[str]:
-    """按 markdown 二级标题 `## ` 拆段, 标题留在段头. 没有 ## 时退化为单段全文.
+    """按二、三级 markdown 标题拆段，避免长示例挤进同一个标签。
 
     每段返回原始 markdown 字符串, 用于 _ParagraphWidget 渲染 + inline review prompt.
     """
@@ -140,7 +141,7 @@ def _split_md_into_paragraphs(md: str) -> list[str]:
     parts: list[str] = []
     current: list[str] = []
     for line in md.split("\n"):
-        if line.startswith("## ") and current:
+        if line.startswith(("## ", "### ")) and current:
             parts.append("\n".join(current))
             current = [line]
         else:
@@ -827,15 +828,18 @@ class _ParagraphWidget(_SourceFieldFrame):
         lines = paragraph_md.strip().splitlines()
         heading = ""
         body_md = paragraph_md
-        if lines and lines[0].startswith("## "):
-            heading = lines[0].lstrip("#").strip()
+        heading_level = 0
+        heading_match = re.match(r"^(#{2,3})\s+(.+)$", lines[0]) if lines else None
+        if heading_match:
+            heading_level = len(heading_match.group(1))
+            heading = heading_match.group(2).strip()
             body_md = "\n".join(lines[1:]).strip()
         self.setAccessibleName(f"课程讲解片段: {heading}" if heading else "课程讲解片段")
         self.setAccessibleDescription("按 Enter 或空格复盘这一段内容")
 
         if heading:
             title = QLabel(heading)
-            apply_pixel_title(title, 15)
+            apply_pixel_title(title, 15 if heading_level == 2 else 13)
             self._v.addWidget(title)
 
         label = QLabel(_mini_md_to_html(body_md or paragraph_md))
