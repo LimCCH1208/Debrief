@@ -2826,6 +2826,50 @@ def _verified_concept_rows(project_root: Path, concepts: list[dict]) -> list[dic
     return rows
 
 
+def _verified_lesson_code_refs(
+    project_root: Path,
+    refs: list[CodeRef],
+) -> list[CodeRef]:
+    """Keep only references that still resolve to real lines in this project."""
+    verified: list[CodeRef] = []
+    seen: set[tuple[str, tuple[int, ...]]] = set()
+    for ref in refs or []:
+        file_rel = str(ref.file or "").strip().replace("\\", "/")
+        if not file_rel:
+            continue
+        candidate = project_root / file_rel
+        if not is_safe_project_file(project_root, candidate):
+            continue
+        requested: list[int] = []
+        for raw_line in ref.lines or []:
+            try:
+                line = int(raw_line)
+            except (TypeError, ValueError):
+                continue
+            if line > 0 and line not in requested:
+                requested.append(line)
+        if not requested:
+            continue
+        try:
+            with candidate.open("r", encoding="utf-8", errors="replace") as source:
+                line_count = sum(1 for _ in source)
+        except OSError:
+            continue
+        lines = [line for line in requested if line <= line_count]
+        if not lines:
+            continue
+        key = (file_rel, tuple(lines))
+        if key in seen:
+            continue
+        seen.add(key)
+        verified.append(CodeRef(
+            file=file_rel,
+            lines=lines,
+            why_relevant=str(ref.why_relevant or "").strip(),
+        ))
+    return verified
+
+
 def _lesson_evidence_kinds(spec: LessonSpec) -> tuple[str, ...]:
     signal = " ".join([spec.title, *spec.concept_refs]).casefold()
     groups = (
@@ -2915,6 +2959,14 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
 
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
+        verified_refs = _verified_lesson_code_refs(
+            project_root,
+            spec.user_code_refs,
+        )
+        if verified_refs != spec.user_code_refs:
+            spec.user_code_refs = verified_refs
+            sync_detail(spec)
+            changed = True
         signal = " ".join([spec.title, *spec.concept_refs]).casefold()
         explicit_entry_lesson = any(
             marker in signal

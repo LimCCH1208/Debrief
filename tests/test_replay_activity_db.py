@@ -34,7 +34,7 @@ def test_replay_days_include_course_exercises_and_learning_events(tmp_path) -> N
             project_id=project_id,
             lesson_id="lesson-1",
             grade="pass",
-            occurred_at=f"{day}T10:15:00",
+            occurred_at=f"{day}T23:59:59",
         )
         db.record_learning_event(
             event_type="lesson_completed",

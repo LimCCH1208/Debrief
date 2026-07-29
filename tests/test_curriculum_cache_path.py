@@ -1641,6 +1641,89 @@ def test_generated_course_keeps_unanchored_foundation_in_part_one(
     assert curriculum.skeleton[0].user_code_refs == []
 
 
+def test_generated_course_replaces_missing_model_paths_with_verified_evidence(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "debrief"
+    worker = project / "src" / "debrief" / "app" / "workers.py"
+    worker.parent.mkdir(parents=True)
+    worker.write_text(
+        "class AgentScanWorker:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    async_worker = project / "src" / "debrief" / "util" / "async_worker.py"
+    async_worker.parent.mkdir(parents=True)
+    async_worker.write_text(
+        "async def run_task():\n"
+        "    return 1\n",
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=37,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="class",
+                title="class 类与对象：AgentScanWorker 为什么是个类",
+                part=3,
+                concept_refs=["class", "AgentScanWorker"],
+                user_code_refs=[CodeRef(
+                    file="src/debrief/engine/agent_scan_worker.py",
+                    lines=[1],
+                )],
+            ),
+            LessonSpec(
+                id="async",
+                title="async/await 异步：AsyncWorker 怎么不卡界面",
+                part=3,
+                prereqs=["class"],
+                concept_refs=["async", "await"],
+                user_code_refs=[CodeRef(
+                    file="src/debrief/engine/async_worker.py",
+                    lines=[1],
+                )],
+            ),
+        ],
+    )
+    concepts = [
+        {
+            "file": "src/debrief/app/workers.py",
+            "line": 1,
+            "name": "AgentScanWorker",
+            "kind": "class_def",
+        },
+        {
+            "file": "src/debrief/util/async_worker.py",
+            "line": 1,
+            "name": "run_task",
+            "kind": "async_def",
+        },
+    ]
+
+    changed = reconcile_generated_curriculum_evidence(curriculum, concepts)
+
+    assert changed
+    assert [
+        spec.user_code_refs[0].file for spec in curriculum.skeleton
+    ] == [
+        "src/debrief/app/workers.py",
+        "src/debrief/util/async_worker.py",
+    ]
+    assert all(
+        (project / spec.user_code_refs[0].file).is_file()
+        for spec in curriculum.skeleton
+    )
+
+
 def test_cached_first_lesson_keeps_existing_non_entry_evidence(tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,
@@ -1684,6 +1767,7 @@ def test_cached_course_with_complete_evidence_does_not_reopen_project_files(
 
     project = tmp_path / "project"
     project.mkdir()
+    (project / "main.py").write_text("run()\n", encoding="utf-8")
     curriculum = Curriculum(
         project_id=23,
         project_path=str(project),
