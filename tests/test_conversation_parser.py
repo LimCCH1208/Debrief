@@ -173,6 +173,71 @@ def test_parse_project_history_keeps_sources_separate(monkeypatch, tmp_path) -> 
     assert histories["hermes"][0]["mentioned_files"] == ["main"]
 
 
+def test_precompute_mentioned_files_supports_all_replayable_languages() -> None:
+    items = [{
+        "content": (
+            "检查 src/main.ts、ui/User-card.tsx、Sources/App.swift、"
+            "crates/core/lib.rs、pyproject.toml 和 docs/README.md；"
+            "不要把 example.com 或 notes.txt 当成代码证据。"
+        ),
+    }]
+
+    conversation_parser.precompute_mentioned_files(items)
+
+    assert items[0]["mentioned_files"] == [
+        "App",
+        "lib",
+        "main",
+        "pyproject",
+        "README",
+        "User-card",
+    ]
+
+
+def test_parse_project_history_indexes_non_python_file_references(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine import agent_discovery
+
+    codex = tmp_path / "codex.jsonl"
+    codex.write_text(
+        "\n".join([
+            json.dumps({
+                "type": "session_meta",
+                "payload": {"id": "cx-ts"},
+            }),
+            json.dumps({
+                "type": "response_item",
+                "payload": {
+                    "type": "message",
+                    "role": "assistant",
+                    "phase": "final_answer",
+                    "content": [{
+                        "type": "output_text",
+                        "text": "已验证 src/routes/user-profile.ts 和 Package.swift",
+                    }],
+                },
+            }),
+        ])
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        agent_discovery,
+        "find_project_trace_files",
+        lambda _path: {"codex": [codex]},
+    )
+
+    histories, sessions = conversation_parser.parse_project_agent_history(tmp_path)
+
+    assert sessions == 1
+    assert histories["codex"][0]["mentioned_files"] == [
+        "Package",
+        "user-profile",
+    ]
+
+
 def test_parse_project_history_caps_sessions_per_source(monkeypatch, tmp_path) -> None:
     from debrief.engine import agent_discovery
 

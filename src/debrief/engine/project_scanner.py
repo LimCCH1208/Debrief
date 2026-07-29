@@ -52,9 +52,10 @@ PROGRAMMING_CODE_EXTENSIONS = frozenset({
     ".sh", ".ps1", ".bat",
     ".lua", ".dart", ".scala", ".clj", ".ex", ".exs",
 })
-_CODE_EXTENSIONS = PROGRAMMING_CODE_EXTENSIONS | {
+REPLAYABLE_CODE_EXTENSIONS = PROGRAMMING_CODE_EXTENSIONS | {
     ".yml", ".yaml", ".toml", ".md", ".mdx",
 }
+_CODE_EXTENSIONS = REPLAYABLE_CODE_EXTENSIONS
 
 
 class InvalidProject(Exception):

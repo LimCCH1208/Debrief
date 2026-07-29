@@ -17,6 +17,8 @@ from pathlib import Path
 
 from loguru import logger
 
+from .project_scanner import REPLAYABLE_CODE_EXTENSIONS
+
 
 _VALID_TYPES = {"user", "assistant"}
 _MAX_CONTENT_CHARS = 12_000
@@ -371,7 +373,18 @@ def parse_project_agent_history(
     return by_source, session_count
 
 
-_FILE_TOKEN = re.compile(r"[A-Za-z_][\w]*\.py")
+_FILE_EXTENSION_PATTERN = "|".join(
+    re.escape(extension.removeprefix("."))
+    for extension in sorted(
+        REPLAYABLE_CODE_EXTENSIONS,
+        key=lambda value: (-len(value), value),
+    )
+)
+_FILE_TOKEN = re.compile(
+    rf"(?<![\w.-])(?:[\w@+.-]+[/\\])*[\w@+.-]+"
+    rf"\.(?:{_FILE_EXTENSION_PATTERN})(?!\w)",
+    re.IGNORECASE,
+)
 
 
 def precompute_mentioned_files(
@@ -384,9 +397,11 @@ def precompute_mentioned_files(
         if stop_requested is not None and stop_requested():
             return
         c = it.get("content", "")
-        files = sorted({m.group(0) for m in _FILE_TOKEN.finditer(c)})
-        # 转 stem 列表（去 .py 后缀）
-        it["mentioned_files"] = [f[:-3] for f in files]
+        files = {
+            Path(match.group(0).replace("\\", "/")).stem
+            for match in _FILE_TOKEN.finditer(c)
+        }
+        it["mentioned_files"] = sorted(files, key=str.casefold)
 
 
 def find_snippets(items: list[dict], file_stem: str, max_hits: int = 6, ctx: int = 1) -> list[str]:
