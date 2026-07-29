@@ -5368,6 +5368,10 @@ class CurriculumView(QWidget):
             spec,
             detail,
             teaching_complete=self._lesson_teaching_complete(lesson_id),
+            course_complete=all(
+                item.status == "completed" for item in self._curriculum.skeleton
+            ),
+            has_next=self._find_next_lesson(lesson_id) is not None,
         )
         bump_explicit_font_sizes(self, 2)
         self._publish_accessible_sections_changed()
@@ -5394,6 +5398,10 @@ class CurriculumView(QWidget):
             spec,
             detail,
             teaching_complete=self._lesson_teaching_complete(lesson_id),
+            course_complete=all(
+                item.status == "completed" for item in self._curriculum.skeleton
+            ),
+            has_next=self._find_next_lesson(lesson_id) is not None,
         )
         self._lesson_page.focus_active_checkpoint()
 

@@ -506,6 +506,33 @@ def test_lesson_workspace_reclaims_vertical_space_without_changing_course_map(
         view.close()
 
 
+def test_reopening_completed_lesson_uses_archived_action_state(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l1"] = LessonDetail(
+        content_md="## 已学内容\n\n回看这一关的项目证据。",
+        exercises=[Exercise(grade="correct")],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.show_lesson("l1")
+    app.processEvents()
+
+    try:
+        assert view._lesson_page._action_dock is not None
+        assert view._lesson_page._action_dock._next_btn.text() == "已归档"
+        assert not view._lesson_page._action_dock._next_btn.isEnabled()
+        assert "下一节点已经解锁" in view._lesson_page._action_dock._detail.text()
+    finally:
+        view.close()
+
+
 def test_course_map_reveals_only_an_explicit_unlocked_quest(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

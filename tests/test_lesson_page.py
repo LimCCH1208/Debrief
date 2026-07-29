@@ -1350,6 +1350,42 @@ def test_lesson_archive_action_stays_locked_until_all_checkpoints_pass(monkeypat
     app.processEvents()
 
 
+def test_reopened_archived_final_lesson_has_no_dead_completion_action(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    completed: list[str] = []
+    page.lesson_completed.connect(completed.append)
+    page.show_lesson(
+        LessonSpec(
+            id="lesson-final",
+            title="综合复盘",
+            status="completed",
+        ),
+        LessonDetail(exercises=[Exercise(grade="correct")]),
+        course_complete=True,
+        has_next=False,
+    )
+
+    assert page._action_dock is not None
+    assert page._action_dock._next_btn.text() == "课程已完成"
+    assert not page._action_dock._next_btn.isEnabled()
+    assert "整套课程已经完成" in page._action_dock._detail.text()
+
+    page._update_completion_gate()
+    page._action_dock._next_btn.click()
+
+    assert not page._action_dock._next_btn.isEnabled()
+    assert completed == []
+    page.close()
+    app.processEvents()
+
+
 def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

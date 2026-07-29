@@ -3883,9 +3883,12 @@ class _LessonActionDock(_SourceFieldFrame):
         self._next_btn.clicked.connect(self.complete_requested.emit)
         actions.addWidget(self._next_btn)
         root.addLayout(actions)
+        self._archived = False
         self.set_checkpoint_progress(0, 0)
 
     def set_checkpoint_progress(self, resolved: int, total: int) -> None:
+        if self._archived:
+            return
         total_count = max(0, int(total))
         resolved_count = max(0, min(total_count, int(resolved)))
         pending = total_count - resolved_count
@@ -3909,6 +3912,7 @@ class _LessonActionDock(_SourceFieldFrame):
         self.setAccessibleDescription(self._detail.text())
 
     def set_archived(self, *, course_complete: bool, has_next: bool) -> None:
+        self._archived = True
         if course_complete:
             detail = "当前节点已归档 · 整套课程已经完成。"
             button_text = "课程已完成"
@@ -4735,6 +4739,8 @@ class LessonPage(QWidget):
         detail: LessonDetail,
         *,
         teaching_complete: bool = False,
+        course_complete: bool = False,
+        has_next: bool = True,
     ) -> None:
         self._clear()
         self._lesson_id = spec.id
@@ -4885,6 +4891,11 @@ class LessonPage(QWidget):
         action_dock.complete_requested.connect(lambda: self.lesson_completed.emit(spec.id))
         self._action_dock = action_dock
         self._update_completion_gate()
+        if spec.status == "completed":
+            action_dock.set_archived(
+                course_complete=course_complete,
+                has_next=has_next,
+            )
         self._v.addWidget(action_dock)
         self._sync_checkpoint_surface()
 
