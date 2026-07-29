@@ -122,19 +122,20 @@ def test_local_outline_capstone_starts_at_entry_and_crosses_files(tmp_path) -> N
     project = tmp_path / "agent"
     project.mkdir()
     (project / "main.py").write_text(
-        "from worker import run\n\n"
-        "def main():\n"
-        "    return run()\n\n"
+        "from app import main\n\n"
         'if __name__ == "__main__":\n'
         "    main()\n",
         encoding="utf-8",
     )
-    (project / "worker.py").write_text(
-        "def run():\n    return load_state()\n",
+    (project / "app.py").write_text(
+        "from controller import AppController\n\n"
+        "def main():\n"
+        "    return AppController()\n",
         encoding="utf-8",
     )
-    (project / "store.py").write_text(
-        "def load_state():\n    return 'ready'\n",
+    (project / "controller.py").write_text(
+        "class AppController:\n"
+        "    pass\n",
         encoding="utf-8",
     )
 
@@ -142,31 +143,36 @@ def test_local_outline_capstone_starts_at_entry_and_crosses_files(tmp_path) -> N
         26,
         str(project),
         [
-            {
-                "file_path": "main.py",
-                "line": 3,
-                "name": "main",
-                "kind": "function_def",
-            },
-            {
-                "file_path": "worker.py",
-                "line": 1,
-                "name": "run",
-                "kind": "function_def",
-            },
-            {
-                "file_path": "store.py",
-                "line": 1,
-                "name": "load_state",
-                "kind": "function_def",
-            },
-        ],
-    )
+                {
+                    "file_path": "main.py",
+                    "line": 3,
+                    "name": "main",
+                    "kind": "call",
+                },
+                {
+                    "file_path": "app.py",
+                    "line": 3,
+                    "name": "main",
+                    "kind": "function_def",
+                },
+                {
+                    "file_path": "controller.py",
+                    "line": 1,
+                    "name": "AppController",
+                    "kind": "class_def",
+                },
+            ],
+        )
 
     final = curriculum.skeleton[-1]
     assert final.title == "用真实代码完成一次综合复盘"
-    assert final.user_code_refs[0].file == "main.py"
-    assert len({ref.file for ref in final.user_code_refs}) == 3
+    assert [ref.file for ref in final.user_code_refs] == [
+        "main.py",
+        "app.py",
+        "controller.py",
+    ]
+    assert "调用 `main`" in final.user_code_refs[1].why_relevant
+    assert "调用 `AppController`" in final.user_code_refs[2].why_relevant
 
 
 def test_local_outline_uses_main_guard_instead_of_nearby_import(tmp_path) -> None:

@@ -3412,7 +3412,11 @@ def _local_outline_ref(concept: dict, why: str) -> CodeRef | None:
         line = 1
     if not file:
         return None
-    return CodeRef(file=file, lines=[line], why_relevant=why)
+    return CodeRef(
+        file=file,
+        lines=[line],
+        why_relevant=str(concept.get("why_relevant") or why),
+    )
 
 
 def _entry_line(path: Path) -> int:
@@ -3438,6 +3442,231 @@ def _entry_line(path: Path) -> int:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "main":
             return max(1, int(node.lineno))
     return 1
+
+
+def _python_entry_route_rows(
+    project_root: Path,
+    entry_path: Path,
+    *,
+    limit: int = 3,
+) -> list[dict]:
+    """Trace a small, source-backed Python route from an executable entry."""
+    if entry_path.suffix.casefold() not in {".py", ".pyi"} or limit < 1:
+        return []
+
+    parsed: dict[Path, tuple[str, ast.Module]] = {}
+
+    def parse(path: Path) -> tuple[str, ast.Module] | None:
+        if path in parsed:
+            return parsed[path]
+        if not is_safe_project_file(project_root, path):
+            return None
+        try:
+            source = path.read_text(encoding="utf-8", errors="replace")
+            if len(source) > 1_048_576:
+                return None
+            tree = ast.parse(source, filename=str(path))
+        except (OSError, SyntaxError, ValueError):
+            return None
+        parsed[path] = (source, tree)
+        return parsed[path]
+
+    def scoped_nodes(scope: ast.AST, wanted: type[ast.AST]) -> list[ast.AST]:
+        found: list[ast.AST] = []
+
+        class _Visitor(ast.NodeVisitor):
+            def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+                if node is scope:
+                    self.generic_visit(node)
+
+            def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+                if node is scope:
+                    self.generic_visit(node)
+
+            def visit_ClassDef(self, node: ast.ClassDef) -> None:
+                if node is scope:
+                    self.generic_visit(node)
+
+            def generic_visit(self, node: ast.AST) -> None:
+                if isinstance(node, wanted):
+                    found.append(node)
+                super().generic_visit(node)
+
+        _Visitor().visit(scope)
+        return found
+
+    def module_candidate(
+        current_path: Path,
+        import_node: ast.ImportFrom,
+    ) -> Path | None:
+        module_parts = [
+            part for part in str(import_node.module or "").split(".") if part
+        ]
+        current_rel = current_path.relative_to(project_root)
+        if import_node.level:
+            package_parts = list(current_rel.with_suffix("").parts[:-1])
+            ascend = max(0, int(import_node.level) - 1)
+            if ascend > len(package_parts):
+                return None
+            base_parts = package_parts[: len(package_parts) - ascend]
+            relative_parts = [*base_parts, *module_parts]
+            candidates = [
+                project_root.joinpath(*relative_parts).with_suffix(".py"),
+                project_root.joinpath(*relative_parts, "__init__.py"),
+            ]
+        else:
+            candidates = []
+            for prefix in ((), ("src",)):
+                parts = [*prefix, *module_parts]
+                if not parts:
+                    continue
+                candidates.extend([
+                    project_root.joinpath(*parts).with_suffix(".py"),
+                    project_root.joinpath(*parts, "__init__.py"),
+                ])
+        for candidate in candidates:
+            if is_safe_project_file(project_root, candidate):
+                return candidate
+        return None
+
+    def imported_symbols(
+        current_path: Path,
+        tree: ast.Module,
+        scope: ast.AST,
+    ) -> dict[str, tuple[Path, str]]:
+        imports = [
+            node
+            for node in [*tree.body, *scoped_nodes(scope, ast.ImportFrom)]
+            if isinstance(node, ast.ImportFrom)
+        ]
+        symbols: dict[str, tuple[Path, str]] = {}
+        for import_node in imports:
+            target_path = module_candidate(current_path, import_node)
+            if target_path is None:
+                continue
+            for alias in import_node.names:
+                if alias.name == "*":
+                    continue
+                symbols[str(alias.asname or alias.name)] = (
+                    target_path,
+                    str(alias.name),
+                )
+        return symbols
+
+    def top_level_definition(
+        tree: ast.Module,
+        name: str,
+    ) -> ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | None:
+        return next(
+            (
+                node
+                for node in tree.body
+                if isinstance(
+                    node,
+                    (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+                )
+                and node.name == name
+            ),
+            None,
+        )
+
+    entry_parsed = parse(entry_path)
+    if entry_parsed is None:
+        return []
+    entry_line = _entry_line(entry_path)
+    rows = [{
+        "name": "entry_point",
+        "kind": "call",
+        "file": entry_path.relative_to(project_root).as_posix(),
+        "line": entry_line,
+        "why_relevant": "程序实际进入项目并触发第一步调用的位置",
+    }]
+    current_path = entry_path
+    _source, current_tree = entry_parsed
+    current_scope: ast.AST = current_tree
+    visited: set[tuple[str, str]] = set()
+
+    while len(rows) < limit:
+        definitions = {
+            node.name: node
+            for node in current_tree.body
+            if isinstance(
+                node,
+                (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+            )
+        }
+        imports = imported_symbols(current_path, current_tree, current_scope)
+        resolved = []
+        for call in scoped_nodes(current_scope, ast.Call):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            called_name = call.func.id
+            if called_name in definitions:
+                target_path = current_path
+                target_node = definitions[called_name]
+            elif called_name in imports:
+                target_path, target_name = imports[called_name]
+                target_parsed = parse(target_path)
+                if target_parsed is None:
+                    continue
+                target_node = top_level_definition(target_parsed[1], target_name)
+                if target_node is None:
+                    continue
+            else:
+                continue
+            target_key = (
+                target_path.relative_to(project_root).as_posix(),
+                target_node.name,
+            )
+            if target_key in visited:
+                continue
+            resolved.append((call, called_name, target_path, target_node))
+        if not resolved:
+            break
+        if current_scope is current_tree:
+            call, called_name, target_path, target_node = min(
+                resolved,
+                key=lambda item: (
+                    int(getattr(item[0], "lineno", 1)) < entry_line,
+                    abs(int(getattr(item[0], "lineno", 1)) - entry_line),
+                ),
+            )
+        else:
+            call, called_name, target_path, target_node = max(
+                resolved,
+                key=lambda item: (
+                    any(
+                        marker in item[1].casefold()
+                        for marker in ("window", "app", "controller", "view")
+                    ),
+                    item[2] != current_path,
+                    int(getattr(item[0], "lineno", 1)),
+                ),
+            )
+        target_rel = target_path.relative_to(project_root).as_posix()
+        visited.add((target_rel, target_node.name))
+        rows.append({
+            "name": target_node.name,
+            "kind": (
+                "class_def"
+                if isinstance(target_node, ast.ClassDef)
+                else "async_def"
+                if isinstance(target_node, ast.AsyncFunctionDef)
+                else "function_def"
+            ),
+            "file": target_rel,
+            "line": max(1, int(getattr(target_node, "lineno", 1))),
+            "why_relevant": (
+                f"上一处代码调用 `{called_name}` 后进入的本地定义"
+            ),
+        })
+        target_parsed = parse(target_path)
+        if target_parsed is None:
+            break
+        _source, current_tree = target_parsed
+        current_path = target_path
+        current_scope = target_node
+    return rows
 
 
 def _python_script_manifest_refs(
@@ -4322,16 +4551,22 @@ def build_local_curriculum_outline(
             if len(validation_rows) == 3:
                 break
         append_lesson("用测试与错误路径验证项目行为", 3, validation_rows, 9)
-    capstone_rows: list[dict] = []
-    capstone_files: set[str] = set()
-    for row in ([entry] if entry else []) + picked + meaningful:
-        file = _local_outline_file(row).replace("\\", "/")
-        if not file or file in capstone_files:
-            continue
-        capstone_rows.append(row)
-        capstone_files.add(file)
-        if len(capstone_rows) == 3:
-            break
+    capstone_rows = (
+        _python_entry_route_rows(project_root, entry_path, limit=3)
+        if entry_path is not None
+        else []
+    )
+    if len(capstone_rows) < 2:
+        capstone_rows = []
+        capstone_files: set[str] = set()
+        for row in ([entry] if entry else []) + picked + meaningful:
+            file = _local_outline_file(row).replace("\\", "/")
+            if not file or file in capstone_files:
+                continue
+            capstone_rows.append(row)
+            capstone_files.add(file)
+            if len(capstone_rows) == 3:
+                break
     append_lesson(
         "用真实代码完成一次综合复盘",
         4,
