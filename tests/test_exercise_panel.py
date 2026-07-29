@@ -15,6 +15,8 @@ def test_safety_check_blocks_dangerous_tokens() -> None:
     ) == "文件操作 read_text"
     assert safety_check("getattr(object, 'x')\n") == "getattr"
     assert safety_check("print('ok')") is None
+    assert safety_check("fetch('/secret')", "TypeScript") == "网络访问"
+    assert safety_check("console.log(6 * 7)", "TypeScript") is None
 
 
 def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
@@ -23,7 +25,7 @@ def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
     monkeypatch.setattr(
         exercise_panel,
         "run_exercise_code",
-        lambda _code, timeout, stop_event=None: (_ for _ in ()).throw(
+        lambda _code, timeout, stop_event=None, language="Python": (_ for _ in ()).throw(
             OSError("disk unavailable")
         ),
     )
@@ -45,7 +47,7 @@ def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
     from debrief.engine.exercise_sandbox import ExerciseRunResult
     from debrief.ui import exercise_panel
 
-    def fake_run(_code, timeout, stop_event=None):
+    def fake_run(_code, timeout, stop_event=None, language="Python"):
         assert stop_event is not None
         assert stop_event.wait(1.0)
         return ExerciseRunResult(130, "", "练习已取消", 10)
@@ -63,6 +65,102 @@ def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
     assert started == ["print('ok')"]
     assert panel.wait(1000)
     app.processEvents()
+
+
+def test_exercise_panel_uses_selected_language_and_runtime(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import (
+        ExerciseRunResult,
+        ExerciseRuntimeSupport,
+    )
+    from debrief.ui import exercise_panel
+
+    app = QApplication.instance() or QApplication([])
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        exercise_panel,
+        "exercise_runtime_support",
+        lambda language: ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v24.0.0",
+            executable="/usr/bin/node",
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_panel,
+        "run_exercise_code",
+        lambda code, timeout, stop_event=None, language="Python": (
+            calls.append((code, language))
+            or ExerciseRunResult(0, "42\n", "", 8)
+        ),
+    )
+    panel = exercise_panel.ExercisePanel()
+    panel.set_language("TypeScript")
+    panel.set_code("const answer: number = 6 * 7;\nconsole.log(answer);")
+    app.processEvents()
+    assert panel._editor.syntax_language() == "TypeScript"
+    assert panel._editor._error_marker.last_error == ""
+    panel._on_run()
+
+    deadline = 2000
+    while panel.isRunning() and deadline > 0:
+        app.processEvents()
+        QThread.msleep(1)
+        deadline -= 1
+    panel.wait(1000)
+    app.processEvents()
+
+    assert calls == [
+        (
+            "const answer: number = 6 * 7;\nconsole.log(answer);",
+            "TypeScript",
+        )
+    ]
+    assert panel._runtime_contract.text() == "TYPESCRIPT / 5S / OFFLINE"
+    assert "TypeScript" in panel._subtitle.text()
+    assert "TYPESCRIPT - SANDBOX" in panel._output.toPlainText()
+    panel.close()
+
+
+def test_exercise_panel_explains_unavailable_runtime_before_run(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import ExerciseRuntimeSupport
+    from debrief.ui import exercise_panel
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        exercise_panel,
+        "exercise_runtime_support",
+        lambda language: ExerciseRuntimeSupport(
+            False,
+            str(language),
+            "Node.js",
+            "未找到可用的 Node.js",
+        ),
+    )
+    panel = exercise_panel.ExercisePanel()
+    panel.set_language("TypeScript")
+    panel.set_code("console.log(42)")
+    panel.show()
+    panel._on_run()
+    app.processEvents()
+
+    assert not panel._run_btn.isEnabled()
+    assert panel._run_state_node.text() == "不可用"
+    assert panel._output_state_node.text() == "本机未接入"
+    assert "未找到可用的 Node.js" in panel._subtitle.text()
+    assert "UNAVAILABLE / TYPESCRIPT" in panel._output.toPlainText()
+    assert panel._status_bar.isVisible()
+    assert panel._status_bar.accessibleName() == "练习运行提示"
+    panel.close()
 
 
 def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
@@ -148,7 +246,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         app.processEvents()
         assert panel._run_btn.geometry().right() <= panel._header.width() - 14
         assert not panel._status_bar.isVisible()
-        assert panel._status_bar.accessibleName() == "语法错误详情"
+        assert panel._status_bar.accessibleName() == "练习运行提示"
         assert panel.uses_single_runtime_route()
 
         panel._on_run()

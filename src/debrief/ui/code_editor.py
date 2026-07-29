@@ -314,6 +314,11 @@ class _SyntaxErrorMarker:
             self._editor.set_error_underline(None)
             self._editor.error_state_changed.emit("")
             return
+        if self._editor.syntax_language() != "Python":
+            self._last_msg = ""
+            self._editor.set_error_underline(None)
+            self._editor.error_state_changed.emit("")
+            return
         try:
             ast.parse(code)
         except SyntaxError as e:
@@ -342,7 +347,7 @@ _BRACE_PAIR = {"(": ")", "[": "]", "{": "}", ")": "(", "]": "[", "}": "{"}
 
 
 class CodeEditor(QPlainTextEdit):
-    """IDE-grade Python 代码编辑器."""
+    """IDE-grade code editor with Python-only static syntax diagnostics."""
     error_state_changed = Signal(str)  # "" 表示无错; 否则错误描述
 
     def __init__(self, parent=None):
@@ -362,6 +367,7 @@ class CodeEditor(QPlainTextEdit):
         self._line_number_area = _LineNumberArea(self)
         self._code_density_area = _CodeDensityArea(self)
         self._highlighter = PythonHighlighter(self.document())
+        self._syntax_language = "Python"
         self._error_marker = _SyntaxErrorMarker(self)
         self._error_extra: list[QTextEdit.ExtraSelection] = []
         self._current_line_extra: list[QTextEdit.ExtraSelection] = []
@@ -377,6 +383,18 @@ class CodeEditor(QPlainTextEdit):
         self.cursorPositionChanged.connect(self._on_cursor_position)
         self._update_lna_width(0)
         self._on_cursor_position()
+
+    def set_syntax_language(self, language: str) -> None:
+        self._syntax_language = str(language or "Python").strip() or "Python"
+        self._error_marker._timer.stop()
+        if not self.toPlainText().strip():
+            self._error_marker._last_msg = ""
+            self.set_error_underline(None)
+            return
+        self._error_marker._check()
+
+    def syntax_language(self) -> str:
+        return self._syntax_language
 
     def uses_source_ports(self) -> bool:
         return True

@@ -2305,17 +2305,15 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._runtime_thread: QThread | None = None
         self._runtime_worker: _LessonSandboxWorker | None = None
         auto_runtime_required = ex_type in {"predict_output", "describe_state"}
-        runtime_supported = (
-            self._language_name == "Python"
-            or exercise_runtime_support(self._language_name).available
+        runtime_requested = (
+            auto_runtime_required
+            if runtime_required is None
+            else runtime_required
         )
+        self._runtime_support = exercise_runtime_support(self._language_name)
         self._runtime_eligible = bool(
-            (
-                auto_runtime_required
-                if runtime_required is None
-                else runtime_required
-            )
-            and runtime_supported
+            runtime_requested
+            and self._runtime_support.available
             and self._exercise_code.strip()
         )
         self._repair_queue: _ExerciseRepairQueue | None = None
@@ -2360,12 +2358,26 @@ class PredictOutputWidget(_SourceFieldFrame):
             )
         elif self._runtime_eligible:
             subtitle_text = "先预测，再由安全沙箱和课程证据双重验证"
+        elif (
+            runtime_requested
+            and self._exercise_code.strip()
+            and not self._runtime_support.available
+        ):
+            detail = (
+                self._runtime_support.detail
+                or f"{self._language_name} 本地运行验证暂不可用"
+            )
+            subtitle_text = (
+                f"本机暂不运行 {self._language_name}：{detail}；"
+                "仍由课程模型对照代码证据反馈"
+            )
         else:
             subtitle_text = "先预测，再让课程模型对照代码证据给出复盘反馈"
-        subtitle = QLabel(subtitle_text)
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        self._subtitle = QLabel(subtitle_text)
+        self._subtitle.setWordWrap(True)
+        self._subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(self._title)
-        title_box.addWidget(subtitle)
+        title_box.addWidget(self._subtitle)
         header.addLayout(title_box, 1)
         self.setAccessibleName(title_text)
         self.setAccessibleDescription(f"{eyebrow_text}: {intro or title_text}")

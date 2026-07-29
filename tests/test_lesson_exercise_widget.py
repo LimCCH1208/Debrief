@@ -521,6 +521,9 @@ def test_non_python_checkpoint_does_not_claim_python_sandbox(monkeypatch) -> Non
     widget.show_feedback("correct", "判断成立。", "4", "console.log 输出 4。")
 
     assert not widget._runtime_eligible
+    assert widget._runtime_support.detail == "未找到 Node.js"
+    assert "本机暂不运行 TypeScript" in widget._subtitle.text()
+    assert "未找到 Node.js" in widget._subtitle.text()
     assert widget._runtime_thread is None
     assert widget._execution_theatre._trace.runtime_status == ""
     assert not widget._execution_theatre._runtime.isVisible()

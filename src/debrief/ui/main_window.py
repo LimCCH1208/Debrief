@@ -33,6 +33,7 @@ from ..core.outbound_privacy import consent_is_current
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
+from ..engine.project_language import language_for_file
 from ..engine.project_scanner import is_safe_project_file
 from ..util.async_worker import worker_is_active
 from ..util.line_context import LineContext
@@ -921,10 +922,27 @@ class MainWindow(QMainWindow):
     def _toggle_evidence_tool(self, key: str) -> None:
         if key not in {"review", "practice", "concepts"}:
             return
+        if key == "practice":
+            self._exercise.set_language(self._practice_language())
         self._active_evidence_tool = key
         self._evidence_tools.set_active_tool(key)
         self._evidence_content.set_accessible_active_tool(key)
         self._repaint_shell_chrome()
+
+    def _practice_language(self) -> str:
+        file_path, _line = self._exercise_context_snapshot()
+        file_language = language_for_file(file_path) if file_path else None
+        if file_language:
+            return file_language
+        curriculum = getattr(self, "_curriculum", None)
+        if (
+            curriculum is not None
+            and getattr(curriculum, "project_id", None) == self._project_id
+        ):
+            language = str(getattr(curriculum, "language", "") or "").strip()
+            if language:
+                return language
+        return "Python"
 
     def _repaint_shell_chrome(self) -> None:
         """Keep custom-painted global navigation visible after workspace swaps."""

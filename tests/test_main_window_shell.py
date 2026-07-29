@@ -1472,6 +1472,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     from debrief.ui.app_navigation_rail import AppNavigationRail
     from debrief.ui.main_window import MainWindow, _AppShellRoot
     from debrief.ui.shell_command_rail import ShellCommandRail
+    from debrief.util.line_context import LineContext
 
     class PaintProbe(QObject):
         def __init__(self):
@@ -1610,12 +1611,19 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
 
         command_paint.count = 0
         nav_paint.count = 0
+        window._current_ctx = LineContext(
+            file_rel="src/app.ts",
+            line=1,
+            line_text="console.log(42)",
+        )
         window._evidence_tools._buttons["practice"].click()
         app.processEvents()
         QTest.qWait(120)
         assert window._active_evidence_tool == "practice"
         assert window._evidence_content.accessible_sections() == (window._exercise,)
         assert window._evidence_content.current_workspace() is window._exercise
+        assert window._exercise._language_name == "TypeScript"
+        assert window._exercise._runtime_contract.text().startswith("TYPESCRIPT")
         assert command_paint.count >= 1
         assert nav_paint.count >= 1
 

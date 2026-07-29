@@ -1,10 +1,10 @@
-"""练习区 (v0.2 实装) — 微型 Python 编辑器 + 隔离子进程 + 输出区。
+"""练习区 (v0.2 实装) — 语言感知编辑器 + 隔离子进程 + 输出区。
 
-macOS 沙箱限制:
+跨平台沙箱限制:
 - 超时 5s，输出和代码各不超过 64 KB
 - 只开放适合入门练习的标准库
 - 无网络访问，文件访问仅限私有临时目录和 Python 运行时
-- 打包版通过专用 worker 执行，不会再次启动 debrief 窗口
+- macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 安装版使用 AppContainer
 """
 from __future__ import annotations
 
@@ -39,12 +39,18 @@ from .visual_helpers import (
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
 )
-from ..engine.exercise_sandbox import run_exercise_code, validate_exercise_code
+from ..engine.exercise_sandbox import (
+    ExerciseRuntimeSupport,
+    exercise_runtime_support,
+    run_exercise_code,
+    validate_exercise_code,
+)
+from ..engine.project_language import profile_for_language
 
 
-def safety_check(code: str) -> str | None:
+def safety_check(code: str, language: str = "Python") -> str | None:
     """返回违规字符串, 或 None 表示通过"""
-    return validate_exercise_code(code)
+    return validate_exercise_code(code, language)
 
 
 # v0.3c: _PyHighlighter / _SyntaxErrorMarker 全部下沉到 code_editor.CodeEditor.
@@ -54,10 +60,18 @@ def safety_check(code: str) -> str | None:
 class _RunWorker(QObject):
     finished = Signal(int, int, str, str, int, str)
 
-    def __init__(self, code: str, generation: int, timeout: float = 5.0):
+    def __init__(
+        self,
+        code: str,
+        generation: int,
+        *,
+        language: str = "Python",
+        timeout: float = 5.0,
+    ):
         super().__init__()
         self._code = code
         self._generation = generation
+        self._language = language
         self._timeout = timeout
         self._stop_requested = Event()
 
@@ -70,6 +84,7 @@ class _RunWorker(QObject):
                 self._code,
                 timeout=self._timeout,
                 stop_event=self._stop_requested,
+                language=self._language,
             )
             self.finished.emit(
                 self._generation,
@@ -1233,10 +1248,11 @@ class ExercisePanel(QWidget):
             f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
-        subtitle = QLabel("在隔离 Python 沙箱里验证当前项目概念")
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        self._subtitle = QLabel()
+        self._subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        self._subtitle.setWordWrap(True)
         title_box.addWidget(self._title)
-        title_box.addWidget(subtitle)
+        title_box.addWidget(self._subtitle)
         head.addLayout(title_box, 1)
 
         self._runtime_contract = _PixelLabel(
@@ -1253,7 +1269,6 @@ class ExercisePanel(QWidget):
 
         self._run_btn = _RunCommandButton("运行验证")
         self._run_btn.setAccessibleName("运行练习代码")
-        self._run_btn.setAccessibleDescription("隔离 Python 沙箱中运行当前练习代码")
         self._run_btn.clicked.connect(self._on_run)
         head.addWidget(self._run_btn)
         v.addWidget(header)
@@ -1267,7 +1282,6 @@ class ExercisePanel(QWidget):
         # v0.3c IDE-grade 编辑器
         self._editor = CodeEditor()
         self._editor.setMinimumHeight(160)
-        self._editor.setPlaceholderText("# 在这里写 Python 代码试试\n# 例: 实现一个带超时的协程\n")
         self._editor.error_state_changed.connect(self._on_error_state)
         self._editor_shell = _PracticeCodeInputShell(self._editor)
         splitter.addWidget(self._editor_shell)
@@ -1308,7 +1322,7 @@ class ExercisePanel(QWidget):
         splitter.setSizes([260, 190])
 
         self._status_bar = QLabel("")
-        self._status_bar.setAccessibleName("语法错误详情")
+        self._status_bar.setAccessibleName("练习运行提示")
         self._status_bar.setStyleSheet(_status_bar_qss(_NODE_MID, _NODE_HOT))
         self._status_bar.hide()
         v.addWidget(self._status_bar)
@@ -1317,6 +1331,15 @@ class ExercisePanel(QWidget):
         self._worker: _RunWorker | None = None
         self._run_generation = 0
         self._last_receipt_code: str | None = None
+        self._language_name = ""
+        self._runtime_support = ExerciseRuntimeSupport(
+            False,
+            "Python",
+            "Python",
+            "正在检查本机安全运行环境",
+        )
+        self._pending_language: str | None = None
+        self._apply_language("Python")
 
     def uses_practice_black_field(self) -> bool:
         return False
@@ -1459,6 +1482,82 @@ class ExercisePanel(QWidget):
     def set_code(self, code: str) -> None:
         self._editor.setPlainText(code)
 
+    def set_language(self, language: str) -> None:
+        """Bind the practice surface to the selected evidence language."""
+        normalized = profile_for_language(language).name
+        if normalized == self._language_name and self._pending_language is None:
+            if not self._runtime_support.available:
+                self._show_runtime_unavailable()
+            return
+        if self._thread is not None:
+            self._pending_language = normalized
+            self.request_stop()
+            return
+        self._apply_language(normalized)
+
+    def _apply_language(self, language: str) -> None:
+        self._language_name = profile_for_language(language).name
+        self._runtime_support = exercise_runtime_support(self._language_name)
+        self._runtime_contract.set_text(
+            f"{self._language_name.upper()} / 5S / OFFLINE"
+        )
+        self._runtime_contract.setAccessibleName("练习运行协议")
+        self._run_btn.setAccessibleDescription(
+            f"隔离 {self._language_name} 沙箱中运行当前练习代码"
+        )
+        self._editor.set_syntax_language(self._language_name)
+        self._editor.setPlaceholderText(self._editor_placeholder())
+        if self._runtime_support.available:
+            self._subtitle.setText(
+                f"在隔离 {self._language_name} 沙箱里验证当前项目概念"
+            )
+            self._run_btn.setEnabled(self._thread is None)
+            self._run_state_node.setText("待运行")
+            self._run_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
+            self._status_bar.clear()
+            self._status_bar.setAccessibleDescription("")
+            self._status_bar.hide()
+            return
+        self._show_runtime_unavailable()
+
+    def _editor_placeholder(self) -> str:
+        if self._language_name == "Python":
+            return "# 在这里写 Python 代码试试\n# 例: print(6 * 7)\n"
+        if self._language_name == "JavaScript":
+            return "// 在这里写 JavaScript 代码试试\n// 例: console.log(6 * 7)\n"
+        if self._language_name == "TypeScript":
+            return (
+                "// 在这里写 TypeScript 代码试试\n"
+                "// 例: const answer: number = 6 * 7\n"
+            )
+        return f"在这里阅读或整理 {self._language_name} 代码"
+
+    def _show_runtime_unavailable(self) -> None:
+        detail = (
+            self._runtime_support.detail
+            or f"{self._language_name} 本地运行验证暂不可用"
+        )
+        message = f"{self._language_name} 本地运行暂不可用：{detail}"
+        self._subtitle.setText(message)
+        self._run_btn.setEnabled(False)
+        self._run_btn.setAccessibleDescription(message)
+        self._sandbox_bench.set_state("blocked")
+        self._run_state_node.setText("不可用")
+        self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
+        self._output_state_node.setText("本机未接入")
+        self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
+        self._output_signal.set_mode("blocked", "安全运行环境不可用")
+        self._show_output_text()
+        self._output.setPlainText(
+            f"RUN RECEIPT / UNAVAILABLE / {self._language_name.upper()} - "
+            f"SANDBOX - OUTPUT\n\n{message}\n\n"
+            "课程中的理解题仍可继续；本页不会在缺少隔离边界时直接执行代码。"
+        )
+        self._status_bar.setText(message)
+        self._status_bar.setAccessibleDescription(message)
+        self._status_bar.setStyleSheet(_status_bar_qss(_NODE_WARN, _NODE_WARN))
+        self._status_bar.show()
+
     def _on_error_state(self, msg: str) -> None:
         # Concrete syntax errors get a detail row; the shared runtime route carries the state.
         if msg:
@@ -1475,6 +1574,9 @@ class ExercisePanel(QWidget):
             self._status_bar.setStyleSheet(_status_bar_qss(_NODE_WARN, _NODE_WARN))
             self._status_bar.show()
         else:
+            if not self._runtime_support.available:
+                self._show_runtime_unavailable()
+                return
             current_code = self._editor.toPlainText()
             if (
                 self._last_receipt_code is not None
@@ -1497,6 +1599,9 @@ class ExercisePanel(QWidget):
             self._status_bar.hide()
 
     def _on_run(self):
+        if not self._runtime_support.available:
+            self._show_runtime_unavailable()
+            return
         code = self._editor.toPlainText()
         if not code.strip():
             self._last_receipt_code = None
@@ -1508,7 +1613,7 @@ class ExercisePanel(QWidget):
             self._output_signal.set_mode("empty", "等待代码")
             self._show_output_empty("empty")
             return
-        bad = safety_check(code)
+        bad = safety_check(code, self._language_name)
         if bad:
             self._last_receipt_code = code
             self._sandbox_bench.set_state("blocked")
@@ -1519,7 +1624,8 @@ class ExercisePanel(QWidget):
             self._output_signal.set_mode("blocked", f"受限能力 {bad}")
             self._show_output_text()
             self._output.setPlainText(
-                "RUN RECEIPT / BLOCKED / PYTHON - SANDBOX - OUTPUT\n\n"
+                f"RUN RECEIPT / BLOCKED / {self._language_name.upper()} "
+                "- SANDBOX - OUTPUT\n\n"
                 f"沙箱拦截\n受限能力: {bad}\n\n"
                 "当前练习允许纯计算和标准库中的内存操作；"
                 "文件、网络、进程和动态执行仍保持隔离。"
@@ -1541,7 +1647,12 @@ class ExercisePanel(QWidget):
         self._run_generation += 1
         run_generation = self._run_generation
         self._thread = QThread()
-        self._worker = _RunWorker(code, run_generation, timeout=5.0)
+        self._worker = _RunWorker(
+            code,
+            run_generation,
+            language=self._language_name,
+            timeout=5.0,
+        )
         self._worker.moveToThread(self._thread)
         self._thread.finished.connect(self._worker.deleteLater)
         self._thread.started.connect(self._worker.run)
@@ -1562,7 +1673,7 @@ class ExercisePanel(QWidget):
     ) -> None:
         if generation != self._run_generation:
             self._release_run_thread()
-            self._run_btn.setEnabled(True)
+            self._run_btn.setEnabled(self._runtime_support.available)
             return
         self._on_done(
             exit_code,
@@ -1586,7 +1697,13 @@ class ExercisePanel(QWidget):
         stale_receipt = run_code is not None and current_code != run_code
         self._last_receipt_code = code
         self._show_output_text()
-        receipt = _format_run_receipt(exit_code, stdout, stderr, elapsed_ms)
+        receipt = _format_run_receipt(
+            exit_code,
+            stdout,
+            stderr,
+            elapsed_ms,
+            language=self._language_name,
+        )
         if stale_receipt:
             receipt = (
                 "代码已在运行期间修改；以下回执对应修改前的代码。"
@@ -1629,7 +1746,7 @@ class ExercisePanel(QWidget):
             self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_MID))
             self._output_state_node.setText("旧回执")
             self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_DIM))
-        self._run_btn.setEnabled(True)
+        self._run_btn.setEnabled(self._runtime_support.available)
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
         self._release_run_thread()
 
@@ -1644,6 +1761,10 @@ class ExercisePanel(QWidget):
             pass
         self._thread = None
         self._worker = None
+        if self._pending_language is not None:
+            pending_language = self._pending_language
+            self._pending_language = None
+            self._apply_language(pending_language)
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown task protocol
         return bool(self._thread is not None and self._thread.isRunning())
@@ -1670,7 +1791,9 @@ class ExercisePanel(QWidget):
         self._show_output_empty("empty")
         self._status_bar.clear()
         self._status_bar.hide()
-        self._run_btn.setEnabled(self._thread is None)
+        self._run_btn.setEnabled(
+            self._thread is None and self._runtime_support.available
+        )
 
     def wait(self, wait_ms: int) -> bool:
         return self._thread is None or self._thread.wait(wait_ms)
@@ -1686,7 +1809,14 @@ class ExercisePanel(QWidget):
         self._output_stack.setCurrentWidget(self._output)
 
 
-def _format_run_receipt(exit_code: int, stdout: str, stderr: str, elapsed_ms: int) -> str:
+def _format_run_receipt(
+    exit_code: int,
+    stdout: str,
+    stderr: str,
+    elapsed_ms: int,
+    *,
+    language: str = "Python",
+) -> str:
     parts: list[str] = []
     if exit_code == 0 and not stderr:
         state = "PASS"
@@ -1696,7 +1826,9 @@ def _format_run_receipt(exit_code: int, stdout: str, stderr: str, elapsed_ms: in
         state = "BLOCKED"
     else:
         state = "FAIL"
-    parts.append(f"RUN RECEIPT / {state} / PYTHON - SANDBOX - OUTPUT")
+    parts.append(
+        f"RUN RECEIPT / {state} / {language.upper()} - SANDBOX - OUTPUT"
+    )
     if stdout:
         parts.append("[stdout]\n" + stdout.rstrip())
     if stderr:
