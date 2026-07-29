@@ -181,6 +181,69 @@ def test_cached_python_lesson_repairs_sys_path_first_entry_claim() -> None:
     assert "表示当前工作目录" in detail.content_md
 
 
+def test_quality_gate_rejects_pyproject_dependency_misconceptions() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n`pyproject.toml` 记录项目依赖。"
+        "\nPython 在运行你的项目前，会先读这份清单，自动安装依赖。"
+        "\n`[dependencies]` 是一个“表头”，下面写包名。"
+        "\n`>=6.6.*` 这种通配符在 TOML 里不标准。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="看懂项目依赖",
+            part=2,
+            concept_refs=["dependencies", "toml"],
+        ),
+    )
+
+    assert "pyproject.toml 被误说成 Python 运行前自动安装依赖" in issues
+    assert "dependencies 被误说成独立的 [dependencies] 表" in issues
+    assert "Python 依赖版本规则被误说成 TOML 语法规则" in issues
+
+
+def test_cached_python_lesson_repairs_pyproject_dependency_misconceptions() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        _repair_known_python_teaching_errors,
+    )
+
+    detail = LessonDetail(content_md=(
+        '比如看到 `"PySide6>=6.6"`，你知道它告诉 Python：'
+        '“运行这个项目前，必须装好 PySide6，版本至少 6.6。”\n'
+        "Python 在运行你的项目前，会先读这份清单，自动去“零件仓库”"
+        "（PyPI，Python 包索引）把列出的包下载安装好。\n"
+        "- 零件列表 → `[dependencies]` 下面的条目\n"
+        "- 仓库管理员按单备货 → `pip install` 读取 `pyproject.toml` 并安装依赖\n"
+        "`[dependencies]` 是一个“表头”，下面每一行都是一个字符串，"
+        "写明了需要的包名和版本要求。\n"
+        "`>=6.6.*` 这种通配符在 TOML 里不标准，可能报错。\n"
+        "列表里的每一项都必须用双引号括起来，"
+        "写成 `PySide6>=6.6` 会语法错误。\n"
+        "- 缺依赖程序无法启动"
+    ))
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "直接运行 `python main.py` 不会自动安装缺失依赖" in detail.content_md
+    assert "`[project]` 表里的 `dependencies = [...]` 字段" in detail.content_md
+    assert "`pip install .` 或 `uv sync`" in detail.content_md
+    assert "不存在独立" not in detail.content_md
+    assert "Python 依赖版本说明符的规则" in detail.content_md
+    assert "必须是 TOML 字符串" in detail.content_md
+    assert "缺依赖会在导入时暴露" in detail.content_md
+    assert "`[dependencies]` 是一个“表头”" not in detail.content_md
+    assert "在 TOML 里不标准" not in detail.content_md
+
+
 def test_quality_gate_accepts_common_numbered_example_headings() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
@@ -1286,6 +1349,64 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
         detail.content_md
     )
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
+
+
+def test_generation_uses_manifest_fence_for_project_evidence(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\ndependencies = [\"requests>=2.28\"]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+
+    class _Router:
+        config = SimpleNamespace(model="test/provider-model")
+
+        def __init__(self) -> None:
+            self.messages: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.messages = messages
+            yield json.dumps(_valid_data(), ensure_ascii=False)
+
+    router = _Router()
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="等待项目依赖准备完成",
+                part=2,
+                concept_refs=["await"],
+                user_code_refs=[
+                    CodeRef(file="pyproject.toml", lines=[2])
+                ],
+            )
+        ],
+    )
+
+    detail = asyncio.run(
+        generate_lesson_detail(router, curriculum, "l1", persist=False)
+    )
+
+    assert detail is not None
+    request = router.messages[1]["content"]
+    assert "### pyproject.toml\n```toml" in request
+    assert "### pyproject.toml\n```python" not in request
+    assert "```toml\n   1" in detail.content_md
 
 
 def test_deepseek_lesson_retry_replaces_unrunnable_top_level_await(

@@ -57,6 +57,16 @@ from .teaching_harness import (
 _MAX_DEBUG_DUMP_CHARS = 16 * 1024
 _MAX_DEBUG_DUMP_FILES = 8
 _T = TypeVar("_T")
+_EVIDENCE_CODE_FENCES = {
+    ".cfg": "ini",
+    ".ini": "ini",
+    ".json": "json",
+    ".md": "markdown",
+    ".toml": "toml",
+    ".txt": "text",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+}
 
 
 @dataclass
@@ -595,6 +605,24 @@ def lesson_detail_quality_issues(
         and "第一个元素通常是空字符串，代表当前目录" in content
     ):
         issues.append("sys.path 首项被误说成通常固定为空字符串")
+    if (
+        "pyproject.toml" in content
+        and "Python 在运行你的项目前，会先读这份清单" in content
+    ):
+        issues.append("pyproject.toml 被误说成 Python 运行前自动安装依赖")
+    if (
+        "pyproject.toml" in content
+        and (
+            "`[dependencies]` 下面的条目" in content
+            or "`[dependencies]` 是一个“表头”" in content
+        )
+    ):
+        issues.append("dependencies 被误说成独立的 [dependencies] 表")
+    if (
+        "pyproject.toml" in content
+        and "通配符在 TOML 里不标准" in content
+    ):
+        issues.append("Python 依赖版本规则被误说成 TOML 语法规则")
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
     required_sections = (
@@ -2268,6 +2296,12 @@ def _project_search_method_section(spec: LessonSpec) -> str:
     )
 
 
+def _evidence_code_fence(file_rel: str, fallback: str) -> str:
+    """Choose syntax highlighting for the evidence file, not the project."""
+    suffix = Path(str(file_rel or "")).suffix.casefold()
+    return _EVIDENCE_CODE_FENCES.get(suffix, fallback)
+
+
 def _verified_project_evidence_section(
     spec: LessonSpec,
     project_path: str,
@@ -2298,10 +2332,11 @@ def _verified_project_evidence_section(
             continue
         locations = "、".join(str(line) for line in lines[:4])
         reason = str(ref.why_relevant or "本关扫描到的真实项目证据").strip()
+        code_fence = _evidence_code_fence(file_rel, profile.code_fence)
         evidence_blocks.append(
             f"### `{file_rel}` · 第 {locations} 行\n"
             f"项目索引把这里标记为：{reason}。\n\n"
-            f"```{profile.code_fence}\n{snippet}\n```"
+            f"```{code_fence}\n{snippet}\n```"
         )
     if not evidence_blocks:
         return ""
@@ -2463,6 +2498,49 @@ def _repair_known_python_teaching_errors(detail: LessonDetail) -> bool:
             "第一个元素通常是空字符串，代表当前目录。",
             "第一个元素取决于启动方式：运行脚本时通常是脚本所在目录；"
             "交互式运行或 `python -c` 时常是空字符串，表示当前工作目录。",
+        ),
+        (
+            "比如看到 `\"PySide6>=6.6\"`，你知道它告诉 Python："
+            "“运行这个项目前，必须装好 PySide6，版本至少 6.6。”",
+            "比如看到 `\"PySide6>=6.6\"`，你知道它声明："
+            "“这个项目需要 PySide6，允许安装 6.6 或更高版本。”",
+        ),
+        (
+            "Python 在运行你的项目前，会先读这份清单，自动去“零件仓库”"
+            "（PyPI，Python 包索引）把列出的包下载安装好。",
+            "安装或环境管理工具在你运行 `pip install .`、`uv sync` 等命令时，"
+            "会读取这份清单，再从“零件仓库”（PyPI，Python 包索引）"
+            "解析并安装需要的包。直接运行 `python main.py` 不会自动安装缺失依赖。",
+        ),
+        (
+            "- 零件列表 → `[dependencies]` 下面的条目",
+            "- 零件列表 → `[project]` 表里的 `dependencies = [...]` 字段",
+        ),
+        (
+            "- 仓库管理员按单备货 → `pip install` 读取 `pyproject.toml` 并安装依赖",
+            "- 仓库管理员按单备货 → `pip install .` 或 `uv sync` "
+            "读取依赖声明并准备环境",
+        ),
+        (
+            "`[dependencies]` 是一个“表头”，下面每一行都是一个字符串，"
+            "写明了需要的包名和版本要求。",
+            "`[project]` 是项目信息表；`dependencies = [...]` 是其中的依赖字段，"
+            "列表里的每个字符串写明包名和可选版本要求。",
+        ),
+        (
+            "`>=6.6.*` 这种通配符在 TOML 里不标准，可能报错。",
+            "`>=6.6.*` 不符合 Python 依赖版本说明符的规则；"
+            "这里应写成 `>=6.6` 或其他合法约束。",
+        ),
+        (
+            "列表里的每一项都必须用双引号括起来，"
+            "写成 `PySide6>=6.6` 会语法错误。",
+            "列表里的每一项必须是 TOML 字符串；这个项目统一使用双引号。"
+            "完全不加引号会触发 TOML 语法错误。",
+        ),
+        (
+            "- 缺依赖程序无法启动",
+            "- 缺依赖会在导入时暴露",
         ),
     )
     repaired = content
@@ -4586,8 +4664,9 @@ async def generate_lesson_detail(
     for r in spec.user_code_refs:
         snippet = _read_code_snippet(curriculum.project_path, r.file, r.lines)
         if snippet:
+            code_fence = _evidence_code_fence(r.file, language.code_fence)
             code_snippets.append(
-                f"### {r.file}\n```{language.code_fence}\n{snippet}\n```"
+                f"### {r.file}\n```{code_fence}\n{snippet}\n```"
             )
     code_refs_for_prompt = json.dumps(
         [{"file": r.file, "lines": r.lines} for r in spec.user_code_refs],

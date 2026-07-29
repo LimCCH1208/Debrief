@@ -773,6 +773,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
 1-3 个新手常犯错, 每条 1-2 句. 例: print 忘加括号 / 字符串忘加引号 / 等号写成 ==.
 讲 Python 条件判断时必须准确：在 `if` 条件里把 `==` 写成 `=` 通常会直接触发 `SyntaxError`，不能说成“条件永远为真”。
 讲 `sys.path` 时必须区分启动方式：运行脚本时 `sys.path[0]` 通常是脚本所在目录；交互式运行或 `python -c` 时才常是空字符串，表示当前工作目录。不能笼统说“第一个元素通常是空字符串”。
+讲 `pyproject.toml` 依赖时必须准确：标准项目元数据写在 `[project]` 表的 `dependencies = [...]` 字段，不存在独立的 `[dependencies]` 表。直接运行 Python 不会自动安装依赖；`pip install .`、`uv sync` 等安装或环境工具才会读取声明并准备依赖。版本说明符属于 Python packaging 规则，不是 TOML 语法规则。
 
 ## 6. 关键点总结
 3-5 个 bullet, 每条 ≤ 20 字.

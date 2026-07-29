@@ -60,6 +60,10 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "不能只复述标准答案" in prompt
     assert "运行脚本时 `sys.path[0]` 通常是脚本所在目录" in prompt
     assert "不能笼统说“第一个元素通常是空字符串”" in prompt
+    assert "`[project]` 表的 `dependencies = [...]` 字段" in prompt
+    assert "直接运行 Python 不会自动安装依赖" in prompt
+    assert "`pip install .`、`uv sync`" in prompt
+    assert "版本说明符属于 Python packaging 规则" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt

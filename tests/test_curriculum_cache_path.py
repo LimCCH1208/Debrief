@@ -1630,6 +1630,42 @@ def test_cached_sys_path_lesson_uses_code_not_comment_and_keeps_mutation(
     assert "  10 →     sys.path.insert(0, str(_SRC))" in detail.content_md
 
 
+def test_cached_manifest_evidence_uses_its_own_syntax_fence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _verified_project_evidence_section,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\n"
+        'name = "demo"\n'
+        "dependencies = [\n"
+        '    "requests>=2.28",\n'
+        "]\n",
+        encoding="utf-8",
+    )
+    section = _verified_project_evidence_section(
+        LessonSpec(
+            id="dependencies",
+            title="看懂项目依赖",
+            part=2,
+            concept_refs=["dependencies", "toml"],
+            user_code_refs=[
+                CodeRef(file="pyproject.toml", lines=[3])
+            ],
+        ),
+        str(project),
+        "Python",
+    )
+
+    assert "### `pyproject.toml` · 第 3 行" in section
+    assert "```toml\n" in section
+    assert "```python\n" not in section
+
+
 def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(
     monkeypatch,
     tmp_path,
