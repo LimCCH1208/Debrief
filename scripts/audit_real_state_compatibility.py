@@ -51,8 +51,9 @@ def database_snapshot(path: Path, *, immutable: bool = True) -> dict[str, Any]:
     resolved = path.expanduser().resolve()
     if not resolved.is_file():
         raise ValueError(f"database does not exist: {resolved}")
+    mode = "ro" if immutable else "rw"
     immutable_query = "&immutable=1" if immutable else ""
-    uri = f"file:{quote(str(resolved), safe='/')}?mode=ro{immutable_query}"
+    uri = f"file:{quote(str(resolved), safe='/')}?mode={mode}{immutable_query}"
     connection = sqlite3.connect(uri, uri=True)
     try:
         connection.execute("PRAGMA query_only=ON")

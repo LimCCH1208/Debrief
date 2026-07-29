@@ -59,6 +59,30 @@ def test_database_snapshot_reads_an_immutable_database_without_sidecars(
     assert not database.with_name("debrief.db-wal").exists()
 
 
+def test_database_snapshot_uses_writable_mode_only_for_isolated_copy(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "debrief.db"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE project (id INTEGER PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+    original_connect = MODULE.sqlite3.connect
+    uris: list[str] = []
+
+    def recording_connect(database_uri, *args, **kwargs):
+        uris.append(str(database_uri))
+        return original_connect(database_uri, *args, **kwargs)
+
+    monkeypatch.setattr(MODULE.sqlite3, "connect", recording_connect)
+
+    snapshot = MODULE.database_snapshot(database, immutable=False)
+
+    assert snapshot["integrity_check"] == "ok"
+    assert uris and "?mode=rw" in uris[0]
+
+
 def test_curriculum_cache_snapshot_tracks_only_curriculum_cache_files(
     tmp_path: Path,
 ) -> None:
