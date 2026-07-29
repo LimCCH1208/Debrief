@@ -3545,6 +3545,71 @@ def test_retry_error_uses_replay_assist_language() -> None:
     assert controller._pending_model_retry_key == "lesson-1#0"
 
 
+def test_invalid_model_repair_falls_back_to_local_evidence_checkpoint(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: True)
+    original = Exercise(
+        type="describe_state",
+        intro="执行后变量里是什么？",
+        code='name = "小明"\nage = 25',
+        expected_output='name 是 "小明"，age 是 25',
+        explanation=(
+            '先执行 name = "小明"，再执行 age = 25，'
+            "所以两个变量分别保留对应的值。"
+        ),
+        concept_refs=["变量", "赋值"],
+        user_answer="两个变量最后都没有值",
+        grade="wrong",
+    )
+    detail = LessonDetail(exercises=[original])
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="变量状态",
+                concept_refs=["变量", "赋值"],
+            )
+        ],
+        details={"lesson-1": detail},
+    )
+    mw._current_lesson_id = "lesson-1"
+    refreshed: list[str] = []
+    mw._curriculum_view.refresh_lesson = refreshed.append
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    controller.on_retry_err("lesson-1#0", "LLM 没出合法 JSON")
+
+    assert len(detail.exercises) == 2
+    repair = detail.exercises[1]
+    assert repair.type == "mcq"
+    assert repair.checkpoint_role == "repair"
+    assert repair.repair_for == 0
+    assert repair.concept_refs == ["变量", "赋值"]
+    assert repair.expected_output in {"A", "B"}
+    assert len(repair.options) == 2
+    assert any('name 是 "小明"，age 是 25' in option for option in repair.options)
+    assert any("两个变量最后都没有值" in option for option in repair.options)
+    assert controller._pending_model_retry_key is None
+    assert refreshed == ["lesson-1"]
+    assert mw._curriculum_view.retry_failures == []
+
+
 def test_retry_authentication_error_waits_for_model_revalidation() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

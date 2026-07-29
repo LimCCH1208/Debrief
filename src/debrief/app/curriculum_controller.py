@@ -3018,6 +3018,25 @@ class CurriculumController:
         mw = self._mw
         lesson_id = lesson_key.split("#")[0]
         logger.warning("retry exercise 生成失败 for {}: {}", lesson_key, err)
+        if (
+            not storage_failure
+            and not error_kind
+            and str(err or "").strip() == "LLM 没出合法 JSON"
+        ):
+            exercise = self._exercise_for_key(lesson_key)
+            if exercise is not None:
+                from ..engine.curriculum_planner import build_local_repair_exercise
+
+                fallback = build_local_repair_exercise(
+                    exercise,
+                    str(getattr(exercise, "user_answer", "") or ""),
+                )
+                if fallback is not None:
+                    logger.info(
+                        "retry exercise 使用本地证据对照关卡: {}", lesson_key
+                    )
+                    self.on_retry_ok(lesson_key, fallback)
+                    return
         # 失败这次不算用户用掉的重试 (LLM 挂了不是用户的锅), 回退计数
         used = self._retry_count.get(lesson_id, 0)
         if used > 0:

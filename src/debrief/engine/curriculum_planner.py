@@ -4646,6 +4646,60 @@ async def generate_retry_exercise(
         return None
 
 
+def build_local_repair_exercise(
+    old_exercise: Exercise,
+    user_answer: str,
+) -> Exercise | None:
+    """Build a grounded two-choice repair when model output fails validation."""
+    expected = " ".join(str(old_exercise.expected_output or "").split())
+    if not expected:
+        return None
+    answer = " ".join(str(user_answer or "").split())
+    if not answer:
+        answer = "当前回答没有给出可核对的结果"
+    if answer.casefold() == expected.casefold():
+        answer = "当前回答的推理过程仍缺少代码证据"
+
+    def _choice(value: str) -> str:
+        return value if len(value) <= 180 else value[:179].rstrip() + "…"
+
+    expected = _choice(expected)
+    answer = _choice(answer)
+    expected_first = (
+        hashlib.sha256(
+            f"{old_exercise.code}\0{expected}\0{answer}".encode("utf-8")
+        ).digest()[0]
+        % 2
+        == 0
+    )
+    ordered = [expected, answer] if expected_first else [answer, expected]
+    correct_label = "A" if expected_first else "B"
+    explanation = str(old_exercise.explanation or "").strip()
+    if not explanation:
+        explanation = (
+            "先按代码顺序逐行定位变化，再对照最后留下的值、返回值或输出，"
+            "所以应选择能被当前代码直接支持的结果。"
+        )
+    return Exercise(
+        type="mcq",
+        intro=(
+            "先把问题缩到一个判断：按当前代码的执行顺序，"
+            "下面哪个结果能被题目证据直接支持？"
+        ),
+        code=str(old_exercise.code or "").strip(),
+        expected_output=correct_label,
+        hint="先逐行看发生了什么，再检查最后留下的值、返回值或输出。",
+        explanation=explanation,
+        options=[
+            f"A. {ordered[0]}",
+            f"B. {ordered[1]}",
+        ],
+        checkpoint_role="repair",
+        concept_refs=list(old_exercise.concept_refs or []),
+        language=old_exercise.language,
+    )
+
+
 # 中文 IME 标点 → 英文直标点. 这里不用于放水判 correct, 只用于判断
 # "思路对了但用了中文标点" 这种真实代码会语法错误的教学场景.
 _CN_TO_EN_PUNCT = str.maketrans({
