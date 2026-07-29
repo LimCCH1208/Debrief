@@ -134,6 +134,44 @@ def run_packaged_curriculum_cache_smoke() -> int:
                 or current_loaded.project_path != str(expected_project)
             ):
                 raise RuntimeError("current project could not replace the archived stale cache")
+
+            rebound_project = Path(raw) / "rebound-project"
+            save_curriculum(
+                Curriculum(
+                    project_id=91074,
+                    project_path=str(Path(raw) / "id-owner-before-db-rollback"),
+                    generated_at="2026-07-22T03:00:00",
+                    skeleton=[LessonSpec(id="other", title="其他项目课程")],
+                )
+            )
+            save_curriculum(
+                Curriculum(
+                    project_id=91075,
+                    project_path=str(rebound_project),
+                    generated_at="2026-07-22T04:00:00",
+                    skeleton=[
+                        LessonSpec(
+                            id="rebound",
+                            title="数据库回退后应恢复的课程",
+                            status="completed",
+                        )
+                    ],
+                )
+            )
+            rebound = load_curriculum(
+                91074,
+                expected_project_path=rebound_project,
+            )
+            if (
+                rebound is None
+                or rebound.project_id != 91074
+                or rebound.project_path != str(rebound_project)
+                or rebound.skeleton[0].id != "rebound"
+                or rebound.skeleton[0].status != "completed"
+            ):
+                raise RuntimeError(
+                    "database id rollback did not rebind the newer project course"
+                )
     finally:
         if previous_data_dir is None:
             os.environ.pop("DEBRIEF_DATA_DIR", None)
