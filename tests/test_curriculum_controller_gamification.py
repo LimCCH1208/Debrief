@@ -5732,6 +5732,308 @@ def test_grade_result_does_not_advance_when_cache_write_fails(
     assert mw._status_label.text == "判分结果未保存 · 学习进度未推进"
 
 
+def test_grade_result_receipt_recovers_exact_answer_without_model_call(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import (
+        CurriculumController,
+        _grade_answer_sha256,
+        _grade_exercise_sha256,
+    )
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: True)
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    exercise = Exercise(
+        type="predict_output",
+        intro="这段代码输出什么？",
+        code="print(42)",
+        expected_output="42",
+        user_answer="42",
+        runtime_status="passed",
+    )
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        exercise_sha256=_grade_exercise_sha256(exercise),
+        answer_sha256=_grade_answer_sha256("42"),
+        grade="correct",
+        feedback="判断正确",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    progress: list[tuple] = []
+    controller._record_grade_progress = (
+        lambda *args, **kwargs: progress.append((args, kwargs))
+    )
+
+    controller._reconcile_grade_result_receipts()
+
+    assert exercise.grade == "correct"
+    assert exercise.feedback == "判断正确"
+    assert mw._curriculum_view.applied == [
+        ("lesson-1#0", "correct", "判断正确")
+    ]
+    assert progress[0][1]["interactive"] is False
+    assert progress[0][1]["recovered"] is True
+    assert db.get_grade_result_receipt(project_id, "lesson-1#0") is None
+    db.close()
+
+
+def test_grade_result_receipt_is_rejected_when_answer_changed(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import (
+        CurriculumController,
+        _grade_answer_sha256,
+        _grade_exercise_sha256,
+    )
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    exercise = Exercise(
+        code="print(42)",
+        expected_output="42",
+        user_answer="43",
+    )
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        exercise_sha256=_grade_exercise_sha256(exercise),
+        answer_sha256=_grade_answer_sha256("42"),
+        grade="correct",
+        feedback="旧答案正确",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    controller = CurriculumController(mw)
+
+    controller._reconcile_grade_result_receipts()
+
+    assert exercise.grade == ""
+    assert mw._curriculum_view.applied == []
+    assert db.get_grade_result_receipt(project_id, "lesson-1#0") is None
+    db.close()
+
+
+def test_grade_result_receipt_is_rejected_when_exercise_changed(
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import (
+        CurriculumController,
+        _grade_answer_sha256,
+        _grade_exercise_sha256,
+    )
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    old_exercise = Exercise(code="print(41)", expected_output="41")
+    current_exercise = Exercise(
+        code="print(42)",
+        expected_output="42",
+        user_answer="42",
+    )
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        exercise_sha256=_grade_exercise_sha256(old_exercise),
+        answer_sha256=_grade_answer_sha256("42"),
+        grade="correct",
+        feedback="旧题结果",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[current_exercise])},
+    )
+
+    CurriculumController(mw)._reconcile_grade_result_receipts()
+
+    assert current_exercise.grade == ""
+    assert db.get_grade_result_receipt(project_id, "lesson-1#0") is None
+    db.close()
+
+
+def test_stale_project_grade_waits_in_receipt_then_recovers_in_original_project(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import (
+        CurriculumController,
+        _grade_answer_sha256,
+        _grade_exercise_sha256,
+    )
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: True)
+    db = DB(tmp_path / "debrief.sqlite3")
+    first_root = tmp_path / "first"
+    second_root = tmp_path / "second"
+    first_project = db.upsert_project(str(first_root), "first")
+    second_project = db.upsert_project(str(second_root), "second")
+    exercise = Exercise(
+        code="print(42)",
+        expected_output="42",
+        user_answer="42",
+        runtime_status="passed",
+    )
+    first_curriculum = Curriculum(
+        project_id=first_project,
+        project_path=str(first_root),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = first_project
+    mw._project_root = first_root
+    mw._curriculum = first_curriculum
+    controller = CurriculumController(mw)
+    worker = SimpleNamespace()
+    controller._stamp_project_worker(worker)
+    db.upsert_grade_result_receipt(
+        project_id=first_project,
+        lesson_key="lesson-1#0",
+        exercise_sha256=_grade_exercise_sha256(exercise),
+        answer_sha256=_grade_answer_sha256("42"),
+        grade="correct",
+        feedback="判断正确",
+    )
+
+    mw._project_epoch = 1
+    mw._project_id = second_project
+    mw._project_root = second_root
+    mw._curriculum = None
+    controller.reset_project_context()
+    controller._dispatch_grade_success(
+        worker,
+        "lesson-1#0",
+        "correct",
+        "判断正确",
+    )
+
+    assert mw._curriculum_view.applied == []
+    assert db.get_grade_result_receipt(first_project, "lesson-1#0") is not None
+
+    mw._project_epoch = 2
+    mw._project_id = first_project
+    mw._project_root = first_root
+    mw._curriculum = first_curriculum
+    mw._curriculum_view.curriculum = first_curriculum
+    controller.reset_project_context()
+    controller._record_grade_progress = lambda *_args, **_kwargs: None
+    controller._reconcile_grade_result_receipts()
+
+    assert exercise.grade == "correct"
+    assert mw._curriculum_view.applied == [
+        ("lesson-1#0", "correct", "判断正确")
+    ]
+    assert db.get_grade_result_receipt(first_project, "lesson-1#0") is None
+    db.close()
+
+
+def test_grade_result_receipt_remains_when_curriculum_cache_write_fails(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import (
+        CurriculumController,
+        _grade_answer_sha256,
+        _grade_exercise_sha256,
+    )
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    exercise = Exercise(code="print(42)", user_answer="42")
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        exercise_sha256=_grade_exercise_sha256(exercise),
+        answer_sha256=_grade_answer_sha256("42"),
+        grade="correct",
+        feedback="判断正确",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    controller = CurriculumController(mw)
+
+    controller._reconcile_grade_result_receipts()
+
+    assert exercise.grade == ""
+    assert db.get_grade_result_receipt(project_id, "lesson-1#0") is not None
+    assert mw._curriculum_view.grade_failures
+    db.close()
+
+
 def test_generated_lesson_is_not_published_when_cache_write_fails(
     monkeypatch, tmp_path,
 ) -> None:

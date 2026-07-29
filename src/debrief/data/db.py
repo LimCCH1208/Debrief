@@ -46,6 +46,7 @@ _CURRENT_SCHEMA_TABLES = {
     "mastery_evidence",
     "learning_node_state",
     "learning_quest_run",
+    "grade_result_receipt",
 }
 _USER_KNOWLEDGE_V3_COLUMNS = {
     "parent_concept": "TEXT",
@@ -2395,11 +2396,91 @@ class DB:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def upsert_grade_result_receipt(
+        self,
+        *,
+        project_id: int,
+        lesson_key: str,
+        exercise_sha256: str,
+        answer_sha256: str,
+        grade: str,
+        feedback: str,
+        model_route: str = "",
+    ) -> dict:
+        lesson_key = str(lesson_key or "").strip()
+        exercise_sha256 = str(exercise_sha256 or "").strip()
+        answer_sha256 = str(answer_sha256 or "").strip()
+        grade = str(grade or "").strip().lower()
+        if not lesson_key or not exercise_sha256 or not answer_sha256:
+            raise ValueError("grade receipt identity is incomplete")
+        if grade not in {"correct", "partial", "wrong"}:
+            raise ValueError(f"unsupported grade receipt: {grade}")
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO grade_result_receipt "
+                "(project_id, lesson_key, exercise_sha256, answer_sha256, grade, "
+                "feedback, model_route, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(project_id, lesson_key) DO UPDATE SET "
+                "exercise_sha256=excluded.exercise_sha256, "
+                "answer_sha256=excluded.answer_sha256, grade=excluded.grade, "
+                "feedback=excluded.feedback, model_route=excluded.model_route, "
+                "created_at=excluded.created_at",
+                (
+                    int(project_id),
+                    lesson_key,
+                    exercise_sha256,
+                    answer_sha256,
+                    grade,
+                    str(feedback or ""),
+                    str(model_route or ""),
+                    _now_precise(),
+                ),
+            )
+        return self.get_grade_result_receipt(project_id, lesson_key) or {}
+
+    def get_grade_result_receipt(
+        self,
+        project_id: int,
+        lesson_key: str,
+    ) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM grade_result_receipt "
+                "WHERE project_id = ? AND lesson_key = ?",
+                (int(project_id), str(lesson_key or "").strip()),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def list_grade_result_receipts(self, project_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM grade_result_receipt WHERE project_id = ? "
+                "ORDER BY created_at, lesson_key",
+                (int(project_id),),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def delete_grade_result_receipt(
+        self,
+        project_id: int,
+        lesson_key: str,
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM grade_result_receipt "
+                "WHERE project_id = ? AND lesson_key = ?",
+                (int(project_id), str(lesson_key or "").strip()),
+            )
+
     def clear_learning_route_state(self, project_id: int) -> None:
         """Clear curriculum-local state without erasing durable learning history."""
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
+                self._conn.execute(
+                    "DELETE FROM grade_result_receipt WHERE project_id = ?",
+                    (int(project_id),),
+                )
                 self._conn.execute(
                     "DELETE FROM learning_quest_run WHERE project_id = ?",
                     (int(project_id),),

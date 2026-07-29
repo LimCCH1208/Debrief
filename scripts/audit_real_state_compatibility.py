@@ -31,6 +31,7 @@ _DISCOVERY_TIME_PATTERN = re.compile(
 )
 _ALLOWED_NEW_EMPTY_TABLES = {
     "concept_review_schedule",
+    "grade_result_receipt",
     "mastery_evidence",
 }
 _ALLOWED_ADDED_NULLABLE_COLUMNS = {

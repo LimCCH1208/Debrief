@@ -80,6 +80,39 @@ def test_router_snapshot_has_an_independent_config_object() -> None:
     assert snapshot.config.api_key == "secret"
 
 
+def test_grade_worker_persists_result_receipt_before_emitting_success(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    router = LLMRouter(LLMConfig(
+        model="openai/grade-model",
+        provider="relay",
+        api_key="secret",
+        api_base="https://relay.example/v1",
+    ))
+    worker = GradeWorker(router, "lesson-1#0", object(), "answer")
+    worker.configure_result_receipt(
+        db,
+        project_id=project_id,
+        exercise_sha256="exercise-sha",
+        answer_sha256="answer-sha",
+    )
+    observed: list[dict | None] = []
+    worker.finished_ok.connect(
+        lambda *_args: observed.append(
+            db.get_grade_result_receipt(project_id, "lesson-1#0")
+        )
+    )
+
+    worker._on_ok(("correct", "判断正确"))
+
+    assert observed and observed[0] is not None
+    assert observed[0]["grade"] == "correct"
+    assert observed[0]["model_route"] == "relay:openai/grade-model"
+    db.close()
+
+
 def test_curriculum_workers_defer_cache_writes_to_the_controller(monkeypatch) -> None:
     from debrief.engine import curriculum_planner
 

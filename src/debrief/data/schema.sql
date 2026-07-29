@@ -179,3 +179,16 @@ CREATE TABLE IF NOT EXISTS learning_quest_run (
 
 CREATE INDEX IF NOT EXISTS idx_learning_quest_run_updated
 ON learning_quest_run(project_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS grade_result_receipt (
+    project_id          INTEGER NOT NULL,
+    lesson_key          TEXT NOT NULL,
+    exercise_sha256     TEXT NOT NULL,
+    answer_sha256       TEXT NOT NULL,
+    grade               TEXT NOT NULL CHECK (grade IN ('correct', 'partial', 'wrong')),
+    feedback            TEXT NOT NULL,
+    model_route         TEXT NOT NULL DEFAULT '',
+    created_at          TEXT NOT NULL,
+    PRIMARY KEY (project_id, lesson_key),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);

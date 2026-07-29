@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, replace
 from datetime import datetime
+import hashlib
+import json
 from typing import TYPE_CHECKING
 
 from loguru import logger
@@ -19,6 +21,37 @@ from .model_readiness import has_model_credentials
 
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
+
+
+_GRADE_RECEIPT_VERSION = 1
+
+
+def _grade_exercise_sha256(exercise: object) -> str:
+    payload = {
+        "version": _GRADE_RECEIPT_VERSION,
+        "type": str(getattr(exercise, "type", "") or ""),
+        "intro": str(getattr(exercise, "intro", "") or ""),
+        "options": [
+            str(value or "") for value in (getattr(exercise, "options", []) or [])
+        ],
+        "code": str(getattr(exercise, "code", "") or ""),
+        "language": str(getattr(exercise, "language", "") or ""),
+        "expected_output": str(
+            getattr(exercise, "expected_output", "") or ""
+        ),
+    }
+    encoded = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _grade_answer_sha256(answer: str) -> str:
+    normalized = str(answer or "").strip().replace("\r\n", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
 def _lesson_field(lesson: object, name: str, default):
@@ -237,6 +270,23 @@ class CurriculumController:
         setattr(worker, "_debrief_request_pending", False)
         self._dispatch_project_worker(worker, callback, *args)
 
+    def _dispatch_grade_success(
+        self,
+        worker,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+    ) -> None:
+        setattr(worker, "_debrief_request_pending", False)
+        if not self._project_worker_is_current(worker):
+            logger.info(
+                "判分结果已保存为本地回执，等待返回原项目后恢复: {}",
+                lesson_id,
+            )
+            return
+        if self.on_grade_ok(lesson_id, grade, feedback):
+            self._delete_grade_result_receipt(lesson_id)
+
     @staticmethod
     def _worker_error_kind(worker: object) -> str:
         error = getattr(worker, "_debrief_last_error", None)
@@ -381,6 +431,7 @@ class CurriculumController:
                     curriculum_planner.save_curriculum(mw._curriculum)
                 self._reconcile_runtime_receipts()
                 mw._curriculum_view.set_curriculum(mw._curriculum)
+                self._reconcile_grade_result_receipts()
                 self._sync_game_states()
                 if recovered_route_replacement:
                     self._announce_source_refresh()
@@ -1374,6 +1425,106 @@ class CurriculumController:
                     return lesson_key, answer
         return None
 
+    def _delete_grade_result_receipt(self, lesson_key: str) -> None:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None:
+            return
+        delete_receipt = getattr(mw._db, "delete_grade_result_receipt", None)
+        if not callable(delete_receipt):
+            return
+        try:
+            delete_receipt(mw._project_id, lesson_key)
+        except Exception:
+            logger.exception("判分结果回执清理失败: {}", lesson_key)
+
+    def _apply_grade_result_receipt(
+        self,
+        receipt: dict,
+        *,
+        exercise: object,
+        user_answer: str,
+    ) -> bool:
+        lesson_key = str(receipt.get("lesson_key") or "")
+        matches = (
+            str(receipt.get("exercise_sha256") or "")
+            == _grade_exercise_sha256(exercise)
+            and str(receipt.get("answer_sha256") or "")
+            == _grade_answer_sha256(user_answer)
+        )
+        if not matches:
+            self._delete_grade_result_receipt(lesson_key)
+            return False
+        saved = self.on_grade_ok(
+            lesson_key,
+            str(receipt.get("grade") or ""),
+            str(receipt.get("feedback") or ""),
+            recovered=True,
+        )
+        if saved:
+            self._delete_grade_result_receipt(lesson_key)
+        return True
+
+    def _matching_grade_result_receipt(
+        self,
+        lesson_key: str,
+        *,
+        exercise: object,
+        user_answer: str,
+    ) -> bool:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None:
+            return False
+        get_receipt = getattr(mw._db, "get_grade_result_receipt", None)
+        if not callable(get_receipt):
+            return False
+        try:
+            receipt = get_receipt(mw._project_id, lesson_key)
+        except Exception:
+            logger.exception("判分结果回执读取失败: {}", lesson_key)
+            return False
+        if not receipt:
+            return False
+        return self._apply_grade_result_receipt(
+            receipt,
+            exercise=exercise,
+            user_answer=user_answer,
+        )
+
+    def _reconcile_grade_result_receipts(self) -> None:
+        mw = self._mw
+        if (
+            mw._db is None
+            or mw._project_id is None
+            or mw._curriculum is None
+        ):
+            return
+        list_receipts = getattr(mw._db, "list_grade_result_receipts", None)
+        if not callable(list_receipts):
+            return
+        try:
+            receipts = list_receipts(mw._project_id)
+        except Exception:
+            logger.exception("判分结果回执列表读取失败")
+            return
+        for receipt in receipts:
+            lesson_key = str(receipt.get("lesson_key") or "")
+            exercise = self._exercise_for_key(lesson_key)
+            if exercise is None:
+                self._delete_grade_result_receipt(lesson_key)
+                continue
+            if str(getattr(exercise, "grade", "") or "").strip():
+                self._delete_grade_result_receipt(lesson_key)
+                continue
+            answer = str(getattr(exercise, "user_answer", "") or "")
+            if not answer:
+                self._delete_grade_result_receipt(lesson_key)
+                continue
+            self._apply_grade_result_receipt(
+                receipt,
+                exercise=exercise,
+                user_answer=answer,
+            )
+
     def _persist_waiting_model_submission(self, lesson_id: str, index: int) -> None:
         mw = self._mw
         if mw._db is None or mw._project_id is None:
@@ -1875,6 +2026,12 @@ class CurriculumController:
             mw._curriculum_view.show_grade_failed(lesson_key, message)
             mw._status_label.setText("答案未保存 · 当前关卡未推进")
             return
+        if self._matching_grade_result_receipt(
+            lesson_key,
+            exercise=exercise,
+            user_answer=user_answer,
+        ):
+            return
         # A learner's visible grading request outranks speculative generation
         # for later lessons. This keeps provider retries and rate limits tied to
         # the action the learner is currently waiting on.
@@ -1904,6 +2061,18 @@ class CurriculumController:
         from .workers import GradeWorker
         w = GradeWorker(mw._router, worker_key, exercise, user_answer)
         self._stamp_project_worker(w)
+        configure_receipt = getattr(w, "configure_result_receipt", None)
+        if (
+            callable(configure_receipt)
+            and mw._db is not None
+            and mw._project_id is not None
+        ):
+            configure_receipt(
+                mw._db,
+                project_id=mw._project_id,
+                exercise_sha256=_grade_exercise_sha256(exercise),
+                answer_sha256=_grade_answer_sha256(user_answer),
+            )
         setattr(w, "_debrief_request_pending", True)
         w.progress.connect(
             lambda event, worker=w: self._dispatch_project_worker(
@@ -1911,8 +2080,8 @@ class CurriculumController:
             )
         )
         w.finished_ok.connect(
-            lambda finished_lesson_id, grade, feedback, worker=w: self._dispatch_grade_worker(
-                worker, self.on_grade_ok, finished_lesson_id, grade, feedback
+            lambda finished_lesson_id, grade, feedback, worker=w: self._dispatch_grade_success(
+                worker, finished_lesson_id, grade, feedback
             )
         )
         w.finished_err.connect(
@@ -2338,7 +2507,14 @@ class CurriculumController:
             mistakes=previous_mistakes + (1 if grade in {"wrong", "partial"} else 0),
         )
 
-    def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
+    def on_grade_ok(
+        self,
+        lesson_id: str,
+        grade: str,
+        feedback: str,
+        *,
+        recovered: bool = False,
+    ) -> bool:
         mw = self._mw
         exercise = self._exercise_for_key(lesson_id)
         previous_grade = str(getattr(exercise, "grade", "") or "")
@@ -2367,7 +2543,7 @@ class CurriculumController:
                 "本次不会计入进度。请检查磁盘空间或应用数据目录权限后重新判分。",
             )
             mw._status_label.setText("判分结果未保存 · 学习进度未推进")
-            return
+            return False
         mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
 
         from ..engine.gameful_learning import checkpoint_runtime_verified
@@ -2383,15 +2559,16 @@ class CurriculumController:
             )
             self._sync_shell_learning_state()
             self._maybe_kick_runtime_repair(lesson_id)
-            return
+            return True
         self._record_grade_progress(
             lesson_id,
             grade,
             feedback,
             exercise=exercise,
-            interactive=True,
-            recovered=False,
+            interactive=not recovered,
+            recovered=recovered,
         )
+        return True
 
     def _record_grade_progress(
         self,

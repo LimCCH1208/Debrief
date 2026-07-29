@@ -472,6 +472,49 @@ def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> N
         reopened.close()
 
 
+def test_grade_result_receipt_survives_restart_and_replaces_only_same_checkpoint(
+    tmp_path,
+) -> None:
+    path = tmp_path / "debrief.sqlite3"
+    db = DB(path)
+    project_id = _create_project(db, tmp_path)
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-2#1",
+        exercise_sha256="exercise-a",
+        answer_sha256="answer-a",
+        grade="partial",
+        feedback="再检查一次边界条件",
+        model_route="relay:model-a",
+    )
+    db.upsert_grade_result_receipt(
+        project_id=project_id,
+        lesson_key="lesson-2#1",
+        exercise_sha256="exercise-b",
+        answer_sha256="answer-b",
+        grade="correct",
+        feedback="判断正确",
+        model_route="openai:model-b",
+    )
+    db.close()
+
+    reopened = DB(path)
+    try:
+        receipt = reopened.get_grade_result_receipt(project_id, "lesson-2#1")
+        assert receipt is not None
+        assert receipt["exercise_sha256"] == "exercise-b"
+        assert receipt["answer_sha256"] == "answer-b"
+        assert receipt["grade"] == "correct"
+        assert receipt["feedback"] == "判断正确"
+        assert receipt["model_route"] == "openai:model-b"
+        assert len(reopened.list_grade_result_receipts(project_id)) == 1
+
+        reopened.delete_grade_result_receipt(project_id, "lesson-2#1")
+        assert reopened.get_grade_result_receipt(project_id, "lesson-2#1") is None
+    finally:
+        reopened.close()
+
+
 def test_clear_learning_route_state_preserves_learning_history_and_other_projects(
     tmp_path,
 ) -> None:
@@ -491,6 +534,14 @@ def test_clear_learning_route_state_preserves_learning_history_and_other_project
                 lesson_id="lesson-1",
                 beat="lesson_complete",
             )
+            db.upsert_grade_result_receipt(
+                project_id=project_id,
+                lesson_key="lesson-1#0",
+                exercise_sha256="exercise",
+                answer_sha256="answer",
+                grade="correct",
+                feedback="完成",
+            )
         record_grade(
             db,
             project_id=first_project,
@@ -503,8 +554,10 @@ def test_clear_learning_route_state_preserves_learning_history_and_other_project
 
         assert db.list_learning_node_states(first_project) == []
         assert db.list_learning_quest_runs(first_project) == []
+        assert db.list_grade_result_receipts(first_project) == []
         assert len(db.list_learning_node_states(second_project)) == 1
         assert len(db.list_learning_quest_runs(second_project)) == 1
+        assert len(db.list_grade_result_receipts(second_project)) == 1
         assert db.get_learning_progress()["total_xp"] == 10
         assert len(db.list_learning_events()) == 1
     finally:

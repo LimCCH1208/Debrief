@@ -308,6 +308,22 @@ class GradeWorker(AsyncWorker):
         self._lesson_id = lesson_id
         self._exercise = exercise
         self._answer = user_answer
+        self._result_receipt: tuple["DB", int, str, str] | None = None
+
+    def configure_result_receipt(
+        self,
+        db: "DB",
+        *,
+        project_id: int,
+        exercise_sha256: str,
+        answer_sha256: str,
+    ) -> None:
+        self._result_receipt = (
+            db,
+            int(project_id),
+            str(exercise_sha256),
+            str(answer_sha256),
+        )
 
     async def _work(self):
         from ..engine import curriculum_planner
@@ -324,6 +340,32 @@ class GradeWorker(AsyncWorker):
 
     def _on_ok(self, result) -> None:
         grade, fb = result
+        if self._result_receipt is not None:
+            db, project_id, exercise_sha256, answer_sha256 = self._result_receipt
+            config = getattr(self._router, "config", None)
+            model_route = ":".join(
+                value
+                for value in (
+                    str(getattr(config, "provider", "") or "").strip(),
+                    str(getattr(config, "model", "") or "").strip(),
+                )
+                if value
+            )
+            try:
+                db.upsert_grade_result_receipt(
+                    project_id=project_id,
+                    lesson_key=self._lesson_id,
+                    exercise_sha256=exercise_sha256,
+                    answer_sha256=answer_sha256,
+                    grade=grade,
+                    feedback=fb,
+                    model_route=model_route,
+                )
+            except Exception:
+                logger.exception(
+                    "判分结果回执写入失败，继续交给当前界面保存: {}",
+                    self._lesson_id,
+                )
         self.finished_ok.emit(self._lesson_id, grade, fb)
 
     def _on_err(self, e: Exception) -> None:
