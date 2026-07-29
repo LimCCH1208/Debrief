@@ -11,6 +11,8 @@ def test_skeleton_prompt_uses_replay_route_planner_language() -> None:
     assert "课程复盘路线的**唯一目的**" in prompt
     assert "title 是复盘线索式" in prompt
     assert "自己复盘一遍" in prompt
+    assert "当前课季目标 8-14 关，硬上限 16 关" in prompt
+    assert "复杂项目的旁支留给后续课季" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "教学大纲的**唯一目的**" not in prompt
     assert "Part 2 项目讲解" not in prompt

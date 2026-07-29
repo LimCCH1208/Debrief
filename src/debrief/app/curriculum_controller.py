@@ -1,7 +1,7 @@
 """CurriculumController — 课程骨架生成 / lesson 详情懒加载+预生成 / 例题判分.
 
 从 MainWindow 抽出来的最大业务模块. 三大功能:
-- 课表骨架: 项目导入后异步出全部 lesson 标题 (节数由项目内容自然决定, 不预设)
+- 课表骨架: 项目导入后异步生成当前课季的主线 lesson
 - lesson 详情: 用户点开才生成, 同时后台预生成 N+1/N+2
 - 例题判分: predict_output / cloze / MCQ 三种 grading
 """

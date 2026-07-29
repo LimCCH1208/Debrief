@@ -1,7 +1,7 @@
 """Step 2f: 项目复盘路线生成器 + JSON 缓存.
 
 工艺:
-- 阶段 A (generate_skeleton): 一次性调 LLM 出全部 lesson 标题/前置/概念引用 (节数由项目内容自然决定)
+- 阶段 A (generate_skeleton): 生成当前课季的主线 lesson 标题/前置/概念引用
 - 阶段 B (generate_lesson_detail): 用户点开 lesson N 时按需调 LLM 出详情 (content_md + predict output 例题)
 - 阶段 C (grade_exercise): 用户答完判分
 
@@ -3703,6 +3703,11 @@ def _skeleton_payload_issues(
     if not isinstance(lessons, list) or not lessons:
         return ["lessons 必须是非空数组"]
     issues: list[str] = []
+    if len(lessons) > 16:
+        issues.append(
+            f"当前课程地图最多 16 关，实际生成 {len(lessons)} 关；"
+            "请只保留理解项目主流程所需的最小前置闭包"
+        )
     if len(lessons) < 3 and raw and not _raw_contains_complete_json_object(raw):
         issues.append("课程地图输出中途截断，不能把残缺关卡写入学习路线")
     seen_ids: set[str] = set()
@@ -3893,13 +3898,11 @@ async def generate_skeleton(
         logger.error("skeleton 解析到的 lessons 全 malformed")
         return None
 
-    # Sanity check: 不再卡 10-60 区间 (用户意图: 节数按教学需要, 10/60 只是举例).
-    # 只做防 LLM 抽风的兜底 — 通常这两个分支都不会触发, 触发了也只 warn 不 reject.
+    # The harness already rejects routes over 16 lessons. Keep the lower-bound
+    # warning because tiny projects can legitimately need fewer than eight.
     n = len(skeleton)
     if n < 3:
         logger.warning("skeleton 只解析到 {} 节, 异常偏少, 仍保留交给用户判断", n)
-    elif n > 200:
-        logger.warning("skeleton 解析到 {} 节, 异常偏多 (可能 LLM 抽风), 仍保留交给用户判断", n)
 
     curr = Curriculum(
         project_id=project_id,

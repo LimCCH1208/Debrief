@@ -81,6 +81,27 @@ def test_skeleton_harness_rejects_unstable_route_topology() -> None:
     assert any("part 倒退" in issue for issue in issues)
 
 
+def test_skeleton_harness_rejects_route_that_overwhelms_the_first_season() -> None:
+    from debrief.engine.curriculum_planner import _skeleton_payload_issues
+
+    lessons = []
+    for index in range(1, 18):
+        lesson_id = f"lesson_{index:02d}"
+        lessons.append({
+            "id": lesson_id,
+            "title": f"主线关卡 {index}",
+            "part": min(4, ((index - 1) // 5) + 1),
+            "prereqs": [] if index == 1 else [f"lesson_{index - 1:02d}"],
+            "concept_refs": [f"concept-{index}"],
+            "user_code_refs": [],
+        })
+
+    issues = _skeleton_payload_issues({"lessons": lessons})
+
+    assert any("最多 16 关" in issue for issue in issues)
+    assert any("实际生成 17 关" in issue for issue in issues)
+
+
 @pytest.mark.parametrize(
     ("error", "message", "kind"),
     [
