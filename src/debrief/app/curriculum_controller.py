@@ -166,6 +166,7 @@ class CurriculumController:
         self._pending_model_lesson_id: str | None = None
         self._visible_generation_status_key: tuple[str, str] | None = None
         self._pending_model_submission: tuple[str, str] | None = None
+        self._pending_model_submissions: dict[str, str] = {}
         self._pending_model_retry_key: str | None = None
         self._pending_interrupted_grade_keys: dict[str, str] = {}
         self._pending_model_skeleton = False
@@ -198,6 +199,7 @@ class CurriculumController:
         self._pending_model_lesson_id = None
         self._visible_generation_status_key = None
         self._pending_model_submission = None
+        self._pending_model_submissions.clear()
         self._pending_model_retry_key = None
         self._pending_interrupted_grade_keys.clear()
         self._pending_model_skeleton = False
@@ -449,11 +451,16 @@ class CurriculumController:
                             "课程已重新编排 · 学习进度和历史记录已恢复"
                         )
                 self._reconcile_cached_grade_progress()
-                pending_submission = self._find_persisted_model_submission()
-                if pending_submission is not None:
-                    self.on_lesson_open_requested(
-                        pending_submission[0].split("#", 1)[0]
-                    )
+                pending_submissions = self._find_persisted_model_submissions()
+                if pending_submissions:
+                    for pending_submission in pending_submissions:
+                        self._remember_pending_model_submission(*pending_submission)
+                    first_lesson = pending_submissions[0][0].split("#", 1)[0]
+                    self._pending_model_lesson_id = first_lesson
+                    if self._has_model_credentials():
+                        self.resume_after_model_setup()
+                    else:
+                        self.on_lesson_open_requested(first_lesson)
                 else:
                     interrupted_submission = (
                         self._find_persisted_ungraded_submission()
@@ -953,6 +960,7 @@ class CurriculumController:
         self._progress_workers.clear()
         self._pending_model_lesson_id = None
         self._pending_model_submission = None
+        self._pending_model_submissions.clear()
         self._pending_model_retry_key = None
         self._pending_model_skeleton = False
         self._pending_runtime_retry_keys.clear()
@@ -988,7 +996,7 @@ class CurriculumController:
         self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
         persisted_submission = self._find_persisted_model_submission(lesson_id)
         if persisted_submission is not None:
-            self._pending_model_submission = persisted_submission
+            self._remember_pending_model_submission(*persisted_submission)
             self._pending_model_lesson_id = lesson_id
             if self._has_model_credentials():
                 self._mw._curriculum_view.show_lesson(lesson_id)
@@ -1312,26 +1320,31 @@ class CurriculumController:
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""
         lesson_id = self._pending_model_lesson_id
-        submission = self._pending_model_submission or self._find_persisted_model_submission(
-            lesson_id
-        )
+        submissions = dict(self._pending_model_submissions)
+        if self._pending_model_submission is not None:
+            submissions.setdefault(*self._pending_model_submission)
+        for lesson_key, answer in self._find_persisted_model_submissions(lesson_id):
+            submissions.setdefault(lesson_key, answer)
         retry_key = self._pending_model_retry_key
         resume_skeleton = self._pending_model_skeleton
         self._pending_model_submission = None
+        self._pending_model_submissions.clear()
         self._pending_model_retry_key = None
         self._pending_model_lesson_id = None
         self._pending_model_skeleton = False
         if resume_skeleton:
             self.kick_off_skeleton_worker()
             return
-        if submission is not None:
-            lesson_base = submission[0].split("#", 1)[0]
+        if submissions:
+            first_key = next(iter(submissions))
+            lesson_base = first_key.split("#", 1)[0]
             if (
                 self._mw._curriculum is not None
                 and lesson_base in self._mw._curriculum.details
             ):
                 self._mw._curriculum_view.show_lesson(lesson_base)
-            self.on_exercise_submitted(*submission)
+            for submission in submissions.items():
+                self.on_exercise_submitted(*submission)
             return
         if retry_key is not None:
             lesson_base = retry_key.split("#", 1)[0]
@@ -1360,28 +1373,42 @@ class CurriculumController:
         """Remember a map quest without opening its unavailable lesson surface."""
         self._pending_model_lesson_id = lesson_id
         self._pending_model_submission = None
+        self._pending_model_submissions.clear()
         self._pending_model_retry_key = None
         self._pending_model_skeleton = False
 
-    def _find_persisted_model_submission(
+    def _remember_pending_model_submission(
+        self,
+        lesson_key: str,
+        answer: str,
+    ) -> None:
+        """Keep every interrupted answer while retaining the legacy first item."""
+        if not lesson_key or not answer:
+            return
+        self._pending_model_submissions[lesson_key] = answer
+        if self._pending_model_submission is None:
+            self._pending_model_submission = (lesson_key, answer)
+
+    def _find_persisted_model_submissions(
         self,
         preferred_lesson_id: str | None = None,
-    ) -> tuple[str, str] | None:
-        """Restore an answer saved before a model was available."""
+    ) -> list[tuple[str, str]]:
+        """Restore all answers explicitly waiting for a model."""
         mw = self._mw
         if mw._db is None or mw._project_id is None or not mw._curriculum:
-            return None
+            return []
         lesson_ids = [spec.id for spec in mw._curriculum.skeleton]
         preferred = (preferred_lesson_id or "").split("#", 1)[0]
         if preferred in lesson_ids:
             lesson_ids.remove(preferred)
             lesson_ids.insert(0, preferred)
+        submissions: list[tuple[str, str]] = []
         for lesson_id in lesson_ids:
             try:
                 run = mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
             except Exception:
                 logger.exception("读取待判答案状态失败")
-                return None
+                return submissions
             if str(run.get("beat") or "") != self._WAITING_MODEL_GRADE_BEAT:
                 continue
             index = max(0, int(run.get("checkpoint_index") or 1) - 1)
@@ -1393,8 +1420,16 @@ class CurriculumController:
                 continue
             answer = str(exercises[index].user_answer or "")
             if answer:
-                return f"{lesson_id}#{index}", answer
-        return None
+                submissions.append((f"{lesson_id}#{index}", answer))
+        return submissions
+
+    def _find_persisted_model_submission(
+        self,
+        preferred_lesson_id: str | None = None,
+    ) -> tuple[str, str] | None:
+        """Restore an answer saved before a model was available."""
+        submissions = self._find_persisted_model_submissions(preferred_lesson_id)
+        return submissions[0] if submissions else None
 
     def _find_persisted_ungraded_submission(
         self,
@@ -2007,7 +2042,7 @@ class CurriculumController:
                 mw._status_label.setText("答案未保存 · 当前关卡未推进")
                 return
             self._persist_waiting_model_submission(lid, idx)
-            self._pending_model_submission = (lesson_key, user_answer)
+            self._remember_pending_model_submission(lesson_key, user_answer)
             self._pending_model_retry_key = None
             self._pending_model_lesson_id = lid
             self._show_lesson_model_required(
@@ -3144,7 +3179,7 @@ class CurriculumController:
                 base_lesson,
                 checkpoint_index - 1,
             )
-            self._pending_model_submission = (lesson_id, answer)
+            self._remember_pending_model_submission(lesson_id, answer)
             self._pending_model_retry_key = None
             self._pending_model_lesson_id = base_lesson
             self._show_lesson_model_required(

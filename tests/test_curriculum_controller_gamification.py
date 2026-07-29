@@ -2319,6 +2319,69 @@ def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) ->
     db.close()
 
 
+def test_every_saved_answer_resumes_after_controller_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="异步入口"),
+            LessonSpec(id="lesson-2", title="状态流转"),
+        ],
+        details={
+            "lesson-1": LessonDetail(exercises=[Exercise(user_answer="42")]),
+            "lesson-2": LessonDetail(exercises=[Exercise(user_answer="24")]),
+        },
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "load_curriculum",
+        lambda _project_id, **_kwargs: curriculum,
+    )
+    for lesson_id in ("lesson-1", "lesson-2"):
+        db.upsert_learning_quest_run(
+            project_id=project_id,
+            lesson_id=lesson_id,
+            beat="waiting_model_grade",
+            checkpoint_index=1,
+        )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = tmp_path / "project"
+    mw._cfg["api_key"] = "sk-restored"
+    mw._router.config.api_key = "sk-restored"
+    controller = CurriculumController(mw)
+    resumed: list[tuple[str, str]] = []
+    controller.on_exercise_submitted = lambda key, answer: resumed.append((key, answer))
+
+    controller.show_curriculum()
+
+    assert resumed == [
+        ("lesson-1#0", "42"),
+        ("lesson-2#0", "24"),
+    ]
+    assert mw._curriculum_view.shown_lessons == ["lesson-1"]
+    assert controller._pending_model_submissions == {}
+    db.close()
+
+
 def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
@@ -2342,6 +2405,43 @@ def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     assert resumed == [("lesson-1#0", "42")]
     assert mw._curriculum_view.shown_lessons == ["lesson-1"]
     assert controller._pending_model_submission is None
+    assert controller._pending_model_lesson_id is None
+
+
+def test_model_setup_resumes_every_pending_grade_in_order() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="异步入口"),
+            LessonSpec(id="lesson-2", title="状态流转"),
+        ],
+        details={
+            "lesson-1": LessonDetail(),
+            "lesson-2": LessonDetail(),
+        },
+    )
+    controller = CurriculumController(mw)
+    controller._pending_model_lesson_id = "lesson-1"
+    controller._remember_pending_model_submission("lesson-1#0", "42")
+    controller._remember_pending_model_submission("lesson-2#1", "24")
+    resumed: list[tuple[str, str]] = []
+    controller.on_exercise_submitted = lambda key, answer: resumed.append((key, answer))
+
+    controller.resume_after_model_setup()
+
+    assert resumed == [
+        ("lesson-1#0", "42"),
+        ("lesson-2#1", "24"),
+    ]
+    assert mw._curriculum_view.shown_lessons == ["lesson-1"]
+    assert controller._pending_model_submission is None
+    assert controller._pending_model_submissions == {}
     assert controller._pending_model_lesson_id is None
 
 

@@ -1270,6 +1270,7 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     lesson = _Task()
     prefetch = _Task(user_facing=False)
     grade = _Task(answer="42")
+    second_grade = _Task(answer="24")
     retry = _Task()
     progress = _Task()
     debt = _Task()
@@ -1285,8 +1286,20 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
             "_progress_workers": {"lesson-1#0:correct": progress},
             "_pending_model_skeleton": False,
             "_pending_model_submission": None,
+            "_pending_model_submissions": {},
             "_pending_model_retry_key": None,
             "_pending_model_lesson_id": None,
+            "_remember_pending_model_submission": (
+                lambda self, key, answer: (
+                    self._pending_model_submissions.__setitem__(key, answer),
+                    setattr(
+                        self,
+                        "_pending_model_submission",
+                        self._pending_model_submission or (key, answer),
+                    ),
+                )
+            ),
+            "_persist_waiting_model_submission": lambda self, lesson_id, index: None,
         },
     )()
     window = type(
@@ -1305,7 +1318,10 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
                 (1, "2026-07-21"): daily_extra,
             },
             "_lesson_workers": {"lesson-1": lesson, "lesson-2": prefetch},
-            "_grade_workers": {"lesson-1#0": grade},
+            "_grade_workers": {
+                "lesson-1#0": grade,
+                "lesson-2#1": second_grade,
+            },
             "_retired_project_workers": [],
             "_prune_retired_project_workers": lambda self: None,
         },
@@ -1314,12 +1330,25 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     assert MainWindow._retire_course_tasks_for_model_change(window)
 
     assert controller._pending_model_submission == ("lesson-1#0", "42")
+    assert controller._pending_model_submissions == {
+        "lesson-1#0": "42",
+        "lesson-2#1": "24",
+    }
     assert controller._pending_model_lesson_id == "lesson-1"
     assert chat_panel.retired
     assert chat_controller.retired
     assert all(
         task.stop_requested
-        for task in (lesson, prefetch, grade, retry, debt, daily, daily_extra)
+        for task in (
+            lesson,
+            prefetch,
+            grade,
+            second_grade,
+            retry,
+            debt,
+            daily,
+            daily_extra,
+        )
     )
     assert window._debt_worker is None
     assert window._last_daily_worker is None
@@ -1331,7 +1360,14 @@ def test_model_switch_retires_old_course_tasks_and_resumes_visible_grade() -> No
     assert controller._progress_workers == {"lesson-1#0:correct": progress}
     assert not progress.stop_requested
     assert set(window._retired_project_workers) == {
-        lesson, prefetch, grade, retry, debt, daily, daily_extra,
+        lesson,
+        prefetch,
+        grade,
+        second_grade,
+        retry,
+        debt,
+        daily,
+        daily_extra,
     }
 
 

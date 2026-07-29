@@ -1935,11 +1935,26 @@ class MainWindow(QMainWindow):
             controller._pending_model_skeleton = True
 
         if active_grades:
-            lesson_key, worker = next(iter(active_grades.items()))
-            answer = str(getattr(worker, "_answer", "") or "")
-            if answer:
-                controller._pending_model_submission = (lesson_key, answer)
-                controller._pending_model_lesson_id = lesson_key.split("#", 1)[0]
+            controller._pending_model_submissions.clear()
+            controller._pending_model_submission = None
+            controller._pending_model_lesson_id = None
+            for lesson_key, worker in active_grades.items():
+                answer = str(getattr(worker, "_answer", "") or "")
+                if not answer:
+                    continue
+                controller._remember_pending_model_submission(lesson_key, answer)
+                lesson_id = lesson_key.split("#", 1)[0]
+                controller._persist_waiting_model_submission(
+                    lesson_id,
+                    (
+                        int(lesson_key.split("#", 1)[1])
+                        if "#" in lesson_key
+                        and lesson_key.split("#", 1)[1].isdigit()
+                        else 0
+                    ),
+                )
+                if controller._pending_model_lesson_id is None:
+                    controller._pending_model_lesson_id = lesson_id
                 resume_needed = True
         elif active_retries:
             lesson_key = next(iter(active_retries))
