@@ -1504,6 +1504,79 @@ def test_cached_lesson_drops_blank_reference_and_deduplicates_evidence(
     assert "   4 → import sys" in detail.content_md
 
 
+def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from __future__ import annotations\n"
+        "\n"
+        "\n"
+        "import sys\n"
+        "from pathlib import Path\n",
+        encoding="utf-8",
+    )
+    old_ref = CodeRef(file="main.py", lines=[3, 4])
+    curriculum = Curriculum(
+        project_id=25,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="imports",
+                title="认识 import",
+                part=1,
+                concept_refs=["import", "sys", "pathlib"],
+                user_code_refs=[old_ref],
+            )
+        ],
+        details={
+            "imports": LessonDetail(
+                content_md=(
+                    "## 3. 用法逐步拆\n先理解 import。\n"
+                    "## 4. 回到项目\n旧证据。\n"
+                    "## 5. 容易踩的坑\n注意大小写。"
+                ),
+                user_code_refs=[old_ref],
+                exercises=[
+                    Exercise(
+                        type="mcq",
+                        user_answer="A",
+                        expected_output="A",
+                    )
+                ],
+            )
+        },
+    )
+    assert save_curriculum(curriculum)
+
+    loaded = load_curriculum(25, expected_project_path=project)
+
+    assert loaded is not None
+    assert loaded.skeleton[0].user_code_refs[0].lines == [4]
+    detail = loaded.details["imports"]
+    assert detail.user_code_refs[0].lines == [4]
+    assert detail.content_md.count("import sys") == 1
+    assert "   3 →" not in detail.content_md
+    restored = load_curriculum(25, expected_project_path=project)
+    assert restored is not None
+    assert restored.skeleton[0].user_code_refs[0].lines == [4]
+
+
 def test_cached_course_repairs_wrong_existing_entry_without_losing_learning_activity(
     tmp_path,
 ) -> None:

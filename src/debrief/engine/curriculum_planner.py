@@ -2323,27 +2323,18 @@ def _ground_cached_lesson_detail(
     language: str = "Python",
 ) -> bool:
     """Repair an old started lesson with scanner-verified project evidence."""
-    refs = []
-    for ref in spec.user_code_refs or []:
-        file_rel = str(ref.file or "").strip()
-        if not file_rel:
-            continue
-        lines = []
-        for raw_line in ref.lines or []:
-            try:
-                line = int(raw_line)
-            except (TypeError, ValueError):
-                continue
-            if line > 0:
-                lines.append(line)
-        if lines:
-            refs.append(CodeRef(
-                file=file_rel,
-                lines=lines,
-                why_relevant=str(ref.why_relevant or "").strip(),
-            ))
+    refs = (
+        _verified_lesson_code_refs(
+            Path(project_path),
+            list(spec.user_code_refs or []),
+        )
+        if project_path
+        else list(spec.user_code_refs or [])
+    )
 
-    changed = detail.user_code_refs != refs
+    changed = spec.user_code_refs != refs or detail.user_code_refs != refs
+    if spec.user_code_refs != refs:
+        spec.user_code_refs = refs
     if changed:
         detail.user_code_refs = refs
 
