@@ -1404,7 +1404,7 @@ def test_cached_course_repairs_wrong_existing_entry_without_losing_learning_acti
     assert detail.exercises[0].user_answer == "入口会先调用 main"
     assert detail.exercises[0].grade == "correct"
     assert detail.content_md.count("## 4.") == 1
-    assert "`agent_cli/main.py` 第 4 行" in detail.content_md
+    assert "`agent_cli/main.py` · 第 4 行" in detail.content_md
     assert "acp_adapter/server.py" not in detail.content_md
 
 

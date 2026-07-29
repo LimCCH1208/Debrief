@@ -741,6 +741,24 @@ def lesson_detail_quality_issues(
         )
         if not cited_allowed_ref:
             issues.append("项目讲解没有在正文中标出真实文件和行号")
+        project_section = _numbered_lesson_section(content, 4)
+        if any(
+            marker in project_section
+            for marker in (
+                "很可能",
+                "可能会",
+                "可能调用",
+                "也许",
+                "或许",
+                "大概",
+                "推测",
+                "猜测",
+                "应该会",
+                "似乎",
+                "看起来会",
+            )
+        ):
+            issues.append("项目证据段包含无法由代码片段直接证明的推测")
         if (
             "entry_point" in spec.concept_refs
             and any(
@@ -749,7 +767,6 @@ def lesson_detail_quality_issues(
                 for line in ref.lines
             )
         ):
-            project_section = _numbered_lesson_section(content, 4)
             if any(
                 marker in project_section
                 for marker in (
@@ -2103,7 +2120,65 @@ def _cached_language(data: dict) -> str:
     return detect_project_language(data.get("project_path") or "", evidence).name
 
 
-def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool:
+def _verified_project_evidence_section(
+    spec: LessonSpec,
+    project_path: str,
+    language: str,
+) -> str:
+    """Render project evidence from local files instead of model prose."""
+    evidence_blocks = []
+    profile = profile_for_language(language)
+    for ref in (spec.user_code_refs or [])[:2]:
+        file_rel = str(ref.file or "").strip()
+        lines = []
+        for raw_line in ref.lines or []:
+            try:
+                line = int(raw_line)
+            except (TypeError, ValueError):
+                continue
+            if line > 0:
+                lines.append(line)
+        if not file_rel or not lines:
+            continue
+        snippet = _read_code_snippet(
+            project_path,
+            file_rel,
+            lines,
+            context_each_side=2,
+        )
+        if not snippet:
+            continue
+        locations = "、".join(str(line) for line in lines[:4])
+        reason = str(ref.why_relevant or "本关扫描到的真实项目证据").strip()
+        evidence_blocks.append(
+            f"### `{file_rel}` · 第 {locations} 行\n"
+            f"项目索引把这里标记为：{reason}。\n\n"
+            f"```{profile.code_fence}\n{snippet}\n```"
+        )
+    if not evidence_blocks:
+        return ""
+    concepts = "、".join(
+        str(concept).strip()
+        for concept in spec.concept_refs
+        if str(concept).strip()
+    ) or "本关规则"
+    return (
+        "## 4. 把这条判断带回你的项目\n"
+        f"下面是 debrief 从本地项目直接读取的证据。本关用「{concepts}」"
+        "的判断方法来读它，但只把片段实际出现的内容当成项目事实。\n\n"
+        + "\n\n".join(evidence_blocks)
+        + "\n\n片段没有出现的函数、调用或运行结果，不视为已经证实。"
+        "需要继续确认时，沿片段中的函数名打开定义，或在项目中找到对应关键字的真实代码后再下结论。\n\n"
+    )
+
+
+def _ground_cached_lesson_detail(
+    detail: LessonDetail,
+    spec: LessonSpec,
+    *,
+    project_path: str = "",
+    language: str = "Python",
+) -> bool:
     """Repair an old started lesson with scanner-verified project evidence."""
     refs = []
     for ref in spec.user_code_refs or []:
@@ -2132,6 +2207,40 @@ def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool
         detail.user_code_refs = refs
 
     content = str(detail.content_md or "").strip()
+    verified_section = (
+        _verified_project_evidence_section(
+            spec,
+            project_path,
+            language,
+        )
+        if project_path
+        else ""
+    )
+    if verified_section:
+        existing_section = re.search(
+            r"(?ms)^## 4\..*?(?=^## \d+\.|\Z)",
+            content,
+        )
+        if existing_section:
+            grounded_content = (
+                content[:existing_section.start()]
+                + verified_section
+                + content[existing_section.end():]
+            ).strip()
+        else:
+            next_heading = re.search(r"(?m)^## 5\.", content)
+            grounded_content = (
+                content[:next_heading.start()]
+                + verified_section
+                + content[next_heading.start():]
+                if next_heading
+                else content + "\n\n" + verified_section.rstrip()
+            ).strip()
+        if grounded_content != content:
+            detail.content_md = grounded_content
+            changed = True
+        return changed
+
     cited = any(
         ref.file in content and any(str(line) in content for line in ref.lines)
         for ref in refs
@@ -2171,12 +2280,23 @@ def _ground_cached_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool
     return True
 
 
-def _ground_generated_lesson_detail(detail: LessonDetail, spec: LessonSpec) -> bool:
+def _ground_generated_lesson_detail(
+    detail: LessonDetail,
+    spec: LessonSpec,
+    *,
+    project_path: str = "",
+    language: str = "Python",
+) -> bool:
     """Replace model-proposed evidence with scanner-verified project references."""
     if not spec.user_code_refs:
         return False
     detail.user_code_refs = []
-    return _ground_cached_lesson_detail(detail, spec)
+    return _ground_cached_lesson_detail(
+        detail,
+        spec,
+        project_path=project_path,
+        language=language,
+    )
 
 
 def _repair_obvious_prose_repetitions(detail: LessonDetail) -> bool:
@@ -2436,7 +2556,12 @@ def load_curriculum(
                 cache_repaired = True
             if _backfill_cached_exercise_concept_refs(detail, spec):
                 cache_repaired = True
-            if _ground_cached_lesson_detail(detail, spec):
+            if _ground_cached_lesson_detail(
+                detail,
+                spec,
+                project_path=str(data.get("project_path") or ""),
+                language=cached_language,
+            ):
                 cache_repaired = True
             if _repair_unanswered_reused_transfer(
                 detail,
@@ -2921,7 +3046,12 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
     def sync_detail(spec: LessonSpec) -> None:
         detail = curriculum.details.get(spec.id)
         if detail is not None:
-            _ground_cached_lesson_detail(detail, spec)
+            _ground_cached_lesson_detail(
+                detail,
+                spec,
+                project_path=str(project_root),
+                language=curriculum.language,
+            )
 
     def row_rank(row: dict, kinds: tuple[str, ...]) -> tuple[int, int, int, str, int]:
         file = _local_outline_file(row).replace("\\", "/")
@@ -4245,7 +4375,12 @@ async def generate_lesson_detail(
             deadline=deadline,
         )
         detail = _lesson_detail_from_data(data or {}, language.name)
-        _ground_generated_lesson_detail(detail, spec)
+        _ground_generated_lesson_detail(
+            detail,
+            spec,
+            project_path=curriculum.project_path,
+            language=curriculum.language,
+        )
         structural_issues = []
         if raw and not _raw_contains_complete_json_object(raw):
             structural_issues.append(

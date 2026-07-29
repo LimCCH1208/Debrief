@@ -320,6 +320,87 @@ def test_generated_lesson_uses_only_scanner_verified_code_references() -> None:
     assert "invented.py" not in detail.content_md
 
 
+def test_generated_project_section_uses_local_code_not_model_speculation(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _ground_generated_lesson_detail,
+        _lesson_detail_from_data,
+        _numbered_lesson_section,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "from debrief.__main__ import main\n\n"
+        'if __name__ == "__main__":\n'
+        "    raise SystemExit(main())\n",
+        encoding="utf-8",
+    )
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "在 app.py 第 2 行，trace = await agent.read_history(project) 等待历史读取完成，再把结果交给 trace。这里的证据同时给出了等待对象、接收变量和后续用途。你可以先遮住答案，预测 trace 会在什么时候获得值，再回到代码验证。",
+        "在 main.py 第 4 行，main() 很可能会调用 print() 输出内容。",
+    )
+    detail = _lesson_detail_from_data(data)
+    spec = LessonSpec(
+        id="l1",
+        title="print 让程序说话",
+        part=1,
+        concept_refs=["print", "function_call", "output"],
+        user_code_refs=[
+            CodeRef(
+                file="main.py",
+                lines=[4],
+                why_relevant="项目入口中的函数调用",
+            )
+        ],
+    )
+
+    assert _ground_generated_lesson_detail(
+        detail,
+        spec,
+        project_path=str(project),
+        language="Python",
+    )
+
+    section = _numbered_lesson_section(detail.content_md, 4)
+    assert "很可能" not in section
+    assert "raise SystemExit(main())" in section
+    assert "`main.py` · 第 4 行" in section
+    assert "项目入口中的函数调用" in section
+    assert "片段没有出现的函数、调用或运行结果，不视为已经证实" in section
+
+
+def test_quality_gate_rejects_speculation_in_project_evidence() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "在 app.py 第 2 行，trace = await agent.read_history(project) 等待历史读取完成，再把结果交给 trace。这里的证据同时给出了等待对象、接收变量和后续用途。你可以先遮住答案，预测 trace 会在什么时候获得值，再回到代码验证。",
+        "在 app.py 第 2 行，这个调用很可能会在内部继续读取网络数据。",
+    )
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="等待",
+            part=2,
+            concept_refs=["await"],
+            user_code_refs=[CodeRef(file="app.py", lines=[2])],
+        ),
+    )
+
+    assert "项目证据段包含无法由代码片段直接证明的推测" in issues
+
+
 def test_quality_gate_rejects_calling_a_later_entry_anchor_the_first_code() -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,
@@ -938,8 +1019,15 @@ def test_cache_keeps_a_complete_beginner_lesson(monkeypatch, tmp_path) -> None:
     loaded = load_curriculum(31)
 
     assert loaded is not None
-    assert loaded.details["lesson-1"].content_md == detail.content_md
-    assert loaded.details["lesson-1"].exercises[0].concept_refs == ["await"]
+    loaded_detail = loaded.details["lesson-1"]
+    assert "## 0. 从这里开始" in loaded_detail.content_md
+    assert "trace = await agent.read_history(project)" in loaded_detail.content_md
+    assert "`app.py` · 第 2 行" in loaded_detail.content_md
+    assert "片段没有出现的函数、调用或运行结果，不视为已经证实" in (
+        loaded_detail.content_md
+    )
+    assert "这里的证据同时给出了等待对象" not in loaded_detail.content_md
+    assert loaded_detail.exercises[0].concept_refs == ["await"]
     assert loaded.recovery_activity == {}
 
 
@@ -1040,7 +1128,13 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
 
     assert detail is not None
     assert responses == []
-    assert detail.content_md == _complete_content()
+    assert "## 0. 从这里开始" in detail.content_md
+    assert "## 6. 关键点总结" in detail.content_md
+    assert "trace = await agent.read_history(project)" in detail.content_md
+    assert "`app.py` · 第 2 行" in detail.content_md
+    assert "片段没有出现的函数、调用或运行结果，不视为已经证实" in (
+        detail.content_md
+    )
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
 
 
@@ -1446,7 +1540,8 @@ def test_generation_fills_omitted_verified_evidence_without_retry(
         lines=[2],
         why_relevant="真实等待项目历史",
     )]
-    assert "`app.py` 第 2 行" in detail.content_md
+    assert "`app.py` · 第 2 行" in detail.content_md
+    assert "trace = await agent.read_history(project)" in detail.content_md
 
 
 def test_external_model_repairs_invalid_lesson_json_without_switching_provider(
