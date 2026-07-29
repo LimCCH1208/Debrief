@@ -4622,6 +4622,7 @@ async def generate_lesson_detail(
             project_path=curriculum.project_path,
             language=curriculum.language,
         )
+        converted = _convert_blocked_runtime_checks_to_read_only_mcq(detail)
         structural_issues = []
         if raw and not _raw_contains_complete_json_object(raw):
             structural_issues.append(
@@ -4643,47 +4644,32 @@ async def generate_lesson_detail(
             ),
         )
         if report.passed:
+            if converted:
+                converted_label = "、".join(
+                    f"练习 {index}（{blocked}）"
+                    for index, blocked in converted
+                )
+                logger.warning(
+                    "lesson {} 的 {} 已转为只读判断题并通过完整教学验收",
+                    lesson_id,
+                    converted_label,
+                )
+                _emit_progress(
+                    progress,
+                    task="lesson_detail",
+                    active_index=2,
+                    title="受限练习已转换为只读判断题",
+                    message=(
+                        f"{converted_label} 不会在本机执行；课程正文、项目证据和"
+                        "检查点结构已重新验收。"
+                    ),
+                    model=router.config.model,
+                    lesson_id=lesson_id,
+                )
             break
 
         issues = list(report.issues)
         if attempt == 3:
-            converted = _convert_blocked_runtime_checks_to_read_only_mcq(detail)
-            if converted:
-                repaired_report = assess_payload(
-                    data,
-                    model=str(router.config.model or ""),
-                    stage="lesson_detail",
-                    required_keys=("content_md", "exercises"),
-                    semantic_issues=structural_issues + lesson_detail_quality_issues(
-                        detail,
-                        spec,
-                        is_first_lesson=is_first_lesson,
-                    ),
-                )
-                if repaired_report.passed:
-                    converted_label = "、".join(
-                        f"练习 {index}（{blocked}）"
-                        for index, blocked in converted
-                    )
-                    logger.warning(
-                        "lesson {} 的 {} 已转为只读判断题并通过完整教学验收",
-                        lesson_id,
-                        converted_label,
-                    )
-                    _emit_progress(
-                        progress,
-                        task="lesson_detail",
-                        active_index=2,
-                        title="受限练习已转换为只读判断题",
-                        message=(
-                            f"{converted_label} 不会在本机执行；课程正文、项目证据和"
-                            "检查点结构已重新验收。"
-                        ),
-                        model=router.config.model,
-                        lesson_id=lesson_id,
-                    )
-                    break
-                issues = list(repaired_report.issues)
             if raw:
                 _dump_raw_for_debug(
                     f"lesson_detail_{lesson_id}_final",

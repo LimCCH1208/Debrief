@@ -38,6 +38,7 @@ _BLOCKED_CALLS = {
     "getattr", "globals", "help", "input", "locals", "memoryview", "open",
     "setattr", "vars",
 }
+_ALLOWED_DUNDER_NAMES = {"__name__"}
 _BLOCKED_FILESYSTEM_ATTRIBUTES = {
     "absolute",
     "chmod",
@@ -465,7 +466,11 @@ def validate_exercise_code(
             return f"文件操作 {node.attr}"
         elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             return node.attr
-        elif isinstance(node, ast.Name) and node.id.startswith("__"):
+        elif (
+            isinstance(node, ast.Name)
+            and node.id.startswith("__")
+            and node.id not in _ALLOWED_DUNDER_NAMES
+        ):
             return node.id
     return None
 

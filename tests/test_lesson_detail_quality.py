@@ -1301,7 +1301,7 @@ def test_deepseek_lesson_retry_replaces_unrunnable_top_level_await(
     assert detail.exercises[0].code == repaired["exercises"][0]["code"]
 
 
-def test_generation_keeps_valid_lesson_when_only_final_runtime_check_is_blocked(
+def test_generation_converts_valid_blocked_runtime_check_without_model_retry(
     monkeypatch, tmp_path,
 ) -> None:
     from debrief.engine.curriculum_planner import (
@@ -1315,11 +1315,9 @@ def test_generation_keeps_valid_lesson_when_only_final_runtime_check_is_blocked(
     project.mkdir()
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     blocked = _valid_data()
-    blocked["exercises"][0]["code"] = (
-        'with open("state.txt", encoding="utf-8") as handle:\n'
-        "    task_status = handle.read()"
-    )
-    responses = [blocked, blocked, blocked]
+    blocked["exercises"][0]["code"] = "import sys\nprint(sys.version_info.major)"
+    blocked["exercises"][0]["expected_output"] = "3"
+    responses = [blocked]
 
     class _Router:
         config = SimpleNamespace(model="deepseek/deepseek-v4-pro")
@@ -1357,10 +1355,11 @@ def test_generation_keeps_valid_lesson_when_only_final_runtime_check_is_blocked(
     )
 
     assert detail is not None
-    assert len(router.calls) == 3
+    assert len(router.calls) == 1
     assert responses == []
     assert detail.exercises[0].type == "mcq"
     assert detail.exercises[0].expected_output == "A"
+    assert detail.exercises[0].options[0] == "A. 3"
     assert lesson_detail_quality_issues(detail, spec) == []
     assert any(
         event["title"] == "受限练习已转换为只读判断题"

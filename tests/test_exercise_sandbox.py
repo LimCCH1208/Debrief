@@ -105,6 +105,9 @@ def test_validator_blocks_common_keyword_filter_bypasses() -> None:
     ) == "文件操作 read_text"
     assert exercise_sandbox.validate_exercise_code("getattr(object, 'x')\n") == "getattr"
     assert exercise_sandbox.validate_exercise_code("print((1).__class__)\n") == "__class__"
+    assert exercise_sandbox.validate_exercise_code(
+        'if __name__ == "__main__":\n    print("ready")\n'
+    ) is None
     assert exercise_sandbox.validate_exercise_code("open('secret.txt').read()\n") == "open"
     assert exercise_sandbox.validate_exercise_code("import math, json\nprint(math.sqrt(9))\n") is None
 
