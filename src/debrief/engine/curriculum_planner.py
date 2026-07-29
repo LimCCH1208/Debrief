@@ -1714,7 +1714,12 @@ def _archive_mismatched_curriculum_cache(
         _project_path_identity(cached_project_path).encode("utf-8")
     ).hexdigest()[:10]
     archived: list[Path] = []
-    for source in (cache_path(project_id), cache_backup_path(project_id)):
+    for source in (
+        cache_path(project_id),
+        cache_backup_path(project_id),
+        cache_source_change_path(project_id),
+        cache_discard_path(project_id),
+    ):
         if not source.exists():
             continue
         target = archive_dir / f"{source.name}.{stamp}-{identity}"
@@ -1724,6 +1729,86 @@ def _archive_mismatched_curriculum_cache(
         except OSError as exc:
             logger.warning("archive mismatched curriculum cache failed: {}", exc)
     return archived
+
+
+def _recover_rebound_curriculum_cache(
+    project_id: int,
+    expected_project_path: str | Path,
+) -> bool:
+    """Rebind a path-matching cache after SQLite restored an older project id map."""
+    candidates: list[tuple[int, int, dict]] = []
+    pattern = re.compile(r"^curriculum_(\d+)\.json(?:\.bak)?$")
+    for candidate in _appdata().glob("curriculum_*.json*"):
+        match = pattern.fullmatch(candidate.name)
+        if match is None:
+            continue
+        source_id = int(match.group(1))
+        if source_id == int(project_id) or cache_discard_path(source_id).exists():
+            continue
+        try:
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+            modified = candidate.stat().st_mtime_ns
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(data, dict) or not _curriculum_matches_project_path(
+            data,
+            expected_project_path,
+        ):
+            continue
+        candidates.append((modified, source_id, data))
+    if not candidates:
+        return False
+
+    _, source_id, data = max(candidates, key=lambda item: item[0])
+    rebound = dict(data)
+    rebound["project_id"] = int(project_id)
+    payload = json.dumps(rebound, ensure_ascii=False, indent=2)
+    saved = False
+    for destination in (cache_backup_path(project_id), cache_path(project_id)):
+        try:
+            _atomic_write_text(destination, payload)
+            saved = True
+        except OSError as exc:
+            logger.warning(
+                "rebind curriculum cache write failed for {}: {}",
+                destination.name,
+                exc,
+            )
+    if not saved:
+        return False
+
+    marker = read_curriculum_source_change(source_id)
+    source_can_be_archived = True
+    if marker is not None:
+        rebound_marker = dict(marker)
+        rebound_marker["project_id"] = int(project_id)
+        replacement = rebound_marker.get("replacement_route")
+        if isinstance(replacement, dict):
+            rebound_marker["replacement_route"] = {
+                **replacement,
+                "project_id": int(project_id),
+            }
+        try:
+            _atomic_write_text(
+                cache_source_change_path(project_id),
+                json.dumps(rebound_marker, ensure_ascii=False, indent=2),
+            )
+        except OSError as exc:
+            source_can_be_archived = False
+            logger.warning("rebind curriculum replacement marker failed: {}", exc)
+
+    if source_can_be_archived:
+        _archive_mismatched_curriculum_cache(
+            source_id,
+            str(expected_project_path),
+        )
+    logger.warning(
+        "rebound curriculum cache from project id {} to {} for {}",
+        source_id,
+        project_id,
+        expected_project_path,
+    )
+    return True
 
 
 def _safe_source_relative_path(project_root: Path, value: str) -> str:
@@ -3007,25 +3092,38 @@ def load_curriculum(
         project_id,
         expected_project_path=expected_project_path,
     )
+    if (
+        loaded is not None
+        and expected_project_path is not None
+        and not _curriculum_matches_project_path(loaded[0], expected_project_path)
+    ):
+        archived = _archive_mismatched_curriculum_cache(
+            project_id,
+            str(loaded[0].get("project_path") or ""),
+        )
+        logger.warning(
+            "ignore curriculum {} for another project path; archived {} file(s)",
+            project_id,
+            len(archived),
+        )
+        loaded = None
+    if (
+        loaded is None
+        and expected_project_path is not None
+        and _recover_rebound_curriculum_cache(
+            project_id,
+            expected_project_path,
+        )
+    ):
+        loaded = _read_curriculum_payload(
+            project_id,
+            expected_project_path=expected_project_path,
+        )
     if loaded is None:
         return None
     try:
         data, source = loaded
         recovered_from_backup = source != p
-        if (
-            expected_project_path is not None
-            and not _curriculum_matches_project_path(data, expected_project_path)
-        ):
-            archived = _archive_mismatched_curriculum_cache(
-                project_id,
-                str(data.get("project_path") or ""),
-            )
-            logger.warning(
-                "ignore curriculum {} for another project path; archived {} file(s)",
-                project_id,
-                len(archived),
-            )
-            return None
         changed_files = _source_revision_changes(data)
         if changed_files:
             _archive_source_changed_curriculum_cache(

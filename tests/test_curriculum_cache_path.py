@@ -393,6 +393,109 @@ def test_curriculum_load_archives_reused_project_id_before_regeneration(
     assert [lesson.id for lesson in restored.skeleton] == ["new"]
 
 
+def test_curriculum_load_recovers_matching_cache_after_database_project_id_rebind(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    current_project = tmp_path / "current-project"
+    save_curriculum(
+        Curriculum(
+            project_id=2,
+            project_path=str(tmp_path / "other-project"),
+            generated_at="2026-07-22T00:00:00",
+            skeleton=[LessonSpec(id="other", title="其他项目课程")],
+        )
+    )
+    save_curriculum(
+        Curriculum(
+            project_id=3,
+            project_path=str(current_project),
+            generated_at="2026-07-22T01:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="entry",
+                    title="应恢复的课程",
+                    status="completed",
+                )
+            ],
+        )
+    )
+
+    restored = load_curriculum(
+        2,
+        expected_project_path=current_project,
+    )
+
+    assert restored is not None
+    assert restored.project_id == 2
+    assert restored.project_path == str(current_project)
+    assert [(lesson.id, lesson.status) for lesson in restored.skeleton] == [
+        ("entry", "completed")
+    ]
+    rebound_payload = json.loads(cache_path(2).read_text(encoding="utf-8"))
+    assert rebound_payload["project_id"] == 2
+    assert rebound_payload["project_path"] == str(current_project)
+
+
+def test_curriculum_rebind_migrates_pending_route_replacement_marker(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        begin_curriculum_route_replacement,
+        cache_source_change_path,
+        load_curriculum,
+        read_curriculum_source_change,
+        save_curriculum,
+        stage_curriculum_route_replacement,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "project"
+    old = Curriculum(
+        project_id=3,
+        project_path=str(project),
+        generated_at="2026-07-22T00:00:00",
+        skeleton=[LessonSpec(id="old", title="旧课程")],
+    )
+    assert save_curriculum(old)
+    assert begin_curriculum_route_replacement(old)
+    replacement = Curriculum(
+        project_id=3,
+        project_path=str(project),
+        generated_at="2026-07-22T01:00:00",
+        skeleton=[LessonSpec(id="new", title="替代课程")],
+    )
+    assert stage_curriculum_route_replacement(replacement)
+    assert save_curriculum(replacement)
+    old_notice = read_curriculum_source_change(3)
+    assert old_notice is not None
+    old_replacement_path = old_notice["replacement_route"]["project_path"]
+
+    restored = load_curriculum(2, expected_project_path=project)
+
+    assert restored is not None
+    assert restored.project_id == 2
+    notice = read_curriculum_source_change(2)
+    assert notice is not None
+    assert notice["project_id"] == 2
+    assert notice["replacement_route"]["project_id"] == 2
+    assert notice["replacement_route"]["project_path"] == old_replacement_path
+    assert not cache_source_change_path(3).exists()
+
+
 def test_curriculum_load_prefers_matching_backup_over_newer_mismatched_primary(
     monkeypatch, tmp_path,
 ) -> None:

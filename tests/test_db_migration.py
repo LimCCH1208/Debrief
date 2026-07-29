@@ -414,6 +414,81 @@ def test_resilient_open_falls_back_to_previous_verified_snapshot(tmp_path) -> No
         recovered.close()
 
 
+def test_database_snapshot_recovery_rebinds_newer_curriculum_by_project_path(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    path = data_dir / "temp" / "debrief.db"
+    first_project = tmp_path / "first"
+    other_project = tmp_path / "other"
+    target_project = tmp_path / "target"
+
+    database = DB.open_resilient(path)
+    database.upsert_project(str(first_project), "first")
+    database.create_recovery_snapshot()
+    other_id = database.upsert_project(str(other_project), "other")
+    target_id = database.upsert_project(str(target_project), "target")
+    assert (other_id, target_id) == (2, 3)
+    assert save_curriculum(
+        Curriculum(
+            project_id=other_id,
+            project_path=str(other_project),
+            generated_at="2026-07-29T00:00:00",
+            skeleton=[LessonSpec(id="other", title="其他项目课程")],
+        )
+    )
+    assert save_curriculum(
+        Curriculum(
+            project_id=target_id,
+            project_path=str(target_project),
+            generated_at="2026-07-29T01:00:00",
+            skeleton=[
+                LessonSpec(
+                    id="entry",
+                    title="目标项目课程",
+                    status="completed",
+                )
+            ],
+        )
+    )
+    database.close()
+
+    path.write_bytes(b"broken primary")
+    path.with_name("debrief.db.recovery.bak").write_bytes(b"broken recovery")
+    recovered = DB.open_resilient(path)
+    try:
+        assert recovered.recovered_from_backup == path.with_name(
+            "debrief.db.recovery.prev.bak"
+        )
+        rebound_id = recovered.upsert_project(str(target_project), "target")
+        assert rebound_id == 2
+        curriculum = load_curriculum(
+            rebound_id,
+            expected_project_path=target_project,
+        )
+        assert curriculum is not None
+        assert curriculum.project_id == rebound_id
+        assert curriculum.project_path == str(target_project)
+        assert [(item.id, item.status) for item in curriculum.skeleton] == [
+            ("entry", "completed")
+        ]
+        assert tuple(recovered._conn.execute("PRAGMA quick_check").fetchone()) == (
+            "ok",
+        )
+    finally:
+        recovered.close()
+
+
 def test_resilient_open_without_snapshot_starts_fresh_and_preserves_corrupt_primary(
     tmp_path,
 ) -> None:
