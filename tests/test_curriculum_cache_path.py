@@ -829,6 +829,81 @@ def test_v7_python_course_migrates_without_losing_progress(monkeypatch, tmp_path
     )
 
 
+def test_oversized_v7_python_course_is_rebuilt_and_preserves_progress(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        cache_path,
+        inspect_curriculum_route_status,
+        load_curriculum,
+        read_curriculum_source_change,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    project = tmp_path / "python-project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\nname='legacy-course'\n",
+        encoding="utf-8",
+    )
+    lessons = [
+        LessonSpec(
+            id=f"lesson-{index:02d}",
+            title=f"旧版逐项课程 {index:02d}",
+            part=1 + (index - 1) // 5,
+            status="completed" if index == 1 else "pending",
+            user_code_refs=[CodeRef(file="app.py", lines=[index])],
+        )
+        for index in range(1, 18)
+    ]
+    curriculum = Curriculum(
+        project_id=12,
+        project_path=str(project),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=lessons,
+        details={
+            "lesson-01": LessonDetail(
+                content_md="旧版已完成课程",
+                exercises=[Exercise(grade="correct", user_answer="入口")],
+            )
+        },
+    )
+    save_curriculum(curriculum)
+    data = json.loads(cache_path(12).read_text(encoding="utf-8"))
+    data.pop("language")
+    data["prompt_version"] = 7
+    data["detail_prompt_version"] = 7
+    cache_path(12).write_text(
+        json.dumps(data, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    lessons_preview, source_changes, refresh_reason, cached_count = (
+        inspect_curriculum_route_status(12)
+    )
+
+    assert lessons_preview == []
+    assert source_changes == []
+    assert refresh_reason == "prompt_upgrade"
+    assert cached_count == 17
+    assert load_curriculum(12) is None
+    assert not cache_path(12).exists()
+    notice = read_curriculum_source_change(12)
+    assert notice is not None
+    assert notice["refresh_reason"] == "prompt_upgrade"
+    assert len(notice["route_lessons"]) == 17
+    recovered = notice["recovery_activity"]["lesson-01"][0]["exercise"]
+    assert recovered["user_answer"] == "入口"
+    assert recovered["grade"] == "correct"
+
+
 def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
     monkeypatch, tmp_path,
 ) -> None:

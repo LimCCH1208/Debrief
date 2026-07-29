@@ -1369,6 +1369,7 @@ def retry_exercise_quality_issues(
 
 CURRICULUM_PROMPT_VERSION = 11  # v11: 本地路线按零基础教学坡度组织项目证据
 CURRICULUM_DETAIL_PROMPT_VERSION = 13  # v13: 沙箱修复题改用无副作用状态模拟
+_LEGACY_ROUTE_MIGRATION_MAX_LESSONS = 16
 
 ProgressCallback = Callable[[dict], None]
 
@@ -2172,8 +2173,9 @@ def inspect_curriculum_route_status(
         if source_changes:
             return [], source_changes, "source_changed", cached_lesson_count
         cached_version = int(data.get("prompt_version", 0))
-        if cached_version < CURRICULUM_PROMPT_VERSION and not (
-            cached_version == 7 and _cached_language(data) == "Python"
+        if (
+            cached_version < CURRICULUM_PROMPT_VERSION
+            and not _can_migrate_python_v7(data)
         ):
             return [], [], "prompt_upgrade", cached_lesson_count
         return (
@@ -2254,6 +2256,20 @@ def _cached_language(data: dict) -> str:
         if isinstance(ref, dict) and ref.get("file")
     ]
     return detect_project_language(data.get("project_path") or "", evidence).name
+
+
+def _can_migrate_python_v7(data: dict) -> bool:
+    """Keep bounded Python v7 routes; oversized legacy courses must be rebuilt."""
+    lessons = [
+        item
+        for item in data.get("skeleton", [])
+        if isinstance(item, dict) and item.get("id") and item.get("title")
+    ]
+    return (
+        int(data.get("prompt_version", 0)) == 7
+        and _cached_language(data) == "Python"
+        and 0 < len(lessons) <= _LEGACY_ROUTE_MIGRATION_MAX_LESSONS
+    )
 
 
 _ABSTRACT_EVIDENCE_CONCEPTS = frozenset({
@@ -3034,7 +3050,7 @@ def load_curriculum(
         # prompt 版本不匹配 → 自动作废, 强制 regenerate
         cached_ver = int(data.get("prompt_version", 0))
         cached_language = _cached_language(data)
-        migrating_python_v7 = cached_ver == 7 and cached_language == "Python"
+        migrating_python_v7 = _can_migrate_python_v7(data)
         if cached_ver < CURRICULUM_PROMPT_VERSION:
             if migrating_python_v7:
                 logger.info("preserve Python curriculum cache v7 and add language metadata")
