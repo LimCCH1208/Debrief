@@ -1546,29 +1546,34 @@ def test_generated_course_replaces_unsupported_lesson_with_local_project_evidenc
             LessonSpec(
                 id="entry",
                 title="程序从哪里开始运行",
+                part=1,
                 concept_refs=["entry_point"],
             ),
             LessonSpec(
                 id="state",
                 title="变量如何保存项目状态",
+                part=2,
                 concept_refs=["variable"],
                 prereqs=["entry"],
             ),
             LessonSpec(
                 id="call",
                 title="函数如何串起一次任务",
+                part=2,
                 concept_refs=["function", "call"],
                 prereqs=["state"],
             ),
             LessonSpec(
                 id="async",
                 title="异步任务为什么需要等待",
+                part=3,
                 concept_refs=["async", "await"],
                 prereqs=["call"],
             ),
             LessonSpec(
                 id="route",
                 title="从入口复盘完整执行路线",
+                part=4,
                 concept_refs=["control_flow"],
                 prereqs=["async"],
             ),
@@ -1595,11 +1600,45 @@ def test_generated_course_replaces_unsupported_lesson_with_local_project_evidenc
     assert changed
     assert len(curriculum.skeleton) == 5
     assert all(spec.user_code_refs for spec in curriculum.skeleton)
+    assert [spec.part for spec in curriculum.skeleton] == [1, 2, 2, 3, 4]
     repaired = next(spec for spec in curriculum.skeleton if spec.id == "async")
     assert "异步" not in repaired.title
     assert "async" not in repaired.concept_refs
     assert repaired.prereqs == ["call"]
     assert "async" not in curriculum.details
+
+
+def test_generated_course_keeps_unanchored_foundation_in_part_one(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "app"
+    project.mkdir()
+    foundation = LessonSpec(
+        id="foundation",
+        title="程序到底是什么",
+        part=1,
+        concept_refs=["program", "instruction"],
+    )
+    curriculum = Curriculum(
+        project_id=36,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[foundation],
+    )
+
+    changed = reconcile_generated_curriculum_evidence(curriculum, [])
+
+    assert not changed
+    assert curriculum.skeleton == [foundation]
+    assert curriculum.skeleton[0].part == 1
+    assert curriculum.skeleton[0].title == "程序到底是什么"
+    assert curriculum.skeleton[0].user_code_refs == []
 
 
 def test_cached_first_lesson_keeps_existing_non_entry_evidence(tmp_path) -> None:

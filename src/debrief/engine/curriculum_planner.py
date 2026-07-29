@@ -3345,7 +3345,15 @@ def reconcile_generated_curriculum_evidence(
 ) -> bool:
     """Replace unsupported model lessons with truthful local-project lessons."""
     changed = bind_curriculum_evidence(curriculum, concepts)
-    unsupported = [spec for spec in curriculum.skeleton if not spec.user_code_refs]
+    # Part 1 may legitimately teach a prerequisite before it can point at one
+    # exact project line. Later parts promise project evidence, but repairing
+    # them must stay inside the same part or the validated route topology can
+    # become invalid after generation.
+    unsupported = [
+        spec
+        for spec in curriculum.skeleton
+        if spec.part > 1 and not spec.user_code_refs
+    ]
     if not unsupported:
         return changed
 
@@ -3366,8 +3374,12 @@ def reconcile_generated_curriculum_evidence(
     }
     remaining = list(candidates)
     for spec in unsupported:
-        if not remaining:
-            break
+        same_part = [
+            candidate for candidate in remaining
+            if candidate.part == spec.part
+        ]
+        if not same_part:
+            continue
 
         def candidate_rank(candidate: LessonSpec) -> tuple[int, int, int]:
             ref_keys = {
@@ -3380,10 +3392,9 @@ def reconcile_generated_curriculum_evidence(
                 len(candidate.concept_refs),
             )
 
-        replacement = max(remaining, key=candidate_rank)
+        replacement = max(same_part, key=candidate_rank)
         remaining.remove(replacement)
         spec.title = replacement.title
-        spec.part = replacement.part
         spec.concept_refs = list(replacement.concept_refs)
         spec.user_code_refs = list(replacement.user_code_refs)
         spec.estimated_minutes = replacement.estimated_minutes
