@@ -120,6 +120,12 @@ _PROFILES = {
         "Grid、Flexbox、响应式、层叠上下文、动画和性能",
         "把每条规则绑定到页面上的具体元素和可见结果",
     ),
+    "TOML": LanguageProfile(
+        "TOML", "toml", "pyproject.toml", (),
+        "表、键、值、数组和项目元数据",
+        "工具配置、入口声明和依赖约束",
+        "TOML 是配置证据，不能当作 Python 代码交给运行沙箱",
+    ),
 }
 
 

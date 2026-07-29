@@ -529,6 +529,41 @@ def test_non_python_checkpoint_does_not_claim_python_sandbox(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_toml_checkpoint_is_presented_as_read_only_evidence(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise
+    from debrief.ui.lesson_page import PredictOutputWidget, _restored_runtime_receipt
+
+    app = QApplication.instance() or QApplication([])
+    exercise = Exercise(
+        type="predict_output",
+        intro="安装后运行 greet 会做什么？",
+        code='[project.gui-scripts]\ngreet = "hello.cli:say_hello"',
+        expected_output="导入 hello.cli 并调用 say_hello",
+        language="TOML",
+        runtime_status="failed",
+        runtime_error="NameError: name 'project' is not defined",
+        runtime_exit_code=1,
+    )
+    widget = PredictOutputWidget(
+        intro=exercise.intro,
+        code=exercise.code,
+        ex_type=exercise.type,
+        language=exercise.language,
+        runtime_required=False,
+    )
+
+    assert widget._language_name == "TOML"
+    assert not widget._runtime_eligible
+    assert widget._type_node.text() == "读证据"
+    assert widget._answer_input.placeholderText() == "写下这段证据说明的行为"
+    assert _restored_runtime_receipt(exercise) is None
+    widget.close()
+    app.processEvents()
+
+
 def test_typescript_checkpoint_passes_language_to_local_runtime(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

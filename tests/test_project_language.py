@@ -504,3 +504,13 @@ def test_parsed_exercise_carries_language_into_grading_and_highlighting() -> Non
     }, "TypeScript")
 
     assert detail.exercises[0].language == "TypeScript"
+
+
+def test_toml_language_profile_is_read_only_configuration() -> None:
+    from debrief.engine.project_language import profile_for_language
+
+    profile = profile_for_language("TOML")
+
+    assert profile.name == "TOML"
+    assert profile.code_fence == "toml"
+    assert "不能当作 Python 代码" in profile.syntax_note

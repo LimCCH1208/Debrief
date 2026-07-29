@@ -687,6 +687,60 @@ def test_curriculum_cache_marks_inflight_runtime_as_interrupted(monkeypatch, tmp
     assert loaded.details["lesson-1"].exercises[0].runtime_status == "interrupted"
 
 
+def test_curriculum_cache_repairs_toml_runtime_without_losing_learning(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=20,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="读取命令入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            type="predict_output",
+            intro="安装后运行 greet 会做什么？",
+            code='[project.gui-scripts]\ngreet = "hello.cli:say_hello"',
+            expected_output="导入 hello.cli 并调用 say_hello",
+            hint="看冒号两边",
+            explanation="先读取模块名，再定位函数，所以会调用 say_hello。",
+            user_answer="导入 hello.cli 并调用 say_hello",
+            grade="correct",
+            feedback="判断正确。",
+            language="Python",
+            runtime_status="failed",
+            runtime_error="NameError: name 'project' is not defined",
+            runtime_exit_code=1,
+            runtime_elapsed_ms=25,
+            runtime_started_at="2026-07-29T12:00:00",
+        )])},
+    )
+
+    save_curriculum(curriculum)
+    loaded = load_curriculum(20)
+
+    assert loaded is not None
+    restored = loaded.details["lesson-1"].exercises[0]
+    assert restored.language == "TOML"
+    assert restored.user_answer == "导入 hello.cli 并调用 say_hello"
+    assert restored.grade == "correct"
+    assert restored.feedback == "判断正确。"
+    assert restored.runtime_status == ""
+    assert restored.runtime_error == ""
+    assert restored.runtime_exit_code is None
+    assert restored.runtime_elapsed_ms == 0
+    assert restored.runtime_started_at == ""
+
+
 def test_lesson_prompt_upgrade_keeps_route_but_drops_stale_teaching(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         Curriculum,

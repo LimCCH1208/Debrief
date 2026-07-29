@@ -2467,6 +2467,7 @@ def _ground_cached_lesson_detail(
     language: str = "Python",
 ) -> bool:
     """Repair an old started lesson with scanner-verified project evidence."""
+    changed = _repair_metadata_exercise_runtime(detail)
     refs = (
         _verified_lesson_code_refs(
             Path(project_path),
@@ -2476,7 +2477,11 @@ def _ground_cached_lesson_detail(
         else list(spec.user_code_refs or [])
     )
 
-    changed = spec.user_code_refs != refs or detail.user_code_refs != refs
+    changed = (
+        changed
+        or spec.user_code_refs != refs
+        or detail.user_code_refs != refs
+    )
     if spec.user_code_refs != refs:
         spec.user_code_refs = refs
     if changed:
@@ -2550,6 +2555,42 @@ def _ground_cached_lesson_detail(
             content = content + "\n\n" + section.rstrip()
     detail.content_md = content.strip()
     return True
+
+
+def _repair_metadata_exercise_runtime(detail: LessonDetail) -> bool:
+    """Keep configuration checks as evidence reading, never executable code."""
+    changed = False
+    exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+    for exercise in exercises:
+        if (
+            str(exercise.language or "Python").strip().casefold() == "python"
+            and exercise_syntax_issue(exercise.code, "Python")
+            == "这是一段 TOML 配置，不是可执行 Python"
+        ):
+            exercise.language = "TOML"
+            changed = True
+        if str(exercise.language or "").strip().casefold() != "toml":
+            continue
+        if any(
+            (
+                exercise.runtime_status,
+                exercise.runtime_stdout,
+                exercise.runtime_error,
+                exercise.runtime_exit_code is not None,
+                exercise.runtime_elapsed_ms,
+                exercise.runtime_started_at,
+            )
+        ):
+            exercise.runtime_status = ""
+            exercise.runtime_stdout = ""
+            exercise.runtime_error = ""
+            exercise.runtime_exit_code = None
+            exercise.runtime_elapsed_ms = 0
+            exercise.runtime_started_at = ""
+            changed = True
+    if detail.exercises:
+        detail.exercise = detail.exercises[0]
+    return changed
 
 
 def _ground_generated_lesson_detail(

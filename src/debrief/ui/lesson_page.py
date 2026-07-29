@@ -87,6 +87,11 @@ def _checkpoint_role(exercise, position: int, total: int) -> str:
 def _exercise_action_label(exercise, spec: LessonSpec) -> str:
     exercise_type = str(getattr(exercise, "type", "") or "")
     if exercise_type != "describe_state":
+        if (
+            exercise_type == "predict_output"
+            and str(getattr(exercise, "language", "") or "").casefold() == "toml"
+        ):
+            return "解释配置指向"
         return {
             "predict_output": "预测运行结果",
             "cloze": "补全缺失代码",
@@ -110,6 +115,8 @@ def _exercise_action_label(exercise, spec: LessonSpec) -> str:
 
 
 def _restored_runtime_receipt(exercise) -> RuntimeReceipt | None:
+    if not checkpoint_runtime_required(exercise):
+        return None
     status = str(getattr(exercise, "runtime_status", "") or "").strip().lower()
     if status not in {"passed", "failed", "timeout", "blocked", "cancelled"}:
         return None
@@ -2363,7 +2370,12 @@ class PredictOutputWidget(_SourceFieldFrame):
         self.setAccessibleName(title_text)
         self.setAccessibleDescription(f"{eyebrow_text}: {intro or title_text}")
 
-        self._type_node = QLabel(self.TYPE_LABELS.get(ex_type, "例题"))
+        type_label = (
+            "读证据"
+            if ex_type == "predict_output" and not self._runtime_eligible
+            else self.TYPE_LABELS.get(ex_type, "例题")
+        )
+        self._type_node = QLabel(type_label)
         self._type_node.setAccessibleName("例题类型源节点")
         self._type_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._type_node.setStyleSheet(self._status_node_qss(theme.FG_DIM))
@@ -2414,9 +2426,10 @@ class PredictOutputWidget(_SourceFieldFrame):
             v.addLayout(mcq_box)
         else:
             self._answer_input = QLineEdit()
-            self._answer_input.setPlaceholderText(
-                self.PLACEHOLDERS.get(ex_type, "在这里写答案")
-            )
+            placeholder = self.PLACEHOLDERS.get(ex_type, "在这里写答案")
+            if ex_type == "predict_output" and not self._runtime_eligible:
+                placeholder = "写下这段证据说明的行为"
+            self._answer_input.setPlaceholderText(placeholder)
             self._answer_input.setMinimumHeight(34)
             self._answer_input.setStyleSheet(
                 f"QLineEdit {{ background: transparent; color: {theme.FG}; border: none; padding: 6px 8px; }}"
