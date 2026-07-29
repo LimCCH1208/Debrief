@@ -16,7 +16,8 @@ macOS 是当前真实 GUI 验收环境，但不是产品边界。
 - 源码已从本机 Claude Code 历史与 file-history 备份恢复到 git 仓库。
 - 技术栈是 Python 3.11 + PySide6 + SQLite + LiteLLM + PyInstaller。
 - `uv.lock` 是三平台通用依赖锁，不再限定 `darwin + arm64`。
-- GitHub Actions 在 Windows、macOS、Ubuntu 上运行核心测试并构建 unsigned QA 包。
+- 仓库已准备 Windows、macOS、Ubuntu 的 GitHub Actions workflow；当前本地仓库没有
+  remote，因此尚无托管 CI 实际运行证据，不能把 workflow 文件视为绿色构建。
 - 真实 `config.json` 不进仓库；优先在 App 的“选择大模型”页面连接，或从
   `config.example.json` 复制后本地填写。
 - 当前尚未选定源码许可证，因此还不能把整个仓库描述成已经可自由重分发。Agent
@@ -35,8 +36,8 @@ macOS/Linux 下应用数据目录权限为 `0700`，主数据库、配置回退�
 | 源码启动与课程 UI | 目标支持 | 已真实验收 | 目标支持 |
 | Agent 项目发现 | 支持常见用户目录与本地轨迹 | 已真实验收 | 支持常见用户目录与本地轨迹 |
 | 模型 API Key | Windows 凭据管理器 | macOS 钥匙串 | Secret Service 密钥环 |
-| PyInstaller unsigned QA 包 | CI 构建 | CI + 本机打包 | CI 构建 |
-| 学员代码安全执行 | AppContainer 沙箱 | Seatbelt 沙箱 | Bubblewrap 沙箱 |
+| PyInstaller unsigned QA 包 | workflow 已配置，待托管验收 | CI 定义 + 本机打包已验收 | workflow 已配置，待托管验收 |
+| 学员代码安全执行 | AppContainer 已实现，待 Windows 实机验收 | Seatbelt 已真实验收 | Bubblewrap 已实现，待 Linux 实机验收 |
 
 “目标支持”表示已经进入三平台 CI 门禁，但在对应 GitHub runner 首次产生绿色证据前，
 不把它写成正式发布。Linux 练习使用 Bubblewrap 的空挂载视图、独立网络和进程命名
@@ -176,8 +177,9 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 
 ## 持续集成
 
-`.github/workflows/cross-platform-ci.yml` 在 Windows 2025、macOS 15 和 Ubuntu 24.04
-上使用同一份 frozen lock。三平台矩阵启动前，独立的 public-source job 会先拒绝密钥、
+`.github/workflows/cross-platform-ci.yml` 配置为在 Windows 2025、macOS 15 和 Ubuntu
+24.04 上使用同一份 frozen lock；当前尚无 remote，因此以下是 workflow 的门禁设计，
+不是已取得的托管运行结果。三平台矩阵启动前，独立的 public-source job 会先拒绝密钥、
 用户数据库、开发者绝对路径、未审查品牌素材和超过 GitHub 单文件上限的文件，并产出
 机器可读报告。随后矩阵运行核心测试、构建 PyInstaller onedir 包，再从冻结产物内部
 跑沙箱边界、课程闯关与产品主流程，并使用仅监听回环地址的确定性模型服务验证模型

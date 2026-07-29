@@ -26,6 +26,7 @@ venv/
 # 测试产物
 tools/test_reports/
 temp/
+$tmp/
 .playwright-mcp/
 reference_*_2026-*.png
 
