@@ -624,6 +624,43 @@ def lesson_detail_quality_issues(
         and "通配符在 TOML 里不标准" in content
     ):
         issues.append("Python 依赖版本规则被误说成 TOML 语法规则")
+    if (
+        "[project.entry-points]" in content
+        and any(marker in content for marker in ("不是标准写法", "不是标准配置"))
+    ):
+        issues.append("[project.entry-points] 被误说成非标准项目元数据")
+    if re.search(
+        r"模块路径写错[^。！？\n]{0,80}函数[^。！？\n]{0,80}ModuleNotFoundError",
+        content,
+    ):
+        issues.append("模块不存在和入口函数不存在被误说成同一种异常")
+    bound_python_paths = {
+        str(ref.file or "").replace("\\", "/")
+        for ref in spec.user_code_refs
+        if str(ref.file or "").casefold().endswith((".py", ".pyi"))
+    }
+    for path_match in re.finditer(r"`([^`\n]+\.pyi?)`", content):
+        claimed_path = path_match.group(1)
+        normalized = claimed_path.replace("\\", "/").lstrip("./")
+        line_start = content.rfind("\n", 0, path_match.start()) + 1
+        line_end = content.find("\n", path_match.end())
+        if line_end < 0:
+            line_end = len(content)
+        nearby = content[line_start:line_end]
+        if any(
+            marker in nearby
+            for marker in ("是错的", "是错误", "错误写法", "不要写", "不能写", "而不是")
+        ):
+            continue
+        if (
+            normalized not in bound_python_paths
+            and any(
+                Path(normalized).name == Path(bound).name
+                for bound in bound_python_paths
+            )
+        ):
+            issues.append("项目模块名被武断换算成了错误的源码相对路径")
+            break
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
     required_sections = (
@@ -2458,12 +2495,54 @@ def _ground_generated_lesson_detail(
 ) -> bool:
     """Replace model-proposed evidence with scanner-verified project references."""
     detail.user_code_refs = []
-    return _ground_cached_lesson_detail(
+    changed = _ground_cached_lesson_detail(
         detail,
         spec,
         project_path=project_path,
         language=language,
     )
+    return _repair_bound_python_source_paths(detail, spec) or changed
+
+
+def _repair_bound_python_source_paths(
+    detail: LessonDetail,
+    spec: LessonSpec,
+) -> bool:
+    """Replace positive guessed src-layout paths with scanner-bound paths."""
+    content = str(detail.content_md or "")
+    repaired = content
+    for ref in spec.user_code_refs:
+        bound = str(ref.file or "").replace("\\", "/").lstrip("./")
+        if not bound.startswith("src/") or not bound.casefold().endswith((".py", ".pyi")):
+            continue
+        guessed = bound.removeprefix("src/")
+        pattern = re.compile(rf"`{re.escape(guessed)}`")
+
+        def replace(match: re.Match[str]) -> str:
+            line_start = repaired.rfind("\n", 0, match.start()) + 1
+            line_end = repaired.find("\n", match.end())
+            if line_end < 0:
+                line_end = len(repaired)
+            nearby = repaired[line_start:line_end]
+            if any(
+                marker in nearby
+                for marker in (
+                    "是错的",
+                    "是错误",
+                    "错误写法",
+                    "不要写",
+                    "不能写",
+                    "而不是",
+                )
+            ):
+                return match.group(0)
+            return f"`{bound}`"
+
+        repaired = pattern.sub(replace, repaired)
+    if repaired == content:
+        return False
+    detail.content_md = repaired
+    return True
 
 
 def _repair_obvious_prose_repetitions(detail: LessonDetail) -> bool:
@@ -2542,6 +2621,17 @@ def _repair_known_python_teaching_errors(detail: LessonDetail) -> bool:
         (
             "- 缺依赖程序无法启动",
             "- 缺依赖会在导入时暴露",
+        ),
+        (
+            "`[project.entry-points]` 不是标准写法",
+            "`[project.entry-points]` 是标准元数据，但它用于自定义入口点分组；"
+            "这里要声明 GUI 命令，应选择 `[project.gui-scripts]`",
+        ),
+        (
+            "右边 `\"debrief.__main__:main\"` 必须对应真实存在的文件和函数，"
+            "否则运行时会报 `ModuleNotFoundError`。",
+            "右边的模块必须能被导入、函数也必须存在：模块不存在通常会触发 "
+            "`ModuleNotFoundError`，入口属性不存在则通常会触发 `AttributeError`。",
         ),
     )
     repaired = content
@@ -2862,6 +2952,8 @@ def load_curriculum(
                 project_path=str(data.get("project_path") or ""),
                 language=cached_language,
             ):
+                cache_repaired = True
+            if _repair_bound_python_source_paths(detail, spec):
                 cache_repaired = True
             if _repair_unanswered_reused_transfer(
                 detail,
@@ -3193,10 +3285,10 @@ def _entry_line(path: Path) -> int:
     return 1
 
 
-def _python_script_manifest_ref(
+def _python_script_manifest_refs(
     project_root: Path,
     spec: LessonSpec,
-) -> CodeRef | None:
+) -> list[CodeRef]:
     """Bind command-entry lessons to the PEP 621 declaration that creates them."""
     signal = " ".join([spec.title, *spec.concept_refs]).casefold()
     if not any(
@@ -3210,18 +3302,18 @@ def _python_script_manifest_ref(
             "入口脚本",
         )
     ):
-        return None
+        return []
     manifest = project_root / "pyproject.toml"
     if not is_safe_project_file(project_root, manifest):
-        return None
+        return []
     try:
         source = manifest.read_text(encoding="utf-8")
         metadata = tomllib.loads(source)
     except (OSError, TypeError, tomllib.TOMLDecodeError):
-        return None
+        return []
     project = metadata.get("project")
     if not isinstance(project, dict):
-        return None
+        return []
 
     preferred_tables = (
         ("gui-scripts",)
@@ -3237,7 +3329,7 @@ def _python_script_manifest_ref(
             scripts = value
             break
     if not scripts:
-        return None
+        return []
 
     command = next(
         (
@@ -3258,6 +3350,7 @@ def _python_script_manifest_ref(
         re.IGNORECASE,
     )
     header_line = None
+    manifest_ref = None
     for index, line in enumerate(lines, 1):
         if header_pattern.match(line):
             header_line = index
@@ -3267,20 +3360,67 @@ def _python_script_manifest_ref(
         if line.lstrip().startswith("["):
             break
         if command_pattern.match(line):
-            return CodeRef(
+            manifest_ref = CodeRef(
                 file="pyproject.toml",
                 lines=[index],
                 why_relevant=(
                     f"`{command}` 命令映射到 Python 调用目标的真实声明"
                 ),
             )
-    if header_line is None:
-        return None
-    return CodeRef(
-        file="pyproject.toml",
-        lines=[header_line],
-        why_relevant=f"`[project.{table_name}]` 的真实命令入口声明",
+            break
+    if manifest_ref is None:
+        if header_line is None:
+            return []
+        manifest_ref = CodeRef(
+            file="pyproject.toml",
+            lines=[header_line],
+            why_relevant=f"`[project.{table_name}]` 的真实命令入口声明",
+        )
+
+    refs = [manifest_ref]
+    target = scripts.get(command)
+    if not isinstance(target, str) or ":" not in target:
+        return refs
+    module_name, callable_name = (
+        part.strip() for part in target.split(":", 1)
     )
+    if not module_name or not callable_name:
+        return refs
+    module_rel = Path(*module_name.split("."))
+    candidates = [
+        module_rel.with_suffix(".py"),
+        module_rel / "__init__.py",
+        Path("src") / module_rel.with_suffix(".py"),
+        Path("src") / module_rel / "__init__.py",
+    ]
+    function_name = callable_name.split(".", 1)[0].strip()
+    for relative in candidates:
+        source_path = project_root / relative
+        if not is_safe_project_file(project_root, source_path):
+            continue
+        try:
+            tree = ast.parse(
+                source_path.read_text(encoding="utf-8", errors="replace"),
+                filename=str(source_path),
+            )
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in tree.body:
+            if (
+                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == function_name
+            ):
+                refs.append(
+                    CodeRef(
+                        file=relative.as_posix(),
+                        lines=[max(1, int(node.lineno))],
+                        why_relevant=(
+                            f"`{command}` 命令最终调用的 `{function_name}` 函数定义"
+                        ),
+                    )
+                )
+                return refs
+    return refs
 
 
 def _entry_semantic_ref(project_root: Path, path: Path, spec: LessonSpec) -> CodeRef | None:
@@ -3579,11 +3719,11 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
 
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
-        manifest_ref = _python_script_manifest_ref(project_root, spec)
-        if manifest_ref is not None:
+        manifest_refs = _python_script_manifest_refs(project_root, spec)
+        if manifest_refs:
             refs = _verified_lesson_code_refs(
                 project_root,
-                [manifest_ref],
+                manifest_refs,
             )
             if refs and refs != spec.user_code_refs:
                 spec.user_code_refs = refs
@@ -4901,6 +5041,11 @@ async def generate_lesson_detail(
             spec,
             project_path=curriculum.project_path,
             language=curriculum.language,
+        )
+        _repair_unanswered_reused_transfer(
+            detail,
+            spec,
+            curriculum.project_path,
         )
         converted = _convert_blocked_runtime_checks_to_read_only_mcq(detail)
         structural_issues = []

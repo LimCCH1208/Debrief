@@ -1354,6 +1354,13 @@ def test_command_entry_lesson_binds_pep621_manifest_not_main_guard(
         "    main()\n",
         encoding="utf-8",
     )
+    package = project / "src" / "demo"
+    package.mkdir(parents=True)
+    (package / "__main__.py").write_text(
+        "def main():\n"
+        "    return 0\n",
+        encoding="utf-8",
+    )
     (project / "pyproject.toml").write_text(
         "[project]\n"
         'name = "demo"\n\n'
@@ -1388,7 +1395,12 @@ def test_command_entry_lesson_binds_pep621_manifest_not_main_guard(
             file="pyproject.toml",
             lines=[5],
             why_relevant="`demo` 命令映射到 Python 调用目标的真实声明",
-        )
+        ),
+        CodeRef(
+            file="src/demo/__main__.py",
+            lines=[1],
+            why_relevant="`demo` 命令最终调用的 `main` 函数定义",
+        ),
     ]
     assert bind_curriculum_evidence(curriculum, []) is False
 

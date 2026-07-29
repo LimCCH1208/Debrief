@@ -244,6 +244,116 @@ def test_cached_python_lesson_repairs_pyproject_dependency_misconceptions() -> N
     assert "在 TOML 里不标准" not in detail.content_md
 
 
+def test_quality_gate_rejects_command_entry_metadata_misconceptions() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n`[project.entry-points]` 不是标准写法。"
+        "\n模块路径写错或函数不存在都会报 `ModuleNotFoundError`。"
+        "\n你的入口文件是 `demo/__main__.py`。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="gui-scripts 怎么创建命令",
+            part=2,
+            concept_refs=["gui-scripts", "entry point"],
+            user_code_refs=[
+                CodeRef(file="pyproject.toml", lines=[5]),
+                CodeRef(file="src/demo/__main__.py", lines=[1]),
+            ],
+        ),
+    )
+
+    assert "[project.entry-points] 被误说成非标准项目元数据" in issues
+    assert "模块不存在和入口函数不存在被误说成同一种异常" in issues
+    assert "项目模块名被武断换算成了错误的源码相对路径" in issues
+
+
+def test_quality_gate_allows_wrong_file_path_as_an_explicit_counterexample() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n把模块路径写成文件路径：`demo/__main__.py` 是错的，"
+        "正确写法是 `demo.__main__`。"
+        "\n- 模块路径写错会报 `ModuleNotFoundError`。"
+        "\n- 函数名写错会报 `AttributeError`。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="gui-scripts 怎么创建命令",
+            part=2,
+            concept_refs=["gui-scripts", "entry point"],
+            user_code_refs=[
+                CodeRef(file="pyproject.toml", lines=[5]),
+                CodeRef(file="src/demo/__main__.py", lines=[1]),
+            ],
+        ),
+    )
+
+    assert "项目模块名被武断换算成了错误的源码相对路径" not in issues
+    assert "模块不存在和入口函数不存在被误说成同一种异常" not in issues
+
+
+def test_grounded_command_lesson_repairs_positive_guessed_src_path() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonDetail,
+        LessonSpec,
+        _repair_bound_python_source_paths,
+    )
+
+    detail = LessonDetail(content_md=(
+        "入口函数在 `demo/__main__.py` 里。\n"
+        "但模块名不能写成文件路径：`demo/__main__.py` 是错的。"
+    ))
+    spec = LessonSpec(
+        id="l1",
+        title="命令入口",
+        user_code_refs=[
+            CodeRef(file="src/demo/__main__.py", lines=[1]),
+        ],
+    )
+
+    assert _repair_bound_python_source_paths(detail, spec)
+    assert "入口函数在 `src/demo/__main__.py` 里" in detail.content_md
+    assert "`demo/__main__.py` 是错的" in detail.content_md
+
+
+def test_cached_python_lesson_repairs_command_entry_misconceptions() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        _repair_known_python_teaching_errors,
+    )
+
+    detail = LessonDetail(content_md=(
+        "`[project.entry-points]` 不是标准写法。\n"
+        "右边 `\"debrief.__main__:main\"` 必须对应真实存在的文件和函数，"
+        "否则运行时会报 `ModuleNotFoundError`。"
+    ))
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "用于自定义入口点分组" in detail.content_md
+    assert "`AttributeError`" in detail.content_md
+
+
 def test_quality_gate_accepts_common_numbered_example_headings() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,
@@ -1041,6 +1151,49 @@ def test_quality_gate_rejects_transfer_that_reuses_worked_example() -> None:
     )
 
     assert "迁移检查复用了正文示例，没有换到新的代码或生活场景" in issues
+
+
+def test_generated_transfer_reuse_is_replaced_with_project_evidence(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        _repair_unanswered_reused_transfer,
+        lesson_detail_quality_issues,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "route = build_route()\n",
+        encoding="utf-8",
+    )
+    data = _valid_data()
+    transfer = data["exercises"][-1]
+    transfer["intro"] = "换个问法：程序遇到“创建任务”和“等待结果”时，哪一步才拿到结果？"
+    transfer["code"] = ""
+    detail = _lesson_detail_from_data(data)
+    spec = LessonSpec(
+        id="l1",
+        title="等待项目历史",
+        part=2,
+        concept_refs=["await"],
+        user_code_refs=[
+            CodeRef(
+                file="app.py",
+                lines=[1],
+                why_relevant="项目从这里建立复盘路线",
+            )
+        ],
+    )
+
+    assert _repair_unanswered_reused_transfer(detail, spec, str(project))
+    assert detail.exercises[-1].type == "describe_state"
+    assert "`app.py` 第 1 行" in detail.exercises[-1].intro
+    assert (
+        "迁移检查复用了正文示例，没有换到新的代码或生活场景"
+        not in lesson_detail_quality_issues(detail, spec)
+    )
 
 
 def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:

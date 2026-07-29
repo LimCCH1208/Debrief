@@ -774,7 +774,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
 讲 Python 条件判断时必须准确：在 `if` 条件里把 `==` 写成 `=` 通常会直接触发 `SyntaxError`，不能说成“条件永远为真”。
 讲 `sys.path` 时必须区分启动方式：运行脚本时 `sys.path[0]` 通常是脚本所在目录；交互式运行或 `python -c` 时才常是空字符串，表示当前工作目录。不能笼统说“第一个元素通常是空字符串”。
 讲 `pyproject.toml` 依赖时必须准确：标准项目元数据写在 `[project]` 表的 `dependencies = [...]` 字段，不存在独立的 `[dependencies]` 表。直接运行 Python 不会自动安装依赖；`pip install .`、`uv sync` 等安装或环境工具才会读取声明并准备依赖。版本说明符属于 Python packaging 规则，不是 TOML 语法规则。
-讲 Python 命令入口时必须准确：`[project.scripts]` 和 `[project.gui-scripts]` 声明的是安装后的命令入口，写进 `pyproject.toml` 并不会让命令在未安装项目时自动出现。`命令名 = "模块路径:函数名"` 表示用户运行该命令后，入口包装器会导入模块并调用函数；`gui-scripts` 的主要特殊行为是 Windows 上不创建控制台窗口，不能说成所有平台都会打开图形界面。
+讲 Python 命令入口时必须准确：`[project.scripts]` 和 `[project.gui-scripts]` 声明的是安装后的命令入口，写进 `pyproject.toml` 并不会让命令在未安装项目时自动出现。`命令名 = "模块路径:函数名"` 表示用户运行该命令后，入口包装器会导入模块并调用函数；模块路径是 Python 导入名，不能在没有源码证据时武断换算成项目相对文件路径。模块不存在通常触发 `ModuleNotFoundError`，入口属性不存在通常触发 `AttributeError`，不能混成同一种错误。`gui-scripts` 的主要特殊行为是 Windows 上不创建控制台窗口，不能说成所有平台都会打开图形界面，也不要编造具体启动器实现。`[project.entry-points]` 也是标准项目元数据，但用于声明自定义入口点分组，不能说它“不是标准写法”；它不是本题 GUI 命令表的替代项。
 
 ## 6. 关键点总结
 3-5 个 bullet, 每条 ≤ 20 字.
