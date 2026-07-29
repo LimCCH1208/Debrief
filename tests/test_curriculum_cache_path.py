@@ -2369,3 +2369,128 @@ def test_cached_course_does_not_bind_stale_or_missing_evidence(tmp_path) -> None
 
     assert not changed
     assert curriculum.skeleton[0].user_code_refs == []
+
+
+def test_execution_flow_lesson_binds_real_application_entry(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        '"""Application entry."""\n'
+        "from __future__ import annotations\n\n"
+        "import sys\n"
+        "from debrief.__main__ import main\n\n"
+        'if __name__ == "__main__":\n'
+        "    sys.exit(main())\n",
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=34,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="flow",
+                title="从头到尾走一遍应用执行顺序",
+                part=4,
+                concept_refs=["execution flow", "application start"],
+                user_code_refs=[
+                    CodeRef(
+                        file="main.py",
+                        lines=[2],
+                        why_relevant="旧缓存只指向 future import",
+                    )
+                ],
+            )
+        ],
+    )
+
+    assert bind_curriculum_evidence(curriculum, [])
+    assert curriculum.skeleton[0].user_code_refs == [
+        CodeRef(
+            file="main.py",
+            lines=[7],
+            why_relevant="项目的实际启动入口",
+        )
+    ]
+
+
+def test_reconcile_preserves_answers_when_replacing_unsupported_final_lesson(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        reconcile_generated_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("def main():\n    return 0\n", encoding="utf-8")
+    (project / "worker.py").write_text(
+        "def load_state():\n    return 'ready'\n",
+        encoding="utf-8",
+    )
+    stale = LessonSpec(
+        id="final",
+        title="用真实代码完成一次综合复盘",
+        part=4,
+        concept_refs=["ChatController", "acquire"],
+    )
+    curriculum = Curriculum(
+        project_id=35,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[stale],
+        details={
+            "final": LessonDetail(
+                exercises=[
+                    Exercise(
+                        checkpoint_role="understanding",
+                        user_answer="先找到真实定义",
+                        grade="correct",
+                    )
+                ]
+            )
+        },
+    )
+    replacement = LessonSpec(
+        id="local-final",
+        title="沿真实 main 函数完成综合复盘",
+        part=4,
+        concept_refs=["control_flow"],
+        user_code_refs=[
+            CodeRef(file="main.py", lines=[1], why_relevant="真实入口函数"),
+            CodeRef(file="worker.py", lines=[1], why_relevant="真实状态读取"),
+        ],
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "build_local_curriculum_outline",
+        lambda *_args, **_kwargs: Curriculum(
+            project_id=35,
+            project_path=str(project),
+            generated_at="2026-07-29T00:00:00",
+            skeleton=[replacement],
+        ),
+    )
+
+    assert reconcile_generated_curriculum_evidence(curriculum, [])
+    assert curriculum.skeleton[0].title == replacement.title
+    assert curriculum.skeleton[0].concept_refs == ["control_flow"]
+    assert curriculum.skeleton[0].user_code_refs == replacement.user_code_refs
+    assert "final" not in curriculum.details
+    assert (
+        curriculum.recovery_activity["final"][0]["exercise"]["user_answer"]
+        == "先找到真实定义"
+    )

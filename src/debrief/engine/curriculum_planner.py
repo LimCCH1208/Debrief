@@ -607,6 +607,19 @@ def lesson_detail_quality_issues(
     ):
         issues.append("sys.path 首项被误说成通常固定为空字符串")
     if (
+        "sys.path[0]" in content
+        and any(
+            marker in content
+            for marker in (
+                "输出当前脚本所在目录",
+                "第一个元素是脚本所在目录",
+            )
+        )
+    ):
+        issues.append("sys.path[0] 被误说成固定指向脚本目录")
+    if "每次调用函数都会重新导入" in content:
+        issues.append("函数内 import 被误说成每次都会重新执行模块")
+    if (
         "pyproject.toml" in content
         and "Python 在运行你的项目前，会先读这份清单" in content
     ):
@@ -654,6 +667,12 @@ def lesson_detail_quality_issues(
         for ref in spec.user_code_refs
         if str(ref.file or "").casefold().endswith((".py", ".pyi"))
     }
+    if (
+        spec.part >= 4
+        and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+        and not spec.user_code_refs
+    ):
+        issues.append("综合关卡缺少真实项目代码证据")
     for path_match in re.finditer(r"`([^`\n]+\.pyi?)`", content):
         claimed_path = path_match.group(1)
         normalized = claimed_path.replace("\\", "/").lstrip("./")
@@ -2249,8 +2268,11 @@ _ABSTRACT_EVIDENCE_CONCEPTS = frozenset({
     "error",
     "execution",
     "float",
+    "flow",
     "function",
     "function_call",
+    "application",
+    "chain",
     "instruction",
     "int",
     "number",
@@ -2259,6 +2281,7 @@ _ABSTRACT_EVIDENCE_CONCEPTS = frozenset({
     "program",
     "return_value",
     "state",
+    "start",
     "string",
     "type",
     "value",
@@ -2603,6 +2626,34 @@ def _repair_known_python_teaching_errors(detail: LessonDetail) -> bool:
             "第一个元素通常是空字符串，代表当前目录。",
             "第一个元素取决于启动方式：运行脚本时通常是脚本所在目录；"
             "交互式运行或 `python -c` 时常是空字符串，表示当前工作目录。",
+        ),
+        (
+            "> 运行结果：输出当前脚本所在目录的路径，例如 `/home/user/my_project`",
+            "> 运行结果：取决于启动方式；直接运行脚本时通常是脚本目录，"
+            "交互式运行或 `python -c` 时常是空字符串",
+        ),
+        (
+            "`sys.path` 是一个列表，第一个元素是脚本所在目录，所以输出该路径。",
+            "`sys.path` 是模块搜索路径列表，首项取决于启动方式，"
+            "所以不能脱离实际启动命令承诺一个固定目录。",
+        ),
+        (
+            "看到 `import xxx`，就知道 Python 会去标准库或当前目录找 `xxx.py`，"
+            "把里面的代码执行一遍，然后名字 `xxx` 就能用了。",
+            "看到 `import xxx`，先判断模块是否已加载：首次导入会查找并执行模块顶层代码，"
+            "之后通常复用 `sys.modules` 缓存，再把名字 `xxx` 绑定到当前作用域。",
+        ),
+        (
+            "把 `import` 写在函数里面：虽然语法允许，"
+            "但每次调用函数都会重新导入，拖慢速度，而且不符合习惯。",
+            "把 `import` 写在函数里面：每次调用都会执行导入语句和缓存查找，"
+            "但已加载模块通常直接从 `sys.modules` 复用，模块顶层代码不会反复执行；"
+            "是否放在函数内要看延迟加载、可选依赖等实际目的。",
+        ),
+        (
+            "循环导入：A 导入 B，B 又导入 A，会导致程序卡住或报错。",
+            "循环导入：A 导入 B，B 又导入 A 时，某个模块可能仍处于部分初始化状态，"
+            "常见结果是导入错误或属性尚不存在，不能把它笼统说成一定会卡住。",
         ),
         (
             "比如看到 `\"PySide6>=6.6\"`，你知道它告诉 Python："
@@ -3826,9 +3877,26 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
             sync_detail(spec)
             changed = True
         signal = " ".join([spec.title, *spec.concept_refs]).casefold()
-        explicit_entry_lesson = any(
-            marker in signal
-            for marker in ("entry", "入口", "开始运行", "control_flow", "执行路线")
+        capstone_lesson = (
+            spec.part >= 4
+            and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+        )
+        explicit_entry_lesson = (
+            not capstone_lesson
+            and any(
+                marker in signal
+                for marker in (
+                    "entry",
+                    "入口",
+                    "开始运行",
+                    "control_flow",
+                    "执行路线",
+                    "execution flow",
+                    "application start",
+                    "执行顺序",
+                    "启动",
+                )
+            )
         )
         entry_lesson = index == 0 or explicit_entry_lesson
         if (
@@ -4242,6 +4310,7 @@ def build_local_curriculum_outline(
         picked[:3] or meaningful[:3],
         8,
         semantic_concepts=("control_flow",),
+        concept_name_limit=0,
     )
 
     return Curriculum(
@@ -4259,16 +4328,54 @@ def reconcile_generated_curriculum_evidence(
     concepts: list[dict],
 ) -> bool:
     """Replace unsupported model lessons with truthful local-project lessons."""
-    changed = bind_curriculum_evidence(curriculum, concepts)
+    def preserve_activity(spec: LessonSpec) -> None:
+        previous_detail = curriculum.details.get(spec.id)
+        if previous_detail is None or not _detail_has_learning_activity(
+            previous_detail
+        ):
+            return
+        recovered = curriculum_recovery_activity(
+            Curriculum(
+                project_id=curriculum.project_id,
+                project_path=curriculum.project_path,
+                generated_at=curriculum.generated_at,
+                language=curriculum.language,
+                skeleton=[spec],
+                details={spec.id: previous_detail},
+            ),
+            invalidate_runtime=False,
+        ).get(spec.id, [])
+        if recovered:
+            curriculum.recovery_activity[spec.id] = recovered
+
+    changed = False
+    for spec in curriculum.skeleton:
+        if (
+            spec.part >= 4
+            and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+            and spec.concept_refs != ["control_flow"]
+        ):
+            preserve_activity(spec)
+            spec.concept_refs = ["control_flow"]
+            curriculum.details.pop(spec.id, None)
+            changed = True
+
+    changed = bind_curriculum_evidence(curriculum, concepts) or changed
     # Part 1 may legitimately teach a prerequisite before it can point at one
     # exact project line. Later parts promise project evidence, but repairing
     # them must stay inside the same part or the validated route topology can
     # become invalid after generation.
-    unsupported = [
-        spec
-        for spec in curriculum.skeleton
-        if spec.part > 1 and not spec.user_code_refs
-    ]
+    unsupported = []
+    for spec in curriculum.skeleton:
+        capstone_lesson = (
+            spec.part >= 4
+            and any(marker in spec.title for marker in ("真实代码", "综合复盘"))
+        )
+        if spec.part > 1 and (
+            not spec.user_code_refs
+            or (capstone_lesson and len(spec.user_code_refs) < 2)
+        ):
+            unsupported.append(spec)
     if not unsupported:
         return changed
 
@@ -4309,6 +4416,7 @@ def reconcile_generated_curriculum_evidence(
 
         replacement = max(same_part, key=candidate_rank)
         remaining.remove(replacement)
+        preserve_activity(spec)
         spec.title = replacement.title
         spec.concept_refs = list(replacement.concept_refs)
         spec.user_code_refs = list(replacement.user_code_refs)

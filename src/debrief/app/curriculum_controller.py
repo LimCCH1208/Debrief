@@ -425,9 +425,18 @@ class CurriculumController:
                     return
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 self._reconcile_durable_lesson_completions()
-                if curriculum_planner.bind_curriculum_evidence(
-                    mw._curriculum, mw._concepts or [],
-                ):
+                evidence_changed = (
+                    curriculum_planner.reconcile_generated_curriculum_evidence(
+                        mw._curriculum,
+                        mw._concepts or [],
+                    )
+                    if mw._curriculum.outline_source == "model"
+                    else curriculum_planner.bind_curriculum_evidence(
+                        mw._curriculum,
+                        mw._concepts or [],
+                    )
+                )
+                if evidence_changed:
                     curriculum_planner.save_curriculum(mw._curriculum)
                 self._reconcile_runtime_receipts()
                 mw._curriculum_view.set_curriculum(mw._curriculum)

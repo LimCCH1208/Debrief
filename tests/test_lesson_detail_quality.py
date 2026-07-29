@@ -2192,3 +2192,77 @@ def test_lesson_worker_reports_teaching_failure_in_user_language() -> None:
         "l1",
         "模型没有生成完整、可练习的课程内容。当前关卡已保留，可以重新生成。",
     )]
+
+
+def test_quality_gate_rejects_cached_import_misconceptions() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n运行后 `sys.path[0]` 输出当前脚本所在目录；"
+        "sys.path 的第一个元素是脚本所在目录。"
+        "\n把 import 写在函数里时，每次调用函数都会重新导入。"
+    )
+    spec = LessonSpec(
+        id="flow",
+        title="应用执行顺序",
+        part=4,
+        concept_refs=["execution flow"],
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+
+    issues = lesson_detail_quality_issues(_lesson_detail_from_data(data), spec)
+
+    assert "sys.path[0] 被误说成固定指向脚本目录" in issues
+    assert "函数内 import 被误说成每次都会重新执行模块" in issues
+
+
+def test_quality_gate_requires_real_evidence_for_final_review() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["user_code_refs"] = []
+    spec = LessonSpec(
+        id="final",
+        title="用真实代码完成一次综合复盘",
+        part=4,
+        concept_refs=["control_flow"],
+    )
+
+    issues = lesson_detail_quality_issues(_lesson_detail_from_data(data), spec)
+
+    assert "综合关卡缺少真实项目代码证据" in issues
+
+
+def test_cached_python_import_claims_are_repaired_deterministically() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        _repair_known_python_teaching_errors,
+    )
+
+    detail = LessonDetail(
+        content_md=(
+            "> 运行结果：输出当前脚本所在目录的路径，例如 `/home/user/my_project`\n"
+            "> 推导：`sys.path` 是一个列表，第一个元素是脚本所在目录，所以输出该路径。\n"
+            "看到 `import xxx`，就知道 Python 会去标准库或当前目录找 `xxx.py`，"
+            "把里面的代码执行一遍，然后名字 `xxx` 就能用了。\n"
+            "把 `import` 写在函数里面：虽然语法允许，"
+            "但每次调用函数都会重新导入，拖慢速度，而且不符合习惯。\n"
+            "循环导入：A 导入 B，B 又导入 A，会导致程序卡住或报错。"
+        )
+    )
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "输出当前脚本所在目录" not in detail.content_md
+    assert "每次调用函数都会重新导入" not in detail.content_md
+    assert "`sys.modules`" in detail.content_md
+    assert "部分初始化状态" in detail.content_md

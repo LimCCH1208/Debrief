@@ -207,6 +207,55 @@ class _DummyMainWindow:
         self.shown_page = page
 
 
+def test_show_curriculum_fully_reconciles_cached_model_evidence(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "project"
+    project.mkdir()
+    curriculum = Curriculum(
+        project_id=91,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        outline_source="model",
+        skeleton=[
+            LessonSpec(
+                id="final",
+                title="用真实代码完成一次综合复盘",
+                part=4,
+            )
+        ],
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 91
+    mw._project_root = project
+    mw._curriculum = curriculum
+    calls: list[tuple[Curriculum, list[dict]]] = []
+    saved: list[Curriculum] = []
+
+    def reconcile(current: Curriculum, concepts: list[dict]) -> bool:
+        calls.append((current, concepts))
+        current.skeleton[0].title = "已按真实证据修复"
+        return True
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "reconcile_generated_curriculum_evidence",
+        reconcile,
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", saved.append)
+
+    CurriculumController(mw).show_curriculum()
+
+    assert calls == [(curriculum, [])]
+    assert saved == [curriculum]
+    assert mw._curriculum_view.curriculum is curriculum
+    assert curriculum.skeleton[0].title == "已按真实证据修复"
+
+
 def test_teaching_handoff_is_durable_and_exposed_to_course_view(
     monkeypatch, tmp_path,
 ) -> None:

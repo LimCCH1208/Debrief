@@ -239,7 +239,7 @@ def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_p
         for lesson in curriculum.skeleton
     )
     assert curriculum.skeleton[-1].part == 4
-    assert curriculum.skeleton[-1].concept_refs[0] == "control_flow"
+    assert curriculum.skeleton[-1].concept_refs == ["control_flow"]
 
 
 def test_local_outline_prefers_distinct_production_files_for_core_quests(
