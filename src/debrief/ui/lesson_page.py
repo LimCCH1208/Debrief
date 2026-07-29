@@ -833,6 +833,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         if heading_match:
             heading_level = len(heading_match.group(1))
             heading = heading_match.group(2).strip()
+            heading = re.sub(r"`([^`]+)`", r"\1", heading)
             body_md = "\n".join(lines[1:]).strip()
         self.setAccessibleName(f"课程讲解片段: {heading}" if heading else "课程讲解片段")
         self.setAccessibleDescription("按 Enter 或空格复盘这一段内容")

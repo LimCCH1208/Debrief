@@ -138,6 +138,49 @@ def test_cached_python_lesson_repairs_assignment_condition_misconception() -> No
     assert "通常会直接触发 SyntaxError" in detail.content_md
 
 
+def test_quality_gate_rejects_fixed_sys_path_first_entry_claim() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n`sys.path` 的第一个元素通常是空字符串，代表当前目录。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="理解 sys.path",
+            part=2,
+            concept_refs=["sys.path"],
+        ),
+    )
+
+    assert "sys.path 首项被误说成通常固定为空字符串" in issues
+
+
+def test_cached_python_lesson_repairs_sys_path_first_entry_claim() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        _repair_known_python_teaching_errors,
+    )
+
+    detail = LessonDetail(
+        content_md=(
+            "`sys.path` 的第一个元素通常是空字符串，代表当前目录。"
+        )
+    )
+
+    assert _repair_known_python_teaching_errors(detail)
+    assert "运行脚本时通常是脚本所在目录" in detail.content_md
+    assert "python -c" in detail.content_md
+    assert "表示当前工作目录" in detail.content_md
+
+
 def test_quality_gate_accepts_common_numbered_example_headings() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

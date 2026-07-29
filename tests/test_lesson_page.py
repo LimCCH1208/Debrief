@@ -1014,6 +1014,31 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         app.processEvents()
 
 
+def test_paragraph_heading_hides_inline_code_markers(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from debrief.ui.lesson_page import _ParagraphWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = _ParagraphWidget(
+        "### `main.py` · 第 5、8、9、10 行\n\n查看真实项目证据。"
+    )
+    widget.show()
+    app.processEvents()
+
+    try:
+        labels = [label.text() for label in widget.findChildren(QLabel)]
+        assert "main.py · 第 5、8、9、10 行" in labels
+        assert all("`" not in label for label in labels)
+        assert widget.accessibleName() == (
+            "课程讲解片段: main.py · 第 5、8、9、10 行"
+        )
+    finally:
+        widget.close()
+        app.processEvents()
+
+
 def test_paragraph_keyboard_review_opens_and_focuses_input(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt

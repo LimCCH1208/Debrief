@@ -58,6 +58,8 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "你可以这样判断" in prompt
     assert "课程复盘里已经演示过同款用法" in prompt
     assert "不能只复述标准答案" in prompt
+    assert "运行脚本时 `sys.path[0]` 通常是脚本所在目录" in prompt
+    assert "不能笼统说“第一个元素通常是空字符串”" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt

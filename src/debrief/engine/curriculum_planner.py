@@ -590,6 +590,11 @@ def lesson_detail_quality_issues(
         and "永远为真" in content
     ):
         issues.append("Python 条件赋值错误被误说成条件永远为真")
+    if (
+        "sys.path" in content
+        and "第一个元素通常是空字符串，代表当前目录" in content
+    ):
+        issues.append("sys.path 首项被误说成通常固定为空字符串")
     if len(content) < 800:
         issues.append("课程正文不足 800 字，无法构成完整微课")
     required_sections = (
@@ -2449,10 +2454,20 @@ def _repair_obvious_prose_repetitions(detail: LessonDetail) -> bool:
 def _repair_known_python_teaching_errors(detail: LessonDetail) -> bool:
     """Correct narrow, deterministic misconceptions in preserved model prose."""
     content = str(detail.content_md or "")
-    repaired = content.replace(
-        "写错会导致条件永远为真或报错。",
-        "在 Python 的 if 条件里这样写通常会直接触发 SyntaxError。",
+    replacements = (
+        (
+            "写错会导致条件永远为真或报错。",
+            "在 Python 的 if 条件里这样写通常会直接触发 SyntaxError。",
+        ),
+        (
+            "第一个元素通常是空字符串，代表当前目录。",
+            "第一个元素取决于启动方式：运行脚本时通常是脚本所在目录；"
+            "交互式运行或 `python -c` 时常是空字符串，表示当前工作目录。",
+        ),
     )
+    repaired = content
+    for misconception, correction in replacements:
+        repaired = repaired.replace(misconception, correction)
     if repaired == content:
         return False
     detail.content_md = repaired
@@ -3220,7 +3235,12 @@ def _verified_lesson_code_refs(
                     line: {
                         term
                         for term, pattern in patterns.items()
-                        if pattern.search(source_lines[line - 1])
+                        if (
+                            not source_lines[line - 1].lstrip().startswith(
+                                ("#", "//", "/*", "*", "<!--")
+                            )
+                            and pattern.search(source_lines[line - 1])
+                        )
                     }
                     for line in nearby
                 }
@@ -3249,6 +3269,32 @@ def _verified_lesson_code_refs(
                     if closest not in precise:
                         precise.append(closest)
                     covered.update(matches.get(closest, set()))
+                for term in (term for term in terms if "." in term):
+                    action_pattern = re.compile(
+                        rf"(?<![A-Za-z0-9_]){re.escape(term)}"
+                        r"\s*(?:\.\s*[A-Za-z_][A-Za-z0-9_]*\s*\(|"
+                        r"(?:\[[^\]\n]+\])?\s*=)",
+                        re.IGNORECASE,
+                    )
+                    action_candidates = [
+                        line
+                        for line in nearby
+                        if (
+                            matches.get(line)
+                            and action_pattern.search(source_lines[line - 1])
+                        )
+                    ]
+                    if not action_candidates:
+                        continue
+                    closest_action = min(
+                        action_candidates,
+                        key=lambda line: (
+                            min(abs(line - requested_line) for requested_line in lines),
+                            line,
+                        ),
+                    )
+                    if closest_action not in precise:
+                        precise.append(closest_action)
                 if precise:
                     lines = sorted(precise)
         key = (file_rel, tuple(lines))

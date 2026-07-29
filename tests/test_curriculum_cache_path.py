@@ -1568,6 +1568,68 @@ def test_cached_lesson_moves_nearby_syntax_evidence_to_exact_lines(
     assert '  13 → if __name__ == "__main__":' in detail.content_md
 
 
+def test_cached_sys_path_lesson_uses_code_not_comment_and_keeps_mutation(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        '"""entry"""\n'
+        "from __future__ import annotations\n\n"
+        "import sys\n"
+        "from pathlib import Path\n\n"
+        "# Let python main.py import the package\n"
+        "_SRC = Path(__file__).parent / 'src'\n"
+        "if _SRC.exists() and str(_SRC) not in sys.path:\n"
+        "    sys.path.insert(0, str(_SRC))\n",
+        encoding="utf-8",
+    )
+    old_ref = CodeRef(file="main.py", lines=[7, 8, 9])
+    curriculum = Curriculum(
+        project_id=27,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="import-path",
+                title="sys.path 给 Python 指路",
+                part=2,
+                concept_refs=["sys.path", "Path", "import path"],
+                user_code_refs=[old_ref],
+            )
+        ],
+        details={
+            "import-path": LessonDetail(
+                content_md=(
+                    "## 3. 用法逐步拆\n理解模块搜索路径。\n"
+                    "## 4. 回到项目\n旧证据。\n"
+                    "## 5. 容易踩的坑\n不要覆盖默认路径。"
+                ),
+                user_code_refs=[old_ref],
+            )
+        },
+    )
+
+    assert bind_curriculum_evidence(curriculum, [])
+    expected = [5, 8, 9, 10]
+    assert curriculum.skeleton[0].user_code_refs[0].lines == expected
+    detail = curriculum.details["import-path"]
+    assert detail.user_code_refs[0].lines == expected
+    assert "`main.py` · 第 5、8、9、10 行" in detail.content_md
+    assert "   7 →" not in detail.content_md
+    assert "   5 → from pathlib import Path" in detail.content_md
+    assert "  10 →     sys.path.insert(0, str(_SRC))" in detail.content_md
+
+
 def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(
     monkeypatch,
     tmp_path,
