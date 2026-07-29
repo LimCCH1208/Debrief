@@ -69,12 +69,47 @@ class _RequestCoordinator:
 
     def __init__(self) -> None:
         self._lease = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._active_priority = 0
+        self._active_loop: asyncio.AbstractEventLoop | None = None
+        self._active_task: asyncio.Task | None = None
+        self._preemption_requested_for: asyncio.Task | None = None
 
-    async def acquire(self) -> None:
+    async def acquire(self, priority: int = 0) -> None:
         while not self._lease.acquire(blocking=False):
+            active_loop = None
+            active_task = None
+            with self._state_lock:
+                if (
+                    priority > self._active_priority
+                    and self._active_loop is not None
+                    and self._active_task is not None
+                    and self._preemption_requested_for is not self._active_task
+                ):
+                    active_loop = self._active_loop
+                    active_task = self._active_task
+                    self._preemption_requested_for = active_task
+            if active_loop is not None and active_task is not None:
+                try:
+                    active_loop.call_soon_threadsafe(active_task.cancel)
+                    logger.info(
+                        "前台模型任务正在接管通道，取消低优先级后台请求"
+                    )
+                except RuntimeError:
+                    pass
             await asyncio.sleep(0.02)
+        with self._state_lock:
+            self._active_priority = int(priority)
+            self._active_loop = asyncio.get_running_loop()
+            self._active_task = asyncio.current_task()
+            self._preemption_requested_for = None
 
     def release(self) -> None:
+        with self._state_lock:
+            self._active_priority = 0
+            self._active_loop = None
+            self._active_task = None
+            self._preemption_requested_for = None
         self._lease.release()
 
 
@@ -279,9 +314,10 @@ class LLMRouter:
         max_tokens: int | None = None,
         json_mode: bool = False,
         retry_callback: RetryCallback | None = None,
+        request_priority: int = 0,
     ) -> AsyncIterator[str]:
         """Run one provider stream after prior project/model work has released it."""
-        await self._request_coordinator.acquire()
+        await self._request_coordinator.acquire(priority=request_priority)
         try:
             async for chunk in self._ask_with_messages_uncoordinated(
                 messages,

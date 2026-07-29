@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+import threading
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -11,6 +12,7 @@ from debrief.core.llm_router import (
     LLMConfig,
     LLMRedirectBlocked,
     LLMRouter,
+    _RequestCoordinator,
     _build_no_redirect_client,
     _get_litellm,
     _stream_delta_text,
@@ -334,6 +336,94 @@ def test_router_snapshots_wait_for_cancelled_stream_to_close_before_next_request
 
     assert calls == ["openai/old", "openai/new"]
     assert first_stream.closed
+
+
+def test_foreground_request_preempts_low_priority_background_stream(
+    monkeypatch,
+) -> None:
+    background_entered = asyncio.Event()
+    calls: list[int] = []
+
+    class _BackgroundStream:
+        async def __aiter__(self):
+            background_entered.set()
+            await asyncio.Event().wait()
+            if False:
+                yield None
+
+        async def aclose(self) -> None:
+            return None
+
+    async def fake_completion(**_kwargs):
+        calls.append(len(calls) + 1)
+        if len(calls) == 1:
+            return _BackgroundStream()
+        return _Stream(["foreground"])
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(_consented_config(model="openai/test", api_key="secret"))
+
+    async def consume(priority: int) -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+                request_priority=priority,
+            )
+        ])
+
+    async def exercise() -> None:
+        background = asyncio.create_task(consume(-10))
+        await asyncio.wait_for(background_entered.wait(), timeout=1)
+        foreground = asyncio.create_task(consume(0))
+
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(background, timeout=1)
+        assert await asyncio.wait_for(foreground, timeout=1) == "foreground"
+
+    asyncio.run(exercise())
+
+    assert calls == [1, 2]
+
+
+def test_request_coordinator_preempts_background_work_across_worker_threads() -> None:
+    coordinator = _RequestCoordinator()
+    background_entered = threading.Event()
+    background_cancelled = threading.Event()
+
+    async def hold_background_lease() -> None:
+        await coordinator.acquire(priority=-10)
+        background_entered.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            background_cancelled.set()
+            raise
+        finally:
+            coordinator.release()
+
+    def run_background() -> None:
+        try:
+            asyncio.run(hold_background_lease())
+        except asyncio.CancelledError:
+            pass
+
+    thread = threading.Thread(target=run_background, daemon=True)
+    thread.start()
+    assert background_entered.wait(timeout=1)
+
+    async def take_foreground_lease() -> None:
+        await coordinator.acquire(priority=0)
+        coordinator.release()
+
+    asyncio.run(asyncio.wait_for(take_foreground_lease(), timeout=1))
+    thread.join(timeout=1)
+
+    assert background_cancelled.is_set()
+    assert not thread.is_alive()
 
 
 def test_stuck_stream_close_cannot_permanently_block_the_next_model_request(

@@ -115,7 +115,10 @@ async def generate_summary(
     )
     out: list[str] = []
     total_chars = 0
-    async for chunk in router.ask_with_messages(msgs):
+    async for chunk in router.ask_with_messages(
+        msgs,
+        request_priority=-10,
+    ):
         out.append(chunk)
         total_chars += len(chunk or "")
         if len(out) == 1 or total_chars % 320 < len(chunk or ""):

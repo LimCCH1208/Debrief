@@ -12,7 +12,11 @@ class _Config:
 class _StreamingRouter:
     config = _Config()
 
-    async def ask_with_messages(self, _messages):
+    def __init__(self) -> None:
+        self.request_priority = None
+
+    async def ask_with_messages(self, _messages, *, request_priority=0):
+        self.request_priority = request_priority
         for chunk in ("今天梳理了 ", "worker.progress ", "到 UI queue 的链路。"):
             yield chunk
 
@@ -21,9 +25,10 @@ def test_daily_summary_emits_streaming_backend_progress() -> None:
     from debrief.engine.daily_summary import generate_summary
 
     events: list[dict] = []
+    router = _StreamingRouter()
     summary = asyncio.run(
         generate_summary(
-            _StreamingRouter(),
+            router,
             "2026-07-10",
             [{"role": "user", "file_path": "app.py", "line": 1, "content": "trace"}],
             progress=events.append,
@@ -39,6 +44,7 @@ def test_daily_summary_emits_streaming_backend_progress() -> None:
         "label": "写入复盘",
         "state": "active",
     }
+    assert router.request_priority == -10
 
 
 def test_day_summary_dialog_tracks_backend_generation_event(monkeypatch) -> None:
