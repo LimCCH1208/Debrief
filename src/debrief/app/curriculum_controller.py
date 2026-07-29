@@ -1168,6 +1168,8 @@ class CurriculumController:
         if lesson_id in mw._curriculum.details:
             if not prefetch:
                 mw._curriculum_view.show_lesson(lesson_id)
+                if self._visible_generation_status_key is None:
+                    mw._status_label.setText("准备就绪。")
             return
         if not self._has_model_credentials():
             if not prefetch:
@@ -1631,15 +1633,16 @@ class CurriculumController:
                 lesson_id, len(detail.content_md or ""),
             )
             return
-        self._settle_lesson_generation_status(
-            lesson_id,
-            f"课程节点已生成: {self._lesson_title(lesson_id)}",
-        )
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
+            self._settle_lesson_generation_status(lesson_id, "准备就绪。")
             mw._curriculum_view.show_lesson(lesson_id)
             self._show_pending_interrupted_grade(lesson_id)
         else:
+            self._settle_lesson_generation_status(
+                lesson_id,
+                f"后台已准备「{self._lesson_title(lesson_id)}」",
+            )
             logger.info(
                 "lesson {} 生成完成但用户已切到 {}, 静默缓存",
                 lesson_id, mw._current_lesson_id,

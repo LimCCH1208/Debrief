@@ -3461,6 +3461,55 @@ def test_background_lesson_progress_is_scoped_and_settles() -> None:
     assert mw._curriculum_view.cleared_lesson_progress == ["lesson-2"]
 
 
+def test_opening_cached_lesson_clears_stale_foreground_generation_status() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="当前关卡"),
+            LessonSpec(id="lesson-2", title="下一关"),
+        ],
+        details={"lesson-2": LessonDetail(content_md="ready")},
+    )
+    mw._status_label.setText("课程节点已生成: 当前关卡")
+    controller = CurriculumController(mw)
+
+    controller.kick_lesson_detail("lesson-2", prefetch=False)
+
+    assert mw._curriculum_view.shown_lessons == ["lesson-2"]
+    assert mw._status_label.text == "准备就绪。"
+
+
+def test_foreground_lesson_generation_settles_as_ready() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
+
+    class ForegroundWorker:
+        _user_facing = True
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-20T00:00:00",
+        skeleton=[LessonSpec(id="lesson-2", title="下一关")],
+    )
+    mw._current_lesson_id = "lesson-2"
+    mw._lesson_workers = {"lesson-2": ForegroundWorker()}
+    controller = CurriculumController(mw)
+    controller._visible_generation_status_key = ("lesson_detail", "lesson-2")
+
+    controller.on_lesson_detail_ok("lesson-2", LessonDetail(content_md="ready"))
+
+    assert mw._curriculum_view.shown_lessons == ["lesson-2"]
+    assert mw._status_label.text == "准备就绪。"
+
+
 def test_retry_generation_progress_reaches_current_checkpoint() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

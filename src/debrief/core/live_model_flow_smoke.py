@@ -3342,7 +3342,8 @@ def run_packaged_live_model_resume_smoke() -> int:
             wait_until(
                 lambda: all(
                     not worker.isRunning() for worker in window._lesson_workers.values()
-                ),
+                )
+                and not window._status_label.text().startswith("后台准备「"),
                 "separate-process lesson prefetch did not settle",
             )
             settled_status = window._status_label.text()

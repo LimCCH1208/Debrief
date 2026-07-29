@@ -2714,3 +2714,39 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
     )
     overlay.dismiss()
     host.close()
+
+
+def test_lesson_complete_beat_reduced_motion_opens_final_state_immediately(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "lesson_complete", "MISSION COMPLETE", "关卡完成",
+            "证据已归档，下一关已经解锁。", "bright", 1200,
+            ("app.py:L2", "异步等待 · 新场景迁移通过", "验证任务恢复顺序"),
+            ("EVIDENCE", "MASTERY", "NEXT ROUTE"),
+            "继续下一关",
+        ),
+    )
+    app.processEvents()
+
+    assert overlay._animation.state() == QAbstractAnimation.State.Stopped
+    assert overlay.visible_settlement_stage_count() == 3
+    assert overlay._continue_button.isVisible()
+    assert overlay._continue_button.text() == "继续下一关"
+    overlay.dismiss()
+    host.close()

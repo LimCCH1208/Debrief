@@ -1332,7 +1332,7 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     assert curriculum.skeleton[1].user_code_refs[0].lines == [1]
     assert curriculum.skeleton[2].user_code_refs[0].lines == [5]
     assert curriculum.skeleton[3].user_code_refs[0].file == "src/workers.py"
-    assert curriculum.skeleton[3].user_code_refs[0].lines == [1]
+    assert curriculum.skeleton[3].user_code_refs[0].lines == [2]
 
 
 def test_part_one_print_lesson_drops_unrelated_call_without_losing_activity(
@@ -1496,12 +1496,76 @@ def test_cached_lesson_drops_blank_reference_and_deduplicates_evidence(
     )
 
     assert bind_curriculum_evidence(curriculum, [])
-    assert curriculum.skeleton[0].user_code_refs[0].lines == [4]
+    assert curriculum.skeleton[0].user_code_refs[0].lines == [4, 5]
     detail = curriculum.details["imports"]
-    assert detail.user_code_refs[0].lines == [4]
+    assert detail.user_code_refs[0].lines == [4, 5]
     assert detail.content_md.count("import sys") == 1
     assert "   3 →" not in detail.content_md
     assert "   4 → import sys" in detail.content_md
+    assert "   5 → from pathlib import Path" in detail.content_md
+
+
+def test_cached_lesson_moves_nearby_syntax_evidence_to_exact_lines(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        '"""entry"""\n'
+        "from __future__ import annotations\n\n"
+        "import sys\n"
+        "from pathlib import Path\n\n"
+        "_SRC = Path(__file__).parent / 'src'\n"
+        "if _SRC.exists() and str(_SRC) not in sys.path:\n"
+        "    sys.path.insert(0, str(_SRC))\n\n"
+        "from app import main\n\n"
+        'if __name__ == "__main__":\n'
+        "    sys.exit(main())\n",
+        encoding="utf-8",
+    )
+    old_ref = CodeRef(file="main.py", lines=[9, 11])
+    curriculum = Curriculum(
+        project_id=26,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="main-guard",
+                title="main 函数与 __name__ 守卫",
+                part=2,
+                concept_refs=["def main", "if __name__"],
+                user_code_refs=[old_ref],
+            )
+        ],
+        details={
+            "main-guard": LessonDetail(
+                content_md=(
+                    "## 3. 用法逐步拆\n理解入口守卫。\n"
+                    "## 4. 回到项目\n旧证据。\n"
+                    "## 5. 容易踩的坑\n不要混淆导入和直接运行。"
+                ),
+                user_code_refs=[old_ref],
+            )
+        },
+    )
+
+    assert bind_curriculum_evidence(curriculum, [])
+    expected = [11, 13]
+    assert curriculum.skeleton[0].user_code_refs[0].lines == expected
+    detail = curriculum.details["main-guard"]
+    assert detail.user_code_refs[0].lines == expected
+    assert "`main.py` · 第 11、13 行" in detail.content_md
+    assert "  11 → from app import main" in detail.content_md
+    assert '  13 → if __name__ == "__main__":' in detail.content_md
 
 
 def test_loading_cached_lesson_repairs_blank_reference_and_persists_it(

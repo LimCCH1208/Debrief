@@ -2901,9 +2901,11 @@ class _QuestBeatOverlay(QWidget):
         if self._blocking:
             self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animation.stop()
-        duration = 80 if theme.reduce_motion_enabled() else min(
-            760, max(420, int(beat.duration_ms * 0.34)),
-        )
+        if theme.reduce_motion_enabled():
+            self._set_progress(1.0)
+            self._show_continue()
+            return
+        duration = min(760, max(420, int(beat.duration_ms * 0.34)))
         self._animation.setDuration(duration)
         self._animation.start()
 

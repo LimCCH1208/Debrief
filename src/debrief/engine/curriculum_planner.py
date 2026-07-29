@@ -3198,6 +3198,59 @@ def _verified_lesson_code_refs(
         ]
         if not lines:
             continue
+        if spec is not None:
+            terms = [
+                term
+                for term in _lesson_literal_code_terms(spec)
+                if term not in {"def", "if"}
+            ]
+            if terms:
+                patterns = {
+                    term: re.compile(
+                        rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])",
+                        re.IGNORECASE,
+                    )
+                    for term in terms
+                }
+                nearby = range(
+                    max(1, min(lines) - 2),
+                    min(len(source_lines), max(lines) + 2) + 1,
+                )
+                matches = {
+                    line: {
+                        term
+                        for term, pattern in patterns.items()
+                        if pattern.search(source_lines[line - 1])
+                    }
+                    for line in nearby
+                }
+                precise = [line for line in lines if matches.get(line)]
+                covered = {
+                    term
+                    for line in precise
+                    for term in matches.get(line, set())
+                }
+                for term in terms:
+                    if term in covered:
+                        continue
+                    candidates = [
+                        line for line in nearby if term in matches.get(line, set())
+                    ]
+                    if not candidates:
+                        continue
+                    closest = min(
+                        candidates,
+                        key=lambda line: (
+                            min(abs(line - requested_line) for requested_line in lines),
+                            -len(matches.get(line, set())),
+                            line,
+                        ),
+                    )
+                    if closest not in precise:
+                        precise.append(closest)
+                    covered.update(matches.get(closest, set()))
+                if precise:
+                    lines = sorted(precise)
         key = (file_rel, tuple(lines))
         if key in seen:
             continue
