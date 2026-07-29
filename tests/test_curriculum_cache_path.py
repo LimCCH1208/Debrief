@@ -1335,6 +1335,103 @@ def test_cached_course_binds_verified_entry_and_concept_evidence(tmp_path) -> No
     assert curriculum.skeleton[3].user_code_refs[0].lines == [2]
 
 
+def test_command_entry_lesson_binds_pep621_manifest_not_main_guard(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "def main():\n"
+        "    return 0\n\n"
+        "if __name__ == '__main__':\n"
+        "    main()\n",
+        encoding="utf-8",
+    )
+    (project / "pyproject.toml").write_text(
+        "[project]\n"
+        'name = "demo"\n\n'
+        "[project.gui-scripts]\n"
+        'demo = "demo.__main__:main"\n',
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=24,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="command-entry",
+                title="入口脚本：gui-scripts 怎么让 demo 变成命令",
+                part=2,
+                concept_refs=["gui-scripts", "entry point"],
+                user_code_refs=[
+                    CodeRef(
+                        file="main.py",
+                        lines=[4],
+                        why_relevant="旧课程误绑的源码入口",
+                    )
+                ],
+            )
+        ],
+    )
+
+    assert bind_curriculum_evidence(curriculum, [])
+    assert curriculum.skeleton[0].user_code_refs == [
+        CodeRef(
+            file="pyproject.toml",
+            lines=[5],
+            why_relevant="`demo` 命令映射到 Python 调用目标的真实声明",
+        )
+    ]
+    assert bind_curriculum_evidence(curriculum, []) is False
+
+
+def test_command_entry_lesson_does_not_invent_manifest_evidence(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        bind_curriculum_evidence,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text(
+        "if __name__ == '__main__':\n"
+        "    run()\n",
+        encoding="utf-8",
+    )
+    (project / "pyproject.toml").write_text(
+        "[project]\n"
+        'name = "demo"\n',
+        encoding="utf-8",
+    )
+    curriculum = Curriculum(
+        project_id=25,
+        project_path=str(project),
+        generated_at="2026-07-29T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="command-entry",
+                title="gui-scripts 怎么让 demo 变成命令",
+                part=2,
+                concept_refs=["gui-scripts", "entry point"],
+            )
+        ],
+    )
+
+    assert bind_curriculum_evidence(curriculum, []) is False
+    assert curriculum.skeleton[0].user_code_refs == []
+
+
 def test_part_one_print_lesson_drops_unrelated_call_without_losing_activity(
     tmp_path,
 ) -> None:

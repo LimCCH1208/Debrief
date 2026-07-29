@@ -17,6 +17,7 @@ import json
 import os
 import re
 import tempfile
+import tomllib
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
@@ -3192,6 +3193,96 @@ def _entry_line(path: Path) -> int:
     return 1
 
 
+def _python_script_manifest_ref(
+    project_root: Path,
+    spec: LessonSpec,
+) -> CodeRef | None:
+    """Bind command-entry lessons to the PEP 621 declaration that creates them."""
+    signal = " ".join([spec.title, *spec.concept_refs]).casefold()
+    if not any(
+        marker in signal
+        for marker in (
+            "gui-scripts",
+            "gui_scripts",
+            "console_scripts",
+            "console script",
+            "命令入口",
+            "入口脚本",
+        )
+    ):
+        return None
+    manifest = project_root / "pyproject.toml"
+    if not is_safe_project_file(project_root, manifest):
+        return None
+    try:
+        source = manifest.read_text(encoding="utf-8")
+        metadata = tomllib.loads(source)
+    except (OSError, TypeError, tomllib.TOMLDecodeError):
+        return None
+    project = metadata.get("project")
+    if not isinstance(project, dict):
+        return None
+
+    preferred_tables = (
+        ("gui-scripts",)
+        if any(marker in signal for marker in ("gui-scripts", "gui_scripts"))
+        else ("scripts", "gui-scripts")
+    )
+    table_name = ""
+    scripts: dict = {}
+    for candidate in preferred_tables:
+        value = project.get(candidate)
+        if isinstance(value, dict) and value:
+            table_name = candidate
+            scripts = value
+            break
+    if not scripts:
+        return None
+
+    command = next(
+        (
+            str(name)
+            for name in scripts
+            if str(name).casefold() in signal
+        ),
+        str(next(iter(scripts))),
+    )
+    lines = source.splitlines()
+    header_pattern = re.compile(
+        rf"^\s*\[\s*project\s*\.\s*{re.escape(table_name)}\s*\]\s*(?:#.*)?$",
+        re.IGNORECASE,
+    )
+    command_pattern = re.compile(
+        rf"^\s*(?:{re.escape(command)}|\"{re.escape(command)}\"|"
+        rf"'{re.escape(command)}')\s*=",
+        re.IGNORECASE,
+    )
+    header_line = None
+    for index, line in enumerate(lines, 1):
+        if header_pattern.match(line):
+            header_line = index
+            continue
+        if header_line is None:
+            continue
+        if line.lstrip().startswith("["):
+            break
+        if command_pattern.match(line):
+            return CodeRef(
+                file="pyproject.toml",
+                lines=[index],
+                why_relevant=(
+                    f"`{command}` 命令映射到 Python 调用目标的真实声明"
+                ),
+            )
+    if header_line is None:
+        return None
+    return CodeRef(
+        file="pyproject.toml",
+        lines=[header_line],
+        why_relevant=f"`[project.{table_name}]` 的真实命令入口声明",
+    )
+
+
 def _entry_semantic_ref(project_root: Path, path: Path, spec: LessonSpec) -> CodeRef | None:
     if path.suffix.casefold() not in {".py", ".pyi"}:
         return None
@@ -3488,6 +3579,17 @@ def bind_curriculum_evidence(curriculum: Curriculum, concepts: list[dict]) -> bo
 
     changed = False
     for index, spec in enumerate(curriculum.skeleton):
+        manifest_ref = _python_script_manifest_ref(project_root, spec)
+        if manifest_ref is not None:
+            refs = _verified_lesson_code_refs(
+                project_root,
+                [manifest_ref],
+            )
+            if refs and refs != spec.user_code_refs:
+                spec.user_code_refs = refs
+                sync_detail(spec)
+                changed = True
+            continue
         verified_refs = _verified_lesson_code_refs(
             project_root,
             spec.user_code_refs,

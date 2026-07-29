@@ -64,6 +64,10 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "直接运行 Python 不会自动安装依赖" in prompt
     assert "`pip install .`、`uv sync`" in prompt
     assert "版本说明符属于 Python packaging 规则" in prompt
+    assert "`[project.scripts]` 和 `[project.gui-scripts]`" in prompt
+    assert "安装后的命令入口" in prompt
+    assert '命令名 = "模块路径:函数名"' in prompt
+    assert "Windows 上不创建控制台窗口" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt
