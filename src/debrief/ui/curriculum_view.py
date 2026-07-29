@@ -3819,7 +3819,7 @@ class _LessonRetryCommandButton(QPushButton):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(158, 44)
+        self.setMinimumSize(168, 48)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_ports(self) -> bool:
@@ -3850,7 +3850,7 @@ class _LessonRetryCommandButton(QPushButton):
         self._paint_retry_glyph(painter, node, enabled)
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -4019,7 +4019,7 @@ class _LessonRepairRoute(QFrame):
         top.addWidget(self._status_node, 0)
         continuity = QLabel("左侧复盘路线已保留")
         continuity.setStyleSheet(
-            f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
+            f"color: {theme.FG_FAINT}; background: transparent; font-size: 12px;"
         )
         top.addWidget(continuity, 0)
         top.addStretch(1)
@@ -4044,7 +4044,7 @@ class _LessonRepairRoute(QFrame):
         self._lesson_label.setWordWrap(True)
         self._lesson_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
-            "font-size: 12px; font-weight: 650;"
+            "font-size: 13px; font-weight: 650;"
         )
         copy.addWidget(self._lesson_label)
 
@@ -4054,7 +4054,7 @@ class _LessonRepairRoute(QFrame):
         self._reason_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; "
-            f"font-family: {theme.FONT_MONO}; padding: 7px 0; font-size: 12px;"
+            f"font-family: {theme.FONT_MONO}; padding: 8px 0; font-size: 13px;"
         )
         copy.addWidget(self._reason_label)
 
@@ -4062,7 +4062,7 @@ class _LessonRepairRoute(QFrame):
         guidance.setWordWrap(True)
         guidance.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; "
-            "font-size: 12px;"
+            "font-size: 13px; line-height: 145%;"
         )
         copy.addWidget(guidance)
         self._guidance_label = guidance
@@ -4083,11 +4083,6 @@ class _LessonRepairRoute(QFrame):
         self._model_btn.setToolTip("保留当前课程地图和项目证据，只更换生成模型")
         self._model_btn.clicked.connect(self.model_setup_requested.emit)
         actions.addWidget(self._model_btn, 0)
-        hint = QLabel("保持当前位置")
-        hint.setStyleSheet(
-            f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
-        )
-        actions.addWidget(hint, 0)
         actions.addStretch(1)
         copy.addLayout(actions)
         copy.addStretch(1)

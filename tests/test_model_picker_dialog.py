@@ -250,6 +250,9 @@ def test_model_picker_requires_consent_and_clears_it_when_endpoint_changes(monke
     try:
         assert not dialog._use.isEnabled()
         assert dialog._use.accessibleDescription() == "确认项目数据发送范围后可用"
+        assert dialog._privacy_consent.minimumHeight() >= 24
+        assert "font-size: 13px" in dialog._privacy_consent.styleSheet()
+        assert "width: 17px" in dialog._privacy_consent.styleSheet()
         dialog._privacy_consent.setChecked(True)
         assert dialog._use.isEnabled()
 
@@ -949,5 +952,7 @@ def test_model_picker_exposes_a_real_small_window_layout(monkeypatch) -> None:
         }
         assert dialog._provider.geometry().bottom() < labels["API Base"].top()
         assert dialog._api_base.geometry().bottom() < labels["API Key"].top()
+        assert labels["API Base"].bottom() < dialog._api_base.geometry().top()
+        assert labels["API Key"].bottom() < dialog._api_key.geometry().top()
     finally:
         dialog.close()

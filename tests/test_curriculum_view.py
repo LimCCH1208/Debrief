@@ -1855,6 +1855,9 @@ def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) 
         assert "重新连接或更换模型" in route._guidance_label.text()
         assert route._retry_btn.text() == "重新生成当前节点"
         assert route._model_btn.text() == "更换复盘模型"
+        assert route._retry_btn.minimumSize().width() >= 168
+        assert route._retry_btn.minimumSize().height() >= 48
+        assert route._model_btn.minimumSize() == route._retry_btn.minimumSize()
         row = view._lesson_rows["l2"]
         assert row._status_label.text() == "待重试"
         assert row._status_code.text() == "RE"

@@ -320,7 +320,7 @@ class ModelPickerDialog(QDialog):
         )
         header.addWidget(title)
         subtitle = QLabel("连接官方 API 或中转站。密钥只保存在本机，项目内容仅在你确认后发送。")
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;")
         header.addWidget(subtitle)
         root.addLayout(header)
 
@@ -375,6 +375,7 @@ class ModelPickerDialog(QDialog):
         )
         connection.addWidget(self._field_label("服务类型"))
         connection.addWidget(self._provider)
+        connection.addSpacing(2)
 
         self._api_base = _PickerField(str(values.get("api_base") or ""))
         self._api_base.setAccessibleName("API Base")
@@ -382,6 +383,7 @@ class ModelPickerDialog(QDialog):
         self._api_base.textChanged.connect(self._endpoint_changed)
         connection.addWidget(self._field_label("API Base"))
         connection.addWidget(self._api_base)
+        connection.addSpacing(2)
 
         self._api_key = _PickerField(str(values.get("api_key") or ""), secret=True)
         self._api_key.setAccessibleName("API Key")
@@ -493,7 +495,7 @@ class ModelPickerDialog(QDialog):
         self._privacy_note = QLabel()
         self._privacy_note.setWordWrap(True)
         self._privacy_note.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 11px; line-height: 145%; "
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 150%; "
             "background: transparent;"
         )
         privacy.addWidget(self._privacy_note)
@@ -503,9 +505,10 @@ class ModelPickerDialog(QDialog):
         self._privacy_consent.setAccessibleName(
             "允许向当前模型服务发送 API Key 与复盘所需内容"
         )
+        self._privacy_consent.setMinimumHeight(24)
         self._privacy_consent.setStyleSheet(
-            f"QCheckBox {{ color: {theme.FG}; font-size: 12px; spacing: 9px; }}"
-            f"QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {theme.BORDER_HOT}; }}"
+            f"QCheckBox {{ color: {theme.FG}; font-size: 13px; spacing: 10px; }}"
+            f"QCheckBox::indicator {{ width: 17px; height: 17px; border: 1px solid {theme.BORDER_HOT}; }}"
             f"QCheckBox::indicator:checked {{ background: {theme.FOCUS_RING}; border-color: {theme.FOCUS_RING}; }}"
         )
         self._privacy_consent.toggled.connect(self._sync_use_state)
