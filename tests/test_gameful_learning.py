@@ -518,6 +518,36 @@ def test_failed_sandbox_run_remains_distinct_from_learning_grade() -> None:
     assert trace.next_action == "保留当前判断，换成可运行代码后再验证"
 
 
+def test_toml_metadata_checkpoint_does_not_require_python_runtime() -> None:
+    from debrief.engine.curriculum_planner import Exercise
+    from debrief.engine.gameful_learning import checkpoint_runtime_required
+
+    exercise = Exercise(
+        type="predict_output",
+        intro="这条命令会调用什么？",
+        code='[project.gui-scripts]\ngreet = "hello.cli:say_hello"',
+        expected_output="导入 hello.cli 模块并调用 say_hello() 函数",
+        language="Python",
+    )
+
+    assert checkpoint_runtime_required(exercise) is False
+
+
+def test_python_output_checkpoint_still_requires_runtime() -> None:
+    from debrief.engine.curriculum_planner import Exercise
+    from debrief.engine.gameful_learning import checkpoint_runtime_required
+
+    exercise = Exercise(
+        type="predict_output",
+        intro="会输出什么？",
+        code="value = 2 + 2\nprint(value)",
+        expected_output="4",
+        language="Python",
+    )
+
+    assert checkpoint_runtime_required(exercise) is True
+
+
 def test_execution_trace_derives_concept_scene_from_real_python_source() -> None:
     cases = (
         ("value = 2\nvalue += 3\nprint(value)", "state", "状态变化", "value <- 2"),

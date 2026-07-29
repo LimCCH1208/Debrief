@@ -5,7 +5,7 @@ import ast
 from dataclasses import dataclass
 import re
 
-from .exercise_sandbox import exercise_runtime_support
+from .exercise_sandbox import exercise_runtime_support, exercise_syntax_issue
 
 
 NODE_STATES = {
@@ -785,6 +785,7 @@ def checkpoint_runtime_required(exercise: object) -> bool:
     language = str(
         getattr(exercise, "language", "Python") or "Python"
     ).strip()
+    code = str(getattr(exercise, "code", "") or "").strip()
     language_supported = (
         language.casefold() == "python"
         or (
@@ -797,7 +798,8 @@ def checkpoint_runtime_required(exercise: object) -> bool:
         and str(getattr(exercise, "type", "") or "").lower()
         in {"predict_output", "describe_state"}
         and language_supported
-        and str(getattr(exercise, "code", "") or "").strip()
+        and code
+        and exercise_syntax_issue(code, language) is None
     )
 
 

@@ -278,6 +278,39 @@ def test_quality_gate_rejects_command_entry_metadata_misconceptions() -> None:
     assert "项目模块名被武断换算成了错误的源码相对路径" in issues
 
 
+def test_quality_gate_rejects_toml_as_python_runtime_exercise() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0].update(
+        {
+            "type": "predict_output",
+            "intro": "这条命令会调用什么？",
+            "code": '[project.gui-scripts]\ngreet = "hello.cli:say_hello"',
+            "expected_output": "导入 hello.cli 模块并调用 say_hello() 函数",
+        }
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="gui-scripts 怎么创建命令",
+            part=2,
+            concept_refs=["gui-scripts", "entry point"],
+        ),
+    )
+
+    assert any(
+        "TOML 配置，不是可执行 Python" in issue
+        for issue in issues
+    )
+
+
 def test_quality_gate_allows_wrong_file_path_as_an_explicit_counterexample() -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

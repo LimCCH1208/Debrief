@@ -147,6 +147,12 @@ def exercise_syntax_issue(
         return _node_syntax_issue(code, normalized)
     if normalized != "Python":
         return None
+    if re.search(
+        r"(?m)^\s*\[(?:project|build-system|tool)"
+        r"(?:[.\-][A-Za-z0-9_\"'-]+)+\]\s*(?:#.*)?$",
+        str(code or ""),
+    ):
+        return "这是一段 TOML 配置，不是可执行 Python"
     try:
         compile(code, "<exercise>", "exec")
     except SyntaxError as exc:
