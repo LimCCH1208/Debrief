@@ -1388,6 +1388,24 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             detail = window._curriculum.details[first_id]
             if configured_project and not detail.user_code_refs:
                 raise RuntimeError("real-project UI lesson lost its source reference")
+            replay_ref = detail.user_code_refs[0]
+            replay_lines = list(replay_ref.lines or [])
+            replay_line = replay_lines[0] if replay_lines else 1
+            replay_source = project / replay_ref.file
+            if window._code_panel.open_file(replay_source, line=replay_line) is None:
+                raise RuntimeError(
+                    "active lesson could not prepare its existing replay context"
+                )
+            window._chat_panel.add_user_replay_entry("保留此前的代码复盘线索")
+            if not window._chat_panel.has_replay_context():
+                raise RuntimeError(
+                    "active lesson did not expose the prepared replay context"
+                )
+            replay_file_before_navigation = window._code_panel.current_file_rel()
+            replay_line_before_navigation = (
+                window._code_panel._code.current_line_number()
+            )
+            window._repair_ribbon.clear_course_return()
             window._app_nav._buttons["split"].click()
             wait_until(
                 lambda: (
@@ -1398,6 +1416,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "active lesson code evidence lost its course return",
             )
+            if (
+                window._code_panel.current_file_rel()
+                != replay_file_before_navigation
+                or window._code_panel._code.current_line_number()
+                != replay_line_before_navigation
+            ):
+                raise RuntimeError(
+                    "active lesson navigation replaced the existing replay context"
+                )
+            capture(window, "01b2a-existing-replay-course-return.png")
             window._app_nav._buttons["knowledge"].click()
             wait_until(
                 lambda: (
@@ -2826,6 +2854,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,
+                            "existing_replay_course_return_verified": True,
                             "nested_course_evidence_return_verified": True,
                             "knowledge_evidence_return_to_project_memory_verified": True,
                             "knowledge_evidence_return_to_replay_timeline_verified": True,

@@ -3574,7 +3574,12 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
-    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+    )
     from debrief.ui.main_window import MainWindow
 
     monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
@@ -3610,11 +3615,19 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
         project_path=str(project),
         generated_at="2026-07-17T00:00:00",
         skeleton=[spec],
+        details={
+            spec.id: LessonDetail(
+                content_md="## 1. 入口\n从项目入口观察执行顺序。",
+                user_code_refs=spec.user_code_refs,
+            )
+        },
     )
     window._project_id = project_id
     window._project_root = project
     window._curriculum = curriculum
+    window._current_lesson_id = spec.id
     window._curriculum_view.set_curriculum(curriculum)
+    window._curriculum_view.show_lesson(spec.id)
     window._repair_ribbon.set_project(project, 1)
     window._show_page(window._curriculum_view, duration_ms=0)
     window.show()
@@ -3642,6 +3655,8 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
 
         window._code_panel.open_file(proxy_script, line=2)
         window._chat_panel.add_user_replay_entry("复盘第 2 行")
+        assert window._chat_panel.has_replay_context()
+        window._repair_ribbon.clear_course_return()
         window._show_page(window._curriculum_view, duration_ms=0)
         window._on_navigation_selected("split")
         app.processEvents()
@@ -3652,6 +3667,14 @@ def test_code_navigation_from_course_focuses_current_quest_evidence(
         assert window._current_ctx is not None
         assert window._current_ctx.file_rel == "scripts/ensure_proxy.sh"
         assert window._current_ctx.line == 2
+        assert window._repair_ribbon.has_course_return()
+        assert window._repair_ribbon._return_button.text() == "返回当前关卡"
+        assert spec.title in window._repair_ribbon._return_button.toolTip()
+
+        window._repair_ribbon._return_button.click()
+        app.processEvents()
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._curriculum_view._active_lesson_id == spec.id
     finally:
         window.close()
         db.close()

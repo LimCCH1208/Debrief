@@ -3994,6 +3994,21 @@ class CurriculumController:
             None,
         )
 
+    def preserve_active_lesson_return(self) -> bool:
+        """Keep a visible route back when existing replay context is preserved."""
+        mw = self._mw
+        lesson_id = getattr(mw._curriculum_view, "_active_lesson_id", None)
+        if not lesson_id or not mw._curriculum:
+            return False
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        if spec is None:
+            return False
+        mw._repair_ribbon.set_course_return(spec.title)
+        return True
+
     def _focus_curriculum_code_ref(self, spec, file_rel: str, line: int) -> bool:
         """Focus one verified project-local ref without trusting model paths."""
         mw = self._mw

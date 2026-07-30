@@ -1543,10 +1543,17 @@ class MainWindow(QMainWindow):
         elif key == "curriculum":
             self._curriculum_ctrl.show_curriculum()
         elif key == "split":
+            from_curriculum = (
+                self._stack.currentWidget() is self._curriculum_view
+            )
+            preserve_replay = (
+                from_curriculum and self._chat_panel.has_replay_context()
+            )
+            if preserve_replay:
+                self._curriculum_ctrl.preserve_active_lesson_return()
             self._show_split_view(
                 prefer_curriculum_evidence=(
-                    self._stack.currentWidget() is self._curriculum_view
-                    and not self._chat_panel.has_replay_context()
+                    from_curriculum and not preserve_replay
                 )
             )
         elif key == "knowledge":
