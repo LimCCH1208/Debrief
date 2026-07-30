@@ -2642,6 +2642,88 @@ def test_course_recovery_retries_keychain_before_opening_model_picker(
         window.close()
 
 
+def test_course_keychain_recovery_keeps_qt_event_loop_responsive(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.core.outbound_privacy import (
+        CURRENT_REMOTE_DATA_CONSENT_VERSION,
+        remote_data_scope,
+    )
+    from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    release = threading.Event()
+    event_loop_ticks: list[bool] = []
+
+    class _BlockedThenReadableBackend:
+        def __init__(self):
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            if self.reads == 1:
+                return "", -25293
+            release.wait(1)
+            return "fixture-restored-with-responsive-ui", 0
+
+    class _ForbiddenPicker:
+        def __init__(self, *_args, **_kwargs):
+            raise AssertionError("model picker should not open after Keychain recovery")
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _ForbiddenPicker)
+    api_base = "https://api.deepseek.com/v1"
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {
+                "provider": "deepseek",
+                "model": "deepseek/deepseek-chat",
+                "api_base": api_base,
+                "remote_data_consent_version": CURRENT_REMOTE_DATA_CONSENT_VERSION,
+                "remote_data_consent_scope": remote_data_scope(
+                    "deepseek", api_base
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg = ConfigManager(
+        path,
+        secret_store=MacKeychainSecretStore(
+            backend=_BlockedThenReadableBackend(),
+        ),
+    )
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    resumed: list[bool] = []
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
+
+    def release_from_qt_event_loop() -> None:
+        event_loop_ticks.append(True)
+        release.set()
+
+    try:
+        window._curriculum_view.show_model_required("重新验证后继续")
+        QTimer.singleShot(30, release_from_qt_event_loop)
+        window._recover_or_open_model_picker()
+
+        assert event_loop_ticks == [True]
+        assert cfg.get("api_key") == "fixture-restored-with-responsive-ui"
+        assert resumed == [True]
+    finally:
+        release.set()
+        window.close()
+
+
 def test_code_replay_keychain_recovery_stays_on_current_evidence(
     monkeypatch,
     tmp_path,
@@ -2728,6 +2810,7 @@ def test_unlock_activation_silently_recovers_keychain_and_resumes_course(
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtCore import Qt
+    from PySide6.QtTest import QSignalSpy
     from PySide6.QtWidgets import QApplication
 
     from debrief.core.outbound_privacy import (
@@ -2794,7 +2877,9 @@ def test_unlock_activation_silently_recovers_keychain_and_resumes_course(
         )
         assert window._keychain_recovery_timer.isActive()
         window._keychain_recovery_timer.stop()
+        recovered = QSignalSpy(window._keychain_recovery_done)
         window._retry_keychain_after_activation()
+        assert recovered.wait(1000)
         app.processEvents()
 
         assert backend.reads == 2

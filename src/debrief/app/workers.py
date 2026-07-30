@@ -21,12 +21,33 @@ from ..util.async_worker import AsyncWorker
 
 if TYPE_CHECKING:
     from ..core.llm_router import LLMRouter
+    from ..data.config_store import ConfigManager
     from ..data.db import DB
 
 
 def _snapshot_task_router(router):
     snapshot = getattr(router, "snapshot", None)
     return snapshot() if callable(snapshot) else router
+
+
+class KeychainRecoveryWorker(QThread):
+    """Read a recoverable credential without blocking the Qt event loop."""
+
+    finished_ok = Signal(str)
+
+    def __init__(self, config: "ConfigManager", parent=None):
+        super().__init__(parent)
+        self._config = config
+
+    def request_stop(self) -> None:
+        self.requestInterruption()
+
+    def run(self) -> None:
+        if self.isInterruptionRequested():
+            return
+        recovered = self._config.read_api_key_recovery_candidate()
+        if not self.isInterruptionRequested():
+            self.finished_ok.emit(recovered)
 
 
 class AgentScanWorker(QThread):

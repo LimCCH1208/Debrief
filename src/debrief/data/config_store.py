@@ -1052,10 +1052,15 @@ class ConfigManager:
 
     def retry_api_key_recovery(self) -> bool:
         """Retry a transient macOS Keychain read before asking for re-entry."""
+        recovered = self.read_api_key_recovery_candidate()
+        return self.apply_api_key_recovery(recovered)
+
+    def read_api_key_recovery_candidate(self) -> str:
+        """Read a recoverable Keychain secret without mutating subscribers."""
         with self._lock:
             current = str(self._values.get("api_key") or "").strip()
             if current:
-                return False
+                return ""
             if (
                 self._api_key_from_env
                 or self._secret_tombstone
@@ -1063,10 +1068,14 @@ class ConfigManager:
                 or self._secret_store.read_state
                 not in {"access_denied", "error", "timeout", "unavailable"}
             ):
-                return False
+                return ""
             store = self._secret_store
 
-        recovered = str(store.read() or "").strip()
+        return str(store.read() or "").strip()
+
+    def apply_api_key_recovery(self, recovered: str) -> bool:
+        """Apply a secret read in the background and notify on the caller thread."""
+        recovered = str(recovered or "").strip()
         if not recovered:
             return False
 

@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QEventLoop, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QAccessible, QAccessibleAnnouncementEvent, QAccessibleEvent, QBrush, QColor,
     QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
@@ -25,7 +25,7 @@ from ..app.import_controller import ImportController
 from ..app.model_readiness import has_model_credentials
 from ..app.workers import (
     AgentScanWorker, CurriculumSkeletonWorker, DailySummaryWorker, DebtWorker,
-    ImportWorker, ProjectIndexWorker, TaglineWorker,
+    ImportWorker, KeychainRecoveryWorker, ProjectIndexWorker, TaglineWorker,
 )
 from ..core.llm_router import LLMConfig, LLMRouter
 from ..core.model_catalog import model_display_name, runtime_api_base
@@ -515,6 +515,8 @@ class _EvidenceScrollContent(QWidget):
 
 
 class MainWindow(QMainWindow):
+    _keychain_recovery_done = Signal(bool)
+
     def __init__(
         self,
         config: ConfigManager,
@@ -782,6 +784,10 @@ class MainWindow(QMainWindow):
         self._keychain_recovery_timer.timeout.connect(
             self._retry_keychain_after_activation
         )
+        self._keychain_recovery_worker: KeychainRecoveryWorker | None = None
+        self._keychain_recovery_mode = ""
+        self._keychain_recovery_previous_route: tuple[str, str, str] | None = None
+        self._keychain_recovery_previous_execution: tuple | None = None
         app = QApplication.instance()
         if app is not None:
             app.applicationStateChanged.connect(
@@ -1089,14 +1095,51 @@ class MainWindow(QMainWindow):
         """Silently recover a credential that was unreadable while macOS was locked."""
         if self._closing or str(self._cfg.get("api_key") or "").strip():
             return
-        retry_recovery = getattr(self._cfg, "retry_api_key_recovery", None)
-        if not callable(retry_recovery):
+        self._start_keychain_recovery(mode="activation")
+
+    def _start_keychain_recovery(self, *, mode: str) -> bool:
+        recovery_reader = getattr(
+            self._cfg,
+            "read_api_key_recovery_candidate",
+            None,
+        )
+        if not callable(recovery_reader):
+            return False
+        worker = self._keychain_recovery_worker
+        if worker_is_active(worker):
+            if mode == "interactive":
+                self._keychain_recovery_mode = mode
+            return True
+        self._keychain_recovery_mode = mode
+        self._keychain_recovery_previous_route = self._model_route_tuple()
+        self._keychain_recovery_previous_execution = self._model_execution_tuple()
+        worker = KeychainRecoveryWorker(self._cfg, self)
+        self._keychain_recovery_worker = worker
+        worker.finished_ok.connect(self._complete_keychain_recovery)
+        worker.finished.connect(self._release_keychain_recovery_worker)
+        worker.start()
+        return True
+
+    def _complete_keychain_recovery(self, recovered: str) -> None:
+        apply_recovery = getattr(self._cfg, "apply_api_key_recovery", None)
+        accepted = bool(
+            callable(apply_recovery) and apply_recovery(recovered)
+        )
+        if self._keychain_recovery_mode == "activation":
+            self._finish_activation_keychain_recovery(accepted)
+        self._keychain_recovery_done.emit(accepted)
+
+    def _finish_activation_keychain_recovery(self, accepted: bool) -> None:
+        if self._closing:
             return
-        previous_route = self._model_route_tuple()
-        previous_execution = self._model_execution_tuple()
-        if not retry_recovery():
+        if not accepted:
             self._sync_model_command()
             return
+        previous_route = (
+            self._keychain_recovery_previous_route
+            or self._model_route_tuple()
+        )
+        previous_execution = self._keychain_recovery_previous_execution
         resume_course = (
             self._curriculum_view.needs_model_setup()
             or self._curriculum_ctrl._find_persisted_model_submission() is not None
@@ -1114,6 +1157,16 @@ class MainWindow(QMainWindow):
         else:
             self._status_label.setText("API Key 已从 macOS 钥匙串自动恢复")
         self._import_ctrl.kick_debt_generation()
+
+    def _release_keychain_recovery_worker(self) -> None:
+        worker = self.sender()
+        if worker is self._keychain_recovery_worker:
+            self._keychain_recovery_worker = None
+            self._keychain_recovery_mode = ""
+            self._keychain_recovery_previous_route = None
+            self._keychain_recovery_previous_execution = None
+        if isinstance(worker, QThread):
+            worker.deleteLater()
 
     def nativeEvent(self, eventType, message):
         try:
@@ -1253,10 +1306,27 @@ class MainWindow(QMainWindow):
         return_context: str = "course",
     ) -> None:
         """Retry a transient Keychain read before making the learner re-enter it."""
-        retry_recovery = getattr(self._cfg, "retry_api_key_recovery", None)
         previous_route = self._model_route_tuple()
         previous_execution = self._model_execution_tuple()
-        if callable(retry_recovery) and retry_recovery():
+        recovered: list[bool] = []
+        loop = QEventLoop(self)
+
+        def finish_recovery(accepted: bool) -> None:
+            recovered.append(bool(accepted))
+            loop.quit()
+
+        self._keychain_recovery_done.connect(finish_recovery)
+        try:
+            started = self._start_keychain_recovery(mode="interactive")
+            if started and not recovered:
+                self._status_label.setText(
+                    "正在从 macOS 钥匙串恢复 API Key · 界面仍可继续操作"
+                )
+                loop.exec()
+        finally:
+            self._keychain_recovery_done.disconnect(finish_recovery)
+
+        if recovered and recovered[-1]:
             self._discard_settings_dialog()
             self._apply_saved_model_configuration(
                 previous_route,
@@ -1875,6 +1945,7 @@ class MainWindow(QMainWindow):
         )
         workers = [
             self._agent_scan_worker,
+            getattr(self, "_keychain_recovery_worker", None),
             getattr(self, "_project_index_worker", None),
             self._tagline_worker,
             self._import_worker,
