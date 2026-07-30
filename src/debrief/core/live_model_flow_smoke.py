@@ -1054,6 +1054,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 timeout_seconds=150.0 if configured_project else 30.0,
             )
             capture(window, "00c-course-stream-recovered.png")
+            if window._curriculum.outline_source != "model":
+                raise RuntimeError(
+                    "partial course stream silently downgraded to a local outline"
+                )
             project_id = int(window._project_id)
             if db.get_project_by_path(str(project.resolve())) is None:
                 raise RuntimeError("Agent project entry did not persist its local index")
@@ -2558,6 +2562,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
+                            "first_course_outline_source": (
+                                window._curriculum.outline_source
+                            ),
                             "first_lesson_truncated_json_recovery_verified": True,
                             "unsubmitted_draft_persisted_verified": True,
                             "grade_rate_limit_recovery_verified": True,

@@ -1399,6 +1399,7 @@ class CurriculumModelError(RuntimeError):
         self.stage = stage
         self.kind = kind
         self.status_code = status_code
+        self.partial_output = ""
 
 
 def _model_status_code(exc: BaseException) -> int | None:
@@ -5122,7 +5123,9 @@ async def _try_skeleton_one(
                     chars=total_chars,
                 )
     except Exception as exc:
-        raise _model_call_error("skeleton", exc) from exc
+        error = _model_call_error("skeleton", exc)
+        error.partial_output = "".join(chunks)
+        raise error from exc
     raw = "".join(chunks)
     _emit_progress(
         progress,
@@ -5297,19 +5300,46 @@ async def generate_skeleton(
     )
 
     primary_model = _fast_model_for(router)
-    data, raw = await _await_generation_call(
-        lambda: _try_skeleton_one(
-            router, prompt, primary_model, 16000, progress,
-        ),
-        stage="skeleton",
-        deadline=deadline,
-    )
+    stream_interrupted = False
+    try:
+        data, raw = await _await_generation_call(
+            lambda: _try_skeleton_one(
+                router, prompt, primary_model, 16000, progress,
+            ),
+            stage="skeleton",
+            deadline=deadline,
+        )
+    except CurriculumModelError as exc:
+        raw = str(exc.partial_output or "")
+        if not raw:
+            raise
+        data = _extract_json(raw)
+        stream_interrupted = not _raw_contains_complete_json_object(raw)
+        _emit_progress(
+            progress,
+            task="skeleton",
+            active_index=1,
+            title="课程地图输出中断，正在自动重建",
+            message=(
+                f"已安全保留 {len(raw)} 个已接收字符作为诊断证据；"
+                "将使用同一模型从头返回完整 JSON。"
+            ),
+            model=primary_model,
+            chars=len(raw),
+        )
     report = assess_payload(
         data,
         model=primary_model,
         stage="skeleton",
         required_keys=("lessons",),
-        semantic_issues=_skeleton_payload_issues(data, raw=raw),
+        semantic_issues=(
+            (
+                ["课程地图流式输出中断，必须从头生成完整对象"]
+                if stream_interrupted
+                else []
+            )
+            + _skeleton_payload_issues(data, raw=raw)
+        ),
     )
     if not report.passed:
         _dump_raw_for_debug("skeleton_primary", primary_model, raw)

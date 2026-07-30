@@ -349,6 +349,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["initial_model"] == "openai/debrief-qa-learning"
     assert journey["first_course_generation_recovery_verified"] is True
     assert journey["first_course_partial_stream_recovery_verified"] is True
+    assert journey["first_course_outline_source"] == "model"
     assert journey["first_lesson_truncated_json_recovery_verified"] is True
     assert journey["knowledge_evidence_return_to_course_verified"] is True
     assert journey["knowledge_evidence_return_to_project_memory_verified"] is True

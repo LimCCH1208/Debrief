@@ -123,6 +123,64 @@ def test_truncated_short_skeleton_is_repaired_before_it_can_be_persisted(
     ]
 
 
+def test_interrupted_skeleton_stream_is_rebuilt_by_the_selected_model(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    project = tmp_path / "interrupted-course"
+    project.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    partial = (
+        '{"lessons":['
+        '{"id":"lesson_01","title":"BROKEN_SENTINEL","part":1'
+    )
+    repaired = (
+        '{"lessons":['
+        '{"id":"lesson_01","title":"入口","part":1,"concept_refs":[]},'
+        '{"id":"lesson_02","title":"状态","part":1,"concept_refs":[]},'
+        '{"id":"lesson_03","title":"路线","part":2,"concept_refs":[]}'
+        "]}"
+    )
+
+    class _InterruptedRouter:
+        config = _FakeConfig(model="anthropic/claude-opus-4-6")
+
+        def __init__(self) -> None:
+            self.calls: list[list[dict[str, str]]] = []
+
+        async def ask_with_messages(self, messages, **_kwargs):
+            self.calls.append(messages)
+            if len(self.calls) == 1:
+                yield partial
+                raise ConnectionError("stream closed")
+            yield repaired
+
+    router = _InterruptedRouter()
+
+    from debrief.engine.curriculum_planner import generate_skeleton
+
+    curriculum = asyncio.run(
+        generate_skeleton(
+            router,
+            project_id=47,
+            project_path=str(project),
+            concepts=[{"name": "variable", "kind": "syntax"}],
+            persist=False,
+        )
+    )
+
+    assert curriculum is not None
+    assert curriculum.outline_source == "model"
+    assert len(router.calls) == 2
+    assert "课程地图流式输出中断" in router.calls[1][1]["content"]
+    assert "BROKEN_SENTINEL" not in router.calls[1][1]["content"]
+    assert [lesson.id for lesson in curriculum.skeleton] == [
+        "lesson_01",
+        "lesson_02",
+        "lesson_03",
+    ]
+
+
 def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     project = tmp_path / "quant-lab"

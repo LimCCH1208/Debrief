@@ -232,6 +232,10 @@ def validate_evidence(
         raise RuntimeError("live model flow lost the repair receipt across restart")
     if not report.get("first_course_partial_stream_recovery_verified"):
         raise RuntimeError("live model flow skipped partial course stream recovery")
+    if report.get("first_course_outline_source") != "model":
+        raise RuntimeError(
+            "partial course stream recovery did not preserve the selected model route"
+        )
     if not report.get("first_lesson_truncated_json_recovery_verified"):
         raise RuntimeError("live model flow skipped truncated lesson JSON recovery")
     if int(report.get("initial_model_catalog_count") or 0) < 1:
