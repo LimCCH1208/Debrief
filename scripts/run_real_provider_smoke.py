@@ -18,8 +18,8 @@ from debrief.core.model_catalog import (
     runtime_api_base,
 )
 from debrief.core.outbound_privacy import (
-    CURRENT_REMOTE_DATA_CONSENT_VERSION,
-    remote_data_scope,
+    RemoteDataConsentRequired,
+    require_remote_data_consent,
 )
 from debrief.data.config_store import ConfigManager
 from debrief.util.platform_paths import user_data_dir
@@ -93,19 +93,21 @@ async def run_real_provider_smoke(
     config: Any,
     *,
     execute: bool,
-    max_output_tokens: int = 32,
+    max_output_tokens: int = 256,
     timeout_seconds: float = 30.0,
     catalog: Any | None = None,
     router_factory: Callable[[LLMConfig], Any] = LLMRouter,
 ) -> tuple[dict[str, Any], int]:
     """Return a sanitized report and process exit code for one live request."""
-    max_output_tokens = max(8, min(64, int(max_output_tokens)))
+    max_output_tokens = max(8, min(512, int(max_output_tokens)))
     timeout_seconds = max(1.0, min(60.0, float(timeout_seconds)))
     report = _base_report(config, max_output_tokens=max_output_tokens)
     provider = str(config.get("provider", "auto") or "auto")
     model = str(config.get("model", "") or "")
     api_base = str(config.get("api_base", "") or "")
     api_key = str(config.get("api_key", "") or "").strip()
+    consent_version = int(config.get("remote_data_consent_version", 0) or 0)
+    consent_scope = str(config.get("remote_data_consent_scope", "") or "")
 
     missing = [
         name
@@ -119,6 +121,16 @@ async def run_real_provider_smoke(
     if missing:
         report.update(status="configuration_incomplete", missing=missing)
         return report, 2
+    try:
+        require_remote_data_consent(
+            provider_id=provider,
+            api_base=api_base,
+            consent_version=consent_version,
+            consent_scope=consent_scope,
+        )
+    except RemoteDataConsentRequired:
+        report.update(status="consent_required")
+        return report, 7
     if not execute:
         report.update(status="ready_for_explicit_execution")
         return report, 0
@@ -130,6 +142,8 @@ async def run_real_provider_smoke(
             provider,
             api_base,
             api_key,
+            consent_version=consent_version,
+            consent_scope=consent_scope,
             timeout=timeout_seconds,
         )
     except Exception as exc:
@@ -158,8 +172,8 @@ async def run_real_provider_smoke(
             provider=provider,
             api_base=runtime_api_base(provider, api_base),
             data_endpoint=api_base,
-            remote_data_consent_version=CURRENT_REMOTE_DATA_CONSENT_VERSION,
-            remote_data_consent_scope=remote_data_scope(provider, api_base),
+            remote_data_consent_version=consent_version,
+            remote_data_consent_scope=consent_scope,
             max_tokens=max_output_tokens,
             temperature=0.0,
         )
@@ -201,8 +215,15 @@ async def run_real_provider_smoke(
 
     response = "".join(chunks).strip()
     accepted = "ROUTE_OK" in response.upper()
+    status = (
+        "passed"
+        if accepted
+        else "empty_visible_response"
+        if not response
+        else "unexpected_response"
+    )
     report.update(
-        status="passed" if accepted else "unexpected_response",
+        status=status,
         accepted=accepted,
         response_chunks=len(chunks),
         response_characters=len(response),
@@ -227,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=user_data_dir() / "config.json")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--execute", action="store_true")
-    parser.add_argument("--max-output-tokens", type=int, default=32)
+    parser.add_argument("--max-output-tokens", type=int, default=256)
     parser.add_argument("--timeout-seconds", type=float, default=30.0)
     args = parser.parse_args(argv)
     config = ConfigManager(args.config)
