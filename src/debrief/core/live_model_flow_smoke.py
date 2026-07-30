@@ -1660,9 +1660,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wrong_answer = "A" if missed.expected_output.strip().upper() != "A" else "B"
             _arm_qa_relay_failures(
                 api_base,
-                count=1,
+                count=3,
                 prompt_contains="错题再练",
-                status_code=401,
+                mode="timeout",
+                delay_seconds=1.2,
             )
             submit(second_widget, wrong_answer)
             wait_until(
@@ -1711,6 +1712,36 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 or missed.runtime_stdout
             ):
                 raise RuntimeError("UI quest persisted a false non-Python runtime receipt")
+
+            def current_repair_queue():
+                widgets = window._curriculum_view._lesson_page._exercise_widgets
+                if len(widgets) <= 1:
+                    return None
+                return widgets[1]._repair_queue
+
+            wait_until(
+                lambda: (
+                    current_repair_queue() is not None
+                    and not current_repair_queue()._retry_btn.isHidden()
+                    and current_repair_queue()._retry_btn.isEnabled()
+                    and "规定时间内完成修复题"
+                    in current_repair_queue()._detail.text()
+                    and window._curriculum_ctrl._pending_model_retry_key
+                    == f"{first_id}#1"
+                ),
+                "UI quest did not expose a retryable repair timeout state",
+            )
+            if window._curriculum_view.needs_model_setup():
+                raise RuntimeError("repair timeout incorrectly required model setup")
+            capture(window, "02e-repair-timeout-retry.png")
+
+            _arm_qa_relay_failures(
+                api_base,
+                count=1,
+                prompt_contains="错题再练",
+                status_code=401,
+            )
+            current_repair_queue()._retry_btn.click()
             wait_until(
                 lambda: (
                     window._curriculum_view.needs_model_setup()
@@ -2655,6 +2686,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "grade_rate_limit_recovery_verified": True,
                             "grade_timeout_recovery_verified": True,
                             "grade_authentication_recovery_verified": True,
+                            "retry_timeout_recovery_verified": True,
                             "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,

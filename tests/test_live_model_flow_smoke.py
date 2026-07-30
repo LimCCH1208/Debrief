@@ -234,6 +234,16 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         row.get("status") == 0
         and row.get("failure_mode") == "timeout"
         for row in posts
+    ) == 6
+    assert sum(
+        row.get("failure_mode") == "timeout"
+        and not row.get("retry_request")
+        for row in posts
+    ) == 3
+    assert sum(
+        row.get("failure_mode") == "timeout"
+        and row.get("retry_request")
+        for row in posts
     ) == 3
     assert sum(row.get("status") == 401 for row in posts) == 2
     assert sum(
@@ -306,6 +316,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["grade_rate_limit_recovery_verified"] is True
     assert journey["grade_timeout_recovery_verified"] is True
     assert journey["grade_authentication_recovery_verified"] is True
+    assert journey["retry_timeout_recovery_verified"] is True
     assert journey["retry_authentication_recovery_verified"] is True
     assert journey["separate_process_restart_verified"] is True
     assert journey["partial_course_refresh_verified"] is True
