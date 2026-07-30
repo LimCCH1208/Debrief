@@ -47,6 +47,7 @@ _CURRENT_SCHEMA_TABLES = {
     "learning_node_state",
     "learning_quest_run",
     "grade_result_receipt",
+    "practice_draft",
 }
 _USER_KNOWLEDGE_V3_COLUMNS = {
     "parent_concept": "TEXT",
@@ -730,6 +731,43 @@ class DB:
             row = self._conn.execute(
                 "SELECT id, path, name, imported_at, debt_summary FROM project WHERE path = ?",
                 (path,),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def upsert_practice_draft(
+        self,
+        project_id: int,
+        language: str,
+        code: str,
+    ) -> None:
+        normalized_language = str(language or "").strip() or "Python"
+        value = str(code or "")
+        with self._lock:
+            if not value:
+                self._conn.execute(
+                    "DELETE FROM practice_draft WHERE project_id = ? AND language = ?",
+                    (int(project_id), normalized_language),
+                )
+                return
+            self._conn.execute(
+                "INSERT INTO practice_draft "
+                "(project_id, language, code, updated_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(project_id, language) DO UPDATE SET "
+                "code = excluded.code, updated_at = excluded.updated_at",
+                (int(project_id), normalized_language, value, _now_precise()),
+            )
+
+    def get_practice_draft(
+        self,
+        project_id: int,
+        language: str,
+    ) -> dict | None:
+        normalized_language = str(language or "").strip() or "Python"
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT project_id, language, code, updated_at "
+                "FROM practice_draft WHERE project_id = ? AND language = ?",
+                (int(project_id), normalized_language),
             ).fetchone()
             return dict(row) if row else None
 

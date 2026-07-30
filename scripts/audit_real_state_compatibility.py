@@ -33,6 +33,7 @@ _ALLOWED_NEW_EMPTY_TABLES = {
     "concept_review_schedule",
     "grade_result_receipt",
     "mastery_evidence",
+    "practice_draft",
 }
 _ALLOWED_ADDED_NULLABLE_COLUMNS = {
     "exercise_attempt": {"project_id", "lesson_id"},

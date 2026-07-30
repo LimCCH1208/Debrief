@@ -81,6 +81,45 @@ def test_current_database_reopen_does_not_create_migration_backup(tmp_path) -> N
     assert not (tmp_path / "debrief.db.pre-v3.bak").exists()
 
 
+def test_practice_drafts_survive_reopen_and_stay_project_language_scoped(
+    tmp_path,
+) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    database = DB(path)
+    first_project = database.upsert_project("/first", "first")
+    second_project = database.upsert_project("/second", "second")
+    python_code = "def main():\n    return 42\n"
+    typescript_code = "const answer: number = 42;\n"
+    database.upsert_practice_draft(first_project, "Python", python_code)
+    database.upsert_practice_draft(
+        first_project,
+        "TypeScript",
+        typescript_code,
+    )
+    database.upsert_practice_draft(second_project, "Python", "print('second')\n")
+    database.close()
+
+    reopened = DB(path)
+    try:
+        assert reopened.get_practice_draft(first_project, "Python")["code"] == python_code
+        assert (
+            reopened.get_practice_draft(first_project, "TypeScript")["code"]
+            == typescript_code
+        )
+        assert (
+            reopened.get_practice_draft(second_project, "Python")["code"]
+            == "print('second')\n"
+        )
+        reopened.upsert_practice_draft(first_project, "Python", "")
+        assert reopened.get_practice_draft(first_project, "Python") is None
+        assert reopened.get_practice_draft(first_project, "TypeScript") is not None
+        assert reopened.get_practice_draft(second_project, "Python") is not None
+    finally:
+        reopened.close()
+
+
 def test_exercise_attempt_owner_columns_are_migrated_without_data_loss(tmp_path) -> None:
     from debrief.data.db import DB
 

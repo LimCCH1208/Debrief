@@ -1218,6 +1218,7 @@ class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_started = Signal(str)  # code
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
+    draft_changed = Signal(str)  # exact editor contents
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1283,6 +1284,14 @@ class ExercisePanel(QWidget):
         self._editor = CodeEditor()
         self._editor.setMinimumHeight(160)
         self._editor.error_state_changed.connect(self._on_error_state)
+        self._draft_save_timer = QTimer(self)
+        self._draft_save_timer.setSingleShot(True)
+        self._draft_save_timer.setInterval(450)
+        self._draft_save_timer.timeout.connect(self.flush_draft)
+        self._loading_draft = False
+        self._last_draft_emitted: str | None = ""
+        self._draft_retry_attempts = 0
+        self._editor.textChanged.connect(self._schedule_draft_save)
         self._editor_shell = _PracticeCodeInputShell(self._editor)
         splitter.addWidget(self._editor_shell)
 
@@ -1383,6 +1392,7 @@ class ExercisePanel(QWidget):
     def closeEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():
             self._ambient_timer.stop()
+        self.flush_draft()
         self.request_stop()
         if not self.wait(1500):
             event.ignore()
@@ -1480,7 +1490,46 @@ class ExercisePanel(QWidget):
         painter.end()
 
     def set_code(self, code: str) -> None:
-        self._editor.setPlainText(code)
+        value = str(code or "")
+        self._draft_save_timer.stop()
+        self._loading_draft = True
+        try:
+            self._editor.setPlainText(value)
+        finally:
+            self._loading_draft = False
+        self._last_draft_emitted = value
+        self._draft_retry_attempts = 0
+
+    def current_code(self) -> str:
+        return self._editor.toPlainText()
+
+    def current_language(self) -> str:
+        return self._language_name or "Python"
+
+    def _schedule_draft_save(self) -> None:
+        if self._loading_draft:
+            return
+        self._draft_retry_attempts = 0
+        self._draft_save_timer.start()
+
+    def flush_draft(self) -> None:
+        self._draft_save_timer.stop()
+        code = self.current_code()
+        if code == self._last_draft_emitted:
+            return
+        self._last_draft_emitted = code
+        self.draft_changed.emit(code)
+
+    def mark_draft_saved(self, code: str) -> None:
+        self._last_draft_emitted = str(code or "")
+        self._draft_retry_attempts = 0
+
+    def mark_draft_save_failed(self) -> None:
+        self._last_draft_emitted = None
+        if self._draft_retry_attempts >= 2:
+            return
+        self._draft_retry_attempts += 1
+        self._draft_save_timer.start()
 
     def set_language(self, language: str) -> None:
         """Bind the practice surface to the selected evidence language."""

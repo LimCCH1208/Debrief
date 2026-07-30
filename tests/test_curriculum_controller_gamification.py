@@ -5914,7 +5914,14 @@ def test_unsubmitted_draft_save_failure_does_not_claim_recovery(
         LessonSpec,
     )
 
-    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    save_results = iter((False, True))
+    save_calls = []
+
+    def save_curriculum(_value) -> bool:
+        save_calls.append(_value)
+        return next(save_results)
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", save_curriculum)
     mw = _DummyMainWindow(home_widget=None)
     exercise = Exercise()
     mw._curriculum = Curriculum(
@@ -5925,15 +5932,24 @@ def test_unsubmitted_draft_save_failure_does_not_claim_recovery(
         details={"lesson-1": LessonDetail(exercises=[exercise])},
     )
 
-    CurriculumController(mw).on_exercise_draft_changed(
+    controller = CurriculumController(mw)
+    controller.on_exercise_draft_changed(
         "lesson-1#0",
         "尚未提交的答案",
     )
 
-    assert exercise.draft_answer == "尚未提交的答案"
+    assert exercise.draft_answer == ""
     assert exercise.user_answer == ""
     assert mw._status_label.text == "草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
     assert mw._grade_workers == {}
+
+    controller.on_exercise_draft_changed(
+        "lesson-1#0",
+        "尚未提交的答案",
+    )
+
+    assert len(save_calls) == 2
+    assert exercise.draft_answer == "尚未提交的答案"
 
 
 def test_submit_does_not_start_grading_when_answer_cache_write_fails(

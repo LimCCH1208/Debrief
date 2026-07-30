@@ -67,6 +67,34 @@ def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
     app.processEvents()
 
 
+def test_exercise_panel_emits_exact_draft_and_retries_same_content(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui import exercise_panel
+
+    app = QApplication.instance() or QApplication([])
+    panel = exercise_panel.ExercisePanel()
+    emitted: list[str] = []
+    panel.draft_changed.connect(emitted.append)
+    panel.set_code("restored\n")
+    panel.flush_draft()
+    assert emitted == []
+
+    panel._editor.setPlainText("print('exact')\n")
+    panel.flush_draft()
+    assert emitted == ["print('exact')\n"]
+
+    panel.mark_draft_save_failed()
+    panel.flush_draft()
+    assert emitted == ["print('exact')\n", "print('exact')\n"]
+    panel.mark_draft_saved(emitted[-1])
+    panel.close()
+    app.processEvents()
+
+
 def test_exercise_panel_uses_selected_language_and_runtime(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QThread

@@ -2333,7 +2333,8 @@ class CurriculumController:
         if exercise is None or curriculum is None:
             return
         answer = str(user_answer or "").strip()
-        if str(getattr(exercise, "draft_answer", "") or "").strip() == answer:
+        previous_answer = str(getattr(exercise, "draft_answer", "") or "")
+        if previous_answer.strip() == answer:
             return
         exercise.draft_answer = answer
         from ..engine import curriculum_planner
@@ -2344,6 +2345,7 @@ class CurriculumController:
             logger.exception("关卡草稿写入失败: {}", lesson_key)
             saved = False
         if saved is False:
+            exercise.draft_answer = previous_answer
             self._mw._status_label.setText(
                 "草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
             )

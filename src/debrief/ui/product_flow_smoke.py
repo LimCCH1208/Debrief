@@ -580,6 +580,22 @@ def run_packaged_product_flow_smoke() -> int:
                 second_record = database.get_project_by_path(str(second_project))
                 if second_record is None:
                     raise RuntimeError("project-switch fixture was not indexed")
+                first_practice_draft = (
+                    "async def inspect_route():\n"
+                    "    return 'project-a-draft'\n"
+                )
+                window._show_page(window._split_view)
+                window._toggle_evidence_tool("practice")
+                window._exercise._editor.setPlainText(first_practice_draft)
+                window._exercise.flush_draft()
+                saved_first_draft = database.get_practice_draft(
+                    project_id,
+                    "Python",
+                )
+                if (saved_first_draft or {}).get("code") != first_practice_draft:
+                    raise RuntimeError(
+                        "first project practice draft did not reach local storage"
+                    )
                 window._chat_ctrl.on_line_focused(
                     "app.py",
                     1,
@@ -640,6 +656,22 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("project switch did not cancel old model work")
                 if window._project_id != second_project_id:
                     raise RuntimeError("project switch did not publish the new project context")
+                window._toggle_evidence_tool("practice")
+                if window._exercise.current_code():
+                    raise RuntimeError(
+                        "project switch leaked the first practice draft into the second project"
+                    )
+                second_practice_draft = "state = {'project': 'b'}\n"
+                window._exercise._editor.setPlainText(second_practice_draft)
+                window._exercise.flush_draft()
+                saved_second_draft = database.get_practice_draft(
+                    second_project_id,
+                    "Python",
+                )
+                if (saved_second_draft or {}).get("code") != second_practice_draft:
+                    raise RuntimeError(
+                        "second project practice draft did not reach local storage"
+                    )
                 stale_debt.finished_ok.emit("async-lab stale debt")
                 app.processEvents()
                 refreshed_second = database.get_project_by_path(str(second_project)) or {}
@@ -653,6 +685,11 @@ def run_packaged_product_flow_smoke() -> int:
                 app.processEvents()
                 if window._project_id != project_id:
                     raise RuntimeError("project switch did not restore the original course")
+                window._toggle_evidence_tool("practice")
+                if window._exercise.current_code() != first_practice_draft:
+                    raise RuntimeError(
+                        "project switch did not restore the original practice draft"
+                    )
 
                 if window._curriculum is None or window._curriculum.outline_source != "local":
                     raise RuntimeError("unconfigured project did not expose its local course map")

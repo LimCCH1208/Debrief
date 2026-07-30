@@ -33,7 +33,7 @@ from ..core.outbound_privacy import consent_is_current
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
-from ..engine.project_language import language_for_file
+from ..engine.project_language import language_for_file, profile_for_language
 from ..engine.project_scanner import is_safe_project_file
 from ..util.async_worker import worker_is_active
 from ..util.line_context import LineContext
@@ -549,6 +549,7 @@ class MainWindow(QMainWindow):
         self._freeform_exercise_owner: (
             tuple[int, int | None, int | None, str | None, int | None] | None
         ) = None
+        self._practice_draft_binding: tuple[int, str] | None = None
         self._current_ctx: LineContext | None = None
         self._current_lesson_id: str | None = None  # Task A: 跟踪用户当前看的 lesson, lesson worker 完成时判断是否抢焦点
 
@@ -871,6 +872,7 @@ class MainWindow(QMainWindow):
         self._exercise = ExercisePanel()
         self._exercise.attempt_started.connect(self._on_freeform_exercise_started)
         self._exercise.attempt_finished.connect(self._on_freeform_exercise_finished)
+        self._exercise.draft_changed.connect(self._on_practice_draft_changed)
         self._concept_panel = ConceptPanel()
 
         # Step 2e+: 防止 splitter 因内容尺寸变化而抖动 (长代码行挤窄 chat 区)
@@ -926,11 +928,55 @@ class MainWindow(QMainWindow):
         if key not in {"review", "practice", "concepts"}:
             return
         if key == "practice":
-            self._exercise.set_language(self._practice_language())
+            self._bind_practice_draft(self._practice_language())
         self._active_evidence_tool = key
         self._evidence_tools.set_active_tool(key)
         self._evidence_content.set_accessible_active_tool(key)
         self._repaint_shell_chrome()
+
+    def _bind_practice_draft(self, language: str) -> None:
+        normalized = profile_for_language(language).name
+        project_id = self._project_id
+        desired = (
+            (int(project_id), normalized)
+            if project_id is not None
+            else None
+        )
+        if self._practice_draft_binding == desired:
+            self._exercise.set_language(normalized)
+            return
+        self._flush_practice_draft()
+        self._exercise.set_language(normalized)
+        self._practice_draft_binding = desired
+        row = (
+            self._db.get_practice_draft(*desired)
+            if desired is not None
+            else None
+        )
+        self._exercise.set_code(str((row or {}).get("code") or ""))
+
+    def _on_practice_draft_changed(self, code: str) -> None:
+        binding = self._practice_draft_binding
+        if binding is None:
+            return
+        try:
+            self._db.upsert_practice_draft(*binding, code)
+        except Exception:
+            logger.exception(
+                "练习代码草稿写入失败: project_id={} language={}",
+                *binding,
+            )
+            self._exercise.mark_draft_save_failed()
+            self._status_label.setText(
+                "练习代码草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
+            )
+            return
+        self._exercise.mark_draft_saved(code)
+
+    def _flush_practice_draft(self) -> None:
+        exercise = getattr(self, "_exercise", None)
+        if exercise is not None:
+            exercise.flush_draft()
 
     def _practice_language(self) -> str:
         file_path, _line = self._exercise_context_snapshot()
@@ -1854,6 +1900,10 @@ class MainWindow(QMainWindow):
 
     def _retire_project_tasks(self) -> None:
         """Invalidate and stop work owned by the project being left."""
+        flush_practice_draft = getattr(self, "_flush_practice_draft", None)
+        if callable(flush_practice_draft):
+            flush_practice_draft()
+        self._practice_draft_binding = None
         self._project_epoch += 1
         workers = [
             self._curriculum_worker,
@@ -2032,6 +2082,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         self._closing = True
+        flush_practice_draft = getattr(self, "_flush_practice_draft", None)
+        if callable(flush_practice_draft):
+            flush_practice_draft()
         if not self.shutdown_startup_workers():
             self._closing = False
             self._status_label.setText("后台任务正在取消，完成后才能安全退出。请稍候再关闭。")

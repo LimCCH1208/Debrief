@@ -424,6 +424,7 @@ def validate_draft_resume(report_path: Path, screenshot_dir: Path) -> None:
             "reader_process_completed",
             "draft_separate_process_restart_verified",
             "draft_teaching_gate_preserved",
+            "practice_draft_separate_process_restart_verified",
         )
     ):
         raise RuntimeError(
@@ -432,12 +433,19 @@ def validate_draft_resume(report_path: Path, screenshot_dir: Path) -> None:
     if (
         report.get("text_draft_restored") != report.get("text_draft")
         or report.get("choice_draft_restored") != report.get("choice_draft")
+        or report.get("practice_draft_restored") != report.get("practice_draft")
     ):
         raise RuntimeError("lesson draft restart changed the visible answers")
     if not (
         screenshot_dir / "01f-draft-restored-after-process-restart.png"
     ).is_file():
         raise RuntimeError("lesson draft restart did not capture UI evidence")
+    if not (
+        screenshot_dir / "01g-practice-draft-restored-after-process-restart.png"
+    ).is_file():
+        raise RuntimeError(
+            "practice draft restart did not capture UI evidence"
+        )
 
 
 def validate_real_project_backend(

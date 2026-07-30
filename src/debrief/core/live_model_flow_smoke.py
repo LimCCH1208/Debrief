@@ -3827,6 +3827,11 @@ def run_packaged_lesson_draft_save_smoke() -> int:
         lesson_id = "lesson-draft-resume"
         text_draft = "先定位 main，再沿调用关系向下追踪"
         choice_draft = "B"
+        practice_draft = (
+            "def main():\n"
+            "    route = ['memory', 'evidence', 'review']\n"
+            "    return route\n"
+        )
         curriculum = Curriculum(
             project_id=project_id,
             project_path=str(project),
@@ -3862,6 +3867,7 @@ def run_packaged_lesson_draft_save_smoke() -> int:
         )
         if not save_curriculum(curriculum):
             raise RuntimeError("draft save smoke could not persist the course")
+        db.upsert_practice_draft(project_id, "Python", practice_draft)
         report = {
             "schema": 1,
             "project_id": project_id,
@@ -3869,6 +3875,7 @@ def run_packaged_lesson_draft_save_smoke() -> int:
             "lesson_id": lesson_id,
             "text_draft": text_draft,
             "choice_draft": choice_draft,
+            "practice_draft": practice_draft,
             "writer_process_completed": True,
             "reader_process_completed": False,
         }
@@ -3915,6 +3922,7 @@ def run_packaged_lesson_draft_resume_smoke() -> int:
     lesson_id = str(report["lesson_id"])
     text_draft = str(report["text_draft"])
     choice_draft = str(report["choice_draft"])
+    practice_draft = str(report["practice_draft"])
     restored = curriculum_planner.load_curriculum(
         project_id,
         expected_project_path=project,
@@ -4008,11 +4016,35 @@ def run_packaged_lesson_draft_resume_smoke() -> int:
             if not window.grab().save(str(screenshot)):
                 raise RuntimeError("draft resume smoke could not capture its UI")
 
+        window._show_page(window._split_view)
+        window._toggle_evidence_tool("practice")
+        for _ in range(20):
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            time.sleep(0.01)
+        practice_value = window._exercise.current_code()
+        if practice_value != practice_draft:
+            raise RuntimeError(
+                "draft resume smoke restored different practice code"
+            )
+        if screenshot_value:
+            practice_screenshot = (
+                Path(screenshot_value).expanduser()
+                / "01g-practice-draft-restored-after-process-restart.png"
+            )
+            app.processEvents()
+            if not window.grab().save(str(practice_screenshot)):
+                raise RuntimeError(
+                    "draft resume smoke could not capture practice draft UI"
+                )
+
         report["reader_process_completed"] = True
         report["draft_separate_process_restart_verified"] = True
         report["draft_teaching_gate_preserved"] = True
+        report["practice_draft_separate_process_restart_verified"] = True
         report["text_draft_restored"] = text_value
         report["choice_draft_restored"] = selected_choice
+        report["practice_draft_restored"] = practice_value
         report_path.write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",

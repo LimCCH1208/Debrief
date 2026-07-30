@@ -88,10 +88,15 @@ def test_lesson_draft_survives_cache_reload_and_ui_rebuild(
     assert evidence["reader_process_completed"] is True
     assert evidence["draft_separate_process_restart_verified"] is True
     assert evidence["draft_teaching_gate_preserved"] is True
+    assert evidence["practice_draft_separate_process_restart_verified"] is True
     assert evidence["text_draft_restored"] == evidence["text_draft"]
     assert evidence["choice_draft_restored"] == evidence["choice_draft"]
+    assert evidence["practice_draft_restored"] == evidence["practice_draft"]
     assert (
         screenshots / "01f-draft-restored-after-process-restart.png"
+    ).is_file()
+    assert (
+        screenshots / "01g-practice-draft-restored-after-process-restart.png"
     ).is_file()
 
 

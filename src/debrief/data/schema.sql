@@ -74,6 +74,15 @@ CREATE TABLE IF NOT EXISTS exercise_attempt (
     ts              TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS practice_draft (
+    project_id      INTEGER NOT NULL,
+    language        TEXT NOT NULL,
+    code            TEXT NOT NULL DEFAULT '',
+    updated_at      TEXT NOT NULL,
+    PRIMARY KEY (project_id, language),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
 CREATE TABLE IF NOT EXISTS user_knowledge (
     concept_name    TEXT PRIMARY KEY,
     mastery         TEXT NOT NULL DEFAULT 'learning',  -- pending / learning / mastered
