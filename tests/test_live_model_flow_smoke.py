@@ -323,6 +323,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["partial_course_refresh_verified"] is True
     assert journey["partial_course_refresh_evidence_preserved"] is True
     assert journey["next_quest_entered"] is True
+    assert journey["teaching_dock_verified"] is True
     assert journey["teaching_checkpoint_restart_verified"] is True
     assert journey["full_course_completed"] is True
     assert journey["completed_lesson_count"] == 5

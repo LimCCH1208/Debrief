@@ -1471,9 +1471,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 )
             lesson_page = window._curriculum_view._lesson_page
             teaching_gate = lesson_page._teaching_gate
+            teaching_dock = lesson_page._teaching_dock
             if (
                 teaching_gate is None
                 or not teaching_gate.isVisibleTo(lesson_page._content)
+                or teaching_dock is None
+                or not teaching_dock.isVisibleTo(lesson_page)
+                or not teaching_dock._continue_button.isVisibleTo(lesson_page)
                 or any(
                     widget.isVisibleTo(lesson_page._content)
                     for widget in lesson_page._exercise_widgets
@@ -1505,16 +1509,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest did not fit the first teaching paragraph into the lesson viewport",
             )
             capture(window, "01c-teaching-first.png")
-            mouse_click(lesson_page._stepper._nodes[1])
-            wait_until(
-                lambda: visible_in_viewport(
-                    teaching_gate,
-                    lesson_page._scroll.viewport(),
-                ),
-                "UI quest validation step did not reveal the teaching gate",
-            )
-            capture(window, "01d-validation-entry.png")
-            mouse_click(teaching_gate._start_button)
+            mouse_click(teaching_dock._continue_button)
             wait_until(
                 lambda: (
                     lesson_page._exercise_widgets[0].isVisibleTo(
@@ -1522,10 +1517,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     )
                     and lesson_page._teaching_complete
                     and not teaching_gate.isVisibleTo(lesson_page._content)
+                    and not teaching_dock.isVisibleTo(lesson_page)
                     and lesson_page._exercise_widgets[0]._submit_btn.isEnabled()
                 ),
-                "UI quest did not enter the first understanding check after teaching",
+                "UI quest persistent teaching handoff did not enter the first understanding check",
             )
+            capture(window, "01d-validation-entry.png")
             wait_until(
                 lambda: all(
                     not worker.isRunning()
@@ -2888,6 +2885,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "second_lesson_state": resumed_second_state,
                             "transfer_required": True,
                             "transfer_verified": True,
+                            "teaching_dock_verified": True,
                             "transfer_scenario": transfer_cue,
                             "settlement_stage_labels": list(settlement.stage_labels),
                             "xp": int(restart_window._total_xp or 0),
