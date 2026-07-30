@@ -7,6 +7,7 @@ decorator / context_mgr / call
 from __future__ import annotations
 
 import ast
+import re
 from bisect import bisect_right
 from collections.abc import Callable
 from pathlib import Path
@@ -138,6 +139,24 @@ _DECLARATION_KINDS = {
     "def": "function_def",
 }
 _JS_LIKE_EXTENSIONS = {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}
+_JS_DECLARATION_KEYWORDS = frozenset({
+    "class", "interface", "enum", "function",
+})
+_JS_SIGNIFICANT_TOKEN = re.compile(
+    r"""
+    (?P<comment>//[^\r\n]*|/\*.*?\*/)
+    |(?P<string>
+        '(?:\\.|[^'\\\r\n])*'
+        |"(?:\\.|[^"\\\r\n])*"
+        |`(?:\\.|[^`\\])*`
+    )
+    |(?P<identifier>(?:[$_]|[^\W\d])[$\w]*)
+    |(?P<arrow>=>)
+    |(?P<semicolon>;)
+    |(?P<other>\S)
+    """,
+    re.DOTALL | re.VERBOSE,
+)
 _MAX_CONCEPTS_PER_FILE = 240
 _MAX_LEARNING_CONCEPTS = 800
 _MAX_EVIDENCE_PER_CONCEPT = 5
@@ -160,6 +179,205 @@ def _line_starts(source: str) -> list[int]:
     starts = [0]
     starts.extend(index + 1 for index, char in enumerate(source) if char == "\n")
     return starts
+
+
+def _js_like_concepts(source: str, file_rel: str) -> list[dict]:
+    """Extract the small teaching vocabulary without a full syntax highlighter."""
+    starts = _line_starts(source)
+    significant: list[tuple[int, str, str]] = []
+    skip_until = 0
+
+    def regex_literal_end(start: int) -> int | None:
+        escaped = False
+        in_character_class = False
+        for position in range(start + 1, len(source)):
+            char = source[position]
+            if escaped:
+                escaped = False
+                continue
+            if char == "\\":
+                escaped = True
+                continue
+            if char in "\r\n":
+                return None
+            if char == "[":
+                in_character_class = True
+                continue
+            if char == "]":
+                in_character_class = False
+                continue
+            if char == "/" and not in_character_class:
+                position += 1
+                while position < len(source) and source[position].isalpha():
+                    position += 1
+                return position
+        return None
+
+    for match in _JS_SIGNIFICANT_TOKEN.finditer(source):
+        if match.start() < skip_until:
+            continue
+        token_kind = match.lastgroup
+        if token_kind == "comment":
+            continue
+        value = match.group()
+        if value == "/":
+            previous = significant[-1][2].casefold() if significant else ""
+            if not significant or previous in {
+                "=", "(", "[", "{", ",", ":", ";", "!", "?", "&&", "||",
+                "return", "case", "throw", "=>",
+            }:
+                end = regex_literal_end(match.start())
+                if end is not None:
+                    significant.append(
+                        (match.start(), "other", source[match.start():end]),
+                    )
+                    skip_until = end
+                    continue
+        if token_kind == "identifier":
+            lowered = value.casefold()
+            if lowered in _JS_DECLARATION_KEYWORDS or lowered in {
+                "async", "import", "const", "let", "var",
+            }:
+                token_kind = "keyword"
+            else:
+                token_kind = "name"
+        significant.append((match.start(), token_kind or "other", value))
+
+    found: list[dict] = []
+    seen: set[tuple[str, int, str]] = set()
+
+    def add(name: str, offset: int, kind: str) -> None:
+        clean = name.strip().strip("'\"`")
+        if not clean:
+            return
+        line = bisect_right(starts, offset)
+        key = (clean, line, kind)
+        if key in seen or len(found) >= _MAX_CONCEPTS_PER_FILE:
+            return
+        seen.add(key)
+        found.append({"name": clean, "file": file_rel, "line": line, "kind": kind})
+
+    def direct_arrow_initializer_async(
+        window: list[tuple[int, str, str]],
+    ) -> bool | None:
+        assignment = next(
+            (index for index, item in enumerate(window) if item[2] == "="),
+            None,
+        )
+        if assignment is None:
+            return None
+        initializer = window[assignment + 1:]
+        is_async = bool(
+            initializer and initializer[0][2].casefold() == "async"
+        )
+        if initializer and initializer[0][2].casefold() == "async":
+            initializer = initializer[1:]
+        if len(initializer) >= 2 and initializer[0][1] == "name":
+            return is_async if initializer[1][2] == "=>" else None
+        if not initializer or initializer[0][2] != "(":
+            return None
+        depth = 0
+        for index, item in enumerate(initializer):
+            if item[2] == "(":
+                depth += 1
+            elif item[2] == ")":
+                depth -= 1
+                if depth == 0:
+                    if (
+                        index + 1 < len(initializer)
+                        and initializer[index + 1][2] == "=>"
+                    ):
+                        return is_async
+                    return None
+        return None
+
+    def first_declared_binding(
+        window: list[tuple[int, str, str]],
+    ) -> tuple[int, str, str] | None:
+        if not window:
+            return None
+        if window[0][1] == "name":
+            return window[0]
+        if window[0][2] not in {"{", "["}:
+            return next((item for item in window if item[1] == "name"), None)
+
+        stack: list[str] = []
+        default_depths: set[int] = set()
+        closing = {"{": "}", "[": "]"}
+        for index, item in enumerate(window):
+            value = item[2]
+            if value in closing:
+                stack.append(closing[value])
+                continue
+            if stack and value == stack[-1]:
+                default_depths.discard(len(stack))
+                stack.pop()
+                if not stack:
+                    break
+                continue
+            depth = len(stack)
+            if value == "=":
+                default_depths.add(depth)
+                continue
+            if value == ",":
+                default_depths.discard(depth)
+                continue
+            if item[1] != "name" or depth in default_depths:
+                continue
+            next_value = window[index + 1][2] if index + 1 < len(window) else ""
+            if next_value != ":":
+                return item
+        return None
+
+    for index, (offset, token_type, value) in enumerate(significant):
+        lowered = value.casefold()
+        kind = _DECLARATION_KINDS.get(lowered)
+        if kind and token_type == "keyword":
+            for next_offset, next_type, next_value in significant[index + 1:index + 8]:
+                if next_type == "name":
+                    async_prefix = (
+                        kind == "function_def"
+                        and index > 0
+                        and significant[index - 1][2].casefold() == "async"
+                    )
+                    add(
+                        f"async {next_value}" if async_prefix else next_value,
+                        next_offset,
+                        "async_def" if async_prefix else kind,
+                    )
+                    break
+
+        if lowered == "import" and token_type == "keyword":
+            for next_offset, next_type, next_value in significant[index + 1:index + 18]:
+                if next_value == ";":
+                    break
+                if next_type == "string":
+                    add(next_value, next_offset, "import")
+                    break
+
+        if lowered == "require" and token_type == "name":
+            for next_offset, next_type, next_value in significant[index + 1:index + 5]:
+                if next_type == "string":
+                    add(next_value, next_offset, "import")
+                    break
+
+        if lowered in {"const", "let", "var"} and token_type == "keyword":
+            window = []
+            for item in significant[index + 1:index + 18]:
+                if item[2] == ";":
+                    break
+                window.append(item)
+            declared = first_declared_binding(window)
+            async_arrow = direct_arrow_initializer_async(window)
+            if declared and async_arrow is not None:
+                add(
+                    f"async {declared[2]}" if async_arrow else declared[2],
+                    declared[0],
+                    "async_def" if async_arrow else "function_def",
+                )
+            elif declared:
+                add(declared[2], declared[0], "variable")
+    return found
 
 
 def _token_concepts(source: str, file_rel: str, filename: str) -> list[dict]:
@@ -257,6 +475,8 @@ def extract_from_source(source: str, file_rel: str) -> list[dict]:
         visitor = _Visitor(file_rel)
         visitor.visit(tree)
         return visitor.found
+    if suffix in _JS_LIKE_EXTENSIONS:
+        return _js_like_concepts(source, file_rel)
     return _token_concepts(source, file_rel, Path(file_rel).name)
 
 

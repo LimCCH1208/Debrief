@@ -5,7 +5,10 @@ from pathlib import Path
 from debrief.engine import concept_extractor
 
 
-def test_typescript_concepts_come_from_token_stream(tmp_path) -> None:
+def test_typescript_concepts_come_from_fast_token_stream(
+    tmp_path,
+    monkeypatch,
+) -> None:
     project = tmp_path / "project"
     source = project / "src"
     source.mkdir(parents=True)
@@ -20,6 +23,13 @@ const count = 1;
 ''',
         encoding="utf-8",
     )
+    monkeypatch.setattr(
+        concept_extractor,
+        "get_lexer_for_filename",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("JS/TS extraction must not use Pygments"),
+        ),
+    )
 
     concepts = concept_extractor.extract_from_file(path, project)
     by_key = {(item["name"], item["kind"]) for item in concepts}
@@ -30,6 +40,58 @@ const count = 1;
     assert ("async buildRoute", "async_def") in by_key
     assert ("count", "variable") in by_key
     assert all(item["name"] not in {"api", "log"} for item in concepts)
+
+
+def test_javascript_fast_path_ignores_comments_strings_and_regex(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    path = project / "worker.cjs"
+    path.write_text(
+        r'''
+// const commentOnly = async () => {};
+const message = "function stringOnly() {}";
+const arrowPattern = /=>/g;
+const keywordPattern = /function fakeFunction/;
+const worker = require("worker_threads");
+const run = async () => worker;
+const ordinary = () => asyncWork();
+''',
+        encoding="utf-8",
+    )
+
+    concepts = concept_extractor.extract_from_file(path, project)
+    by_key = {(item["name"], item["kind"]) for item in concepts}
+
+    assert ("commentOnly", "async_def") not in by_key
+    assert ("stringOnly", "function_def") not in by_key
+    assert ("fakeFunction", "function_def") not in by_key
+    assert ("message", "variable") in by_key
+    assert ("arrowPattern", "variable") in by_key
+    assert ("worker_threads", "import") in by_key
+    assert ("async run", "async_def") in by_key
+    assert ("ordinary", "function_def") in by_key
+    assert ("async ordinary", "async_def") not in by_key
+
+
+def test_javascript_fast_path_uses_destructured_binding_names(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    path = project / "bindings.mjs"
+    path.write_text(
+        """
+const {source: projectSource, fallback = ignoredDefault} = state;
+const [firstItem] = items;
+""",
+        encoding="utf-8",
+    )
+
+    concepts = concept_extractor.extract_from_file(path, project)
+    by_key = {(item["name"], item["kind"]) for item in concepts}
+
+    assert ("projectSource", "variable") in by_key
+    assert ("firstItem", "variable") in by_key
+    assert ("source", "variable") not in by_key
+    assert ("ignoredDefault", "variable") not in by_key
 
 
 def test_python_functions_are_course_concepts(tmp_path) -> None:
