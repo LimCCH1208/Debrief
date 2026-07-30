@@ -1471,12 +1471,12 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(20, 21, 18, 22)
+        root.setContentsMargins(14, 21, 12, 22)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
         body_wrap.setContentsMargins(0, 0, 0, 0)
-        body_wrap.setSpacing(18)
+        body_wrap.setSpacing(14)
 
         self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
@@ -4450,7 +4450,7 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.WORKSPACE_BG}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,14); outline: 0; padding: 30px 24px 30px 24px; }"
+            "border-right: 1px solid rgba(255,255,255,14); outline: 0; padding: 30px 18px 30px 18px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
@@ -4460,7 +4460,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(340)
+        self._sidebar.setMinimumWidth(370)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -4488,7 +4488,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([360, 920])
+        self._splitter.setSizes([380, 900])
         self._splitter.setChildrenCollapsible(False)
         lesson_layout.addWidget(self._splitter, 1)
         self._body_stack.addWidget(lesson_shell)

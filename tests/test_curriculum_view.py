@@ -493,8 +493,8 @@ def test_lesson_workspace_reclaims_vertical_space_without_changing_course_map(
         assert not view._command_wrap.isVisible()
         assert view._learning_cue.is_compact()
         assert view._top_wrap.height() == 72
-        assert view._sidebar.minimumWidth() == 340
-        assert view._splitter.sizes()[0] <= 380
+        assert view._sidebar.minimumWidth() == 370
+        assert view._splitter.sizes()[0] <= 400
         assert view._body_stack.height() >= 700
 
         view.show_course_map()
@@ -1361,7 +1361,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "1 处证据" in lesson_items[1].data(
             Qt.ItemDataRole.AccessibleDescriptionRole
         )
-        assert view._sidebar.minimumWidth() == 340
+        assert view._sidebar.minimumWidth() == 370
         assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
         assert "rgba(255,255,255,14)" in view._sidebar.styleSheet()
         assert "width: 4px" in view._sidebar.styleSheet()
