@@ -225,6 +225,8 @@ if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"
     raise SystemExit("live model flow did not preserve a mastery receipt")
 if not report.get("first_course_partial_stream_recovery_verified"):
     raise SystemExit("live model flow did not verify partial course stream recovery")
+if not report.get("nested_course_evidence_return_verified"):
+    raise SystemExit("live model flow dropped the active lesson across concept evidence")
 if not report.get("first_lesson_truncated_json_recovery_verified"):
     raise SystemExit("live model flow did not verify truncated lesson JSON recovery")
 if not report.get("transfer_verified") or not report.get("transfer_scenario"):
@@ -304,6 +306,7 @@ expected = {
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "01b2-lesson-json-recovered.png",
+    "01b3-nested-course-return.png",
     "01e-unsubmitted-draft-saved.png",
     "01f-draft-restored-after-process-restart.png",
     "02a-rate-limit-retry.png",

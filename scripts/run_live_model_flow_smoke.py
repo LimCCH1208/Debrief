@@ -29,6 +29,7 @@ _EXPECTED_SCREENSHOTS = {
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "01b2-lesson-json-recovered.png",
+    "01b3-nested-course-return.png",
     "01e-unsubmitted-draft-saved.png",
     "01f-draft-restored-after-process-restart.png",
     "02a-rate-limit-retry.png",
@@ -263,6 +264,10 @@ def validate_evidence(
         raise RuntimeError("live model flow lost the repair receipt across restart")
     if not report.get("first_course_partial_stream_recovery_verified"):
         raise RuntimeError("live model flow skipped partial course stream recovery")
+    if not report.get("nested_course_evidence_return_verified"):
+        raise RuntimeError(
+            "live model flow dropped the active lesson across concept evidence"
+        )
     if report.get("first_course_outline_source") != "model":
         raise RuntimeError(
             "partial course stream recovery did not preserve the selected model route"

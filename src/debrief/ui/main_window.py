@@ -2296,6 +2296,10 @@ class MainWindow(QMainWindow):
             if self._knowledge_return_project_id == self._project_id
             else None
         )
+        nested_course_return = (
+            return_page is self._split_view
+            and self._repair_ribbon.has_course_return()
+        )
         self._repair_ribbon.clear_course_return()
         self._code_evidence_return_page = None
         self._code_evidence_return_project_id = None
@@ -2308,6 +2312,8 @@ class MainWindow(QMainWindow):
         if line is None:
             self._status_label.setText(f"{concept_name} 的原始代码文件暂时无法读取。")
             return
+        if nested_course_return:
+            return_page = self._curriculum_view
         if return_page is self._curriculum_view:
             active_lesson_id = (
                 self._current_lesson_id

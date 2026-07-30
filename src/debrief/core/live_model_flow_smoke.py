@@ -1388,6 +1388,52 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             detail = window._curriculum.details[first_id]
             if configured_project and not detail.user_code_refs:
                 raise RuntimeError("real-project UI lesson lost its source reference")
+            window._app_nav._buttons["split"].click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is window._split_view
+                    and window._repair_ribbon._return_button.isVisible()
+                    and window._repair_ribbon._return_button.text()
+                    == "返回当前关卡"
+                ),
+                "active lesson code evidence lost its course return",
+            )
+            window._app_nav._buttons["knowledge"].click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is window._knowledge_tree_view
+                    and window._knowledge_tree_view._back_btn.text()
+                    == "返回代码证据"
+                ),
+                "concept ledger did not retain lesson code evidence as its source",
+            )
+            concept_action = (
+                window._knowledge_tree_view._inspector._lens._action_button
+            )
+            if not concept_action.isEnabled():
+                raise RuntimeError(
+                    "active lesson concept ledger did not expose evidence"
+                )
+            concept_action.click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is window._split_view
+                    and window._repair_ribbon._return_button.isVisible()
+                    and window._repair_ribbon._return_button.text()
+                    == "返回当前关卡"
+                ),
+                "concept evidence dropped the nested active lesson return",
+            )
+            capture(window, "01b3-nested-course-return.png")
+            window._repair_ribbon._return_button.click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is course_page
+                    and window._curriculum_view._active_lesson_id == first_id
+                    and window._curriculum_view._body_stack.currentIndex() == 1
+                ),
+                "nested concept evidence did not restore the active lesson",
+            )
             if [exercise.checkpoint_role for exercise in detail.exercises[:2]] != [
                 "understanding",
                 "transfer",
@@ -2780,6 +2826,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,
+                            "nested_course_evidence_return_verified": True,
                             "knowledge_evidence_return_to_project_memory_verified": True,
                             "knowledge_evidence_return_to_replay_timeline_verified": True,
                             "native_credential_store_requested": (

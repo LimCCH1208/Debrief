@@ -110,7 +110,7 @@ class RepairContextRibbon(QFrame):
         self.update()
 
     def has_course_return(self) -> bool:
-        return self._return_button.isVisible()
+        return not self._return_button.isHidden()
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         super().resizeEvent(event)
