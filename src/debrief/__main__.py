@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import platform
 import sqlite3
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -287,6 +289,59 @@ def _acquire_single_instance_lock(data_dir: Path):
     return lock if lock.tryLock(0) else None
 
 
+def _macos_bundle_for_executable(executable: Path) -> Path | None:
+    for parent in executable.parents:
+        if parent.suffix.lower() == ".app":
+            return parent
+    return None
+
+
+def _macos_executable_for_pid(pid: int) -> Path | None:
+    if pid <= 0:
+        return None
+    try:
+        libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+        proc_pidpath = libproc.proc_pidpath
+        proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+        proc_pidpath.restype = ctypes.c_int
+        buffer = ctypes.create_string_buffer(4096)
+        length = proc_pidpath(pid, buffer, len(buffer))
+    except (AttributeError, OSError):
+        return None
+    if length <= 0:
+        return None
+    try:
+        return Path(buffer.value.decode("utf-8"))
+    except UnicodeDecodeError:
+        return None
+
+
+def _activate_existing_instance(data_dir: Path) -> bool:
+    if platform.system().lower() != "darwin":
+        return False
+    from PySide6.QtCore import QLockFile
+
+    lock = QLockFile(str(data_dir / "debrief.instance.lock"))
+    try:
+        pid, _hostname, _application = lock.getLockInfo()
+    except (OSError, TypeError, ValueError):
+        return False
+    executable = _macos_executable_for_pid(int(pid))
+    bundle = _macos_bundle_for_executable(executable) if executable else None
+    if bundle is None:
+        return False
+    try:
+        subprocess.Popen(
+            ["/usr/bin/open", "-a", str(bundle)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        return False
+    return True
+
+
 def main() -> int:
     args = _parse_args(sys.argv[1:])
     if args.qa_data_dir:
@@ -295,9 +350,14 @@ def main() -> int:
     if args.runtime_budget_report:
         os.environ["DEBRIEF_RUNTIME_BUDGET_ACTIVE"] = "1"
     project_dir = _project_dir()
-    instance_lock = _acquire_single_instance_lock(_default_user_data_dir())
+    user_data_dir = _default_user_data_dir()
+    instance_lock = _acquire_single_instance_lock(user_data_dir)
     if instance_lock is None:
-        logger.warning("debrief 已经在运行，本次重复启动已退出")
+        activated = _activate_existing_instance(user_data_dir)
+        logger.warning(
+            "debrief 已经在运行，本次重复启动已退出；已有窗口唤回={}",
+            activated,
+        )
         return 0
     if os.environ.get("DEBRIEF_DATA_DIR") or getattr(sys, "frozen", False):
         ensure_private_data_tree(project_dir)

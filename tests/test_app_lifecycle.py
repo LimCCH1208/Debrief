@@ -49,6 +49,12 @@ def test_duplicate_start_exits_before_config_credentials_or_database(
         "_acquire_single_instance_lock",
         lambda _path: None,
     )
+    activated: list[Path] = []
+    monkeypatch.setattr(
+        app_main,
+        "_activate_existing_instance",
+        lambda path: activated.append(path) or True,
+    )
     monkeypatch.setattr(
         app_main,
         "ensure_private_data_tree",
@@ -65,6 +71,56 @@ def test_duplicate_start_exits_before_config_credentials_or_database(
     monkeypatch.setattr(app_main, "DB", unexpected_db)
 
     assert app_main.main() == 0
+    assert activated == [tmp_path]
+
+
+def test_macos_bundle_for_executable_finds_containing_app() -> None:
+    from debrief.__main__ import _macos_bundle_for_executable
+
+    executable = Path("/Applications/debrief-old.app/Contents/MacOS/debrief")
+
+    assert _macos_bundle_for_executable(executable) == Path(
+        "/Applications/debrief-old.app"
+    )
+    assert _macos_bundle_for_executable(Path("/usr/local/bin/debrief")) is None
+
+
+def test_activate_existing_macos_instance_raises_locked_app(
+    monkeypatch, tmp_path,
+) -> None:
+    import debrief.__main__ as app_main
+
+    class FakeLock:
+        def __init__(self, path: str) -> None:
+            assert path == str(tmp_path / "debrief.instance.lock")
+
+        def getLockInfo(self):
+            return 4201, "host", "debrief"
+
+    popen_calls: list[list[str]] = []
+    monkeypatch.setattr(app_main.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(
+        app_main,
+        "_macos_executable_for_pid",
+        lambda pid: (
+            Path("/Applications/debrief-old.app/Contents/MacOS/debrief")
+            if pid == 4201
+            else None
+        ),
+    )
+    monkeypatch.setattr(
+        app_main.subprocess,
+        "Popen",
+        lambda command, **_kwargs: popen_calls.append(command),
+    )
+    monkeypatch.setattr("PySide6.QtCore.QLockFile", FakeLock)
+
+    assert app_main._activate_existing_instance(tmp_path) is True
+    assert popen_calls == [[
+        "/usr/bin/open",
+        "-a",
+        "/Applications/debrief-old.app",
+    ]]
 
 
 def test_hidden_real_project_screenshot_arguments_are_parsed() -> None:
