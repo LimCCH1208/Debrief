@@ -4335,6 +4335,121 @@ time.sleep(60)
         reopened.close()
 
 
+def test_force_kill_after_lesson_commit_repairs_course_cache_without_duplicate_xp(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import load_curriculum
+
+    data_dir = tmp_path / "data"
+    db_path = tmp_path / "debrief.sqlite3"
+    project_path = tmp_path / "project"
+    project_path.mkdir()
+    ready_path = tmp_path / "lesson-ready"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    script = """
+import sys
+import time
+from pathlib import Path
+from debrief.data.db import DB
+from debrief.engine import learning_progress
+from debrief.engine.curriculum_planner import (
+    Curriculum,
+    Exercise,
+    LessonDetail,
+    LessonSpec,
+    save_curriculum,
+)
+
+db_path, project_path, ready_path = map(Path, sys.argv[1:4])
+db = DB(db_path)
+project_id = db.upsert_project(str(project_path), "project")
+curriculum = Curriculum(
+    project_id=project_id,
+    project_path=str(project_path),
+    generated_at="2026-07-27T22:00:00",
+    skeleton=[
+        LessonSpec(
+            id="lesson-1",
+            title="异步入口",
+            status="current",
+            concept_refs=["异步任务"],
+        )
+    ],
+    details={
+        "lesson-1": LessonDetail(
+            exercises=[
+                Exercise(
+                    user_answer="入口先读取配置",
+                    grade="correct",
+                    feedback="证据成立",
+                    graded_at="2026-07-27T22:05:00+08:00",
+                    concept_refs=["异步任务"],
+                    runtime_status="passed",
+                )
+            ]
+        )
+    },
+)
+assert save_curriculum(curriculum)
+with db.write_transaction():
+    learning_progress.record_lesson_completed(
+        db,
+        project_id=project_id,
+        lesson_id="lesson-1",
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="archived",
+        micro_goal="归档这条路径",
+    )
+ready_path.write_text(str(project_id), encoding="utf-8")
+time.sleep(60)
+"""
+    project_id = _kill_child_after_ready(
+        script,
+        args=[str(db_path), str(project_path), str(ready_path)],
+        ready_path=ready_path,
+    )
+
+    cached = load_curriculum(
+        project_id,
+        expected_project_path=str(project_path),
+    )
+    assert cached is not None
+    assert cached.skeleton[0].status == "current"
+
+    db = DB(db_path)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project_path
+    mw._curriculum = cached
+    controller = CurriculumController(mw)
+    try:
+        assert controller._reconcile_durable_lesson_completions()
+        assert mw._curriculum.skeleton[0].status == "completed"
+        assert db.get_learning_progress()["total_xp"] == 30
+        assert len(db.list_learning_events()) == 1
+
+        assert not controller._reconcile_durable_lesson_completions()
+        assert db.get_learning_progress()["total_xp"] == 30
+        assert len(db.list_learning_events()) == 1
+    finally:
+        db.close()
+
+    reopened = load_curriculum(
+        project_id,
+        expected_project_path=str(project_path),
+    )
+    assert reopened is not None
+    assert reopened.skeleton[0].status == "completed"
+
+
 def test_lesson_generation_error_can_resume_after_changing_model() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
