@@ -5895,7 +5895,9 @@ def test_unsubmitted_draft_is_cached_without_advancing_course(monkeypatch, tmp_p
 
     restored = curriculum_planner.load_curriculum(7)
     assert restored is not None
-    assert restored.details["lesson-1"].exercises[0].user_answer == "先找到程序入口"
+    exercise = restored.details["lesson-1"].exercises[0]
+    assert exercise.draft_answer == "先找到程序入口"
+    assert exercise.user_answer == ""
     assert mw._grade_workers == {}
     assert mw._curriculum_view.learning_events == []
 
@@ -5928,7 +5930,8 @@ def test_unsubmitted_draft_save_failure_does_not_claim_recovery(
         "尚未提交的答案",
     )
 
-    assert exercise.user_answer == "尚未提交的答案"
+    assert exercise.draft_answer == "尚未提交的答案"
+    assert exercise.user_answer == ""
     assert mw._status_label.text == "草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
     assert mw._grade_workers == {}
 
@@ -5967,7 +5970,8 @@ def test_submit_does_not_start_grading_when_answer_cache_write_fails(
     controller = CurriculumController(mw)
     controller.on_exercise_submitted("lesson-1#0", "先等待，再接住结果")
 
-    assert exercise.user_answer == "先等待，再接住结果"
+    assert exercise.user_answer == ""
+    assert exercise.draft_answer == "先等待，再接住结果"
     assert started == []
     assert mw._grade_workers == {}
     assert mw._curriculum_view.learning_events == []
@@ -6009,7 +6013,8 @@ def test_submit_without_model_does_not_claim_saved_when_cache_write_fails(
 
     controller.on_exercise_submitted("lesson-1#0", "我的答案")
 
-    assert exercise.user_answer == "我的答案"
+    assert exercise.user_answer == ""
+    assert exercise.draft_answer == "我的答案"
     assert controller._pending_model_submission is None
     assert mw._curriculum_view.model_required == []
     assert mw._curriculum_view.grade_failures

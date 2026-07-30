@@ -2023,8 +2023,12 @@ class CurriculumController:
             return
         exercise = ex_list[idx]
         if not self._has_model_credentials():
+            previous_answer = str(
+                getattr(exercise, "user_answer", "") or ""
+            )
             try:
                 exercise.user_answer = user_answer
+                exercise.draft_answer = ""
             except AttributeError:
                 pass
             from ..engine import curriculum_planner
@@ -2034,6 +2038,8 @@ class CurriculumController:
                 logger.exception("提交答案前课程缓存写入失败: {}", lesson_key)
                 answer_saved = False
             if answer_saved is False:
+                exercise.user_answer = previous_answer
+                exercise.draft_answer = user_answer
                 message = (
                     "当前答案仍在输入框，但没有安全写入磁盘，暂不继续判分。"
                     "请检查磁盘空间或应用数据目录权限后重新提交。"
@@ -2056,8 +2062,13 @@ class CurriculumController:
             logger.info("lesson_key {} 已有判分任务排队或运行, 跳过重复提交", lesson_key)
             return
         try:
+            previous_answer = str(
+                getattr(exercise, "user_answer", "") or ""
+            )
             exercise.user_answer = user_answer
+            exercise.draft_answer = ""
         except AttributeError:
+            previous_answer = ""
             pass
         from ..engine import curriculum_planner
         try:
@@ -2066,6 +2077,8 @@ class CurriculumController:
             logger.exception("提交答案前课程缓存写入失败: {}", lesson_key)
             answer_saved = False
         if answer_saved is False:
+            exercise.user_answer = previous_answer
+            exercise.draft_answer = user_answer
             message = (
                 "当前答案仍在输入框，但没有安全写入磁盘，暂不继续判分。"
                 "请检查磁盘空间或应用数据目录权限后重新提交。"
@@ -2320,9 +2333,9 @@ class CurriculumController:
         if exercise is None or curriculum is None:
             return
         answer = str(user_answer or "").strip()
-        if str(getattr(exercise, "user_answer", "") or "").strip() == answer:
+        if str(getattr(exercise, "draft_answer", "") or "").strip() == answer:
             return
-        exercise.user_answer = answer
+        exercise.draft_answer = answer
         from ..engine import curriculum_planner
 
         try:

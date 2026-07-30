@@ -11,6 +11,8 @@ from debrief.core.live_model_flow_smoke import (
     _exercise_live_model_flow,
     _exercise_live_model_ui_quest,
     _qa_relay_base,
+    run_packaged_lesson_draft_resume_smoke,
+    run_packaged_lesson_draft_save_smoke,
     run_packaged_live_model_resume_smoke,
 )
 from debrief.engine.exercise_sandbox import exercise_runtime_support
@@ -63,6 +65,34 @@ def test_live_model_smoke_rejects_non_loopback_relays() -> None:
         _qa_relay_base("https://relay.example.com/v1")
     with pytest.raises(RuntimeError, match="end with /v1"):
         _qa_relay_base("http://127.0.0.1:18791/api")
+
+
+def test_lesson_draft_survives_cache_reload_and_ui_rebuild(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    data_dir = tmp_path / "draft-data"
+    report = tmp_path / "draft-resume.json"
+    screenshots = tmp_path / "screenshots"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("DEBRIEF_QA_DRAFT_REPORT", str(report))
+    monkeypatch.setenv("DEBRIEF_QA_SCREENSHOT_DIR", str(screenshots))
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+
+    assert run_packaged_lesson_draft_save_smoke() == 0
+    assert run_packaged_lesson_draft_resume_smoke() == 0
+
+    evidence = json.loads(report.read_text(encoding="utf-8"))
+    assert evidence["writer_process_completed"] is True
+    assert evidence["reader_process_completed"] is True
+    assert evidence["draft_separate_process_restart_verified"] is True
+    assert evidence["draft_teaching_gate_preserved"] is True
+    assert evidence["text_draft_restored"] == evidence["text_draft"]
+    assert evidence["choice_draft_restored"] == evidence["choice_draft"]
+    assert (
+        screenshots / "01f-draft-restored-after-process-restart.png"
+    ).is_file()
 
 
 @pytest.mark.parametrize(

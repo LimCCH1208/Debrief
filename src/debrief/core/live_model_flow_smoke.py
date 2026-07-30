@@ -1330,7 +1330,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 cached_detail = cached.details.get(first_id)
                 if cached_detail is None or not cached_detail.exercises:
                     return False
-                return cached_detail.exercises[0].user_answer == draft_answer
+                exercise = cached_detail.exercises[0]
+                return (
+                    exercise.draft_answer == draft_answer
+                    and not exercise.user_answer
+                    and not exercise.grade
+                )
 
             wait_until(
                 persisted_draft,
@@ -1361,6 +1366,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("transport failure was recorded as a learning grade")
             if detail.exercises[0].user_answer != network_answer:
                 raise RuntimeError("UI quest lost the answer after model failure")
+            if detail.exercises[0].draft_answer:
+                raise RuntimeError("submitted checkpoint retained a stale draft")
             failed_state = db.get_learning_node_state(project_id, first_id) or {}
             if failed_state.get("state") != "predicting":
                 raise RuntimeError("UI quest did not restore a retryable checkpoint state")
@@ -3786,6 +3793,229 @@ def run_packaged_live_model_resume_smoke() -> int:
             db.close()
 
     print("live model separate-process resume smoke passed")
+    return 0
+
+
+def run_packaged_lesson_draft_save_smoke() -> int:
+    """Write editable lesson drafts from one frozen process, then exit."""
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        save_curriculum,
+    )
+
+    data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
+    report_value = os.environ.get("DEBRIEF_QA_DRAFT_REPORT", "").strip()
+    if not data_root_value or not report_value:
+        raise RuntimeError(
+            "draft save smoke requires DEBRIEF_DATA_DIR and "
+            "DEBRIEF_QA_DRAFT_REPORT"
+        )
+    data_root = Path(data_root_value).expanduser()
+    project = data_root / "draft-resume-project"
+    project.mkdir(parents=True, exist_ok=True)
+    (project / "app.py").write_text(
+        "def main():\n    return 'ready'\n",
+        encoding="utf-8",
+    )
+    db = DB(data_root / "temp" / "debrief.db")
+    try:
+        project_id = db.upsert_project(str(project), project.name)
+        lesson_id = "lesson-draft-resume"
+        text_draft = "先定位 main，再沿调用关系向下追踪"
+        choice_draft = "B"
+        curriculum = Curriculum(
+            project_id=project_id,
+            project_path=str(project),
+            generated_at=datetime.now().isoformat(),
+            language="Python",
+            skeleton=[
+                LessonSpec(
+                    id=lesson_id,
+                    title="从程序入口理解执行顺序",
+                    status="current",
+                )
+            ],
+            details={
+                lesson_id: LessonDetail(
+                    content_md="先阅读项目入口证据，再进入两个检查点。",
+                    exercises=[
+                        Exercise(
+                            type="describe_state",
+                            intro="程序从哪里开始？",
+                            draft_answer=text_draft,
+                            checkpoint_role="understanding",
+                        ),
+                        Exercise(
+                            type="mcq",
+                            intro="哪一步发生在入口之后？",
+                            options=["读取返回值", "调用下一层函数"],
+                            draft_answer=choice_draft,
+                            checkpoint_role="transfer",
+                        ),
+                    ],
+                )
+            },
+        )
+        if not save_curriculum(curriculum):
+            raise RuntimeError("draft save smoke could not persist the course")
+        report = {
+            "schema": 1,
+            "project_id": project_id,
+            "project_path": str(project),
+            "lesson_id": lesson_id,
+            "text_draft": text_draft,
+            "choice_draft": choice_draft,
+            "writer_process_completed": True,
+            "reader_process_completed": False,
+        }
+        report_path = Path(report_value).expanduser()
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    finally:
+        db.close()
+    print("lesson draft writer smoke passed")
+    return 0
+
+
+def run_packaged_lesson_draft_resume_smoke() -> int:
+    """Restore editable drafts in a second frozen process and render the lesson."""
+    import time
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.ui.main_window import MainWindow
+
+    data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
+    report_value = os.environ.get("DEBRIEF_QA_DRAFT_REPORT", "").strip()
+    if not data_root_value or not report_value:
+        raise RuntimeError(
+            "draft resume smoke requires DEBRIEF_DATA_DIR and "
+            "DEBRIEF_QA_DRAFT_REPORT"
+        )
+    data_root = Path(data_root_value).expanduser()
+    report_path = Path(report_value).expanduser()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report.get("schema") != 1 or not report.get("writer_process_completed"):
+        raise RuntimeError("draft resume smoke received an incomplete writer report")
+
+    project_id = int(report["project_id"])
+    project = Path(str(report["project_path"]))
+    lesson_id = str(report["lesson_id"])
+    text_draft = str(report["text_draft"])
+    choice_draft = str(report["choice_draft"])
+    restored = curriculum_planner.load_curriculum(
+        project_id,
+        expected_project_path=project,
+    )
+    if restored is None:
+        raise RuntimeError("draft resume smoke lost the persisted course")
+
+    app = QApplication.instance() or QApplication([])
+    app.setFont(QFont("PingFang SC", 10))
+    config = _qa_config_manager(data_root / "config.json")
+    db = DB(data_root / "temp" / "debrief.db")
+    window = None
+    original_refresh = MainWindow._refresh_agents
+    MainWindow._refresh_agents = lambda self: None
+    try:
+        window = MainWindow(config, db, restore_workspace=False)
+    except BaseException:
+        db.close()
+        raise
+    finally:
+        MainWindow._refresh_agents = original_refresh
+    try:
+        window._project_id = project_id
+        window._project_root = project
+        window._concepts = db.list_concepts(project_id)
+        window._curriculum = restored
+        window.resize(1280, 820)
+        window.show()
+        window._curriculum_view.set_project_context(project)
+        window._curriculum_view.set_curriculum(restored)
+        window._show_page(window._curriculum_view)
+        window._curriculum_view.show_lesson(lesson_id)
+
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline:
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            page = window._curriculum_view._lesson_page
+            if page._lesson_id == lesson_id and len(page._exercise_widgets) == 2:
+                break
+            time.sleep(0.01)
+        else:
+            raise RuntimeError("draft resume smoke did not render the lesson")
+
+        page = window._curriculum_view._lesson_page
+        text_widget, choice_widget = page._exercise_widgets
+        text_value = (
+            text_widget._answer_input.text()
+            if text_widget._answer_input is not None
+            else ""
+        )
+        selected_choice = next(
+            (
+                chr(ord("A") + index)
+                for index, button in enumerate(choice_widget._mcq_buttons)
+                if button.isChecked()
+            ),
+            "",
+        )
+        exercises = restored.details[lesson_id].exercises
+        if text_value != text_draft or selected_choice != choice_draft:
+            raise RuntimeError("draft resume smoke restored different visible answers")
+        if (
+            any(exercise.user_answer or exercise.grade for exercise in exercises)
+            or text_widget._submitted_answer
+            or choice_widget._submitted_answer
+        ):
+            raise RuntimeError("draft resume smoke changed a draft into a submission")
+        if page._teaching_complete or page._teaching_gate is None:
+            raise RuntimeError("draft resume smoke skipped the teaching gate")
+
+        screenshot_value = os.environ.get(
+            "DEBRIEF_QA_SCREENSHOT_DIR",
+            "",
+        ).strip()
+        if screenshot_value:
+            screenshot = (
+                Path(screenshot_value).expanduser()
+                / "01f-draft-restored-after-process-restart.png"
+            )
+            screenshot.parent.mkdir(parents=True, exist_ok=True)
+            app.processEvents()
+            if not window.grab().save(str(screenshot)):
+                raise RuntimeError("draft resume smoke could not capture its UI")
+
+        report["reader_process_completed"] = True
+        report["draft_separate_process_restart_verified"] = True
+        report["draft_teaching_gate_preserved"] = True
+        report["text_draft_restored"] = text_value
+        report["choice_draft_restored"] = selected_choice
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    finally:
+        if window is not None:
+            window.shutdown_startup_workers(wait_ms=30000)
+            if window.isVisible():
+                window.close()
+            app.processEvents()
+        db.close()
+    print("lesson draft reader smoke passed")
     return 0
 
 

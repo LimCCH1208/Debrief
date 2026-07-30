@@ -554,6 +554,82 @@ def test_lesson_page_emits_unsubmitted_choice_draft(monkeypatch) -> None:
         page.close()
 
 
+def test_lesson_page_restores_text_draft_without_skipping_teaching(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-1", title="理解项目入口", status="current"),
+        LessonDetail(
+            content_md="先阅读真实代码，再进入检查点。",
+            exercises=[
+                Exercise(
+                    type="describe_state",
+                    intro="入口在哪里？",
+                    draft_answer="先找 main，再看调用关系",
+                )
+            ],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        widget = page._exercise_widgets[0]
+        assert widget._answer_input is not None
+        assert widget._answer_input.text() == "先找 main，再看调用关系"
+        assert widget._submitted_answer == ""
+        assert page._teaching_complete is False
+        assert page._teaching_gate is not None
+    finally:
+        page.close()
+
+
+def test_lesson_page_restores_choice_draft_without_marking_submission(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-1", title="识别执行顺序", status="current"),
+        LessonDetail(
+            content_md="先阅读证据，再选择答案。",
+            exercises=[
+                Exercise(
+                    type="mcq",
+                    intro="哪一个先执行？",
+                    options=["A. 配置", "B. 主函数"],
+                    draft_answer="B",
+                )
+            ],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        widget = page._exercise_widgets[0]
+        assert widget._mcq_buttons[1].isChecked()
+        assert widget._submitted_answer == ""
+        assert page._teaching_complete is False
+        assert page._teaching_gate is not None
+    finally:
+        page.close()
+
+
 def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
     monkeypatch,
 ) -> None:

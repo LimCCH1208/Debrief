@@ -87,6 +87,7 @@ class Exercise:
     explanation: str = ""
     options: list[str] = field(default_factory=list)  # MCQ 4 个选项, 其它题型空
     user_answer: str = ""
+    draft_answer: str = ""
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
     graded_at: str = ""
@@ -968,7 +969,8 @@ def _detail_has_learning_activity(detail: LessonDetail) -> bool:
         exercises.append(detail.exercise)
     return any(
         bool(
-            exercise.user_answer.strip()
+            exercise.draft_answer.strip()
+            or exercise.user_answer.strip()
             or exercise.grade.strip()
             or exercise.feedback.strip()
             or exercise.runtime_status.strip()
@@ -982,6 +984,7 @@ def _detail_has_learning_activity(detail: LessonDetail) -> bool:
 
 
 _RECOVERY_ACTIVITY_FIELDS = (
+    "draft_answer",
     "user_answer",
     "grade",
     "feedback",
@@ -2956,6 +2959,7 @@ def _repair_unanswered_reused_transfer(
     transfer = detail.exercises[transfer_index]
     if (
         transfer.checkpoint_role != "transfer"
+        or str(transfer.draft_answer or "").strip()
         or str(transfer.user_answer or "").strip()
         or str(transfer.grade or "").strip()
     ):

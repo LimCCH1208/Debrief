@@ -29,6 +29,8 @@ _EXPECTED_SCREENSHOTS = {
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "01b2-lesson-json-recovered.png",
+    "01e-unsubmitted-draft-saved.png",
+    "01f-draft-restored-after-process-restart.png",
     "02a-rate-limit-retry.png",
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
@@ -411,6 +413,33 @@ def validate_evidence(
         raise RuntimeError(f"live model flow missed screenshot evidence: {missing}")
 
 
+def validate_draft_resume(report_path: Path, screenshot_dir: Path) -> None:
+    if not report_path.is_file():
+        raise RuntimeError("lesson draft flow did not write its restart report")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not all(
+        report.get(key)
+        for key in (
+            "writer_process_completed",
+            "reader_process_completed",
+            "draft_separate_process_restart_verified",
+            "draft_teaching_gate_preserved",
+        )
+    ):
+        raise RuntimeError(
+            "lesson draft did not survive a separate frozen-process restart"
+        )
+    if (
+        report.get("text_draft_restored") != report.get("text_draft")
+        or report.get("choice_draft_restored") != report.get("choice_draft")
+    ):
+        raise RuntimeError("lesson draft restart changed the visible answers")
+    if not (
+        screenshot_dir / "01f-draft-restored-after-process-restart.png"
+    ).is_file():
+        raise RuntimeError("lesson draft restart did not capture UI evidence")
+
+
 def validate_real_project_backend(
     report_path: Path,
     project_dir: Path,
@@ -589,6 +618,8 @@ def run_live_model_flow_smoke(
         screenshot_dir = temp_root / "screenshots"
         journey_report = temp_root / "journey.json"
         backend_report = temp_root / "backend-journey.json"
+        draft_report = temp_root / "draft-resume.json"
+        draft_data_dir = temp_root / "draft-data"
         data_dir = temp_root / "data"
         real_project = project_dir.expanduser().resolve() if project_dir is not None else None
         if real_project is not None and not real_project.is_dir():
@@ -663,12 +694,20 @@ def run_live_model_flow_smoke(
                     })
                 if real_project is not None:
                     env["DEBRIEF_QA_PROJECT_PATH"] = str(real_project)
+                draft_env = dict(env)
+                draft_env.update({
+                    "DEBRIEF_DATA_DIR": str(draft_data_dir),
+                    "DEBRIEF_QA_DRAFT_REPORT": str(draft_report),
+                })
+                _run_app(executable, "--lesson-draft-save-smoke", draft_env)
+                _run_app(executable, "--lesson-draft-resume-smoke", draft_env)
                 _run_app(executable, "--live-model-flow-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 _run_app(executable, "--live-model-flow-resume-smoke", env)
                 validate_evidence(request_log, journey_report, screenshot_dir)
+                validate_draft_resume(draft_report, screenshot_dir)
                 journey = json.loads(journey_report.read_text(encoding="utf-8"))
                 if use_native_credential_store and not (
                     journey.get("native_credential_store_requested")
@@ -695,6 +734,7 @@ def run_live_model_flow_smoke(
                     for source, name in (
                         (journey_report, "journey.json"),
                         (backend_report, "backend-journey.json"),
+                        (draft_report, "draft-resume.json"),
                         (request_log, "requests.jsonl"),
                     ):
                         if source.is_file():

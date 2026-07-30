@@ -2286,7 +2286,8 @@ class PredictOutputWidget(_SourceFieldFrame):
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
                  options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE",
-                 user_answer: str = "", language: str = "Python",
+                 user_answer: str = "", draft_answer: str = "",
+                 language: str = "Python",
                  runtime_required: bool | None = None):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
         self._ex_type = ex_type
@@ -2300,7 +2301,8 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
         self._submitted_answer = str(user_answer or "").strip()
-        self._last_draft_emitted = self._submitted_answer
+        initial_answer = self._submitted_answer or str(draft_answer or "").strip()
+        self._last_draft_emitted = initial_answer
         self._draft_timer = QTimer(self)
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(450)
@@ -2436,7 +2438,7 @@ class PredictOutputWidget(_SourceFieldFrame):
                 self._mcq_group.addButton(option, i)
                 self._mcq_buttons.append(option)
                 mcq_box.addWidget(option)
-            selected = (user_answer or "").strip().upper()
+            selected = initial_answer.upper()
             if len(selected) == 1 and "A" <= selected <= "Z":
                 selected_index = ord(selected) - ord("A")
                 if selected_index < len(self._mcq_buttons):
@@ -2457,7 +2459,7 @@ class PredictOutputWidget(_SourceFieldFrame):
                 f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
             )
             self._answer_input.returnPressed.connect(self._on_submit)
-            self._answer_input.setText(user_answer or "")
+            self._answer_input.setText(initial_answer)
             self._answer_input.textEdited.connect(self._schedule_draft_save)
             self._answer_input.editingFinished.connect(self._flush_draft_save)
             self._answer_slot = _AnswerSourceSlot(self._answer_input)
@@ -4918,6 +4920,7 @@ class LessonPage(QWidget):
                 options=ex.options,
                 eyebrow_text=eyebrow_text,
                 user_answer=getattr(ex, "user_answer", ""),
+                draft_answer=getattr(ex, "draft_answer", ""),
                 language=getattr(ex, "language", self._language_name),
                 runtime_required=checkpoint_runtime_required(ex),
             )

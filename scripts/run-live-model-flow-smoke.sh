@@ -16,6 +16,8 @@ RELAY_LOG="$TMP_ROOT/relay.log"
 FAILURE_FILE="$TMP_ROOT/fail-next-chat.txt"
 SCREENSHOT_DIR="$TMP_ROOT/screenshots"
 JOURNEY_REPORT="$TMP_ROOT/journey.json"
+DRAFT_REPORT="$TMP_ROOT/draft-resume.json"
+DRAFT_DATA_DIR="$TMP_ROOT/draft-data"
 AUDIT_DIR="${DEBRIEF_QA_AUDIT_DIR:-}"
 API_KEY="sk-debrief-local-qa"
 RELAY_PID=""
@@ -53,6 +55,20 @@ done
 }
 
 PORT="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$READY_FILE")"
+DEBRIEF_QA_DRAFT_REPORT="$DRAFT_REPORT" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_DATA_DIR="$DRAFT_DATA_DIR" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+"$APP" --lesson-draft-save-smoke
+
+DEBRIEF_QA_DRAFT_REPORT="$DRAFT_REPORT" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_DATA_DIR="$DRAFT_DATA_DIR" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+"$APP" --lesson-draft-resume-smoke
+
 DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
 DEBRIEF_QA_RELAY_KEY="$API_KEY" \
 DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
@@ -113,7 +129,7 @@ QT_QPA_PLATFORM=offscreen \
 LITELLM_LOCAL_MODEL_COST_MAP=True \
 "$APP" --live-model-flow-resume-smoke
 
-.venv/bin/python - "$REQUEST_LOG" "$JOURNEY_REPORT" "$SCREENSHOT_DIR" <<'PY'
+.venv/bin/python - "$REQUEST_LOG" "$JOURNEY_REPORT" "$SCREENSHOT_DIR" "$DRAFT_REPORT" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -174,6 +190,22 @@ if not any(row.get("synthetic_source_secret_redacted") for row in posts):
 if not any(row.get("synthetic_history_secret_redacted") for row in posts):
     raise SystemExit("live model flow did not redact synthetic Agent history")
 report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+draft_report = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
+if not all(
+    draft_report.get(key)
+    for key in (
+        "writer_process_completed",
+        "reader_process_completed",
+        "draft_separate_process_restart_verified",
+        "draft_teaching_gate_preserved",
+    )
+):
+    raise SystemExit("unsubmitted draft did not survive a separate process restart")
+if (
+    draft_report.get("text_draft_restored") != draft_report.get("text_draft")
+    or draft_report.get("choice_draft_restored") != draft_report.get("choice_draft")
+):
+    raise SystemExit("separate process restart changed the visible draft")
 if report.get("settlement_stage_labels") != ["EVIDENCE", "MASTERY", "NEXT ROUTE"]:
     raise SystemExit("live model flow did not preserve a mastery receipt")
 if not report.get("first_course_partial_stream_recovery_verified"):
@@ -258,6 +290,7 @@ expected = {
     "01b-lesson-generation-recovery.png",
     "01b2-lesson-json-recovered.png",
     "01e-unsubmitted-draft-saved.png",
+    "01f-draft-restored-after-process-restart.png",
     "02a-rate-limit-retry.png",
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
@@ -296,6 +329,7 @@ if [[ -n "$AUDIT_DIR" ]]; then
   rm -rf "$AUDIT_DIR"
   mkdir -p "$AUDIT_DIR"
   cp "$JOURNEY_REPORT" "$AUDIT_DIR/journey.json"
+  cp "$DRAFT_REPORT" "$AUDIT_DIR/draft-resume.json"
   cp "$REQUEST_LOG" "$AUDIT_DIR/requests.jsonl"
   cp "$RELAY_LOG" "$AUDIT_DIR/relay.log"
   cp -R "$SCREENSHOT_DIR" "$AUDIT_DIR/screenshots"
