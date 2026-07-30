@@ -3895,6 +3895,7 @@ def run_packaged_lesson_draft_resume_smoke() -> int:
     from debrief.data.db import DB
     from debrief.engine import curriculum_planner
     from debrief.ui.main_window import MainWindow
+    from debrief.ui.onboarding_overlay import mark_seen
 
     data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
     report_value = os.environ.get("DEBRIEF_QA_DRAFT_REPORT", "").strip()
@@ -3943,6 +3944,7 @@ def run_packaged_lesson_draft_resume_smoke() -> int:
         window.resize(1280, 820)
         window.show()
         window._curriculum_view.set_project_context(project)
+        mark_seen()
         window._curriculum_view.set_curriculum(restored)
         window._show_page(window._curriculum_view)
         window._curriculum_view.show_lesson(lesson_id)
@@ -3984,6 +3986,13 @@ def run_packaged_lesson_draft_resume_smoke() -> int:
             raise RuntimeError("draft resume smoke changed a draft into a submission")
         if page._teaching_complete or page._teaching_gate is None:
             raise RuntimeError("draft resume smoke skipped the teaching gate")
+
+        page._open_first_checkpoint()
+        page._scroll_to_widget(text_widget, top_margin=18)
+        for _ in range(20):
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            time.sleep(0.01)
 
         screenshot_value = os.environ.get(
             "DEBRIEF_QA_SCREENSHOT_DIR",
