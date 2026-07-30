@@ -20,6 +20,7 @@ from loguru import logger
 from .model_catalog import (
     ensure_loopback_proxy_bypass,
     resolve_provider,
+    runtime_api_base,
     validate_api_base,
 )
 from .outbound_privacy import (
@@ -354,17 +355,37 @@ class LLMRouter:
             raise RemoteDataConsentRequired(
                 "模型服务数据端点未配置，无法发送项目数据"
             )
-        api_base = validate_api_base(
-            configured_api_base or configured_data_endpoint
+        data_endpoint = validate_api_base(
+            configured_data_endpoint or configured_api_base
         )
-        if configured_data_endpoint:
-            data_endpoint = validate_api_base(configured_data_endpoint)
-            if data_endpoint != api_base:
+        expected_api_base = runtime_api_base(
+            self.config.provider,
+            data_endpoint,
+        )
+        if configured_api_base:
+            supplied_api_base = validate_api_base(configured_api_base)
+            if expected_api_base is None:
+                same_official_route = (
+                    supplied_api_base == data_endpoint
+                    and runtime_api_base(
+                        self.config.provider,
+                        supplied_api_base,
+                    )
+                    is None
+                )
+                if not same_official_route:
+                    raise RemoteDataConsentRequired(
+                        "模型服务地址与已确认的数据发送范围不一致，请重新选择复盘模型"
+                    )
+                request_api_base = None
+            elif supplied_api_base != expected_api_base:
                 raise RemoteDataConsentRequired(
                     "模型服务地址与已确认的数据发送范围不一致，请重新选择复盘模型"
                 )
+            else:
+                request_api_base = supplied_api_base
         else:
-            data_endpoint = api_base
+            request_api_base = expected_api_base
         ensure_loopback_proxy_bypass(data_endpoint)
         require_remote_data_consent(
             provider_id=self.config.provider,
@@ -427,7 +448,8 @@ class LLMRouter:
         }
         if self.config.api_key:
             kwargs["api_key"] = self.config.api_key
-        kwargs["api_base"] = api_base
+        if request_api_base is not None:
+            kwargs["api_base"] = request_api_base
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         extra = _get_thinking_extra_body(kwargs["model"], json_mode=json_mode)

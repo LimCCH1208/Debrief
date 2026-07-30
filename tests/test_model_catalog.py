@@ -189,6 +189,15 @@ def test_routes_official_and_relay_model_names() -> None:
     assert provider_model_name("auto", "https://api.deepseek.com/v1", "deepseek/deepseek-v4-pro") == "deepseek-v4-pro"
     assert provider_model_name("relay", "", "openai/anthropic/claude-opus-4-6") == "anthropic/claude-opus-4-6"
     assert runtime_api_base("deepseek", "https://api.deepseek.com/v1") is None
+    assert runtime_api_base("anthropic", "https://api.anthropic.com/v1") is None
+    assert runtime_api_base(
+        "anthropic",
+        "https://claude-relay.example.com/v1",
+    ) == "https://claude-relay.example.com"
+    assert runtime_api_base(
+        "anthropic",
+        "https://claude-relay.example.com/v1/messages",
+    ) == "https://claude-relay.example.com"
     assert runtime_api_base("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1"
     assert runtime_api_base(
         "relay",

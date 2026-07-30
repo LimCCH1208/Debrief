@@ -199,6 +199,12 @@ def runtime_api_base(provider_id: str, api_base: str) -> str | None:
     base = validate_api_base(api_base, allow_empty=True)
     if provider.id != "relay" and base == provider.default_base.rstrip("/"):
         return None
+    if provider.id == "anthropic" and base:
+        parsed = urlparse(base)
+        path = parsed.path.rstrip("/")
+        if path.endswith("/v1"):
+            path = path[:-len("/v1")].rstrip("/")
+            return urlunparse(parsed._replace(path=path))
     return base or None
 
 

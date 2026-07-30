@@ -190,7 +190,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         thread.join(timeout=2)
 
     rows = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
-    assert rows[0] == {"method": "GET", "path": "/v1/models"}
+    assert {"method": "GET", "path": "/v1/models"} in rows
     assert sum(
         row == {"method": "GET", "path": "/v1/models"}
         for row in rows
@@ -198,7 +198,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     official_catalogs = {
         row["catalog_provider"]: row["auth_scheme"]
         for row in rows
-        if row.get("catalog_provider")
+        if row.get("catalog_provider") and row.get("auth_scheme")
     }
     assert official_catalogs == {
         "openai": "bearer",
@@ -206,7 +206,25 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
         "gemini": "x-goog-api-key",
         "deepseek": "bearer",
     }
-    posts = [row for row in rows if row["method"] == "POST"]
+    posts = [
+        row
+        for row in rows
+        if row["method"] == "POST"
+        and row.get("path") == "/v1/chat/completions"
+    ]
+    native_posts = [
+        row
+        for row in rows
+        if row["method"] == "POST"
+        and row.get("native_generation")
+    ]
+    assert {
+        row["catalog_provider"]: row["model"]
+        for row in native_posts
+    } == {
+        "anthropic": "claude-sonnet-4-5",
+        "gemini": "gemini-2.5-flash",
+    }
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
@@ -258,6 +276,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert any(row.get("runtime_evidence") for row in repair_posts) is runtime_expected
     journey = json.loads(journey_report.read_text(encoding="utf-8"))
     backend = json.loads(backend_report.read_text(encoding="utf-8"))
+    assert backend["native_generation_routes"] == {
+        "anthropic": "anthropic/claude-sonnet-4-5",
+        "gemini": "gemini/gemini-2.5-flash",
+    }
     assert backend["real_project"] is use_real_project
     if use_real_project:
         assert backend["project_path"] == str(real_project)

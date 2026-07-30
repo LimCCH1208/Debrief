@@ -156,6 +156,72 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
     assert captured["timeout"] == 17.0
 
 
+@pytest.mark.parametrize(
+    ("provider", "data_endpoint", "expected_api_base"),
+    [
+        ("anthropic", "https://api.anthropic.com/v1", None),
+        (
+            "anthropic",
+            "https://claude-relay.example.com/v1",
+            "https://claude-relay.example.com",
+        ),
+        (
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta",
+            None,
+        ),
+        (
+            "gemini",
+            "https://gemini-relay.example.com/v1beta",
+            "https://gemini-relay.example.com/v1beta",
+        ),
+    ],
+)
+def test_llm_router_separates_consent_endpoint_from_native_runtime_base(
+    monkeypatch,
+    provider: str,
+    data_endpoint: str,
+    expected_api_base: str | None,
+) -> None:
+    captured: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _Stream([])
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    model = {
+        "anthropic": "anthropic/claude-sonnet-4-5",
+        "gemini": "gemini/gemini-2.5-flash",
+    }[provider]
+    router = LLMRouter(
+        _consented_config(
+            model=model,
+            provider=provider,
+            api_key="secret",
+            api_base=expected_api_base,
+            data_endpoint=data_endpoint,
+        )
+    )
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages(
+            [{"role": "user", "content": "hello"}],
+            json_mode=True,
+        ):
+            pass
+
+    asyncio.run(consume())
+
+    if expected_api_base is None:
+        assert "api_base" not in captured
+    else:
+        assert captured["api_base"] == expected_api_base
+
+
 def test_deepseek_v4_json_mode_disables_thinking(monkeypatch) -> None:
     captured: dict = {}
 

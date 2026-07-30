@@ -110,6 +110,12 @@ def validate_evidence(
         if row.get("method") == "POST"
         and row.get("path") == "/v1/chat/completions"
     ]
+    native_posts = [
+        row
+        for row in rows
+        if row.get("method") == "POST"
+        and row.get("native_generation")
+    ]
     if len(gets) < 2:
         raise RuntimeError(
             "live model flow did not discover models through both backend and visible picker"
@@ -135,6 +141,17 @@ def validate_evidence(
     }:
         raise RuntimeError(
             "live model flow did not verify every official provider catalog protocol"
+        )
+    native_routes = {
+        str(row.get("catalog_provider") or ""): str(row.get("model") or "")
+        for row in native_posts
+    }
+    if native_routes != {
+        "anthropic": "claude-sonnet-4-5",
+        "gemini": "gemini-2.5-flash",
+    }:
+        raise RuntimeError(
+            "live model flow did not generate courses through both native protocols"
         )
     if len(posts) < 12:
         raise RuntimeError(

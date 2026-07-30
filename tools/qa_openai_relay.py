@@ -716,6 +716,155 @@ def _sse_body(content: str) -> bytes:
     return "".join(rows).encode("utf-8")
 
 
+def _native_prompt_payload(provider_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Translate native QA requests into the relay's deterministic prompt shape."""
+    messages: list[dict[str, Any]] = []
+    if provider_id == "anthropic":
+        system = payload.get("system")
+        if system:
+            messages.append({"role": "system", "content": system})
+        raw_messages = payload.get("messages")
+        if isinstance(raw_messages, list):
+            messages.extend(
+                message for message in raw_messages if isinstance(message, dict)
+            )
+    elif provider_id == "gemini":
+        system = payload.get("systemInstruction")
+        if isinstance(system, dict):
+            parts = system.get("parts")
+            if isinstance(parts, list):
+                messages.append({"role": "system", "content": parts})
+        contents = payload.get("contents")
+        if isinstance(contents, list):
+            for content in contents:
+                if not isinstance(content, dict):
+                    continue
+                raw_parts = content.get("parts")
+                text_parts = (
+                    [
+                        {"type": "text", "text": str(part.get("text") or "")}
+                        for part in raw_parts
+                        if isinstance(part, dict) and part.get("text")
+                    ]
+                    if isinstance(raw_parts, list)
+                    else []
+                )
+                messages.append({
+                    "role": str(content.get("role") or "user"),
+                    "content": text_parts,
+                })
+    return {"messages": messages}
+
+
+def _anthropic_sse_body(content: str, model: str) -> bytes:
+    rows = [
+        (
+            "event: message_start\n"
+            "data: "
+            + json.dumps(
+                {
+                    "type": "message_start",
+                    "message": {
+                        "id": "msg_debrief_qa",
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [],
+                        "model": model,
+                        "stop_reason": None,
+                        "stop_sequence": None,
+                        "usage": {"input_tokens": 8, "output_tokens": 0},
+                    },
+                },
+                ensure_ascii=False,
+            )
+            + "\n\n"
+        ),
+        (
+            "event: content_block_start\n"
+            "data: "
+            + json.dumps(
+                {
+                    "type": "content_block_start",
+                    "index": 0,
+                    "content_block": {"type": "text", "text": ""},
+                },
+                ensure_ascii=False,
+            )
+            + "\n\n"
+        ),
+    ]
+    for chunk in _completion_chunks(content):
+        rows.append(
+            "event: content_block_delta\n"
+            "data: "
+            + json.dumps(
+                {
+                    "type": "content_block_delta",
+                    "index": 0,
+                    "delta": {"type": "text_delta", "text": chunk},
+                },
+                ensure_ascii=False,
+            )
+            + "\n\n"
+        )
+    rows.extend([
+        (
+            "event: content_block_stop\n"
+            'data: {"type":"content_block_stop","index":0}\n\n'
+        ),
+        (
+            "event: message_delta\n"
+            "data: "
+            + json.dumps(
+                {
+                    "type": "message_delta",
+                    "delta": {
+                        "stop_reason": "end_turn",
+                        "stop_sequence": None,
+                    },
+                    "usage": {"output_tokens": max(1, len(content) // 4)},
+                },
+                ensure_ascii=False,
+            )
+            + "\n\n"
+        ),
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ])
+    return "".join(rows).encode("utf-8")
+
+
+def _gemini_sse_body(content: str, model: str) -> bytes:
+    rows: list[str] = []
+    chunks = _completion_chunks(content)
+    for index, chunk in enumerate(chunks):
+        candidate: dict[str, Any] = {
+            "content": {
+                "parts": [{"text": chunk}],
+                "role": "model",
+            },
+            "index": 0,
+        }
+        if index == len(chunks) - 1:
+            candidate["finishReason"] = "STOP"
+        rows.append(
+            "data: "
+            + json.dumps(
+                {
+                    "candidates": [candidate],
+                    "usageMetadata": {
+                        "promptTokenCount": 8,
+                        "candidatesTokenCount": max(1, len(content) // 4),
+                        "totalTokenCount": max(9, len(content) // 4 + 8),
+                    },
+                    "modelVersion": model,
+                },
+                ensure_ascii=False,
+            )
+            + "\n\n"
+        )
+    return "".join(rows).encode("utf-8")
+
+
 class _RequestLog:
     def __init__(self, path: Path | None):
         self._path = path
@@ -763,6 +912,63 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         if self.headers.get("x-goog-api-key") == QA_PROVIDER_KEYS["gemini"]:
             return ("gemini", "x-goog-api-key")
         return None
+
+    def _read_json_payload(self) -> dict[str, Any] | None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, json.JSONDecodeError):
+            self._send_json(400, {"error": {"message": "invalid JSON"}})
+            return None
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": {"message": "invalid JSON"}})
+            return None
+        return payload
+
+    def _send_native_stream(
+        self,
+        *,
+        provider_id: str,
+        path: str,
+        payload: dict[str, Any],
+    ) -> None:
+        expected_key = QA_PROVIDER_KEYS[provider_id]
+        supplied_key = (
+            self.headers.get("x-api-key")
+            if provider_id == "anthropic"
+            else self.headers.get("x-goog-api-key")
+        )
+        if supplied_key != expected_key:
+            self._send_json(401, {"error": {"message": "invalid QA credential"}})
+            return
+        normalized = _native_prompt_payload(provider_id, payload)
+        response = _response_for_payload(normalized)
+        model = str(payload.get("model") or QA_PROVIDER_MODELS[provider_id])
+        if provider_id == "gemini":
+            model_match = re.search(r"/models/([^:]+):", path)
+            if model_match:
+                model = model_match.group(1)
+            body = _gemini_sse_body(response, model)
+        else:
+            body = _anthropic_sse_body(response, model)
+        self.server.request_log.append(
+            {
+                "method": "POST",
+                "path": path,
+                "catalog_provider": provider_id,
+                "native_generation": True,
+                "model": model,
+                "stream": True,
+                "message_count": len(normalized["messages"]),
+                "status": 200,
+            }
+        )
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib HTTP hook
         path = urlsplit(self.path).path
@@ -865,17 +1071,36 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP hook
-        if self.path != "/v1/chat/completions":
+        path = urlsplit(self.path).path
+        if path == "/v1/messages":
+            payload = self._read_json_payload()
+            if payload is not None:
+                self._send_native_stream(
+                    provider_id="anthropic",
+                    path=path,
+                    payload=payload,
+                )
+            return
+        if (
+            path.startswith("/v1/models/")
+            and path.endswith(":streamGenerateContent")
+        ):
+            payload = self._read_json_payload()
+            if payload is not None:
+                self._send_native_stream(
+                    provider_id="gemini",
+                    path=path,
+                    payload=payload,
+                )
+            return
+        if path != "/v1/chat/completions":
             self._send_json(404, {"error": {"message": "not found"}})
             return
         if not self._authorized():
             self._send_json(401, {"error": {"message": "invalid QA credential"}})
             return
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            payload = json.loads(self.rfile.read(length) or b"{}")
-        except (ValueError, json.JSONDecodeError):
-            self._send_json(400, {"error": {"message": "invalid JSON"}})
+        payload = self._read_json_payload()
+        if payload is None:
             return
 
         messages = payload.get("messages") if isinstance(payload, dict) else []

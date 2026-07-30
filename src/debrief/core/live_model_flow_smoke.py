@@ -23,6 +23,18 @@ from .outbound_privacy import CURRENT_REMOTE_DATA_CONSENT_VERSION, remote_data_s
 
 
 _QA_MODEL_ID = "debrief-qa-learning"
+_QA_NATIVE_GENERATION_ROUTES = (
+    (
+        "anthropic",
+        "sk-debrief-anthropic-qa",
+        "anthropic/claude-sonnet-4-5",
+    ),
+    (
+        "gemini",
+        "sk-debrief-gemini-qa",
+        "gemini/gemini-2.5-flash",
+    ),
+)
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _SYNTHETIC_SOURCE_SECRET = "-".join(
     ("sk", "proj", "debriefsyntheticsource1234567890")
@@ -90,6 +102,59 @@ def _qa_config_manager(path: Path):
     return ConfigManager(path, secret_store=None)
 
 
+async def _exercise_native_generation_protocols(
+    api_base: str,
+) -> dict[str, str]:
+    """Prove native provider streams can produce structured course output."""
+    _qa_relay_base(api_base)
+    verified: dict[str, str] = {}
+    for provider_id, api_key, model in _QA_NATIVE_GENERATION_ROUTES:
+        router = LLMRouter(
+            LLMConfig(
+                model=model,
+                api_key=api_key,
+                provider=provider_id,
+                api_base=runtime_api_base(provider_id, api_base),
+                data_endpoint=api_base,
+                remote_data_consent_version=(
+                    CURRENT_REMOTE_DATA_CONSENT_VERSION
+                ),
+                remote_data_consent_scope=remote_data_scope(
+                    provider_id,
+                    api_base,
+                ),
+                max_tokens=4096,
+                model_max_output_tokens=4096,
+                temperature=0.0,
+            )
+        )
+        content = ""
+        async for chunk in router.ask_with_messages(
+            [{
+                "role": "user",
+                "content": (
+                    "你是 debrief 复盘路线规划器。"
+                    "请返回包含 lessons 的课程地图 JSON。"
+                ),
+            }],
+            json_mode=True,
+        ):
+            content += chunk
+        try:
+            payload = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"{provider_id} 原生协议没有返回课程 JSON"
+            ) from exc
+        lessons = payload.get("lessons")
+        if not isinstance(lessons, list) or len(lessons) != 5:
+            raise RuntimeError(
+                f"{provider_id} 原生协议没有生成完整课程地图"
+            )
+        verified[provider_id] = model
+    return verified
+
+
 async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     from debrief.data.db import DB
     from debrief.engine import concept_extractor, learning_progress, project_scanner
@@ -112,6 +177,9 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         micro_goal_for,
     )
 
+    native_generation_routes = await _exercise_native_generation_protocols(
+        api_base,
+    )
     discovered = ModelCatalog().discover(
         "relay",
         api_base,
@@ -435,6 +503,7 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         save_curriculum(curriculum)
         backend_report = {
             "schema_version": 1,
+            "native_generation_routes": native_generation_routes,
             "project_name": project.name,
             "project_path": str(project),
             "real_project": bool(configured_project),
