@@ -104,3 +104,26 @@ def test_extract_all_stops_between_files_when_cancelled(tmp_path) -> None:
     )
 
     assert {item["name"] for item in concepts} == {"first"}
+
+
+def test_extract_all_reports_bounded_file_progress(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    files = []
+    for index in range(250):
+        path = project / f"part_{index:03d}.py"
+        path.write_text(f"value_{index} = {index}\n", encoding="utf-8")
+        files.append(path)
+    progress = []
+
+    concept_extractor.extract_all(
+        files,
+        project,
+        progress_callback=lambda completed, total: progress.append(
+            (completed, total)
+        ),
+    )
+
+    assert progress[0] == (2, 250)
+    assert progress[-1] == (250, 250)
+    assert len(progress) == 125

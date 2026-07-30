@@ -407,6 +407,25 @@ class ProjectTransitionOverlay(QWidget):
             return
         self._finish_timer.start()
 
+    def set_progress(self, message: str) -> None:
+        """Show the import worker's real phase instead of a decorative timer."""
+        text = str(message or "").strip()
+        if not text or not self.isVisible():
+            return
+        if self._step_timer.isActive():
+            self._step_timer.stop()
+        if "扫描项目" in text:
+            self._step_index = 0
+        elif "学习概念" in text:
+            self._step_index = 1
+        elif "Agent" in text:
+            self._step_index = 2
+        elif "课程索引" in text:
+            self._step_index = 3
+        self._field.set_stage(self._step_index)
+        self._step.setText(text)
+        self.setAccessibleDescription(f"{text} · {self._field._current}")
+
     def _apply_ready(self, message: str = "复盘路线准备就绪") -> None:
         self._step_index = len(self._STEPS) - 1
         self._field.set_stage(self._step_index)

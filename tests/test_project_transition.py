@@ -57,6 +57,10 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         overlay._advance_step()
         assert overlay._step.text() == "当前阶段 · 定位知识负债"
         assert overlay._field._stage_index == 1
+        overlay.set_progress("正在提取学习概念 · 25 / 100 个文件")
+        assert overlay._step.text() == "正在提取学习概念 · 25 / 100 个文件"
+        assert overlay._field._stage_index == 1
+        assert "25 / 100" in overlay.accessibleDescription()
         host.resize(720, 520)
         app.processEvents()
         assert overlay.size() == host.size()

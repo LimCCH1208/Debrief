@@ -276,6 +276,9 @@ class ImportController:
         ):
             return
         self._mw._status_label.setText(message)
+        transition = getattr(self._mw, "_project_transition", None)
+        if transition is not None:
+            transition.set_progress(message)
 
     def _on_import_worker_ok(
         self,

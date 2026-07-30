@@ -118,19 +118,25 @@ class ImportWorker(QThread):
         self._db = db
 
     def run(self) -> None:
+        started = time.monotonic()
         try:
-            self.progress.emit("正在扫描代码与项目文档…")
+            self.progress.emit("正在扫描项目文件…")
             files = project_scanner.list_code_files(self._root)
+            scanned_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
             name = project_scanner.project_display_name(self._root)
 
-            self.progress.emit(f"提取代码概念 ({len(files)} 个文件)… 大项目可能 10-60 秒")
+            self.progress.emit(f"正在提取学习概念 · 0 / {len(files):,} 个文件")
             extracted_concepts = concept_extractor.extract_all(
                 files,
                 self._root,
                 stop_requested=self.isInterruptionRequested,
+                progress_callback=lambda completed, total: self.progress.emit(
+                    f"正在提取学习概念 · {completed:,} / {total:,} 个文件"
+                ),
             )
+            concepts_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
             concepts = concept_extractor.select_learning_concepts(extracted_concepts)
@@ -141,15 +147,34 @@ class ImportWorker(QThread):
                 self._root,
                 stop_requested=self.isInterruptionRequested,
             )
+            histories_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
 
-            self.progress.emit(f"索引准备完成 ({concept_count} 个概念), 正在原子写入…")
+            self.progress.emit(f"正在建立本地课程索引 · {concept_count} 个概念")
             project_id, added, history_items = self._db.import_project_snapshot(
                 str(self._root),
                 name,
                 concepts,
                 histories,
+            )
+            finished_at = time.monotonic()
+            timings = {
+                "scan_seconds": round(scanned_at - started, 3),
+                "concept_seconds": round(concepts_at - scanned_at, 3),
+                "history_seconds": round(histories_at - concepts_at, 3),
+                "write_seconds": round(finished_at - histories_at, 3),
+                "total_seconds": round(finished_at - started, 3),
+            }
+            logger.info(
+                "项目导入耗时: root={} scan={:.3f}s concepts={:.3f}s "
+                "history={:.3f}s write={:.3f}s total={:.3f}s",
+                self._root,
+                timings["scan_seconds"],
+                timings["concept_seconds"],
+                timings["history_seconds"],
+                timings["write_seconds"],
+                timings["total_seconds"],
             )
             self.finished_ok.emit(project_id, {
                 "files": len(files),
@@ -160,6 +185,7 @@ class ImportWorker(QThread):
                 "history_sources": len(histories),
                 "history_sessions": history_sessions,
                 "history_items": history_items,
+                **timings,
             })
         except Exception as e:
             logger.exception("导入失败")

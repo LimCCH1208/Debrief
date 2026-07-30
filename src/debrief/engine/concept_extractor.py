@@ -275,12 +275,20 @@ def extract_all(
     project_root: Path,
     *,
     stop_requested: Callable[[], bool] | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> list[dict]:
     out: list[dict] = []
-    for f in files:
+    total = len(files)
+    progress_interval = max(1, total // 100)
+    for index, f in enumerate(files, start=1):
         if stop_requested is not None and stop_requested():
             break
         out.extend(extract_from_file(f, project_root))
+        if (
+            progress_callback is not None
+            and (index == total or index % progress_interval == 0)
+        ):
+            progress_callback(index, total)
     return out
 
 

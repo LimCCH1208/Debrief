@@ -143,12 +143,40 @@ class _Transition:
     def __init__(self) -> None:
         self.aborted = []
         self.begun = []
+        self.progress = []
 
     def begin(self, path: Path, *, previous_path: Path | None = None) -> None:
         self.begun.append((path, previous_path))
 
     def abort(self, message: str) -> None:
         self.aborted.append(message)
+
+    def set_progress(self, message: str) -> None:
+        self.progress.append(message)
+
+
+def test_active_import_progress_updates_status_and_transition() -> None:
+    from debrief.app.import_controller import ImportController
+
+    mw = _MainWindow()
+    mw._project_transition = _Transition()
+    controller = ImportController(mw)
+    active_worker = object()
+    controller._active_import_worker = active_worker
+
+    controller._on_import_worker_progress(
+        active_worker,
+        "正在提取学习概念 · 25 / 100 个文件",
+    )
+    controller._on_import_worker_progress(
+        object(),
+        "旧项目的迟到进度",
+    )
+
+    assert mw._status_label.text == "正在提取学习概念 · 25 / 100 个文件"
+    assert mw._project_transition.progress == [
+        "正在提取学习概念 · 25 / 100 个文件"
+    ]
 
 
 class _ProjectContextRecorder:
