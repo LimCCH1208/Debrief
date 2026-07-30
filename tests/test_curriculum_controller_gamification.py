@@ -5524,8 +5524,10 @@ def test_waiting_model_grade_without_cached_answer_requires_reentry(tmp_path) ->
 
         state = db.get_learning_node_state(mw._project_id, "lesson-1")
         run = db.get_learning_quest_run(mw._project_id, "lesson-1")
-        assert state is not None and state["state"] == "predicting"
-        assert run is not None and run["beat"] == "grading_interrupted"
+        assert state is not None and state["state"] == "observing"
+        assert state["checkpoint_index"] == 1
+        assert run is not None and run["beat"] == "lesson_opened"
+        assert run["checkpoint_index"] == 1
         assert mw._curriculum_view.grade_failures == [
             (
                 "lesson-1#0",
@@ -5536,13 +5538,7 @@ def test_waiting_model_grade_without_cached_answer_requires_reentry(tmp_path) ->
 
         mw._curriculum_view.grade_failures.clear()
         controller.on_lesson_open_requested("lesson-1")
-        assert mw._curriculum_view.grade_failures == [
-            (
-                "lesson-1#0",
-                "上次待判答案未能从旧课程缓存恢复。"
-                "请在当前检查点重新作答。",
-            )
-        ]
+        assert mw._curriculum_view.grade_failures == []
     finally:
         db.close()
 
@@ -5604,6 +5600,12 @@ def test_uncached_interrupted_grade_waits_for_detail_before_restoring_checkpoint
                 "请在当前检查点重新作答。",
             )
         ]
+        state = db.get_learning_node_state(mw._project_id, "lesson-1")
+        run = db.get_learning_quest_run(mw._project_id, "lesson-1")
+        assert state is not None and state["state"] == "observing"
+        assert state["checkpoint_index"] == 1
+        assert run is not None and run["beat"] == "lesson_opened"
+        assert run["checkpoint_index"] == 1
     finally:
         db.close()
 

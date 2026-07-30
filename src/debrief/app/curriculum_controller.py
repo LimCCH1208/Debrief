@@ -1147,6 +1147,8 @@ class CurriculumController:
         if not hasattr(view, "show_grade_failed"):
             return
         self._pending_interrupted_grade_keys.pop(lesson_id, None)
+        if not answer_available:
+            self._reset_unrecoverable_interrupted_grade(lesson_id)
         view.show_grade_failed(
             lesson_key,
             (
@@ -1158,6 +1160,76 @@ class CurriculumController:
                 )
             ),
         )
+
+    def _reset_unrecoverable_interrupted_grade(self, lesson_id: str) -> bool:
+        """Stop replaying an interrupted grade when no answer can be restored."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return False
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        if spec is None:
+            return False
+        try:
+            from ..engine.gameful_learning import micro_goal_for
+
+            current_run = (
+                mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            )
+            current_state = (
+                mw._db.get_learning_node_state(mw._project_id, lesson_id) or {}
+            )
+            support_level = max(
+                0,
+                int(current_state.get("support_level") or 0),
+            )
+            checkpoint_index = max(
+                0,
+                int(
+                    current_run.get("checkpoint_index")
+                    or current_state.get("checkpoint_index")
+                    or 0
+                ),
+            )
+            goal = micro_goal_for("observing", support_level=support_level)
+            with mw._db.write_transaction():
+                mw._db.upsert_learning_node_state(
+                    project_id=mw._project_id,
+                    lesson_id=lesson_id,
+                    part=spec.part,
+                    state=goal.state,
+                    support_level=goal.support_level,
+                    checkpoint_index=checkpoint_index,
+                    micro_goal=goal.label,
+                )
+                mw._db.upsert_learning_quest_run(
+                    project_id=mw._project_id,
+                    lesson_id=lesson_id,
+                    beat="lesson_opened",
+                    checkpoint_index=checkpoint_index,
+                    correct_chain=int(current_run.get("correct_chain") or 0),
+                    best_chain=int(current_run.get("best_chain") or 0),
+                    mistakes=int(current_run.get("mistakes") or 0),
+                )
+            if hasattr(mw._curriculum_view, "update_game_state"):
+                mw._curriculum_view.update_game_state(
+                    lesson_id,
+                    {
+                        "lesson_id": lesson_id,
+                        "state": goal.state,
+                        "support_level": goal.support_level,
+                        "checkpoint_index": checkpoint_index,
+                        "micro_goal": goal.label,
+                    },
+                )
+            return True
+        except Exception:
+            logger.exception(
+                "无法重置已失去答案的中断判分状态, 下次进入关卡时重试"
+            )
+            return False
 
     def _resume_pending_repair(self, lesson_id: str) -> None:
         mw = self._mw
