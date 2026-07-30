@@ -768,6 +768,8 @@ class MainWindow(QMainWindow):
         self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
         self._knowledge_return_page: QWidget | None = None
         self._knowledge_return_project_id: int | None = None
+        self._code_evidence_return_page: QWidget | None = None
+        self._code_evidence_return_project_id: int | None = None
         self._shell_motion_sync_timer = QTimer(self)
         self._shell_motion_sync_timer.setSingleShot(True)
         self._shell_motion_sync_timer.timeout.connect(self._sync_visible_shell_motion)
@@ -846,7 +848,9 @@ class MainWindow(QMainWindow):
 
         self._repair_ribbon = RepairContextRibbon()
         self._repair_ribbon.hide()
-        self._repair_ribbon.return_requested.connect(self._curriculum_ctrl.return_to_active_lesson)
+        self._repair_ribbon.return_requested.connect(
+            self._return_from_code_evidence
+        )
         self._repair_ribbon.mousePressEvent = self._import_ctrl.toggle_debt_banner  # type: ignore
         v.addWidget(self._repair_ribbon)
 
@@ -971,7 +975,8 @@ class MainWindow(QMainWindow):
                 "练习代码草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
             )
             return
-        self._exercise.mark_draft_saved(code)
+        if self._exercise.mark_draft_saved(code):
+            self._status_label.setText("练习代码草稿已恢复保存。")
 
     def _flush_practice_draft(self) -> None:
         exercise = getattr(self, "_exercise", None)
@@ -2283,11 +2288,14 @@ class MainWindow(QMainWindow):
         if not is_safe_project_file(self._project_root, evidence_path):
             self._status_label.setText(f"{concept_name} 的原始代码文件已移动或删除。")
             return
-        returns_to_course = (
-            self._knowledge_return_page is self._curriculum_view
-            and self._knowledge_return_project_id == self._project_id
+        return_page = (
+            self._knowledge_return_page
+            if self._knowledge_return_project_id == self._project_id
+            else None
         )
         self._repair_ribbon.clear_course_return()
+        self._code_evidence_return_page = None
+        self._code_evidence_return_project_id = None
         self._show_split_view()
         self._toggle_evidence_tool("review")
         line = self._code_panel.open_file(
@@ -2297,7 +2305,7 @@ class MainWindow(QMainWindow):
         if line is None:
             self._status_label.setText(f"{concept_name} 的原始代码文件暂时无法读取。")
             return
-        if returns_to_course:
+        if return_page is self._curriculum_view:
             active_lesson_id = (
                 self._current_lesson_id
                 or getattr(self._curriculum_view, "_active_lesson_id", None)
@@ -2322,9 +2330,52 @@ class MainWindow(QMainWindow):
                     else "返回课程闯关"
                 ),
             )
+            self._code_evidence_return_page = return_page
+            self._code_evidence_return_project_id = self._project_id
+        elif (
+            return_page is self._agent_page
+            or (
+                self._calendar_panel is not None
+                and return_page is self._calendar_panel
+            )
+        ):
+            label = (
+                "项目记忆"
+                if return_page is self._agent_page
+                else "复盘轨迹"
+            )
+            self._repair_ribbon.set_return_destination(
+                label,
+                button_text=f"返回{label}",
+            )
+            self._code_evidence_return_page = return_page
+            self._code_evidence_return_project_id = self._project_id
         self._status_label.setText(
             f"已定位 {concept_name} · {evidence_path.name} 第 {line} 行"
         )
+
+    def _return_from_code_evidence(self) -> None:
+        source = self._code_evidence_return_page
+        same_project = self._code_evidence_return_project_id == self._project_id
+        self._code_evidence_return_page = None
+        self._code_evidence_return_project_id = None
+        if same_project and source is self._curriculum_view:
+            self._curriculum_ctrl.return_to_active_lesson()
+            return
+        labels = {
+            self._agent_page: ("项目记忆", "浏览位置"),
+        }
+        if self._calendar_panel is not None:
+            labels[self._calendar_panel] = ("复盘轨迹", "浏览位置")
+        if same_project and source in labels:
+            label, position = labels[source]
+            self._repair_ribbon.clear_course_return()
+            self._show_page(source)
+            self._status_label.setText(
+                f"已返回{label}，保留刚才的{position}。"
+            )
+            return
+        self._curriculum_ctrl.return_to_active_lesson()
 
     def _resolve_knowledge_concept_evidence(self, row: dict) -> dict:
         """Prefer an exact concept occurrence inside its course evidence files."""

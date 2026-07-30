@@ -104,6 +104,9 @@ class _RunWorker(QObject):
                 self._code,
             )
 
+_DRAFT_SAVE_DELAY_MS = 450
+_DRAFT_RETRY_MAX_MS = 30_000
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
@@ -1286,7 +1289,7 @@ class ExercisePanel(QWidget):
         self._editor.error_state_changed.connect(self._on_error_state)
         self._draft_save_timer = QTimer(self)
         self._draft_save_timer.setSingleShot(True)
-        self._draft_save_timer.setInterval(450)
+        self._draft_save_timer.setInterval(_DRAFT_SAVE_DELAY_MS)
         self._draft_save_timer.timeout.connect(self.flush_draft)
         self._loading_draft = False
         self._last_draft_emitted: str | None = ""
@@ -1510,7 +1513,7 @@ class ExercisePanel(QWidget):
         if self._loading_draft:
             return
         self._draft_retry_attempts = 0
-        self._draft_save_timer.start()
+        self._draft_save_timer.start(_DRAFT_SAVE_DELAY_MS)
 
     def flush_draft(self) -> None:
         self._draft_save_timer.stop()
@@ -1520,16 +1523,22 @@ class ExercisePanel(QWidget):
         self._last_draft_emitted = code
         self.draft_changed.emit(code)
 
-    def mark_draft_saved(self, code: str) -> None:
+    def mark_draft_saved(self, code: str) -> bool:
+        recovered = self._draft_retry_attempts > 0
         self._last_draft_emitted = str(code or "")
         self._draft_retry_attempts = 0
+        self._draft_save_timer.setInterval(_DRAFT_SAVE_DELAY_MS)
+        return recovered
 
     def mark_draft_save_failed(self) -> None:
         self._last_draft_emitted = None
-        if self._draft_retry_attempts >= 2:
-            return
         self._draft_retry_attempts += 1
-        self._draft_save_timer.start()
+        retry_ms = min(
+            _DRAFT_RETRY_MAX_MS,
+            _DRAFT_SAVE_DELAY_MS
+            * (2 ** min(self._draft_retry_attempts - 1, 7)),
+        )
+        self._draft_save_timer.start(retry_ms)
 
     def set_language(self, language: str) -> None:
         """Bind the practice surface to the selected evidence language."""

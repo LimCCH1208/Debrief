@@ -3876,6 +3876,75 @@ def test_course_concept_evidence_click_returns_to_same_course_map(
         db.close()
 
 
+def test_concept_evidence_returns_to_the_workspace_that_opened_the_ledger(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "worker.py").write_text(
+        "first = 1\nsecond = 2\n",
+        encoding="utf-8",
+    )
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window._project_id = project_id
+    window._project_root = project
+    window.show()
+    app.processEvents()
+
+    try:
+        cases = (
+            (
+                window._show_agent_view,
+                lambda: window._agent_page,
+                "返回项目记忆",
+                "已返回项目记忆，保留刚才的浏览位置。",
+            ),
+            (
+                window._open_calendar,
+                lambda: window._calendar_panel,
+                "返回复盘轨迹",
+                "已返回复盘轨迹，保留刚才的浏览位置。",
+            ),
+        )
+        for show_source, source_widget, button_text, status_text in cases:
+            show_source()
+            source = source_widget()
+            window._show_knowledge_tree()
+            app.processEvents()
+            window._open_knowledge_concept_evidence({
+                "concept_name": "异步任务",
+                "file_path": "worker.py",
+                "line": 2,
+            })
+            app.processEvents()
+
+            assert window._stack.currentWidget() is window._split_view
+            assert window._repair_ribbon._return_button.text() == button_text
+
+            window._repair_ribbon._return_button.click()
+            app.processEvents()
+
+            assert window._stack.currentWidget() is source
+            assert window._status_label.text() == status_text
+    finally:
+        window.close()
+        db.close()
+
+
 def test_course_concept_evidence_prefers_exact_line_in_lesson_file(
     monkeypatch, tmp_path
 ) -> None:

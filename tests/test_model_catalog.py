@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 
 import pytest
+import requests
 
 from debrief.core.model_catalog import (
     ModelCatalog,
@@ -220,13 +221,16 @@ class _Session:
 
 
 class _SequenceSession:
-    def __init__(self, responses: list[_Response]):
+    def __init__(self, responses: list[object]):
         self.responses = iter(responses)
         self.calls = []
 
     def get(self, url, **kwargs):
         self.calls.append((url, kwargs))
-        return next(self.responses)
+        response = next(self.responses)
+        if isinstance(response, BaseException):
+            raise response
+        return response
 
 
 def _discover(
@@ -474,6 +478,31 @@ def test_catalog_retries_transient_status_and_recovers(monkeypatch, status: int)
     session = _SequenceSession(
         [
             _Response(status, {}),
+            _Response(200, {"data": [{"id": "recovered-model"}]}),
+        ]
+    )
+
+    result = _discover(
+        ModelCatalog(session),
+        "relay",
+        "https://relay.example.com/v1",
+        "secret",
+    )
+
+    assert [model.model_id for model in result.models] == ["recovered-model"]
+    assert len(session.calls) == 2
+    assert delays == [0.15]
+
+
+def test_catalog_retries_transient_network_error_and_recovers(monkeypatch) -> None:
+    delays = []
+    monkeypatch.setattr(
+        "debrief.core.model_catalog.time.sleep",
+        lambda seconds: delays.append(seconds),
+    )
+    session = _SequenceSession(
+        [
+            requests.Timeout("temporary timeout"),
             _Response(200, {"data": [{"id": "recovered-model"}]}),
         ]
     )

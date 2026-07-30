@@ -451,8 +451,16 @@ class ModelCatalog:
             try:
                 response = self._session.get(endpoint, **request_kwargs)
             except requests.RequestException as exc:
+                if attempt < _MAX_DISCOVERY_ATTEMPTS:
+                    self._wait_before_retry(
+                        attempt,
+                        deadline,
+                        cancelled=cancelled,
+                    )
+                    continue
                 raise ModelDiscoveryError(
-                    "无法连接模型服务，请检查地址、网络或中转站状态"
+                    "无法连接模型服务，自动重试后仍未恢复。"
+                    "请检查地址、网络或中转站状态"
                 ) from exc
             self._raise_if_cancelled(cancelled)
             status = int(getattr(response, "status_code", 0) or 0)

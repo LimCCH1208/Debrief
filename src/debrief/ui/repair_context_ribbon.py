@@ -79,12 +79,26 @@ class RepairContextRibbon(QFrame):
         *,
         button_text: str = "返回当前关卡",
     ) -> None:
-        title = (lesson_title or "当前关卡").strip()
+        self.set_return_destination(
+            lesson_title,
+            button_text=button_text,
+            destination_kind="课程关卡",
+        )
+
+    def set_return_destination(
+        self,
+        destination: str,
+        *,
+        button_text: str,
+        destination_kind: str = "页面",
+    ) -> None:
+        title = (destination or "上一页").strip()
         label = (button_text or "返回当前关卡").strip()
+        kind = (destination_kind or "页面").strip()
         self._return_button.setText(label)
         self._return_button.setAccessibleName(label)
-        self._return_button.setToolTip(f"返回课程关卡：{title}")
-        self._return_button.setAccessibleDescription(f"返回课程关卡：{title}")
+        self._return_button.setToolTip(f"返回{kind}：{title}")
+        self._return_button.setAccessibleDescription(f"返回{kind}：{title}")
         self._return_button.show()
         self._return_button.raise_()
         self.update()

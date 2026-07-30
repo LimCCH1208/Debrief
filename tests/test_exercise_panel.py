@@ -95,6 +95,74 @@ def test_exercise_panel_emits_exact_draft_and_retries_same_content(
     app.processEvents()
 
 
+def test_exercise_panel_keeps_retrying_draft_after_rapid_failures(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui import exercise_panel
+
+    app = QApplication.instance() or QApplication([])
+    panel = exercise_panel.ExercisePanel()
+    panel.set_code("print('keep me')\n")
+
+    try:
+        for _attempt in range(5):
+            panel.mark_draft_save_failed()
+            assert panel._draft_save_timer.isActive()
+
+        assert panel._draft_retry_attempts == 5
+        assert panel._draft_save_timer.interval() == 7200
+
+        assert panel.mark_draft_saved("print('keep me')\n") is True
+        assert panel._draft_retry_attempts == 0
+        assert panel._draft_save_timer.interval() == 450
+        assert panel.mark_draft_saved("print('keep me')\n") is False
+    finally:
+        panel.close()
+        app.processEvents()
+
+
+def test_exercise_panel_eventually_saves_after_storage_recovers(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui import exercise_panel
+
+    monkeypatch.setattr(exercise_panel, "_DRAFT_SAVE_DELAY_MS", 5)
+    monkeypatch.setattr(exercise_panel, "_DRAFT_RETRY_MAX_MS", 20)
+    app = QApplication.instance() or QApplication([])
+    panel = exercise_panel.ExercisePanel()
+    attempts: list[str] = []
+
+    def save_after_recovery(code: str) -> None:
+        attempts.append(code)
+        if len(attempts) <= 3:
+            panel.mark_draft_save_failed()
+        else:
+            panel.mark_draft_saved(code)
+
+    panel.draft_changed.connect(save_after_recovery)
+    panel.set_code("")
+    panel._editor.setPlainText("print('eventually saved')\n")
+    panel.flush_draft()
+
+    try:
+        QTest.qWait(120)
+        app.processEvents()
+
+        assert attempts == ["print('eventually saved')\n"] * 4
+        assert panel._draft_retry_attempts == 0
+        assert not panel._draft_save_timer.isActive()
+    finally:
+        panel.close()
+        app.processEvents()
+
+
 def test_exercise_panel_uses_selected_language_and_runtime(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QThread

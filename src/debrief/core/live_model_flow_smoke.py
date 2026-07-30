@@ -1176,6 +1176,79 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "concept evidence did not return to the same course map",
             )
+            workspace_return_cases = (
+                (
+                    "agent",
+                    lambda: window._agent_page,
+                    "返回项目记忆",
+                    "已返回项目记忆，保留刚才的浏览位置。",
+                ),
+                (
+                    "calendar",
+                    lambda: window._calendar_panel,
+                    "返回复盘轨迹",
+                    "已返回复盘轨迹，保留刚才的浏览位置。",
+                ),
+            )
+            for (
+                navigation_key,
+                source_widget,
+                return_text,
+                status_text,
+            ) in workspace_return_cases:
+                window._app_nav._buttons[navigation_key].click()
+                wait_until(
+                    lambda source_widget=source_widget: (
+                        source_widget() is not None
+                        and window._stack.currentWidget() is source_widget()
+                    ),
+                    f"{navigation_key} page did not open before concept evidence",
+                )
+                source_page = source_widget()
+                window._app_nav._buttons["knowledge"].click()
+                wait_until(
+                    lambda return_text=return_text: (
+                        window._stack.currentWidget()
+                        is window._knowledge_tree_view
+                        and window._knowledge_tree_view._back_btn.text()
+                        == return_text
+                    ),
+                    f"concept ledger did not retain {navigation_key} as its source",
+                )
+                concept_action = (
+                    window._knowledge_tree_view._inspector._lens._action_button
+                )
+                if not concept_action.isEnabled():
+                    raise RuntimeError(
+                        f"concept evidence action became unavailable from {navigation_key}"
+                    )
+                concept_action.click()
+                wait_until(
+                    lambda return_text=return_text: (
+                        window._stack.currentWidget() is window._split_view
+                        and window._repair_ribbon._return_button.isVisible()
+                        and window._repair_ribbon._return_button.text()
+                        == return_text
+                    ),
+                    f"concept evidence lost its return to {navigation_key}",
+                )
+                window._repair_ribbon._return_button.click()
+                wait_until(
+                    lambda source_page=source_page, status_text=status_text: (
+                        window._stack.currentWidget() is source_page
+                        and window._status_label.text() == status_text
+                    ),
+                    f"concept evidence did not restore {navigation_key}",
+                )
+            window._app_nav._buttons["curriculum"].click()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is course_page
+                    and window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                ),
+                "workspace return checks did not restore the course map",
+            )
 
             first_row = window._curriculum_view._lesson_rows.get(first_id)
             if first_row is None:
@@ -2493,6 +2566,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,
+                            "knowledge_evidence_return_to_project_memory_verified": True,
+                            "knowledge_evidence_return_to_replay_timeline_verified": True,
                             "native_credential_store_requested": (
                                 _qa_uses_native_credential_store()
                             ),
