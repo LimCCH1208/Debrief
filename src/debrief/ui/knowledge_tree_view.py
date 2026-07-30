@@ -1450,6 +1450,35 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
     def uses_open_signal_nodes(self) -> bool:
         return True
 
+    @staticmethod
+    def _subdomain_progress_layout(
+        rect: QRectF,
+        *,
+        label_left: float,
+        count_text_width: float,
+    ) -> tuple[QRectF, QRectF, QRectF]:
+        count_width = max(40.0, count_text_width + 8.0)
+        count_rect = QRectF(
+            rect.right() - count_width,
+            rect.top(),
+            count_width,
+            rect.height(),
+        )
+        meter_width = min(72.0, max(42.0, rect.width() * 0.12))
+        meter = QRectF(
+            count_rect.left() - 12.0 - meter_width,
+            rect.center().y() - 1.5,
+            meter_width,
+            3.0,
+        )
+        label_rect = QRectF(
+            label_left,
+            rect.top(),
+            max(0.0, meter.left() - 14.0 - label_left),
+            rect.height(),
+        )
+        return label_rect, meter, count_rect
+
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
         kind = index.data(_ROW_KIND_ROLE)
         if kind == "domain":
@@ -1561,13 +1590,22 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
         painter.setPen(QColor(theme.FG_DIM))
         label_left = rect.left() + 18 + source_width + 14
-        label_width = max(90.0, rect.right() - 126 - label_left)
-        painter.drawText(
-            QRectF(label_left, rect.top(), label_width, rect.height()),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            str(index.data() or "概念组"),
+        count_text = f"{mastered}/{count}"
+        label_rect, meter, count_rect = self._subdomain_progress_layout(
+            rect,
+            label_left=label_left,
+            count_text_width=painter.fontMetrics().horizontalAdvance(count_text),
         )
-        meter = QRectF(rect.right() - 108, rect.center().y() - 1.5, 72, 3.0)
+        label_text = painter.fontMetrics().elidedText(
+            str(meta.get("subdomain") or index.data() or "概念组"),
+            Qt.TextElideMode.ElideRight,
+            max(0, int(label_rect.width())),
+        )
+        painter.drawText(
+            label_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label_text,
+        )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 5))
         painter.drawRect(meter)
@@ -1575,9 +1613,9 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.drawRect(QRectF(meter.left(), meter.top(), meter.width() * max(0.0, min(1.0, rate / 100)), meter.height()))
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.right() - 30, rect.top(), 28, rect.height()),
+            count_rect,
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            f"{mastered}/{count}",
+            count_text,
         )
         painter.restore()
 

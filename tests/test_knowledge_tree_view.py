@@ -55,6 +55,22 @@ def test_concept_focus_reading_geometry_keeps_labels_and_xp_clear() -> None:
     assert points[-1].x() + 39 <= reactor.right()
 
 
+def test_subdomain_progress_layout_keeps_complete_count_visible() -> None:
+    rect = QRectF(0, 0, 620, 40)
+    count_text_width = 31.0
+
+    label, meter, count = _KnowledgeTreeItemDelegate._subdomain_progress_layout(
+        rect,
+        label_left=172.0,
+        count_text_width=count_text_width,
+    )
+
+    assert count.width() >= count_text_width + 8
+    assert meter.right() + 12 <= count.left()
+    assert label.right() + 14 <= meter.left()
+    assert label.width() > 0
+
+
 def test_knowledge_tree_translates_extractor_kinds_for_beginners() -> None:
     assert _subdomain_display_name("async_def") == "异步函数"
     assert _subdomain_display_name("function_def") == "函数"
