@@ -2559,12 +2559,22 @@ class ChatPanel(QWidget):
         if self._current_line is None:
             self._quick_btn.setText("复盘这一行")
             self._quick_btn.setAccessibleName("复盘这一行")
+            self._quick_btn.setToolTip("")
             self._quick_btn.setEnabled(False)
             return
-        verb = "重新复盘" if retry_anchor else "复盘"
-        action = f"{verb}第 {self._current_line} 行"
-        self._quick_btn.setText(action)
-        self._quick_btn.setAccessibleName(action)
+        if retry_anchor:
+            self._quick_btn.setText("重试本次复盘")
+            self._quick_btn.setAccessibleName(
+                f"重新复盘第 {self._current_line} 行"
+            )
+            self._quick_btn.setToolTip(
+                f"重试第 {self._current_line} 行的代码复盘"
+            )
+        else:
+            action = f"复盘第 {self._current_line} 行"
+            self._quick_btn.setText(action)
+            self._quick_btn.setAccessibleName(action)
+            self._quick_btn.setToolTip("")
         self._quick_btn.setEnabled(True)
 
     # ---------- 启动 worker ----------

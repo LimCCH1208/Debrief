@@ -2251,7 +2251,19 @@ class CurriculumController:
             )
             self._sync_game_states()
         except Exception:
-            logger.exception("课程讲解进度写入失败, 保留当前页面状态")
+            logger.exception("课程讲解进度写入失败, 阻止进入未持久化的检查点")
+            message = (
+                "讲解仍保留在当前页面，但学习位置没有保存。"
+                "请重试后再进入理解检查。"
+            )
+            show_failure = getattr(
+                mw._curriculum_view,
+                "show_teaching_save_failed",
+                None,
+            )
+            if callable(show_failure):
+                show_failure(lesson_id, message)
+            mw._status_label.setText("学习位置保存失败 · 请重试保存并继续")
 
     def on_lesson_story_entered(self, lesson_id: str) -> None:
         """Persist that the learner deliberately entered the lesson workspace."""

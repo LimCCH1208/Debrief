@@ -3669,27 +3669,40 @@ class _LessonTeachingGate(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(4)
-        title = QLabel("讲解结束，检查刚学到的判断")
-        title.setStyleSheet(
+        self._title_label = QLabel("讲解结束，检查刚学到的判断")
+        self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 14px; font-weight: 680;"
         )
-        body = QLabel("下面只检查这一关的新概念；答错会回到对应证据，不会丢失进度。")
-        body.setWordWrap(True)
-        body.setStyleSheet(
+        self._body_label = QLabel(
+            "下面只检查这一关的新概念；答错会回到对应证据，不会丢失进度。"
+        )
+        self._body_label.setWordWrap(True)
+        self._body_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%;"
         )
-        copy.addWidget(title)
-        copy.addWidget(body)
+        copy.addWidget(self._title_label)
+        copy.addWidget(self._body_label)
         root.addLayout(copy, 1)
 
         self._start_button = _LessonCommandButton("开始理解检查", mode="start")
         self._start_button.setAccessibleName("完成课程讲解并进入理解检查")
         self._start_button.clicked.connect(self.checkpoint_requested.emit)
         root.addWidget(self._start_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.setAccessibleDescription(f"{title.text()}。{body.text()}")
+        self.setAccessibleDescription(
+            f"{self._title_label.text()}。{self._body_label.text()}"
+        )
 
     def uses_unboxed_teaching_handoff(self) -> bool:
         return True
+
+    def show_save_failure(self, message: str) -> None:
+        self._title_label.setText("学习位置还没有保存")
+        self._body_label.setText(message)
+        self._start_button.setText("重试保存并继续")
+        self._start_button.setAccessibleName("重试保存学习位置并进入理解检查")
+        self.setAccessibleDescription(
+            f"{self._title_label.text()}。{self._body_label.text()}"
+        )
 
 
 class _LessonTeachingDock(QFrame):
@@ -3742,6 +3755,17 @@ class _LessonTeachingDock(QFrame):
             self._continue_button,
             0,
             Qt.AlignmentFlag.AlignVCenter,
+        )
+        self.setAccessibleDescription(
+            f"{self._title_label.text()}。{self._body_label.text()}"
+        )
+
+    def show_save_failure(self, message: str) -> None:
+        self._title_label.setText("学习位置还没有保存")
+        self._body_label.setText(message)
+        self._continue_button.setText("重试保存并继续")
+        self._continue_button.setAccessibleName(
+            "重试保存学习位置并进入理解检查"
         )
         self.setAccessibleDescription(
             f"{self._title_label.text()}。{self._body_label.text()}"
@@ -4735,6 +4759,21 @@ class LessonPage(QWidget):
         self._exercise_widgets[index].show_grading_failure(message)
         self._focus_stage(1)
 
+    def show_teaching_save_failure(self, lesson_id: str, message: str) -> None:
+        if lesson_id != self._lesson_id:
+            return
+        self._teaching_complete = False
+        if self._teaching_gate is not None:
+            self._teaching_gate.show_save_failure(message)
+        if self._teaching_dock is not None:
+            self._teaching_dock.show_save_failure(message)
+        if self._stepper is not None:
+            self._stepper.set_step(0)
+        if self._cockpit is not None:
+            self._cockpit.set_stage(0)
+        self._sync_checkpoint_surface()
+        self._focus_stage(0)
+
     def show_runtime_save_failure(self, lesson_key: str, message: str) -> None:
         if "#" in lesson_key:
             lesson_id, index_text = lesson_key.split("#", 1)
@@ -5094,6 +5133,10 @@ class LessonPage(QWidget):
             return
         self._teaching_complete = True
         self.teaching_completed.emit(self._lesson_id)
+        if not self._teaching_complete:
+            self._sync_checkpoint_surface()
+            self._focus_stage(0)
+            return
         if self._stepper is not None:
             self._stepper.set_step(1)
         if self._cockpit is not None:

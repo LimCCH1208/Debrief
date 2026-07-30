@@ -269,8 +269,9 @@ def test_chat_panel_exposes_anchor_retry_and_restores_controls(monkeypatch) -> N
         assert "AI 复盘中断" in failed_ledger
         assert "未完成的半截回复" not in failed_ledger
         assert "从这行代码展开复盘" not in failed_ledger
-        assert panel._quick_btn.text() == "重新复盘第 1 行"
+        assert panel._quick_btn.text() == "重试本次复盘"
         assert panel._quick_btn.accessibleName() == "重新复盘第 1 行"
+        assert panel._quick_btn.toolTip() == "重试第 1 行的代码复盘"
         assert panel._quick_btn.isEnabled()
         assert panel._send_btn.isEnabled()
         assert not panel._input.isReadOnly()

@@ -5504,6 +5504,11 @@ class CurriculumView(QWidget):
             return
         self._lesson_page.show_grade_failure(lesson_key, message)
 
+    def show_teaching_save_failed(self, lesson_id: str, message: str) -> None:
+        if lesson_id != getattr(self._lesson_page, "_lesson_id", ""):
+            return
+        self._lesson_page.show_teaching_save_failure(lesson_id, message)
+
     def show_runtime_save_failed(self, lesson_key: str, message: str) -> None:
         lesson_id = lesson_key.split("#", 1)[0]
         if lesson_id != getattr(self._lesson_page, "_lesson_id", ""):

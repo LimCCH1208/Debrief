@@ -2352,7 +2352,9 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wait_until(
                 lambda: (
                     replay_panel._thread is None
-                    and replay_panel._quick_btn.text() == f"重新复盘第 {replay_line} 行"
+                    and replay_panel._quick_btn.text() == "重试本次复盘"
+                    and replay_panel._quick_btn.accessibleName()
+                    == f"重新复盘第 {replay_line} 行"
                 ),
                 "code replay did not expose a visible retry after the relay outage",
             )

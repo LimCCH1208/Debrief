@@ -654,8 +654,17 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
     app.processEvents()
 
     try:
-        completed: list[str] = []
-        page.teaching_completed.connect(completed.append)
+        attempts: list[str] = []
+
+        def persist_handoff(lesson_id: str) -> None:
+            attempts.append(lesson_id)
+            if len(attempts) == 1:
+                page.show_teaching_save_failure(
+                    lesson_id,
+                    "讲解仍保留在当前页面，但学习位置没有保存。请重试。",
+                )
+
+        page.teaching_completed.connect(persist_handoff)
         bar = page._scroll.verticalScrollBar()
         assert bar.maximum() > 0
         assert bar.value() == 0
@@ -672,10 +681,24 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
 
         page._teaching_dock._continue_button.click()
         app.processEvents()
-        assert completed == ["lesson-stage"]
+        assert attempts == ["lesson-stage"]
+        assert page._teaching_complete is False
+        assert page._teaching_gate.isVisibleTo(page._content)
+        assert page._teaching_dock.isVisibleTo(page)
+        assert page._teaching_dock._continue_button.text() == "重试保存并继续"
+        assert not page._exercise_widgets[0].isVisibleTo(page._content)
+        assert page._stepper._current == 0
+        assert page._cockpit._primary_button.property("lessonStage") == 0
+
+        page._teaching_dock._continue_button.click()
+        app.processEvents()
+        assert attempts == ["lesson-stage", "lesson-stage"]
+        assert page._teaching_complete is True
         assert not page._teaching_dock.isVisibleTo(page)
         assert page._exercise_widgets[0].isVisibleTo(page._content)
         assert page._exercise_widgets[0].answer_has_focus()
+        assert page._stepper._current == 1
+        assert page._cockpit._primary_button.property("lessonStage") == 1
     finally:
         page.close()
 
