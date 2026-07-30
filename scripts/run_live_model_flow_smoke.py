@@ -36,6 +36,7 @@ _EXPECTED_SCREENSHOTS = {
     "02c-model-key-recovery.png",
     "02d-model-key-revalidated.png",
     "02e-repair-timeout-retry.png",
+    "02f-repair-restored-after-process-restart.png",
     "02e-repair-model-revalidated.png",
     "03-repair-route.png",
     "04-settlement.png",

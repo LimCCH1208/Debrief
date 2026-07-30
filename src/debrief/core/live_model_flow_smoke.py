@@ -1735,21 +1735,110 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("repair timeout incorrectly required model setup")
             capture(window, "02e-repair-timeout-retry.png")
 
+            repair_state_before_restart = (
+                db.get_learning_node_state(project_id, first_id) or {}
+            )
+            if repair_state_before_restart.get("state") != "repairing":
+                raise RuntimeError(
+                    "repair timeout did not persist its resumable learning state"
+                )
+            missed_snapshot = {
+                "user_answer": missed.user_answer,
+                "grade": missed.grade,
+                "feedback": missed.feedback,
+                "runtime_status": missed.runtime_status,
+                "runtime_stdout": missed.runtime_stdout,
+                "runtime_error": missed.runtime_error,
+                "runtime_exit_code": missed.runtime_exit_code,
+                "runtime_elapsed_ms": missed.runtime_elapsed_ms,
+            }
+            if not window.shutdown_startup_workers(wait_ms=30000):
+                raise RuntimeError(
+                    "repair timeout workers did not stop before process restart"
+                )
+            window.close()
+            app.processEvents()
+            if window.isVisible():
+                raise RuntimeError(
+                    "repair timeout window did not close before process restart"
+                )
+            db.close()
+
+            repair_restart_config = _qa_config_manager(
+                ui_data_root / "config.json"
+            )
+            if _qa_uses_native_credential_store():
+                if repair_restart_config.get("api_key") != api_key:
+                    raise RuntimeError(
+                        "repair timeout restart lost its model credential"
+                    )
+            else:
+                repair_restart_config.set("api_key", api_key, save=False)
+            db = DB(ui_data_root / "temp" / "debrief.db")
+            original_refresh = MainWindow._refresh_agents
+            MainWindow._refresh_agents = lambda self: None
+            try:
+                window = MainWindow(repair_restart_config, db)
+            finally:
+                MainWindow._refresh_agents = original_refresh
+            config = repair_restart_config
+            window.resize(1280, 820)
+            window.show()
+            wait_until(
+                lambda: (
+                    window._stack.currentWidget() is window._agent_page
+                    and window._agent_view.is_showing_overview()
+                    and not window._agent_view._resume_course.isHidden()
+                    and Path(
+                        window._agent_view._resume_course._project_path
+                    ).resolve()
+                    == project.resolve()
+                ),
+                "repair timeout restart did not expose the persisted course",
+            )
             _arm_qa_relay_failures(
                 api_base,
                 count=1,
                 prompt_contains="错题再练",
                 status_code=401,
             )
-            current_repair_queue()._retry_btn.click()
+            window._agent_view._resume_course._button.click()
             wait_until(
                 lambda: (
-                    window._curriculum_view.needs_model_setup()
+                    window._project_id == project_id
+                    and window._project_root is not None
+                    and window._project_root.resolve() == project.resolve()
+                    and window._curriculum_view._active_lesson_id == first_id
+                    and window._curriculum_view.needs_model_setup()
                     and window._curriculum_ctrl._pending_model_retry_key
                     == f"{first_id}#1"
                 ),
-                "UI quest did not preserve repair generation after authentication failure",
+                "restarted UI did not resume repair generation after authentication failure",
             )
+            detail = window._curriculum.details[first_id]
+            missed = detail.exercises[1]
+            restored_snapshot = {
+                "user_answer": missed.user_answer,
+                "grade": missed.grade,
+                "feedback": missed.feedback,
+                "runtime_status": missed.runtime_status,
+                "runtime_stdout": missed.runtime_stdout,
+                "runtime_error": missed.runtime_error,
+                "runtime_exit_code": missed.runtime_exit_code,
+                "runtime_elapsed_ms": missed.runtime_elapsed_ms,
+            }
+            if restored_snapshot != missed_snapshot:
+                raise RuntimeError(
+                    "repair timeout restart changed the learner answer or runtime receipt"
+                )
+            repair_state_after_restart = (
+                db.get_learning_node_state(project_id, first_id) or {}
+            )
+            if repair_state_after_restart.get("state") != "repairing":
+                raise RuntimeError(
+                    "repair timeout restart lost its repairing route position"
+                )
+            capture(window, "02f-repair-restored-after-process-restart.png")
             retry_action = window._curriculum_view._lesson_page._state_action_button
             if retry_action is None or retry_action.text() != "重新验证 API Key":
                 raise RuntimeError(
@@ -2687,6 +2776,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "grade_timeout_recovery_verified": True,
                             "grade_authentication_recovery_verified": True,
                             "retry_timeout_recovery_verified": True,
+                            "retry_timeout_process_restart_verified": True,
                             "retry_authentication_recovery_verified": True,
                             "knowledge_return_to_course_verified": True,
                             "knowledge_evidence_return_to_course_verified": True,
