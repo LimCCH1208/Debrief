@@ -153,8 +153,20 @@ if sum(
     row.get("status") == 0
     and row.get("failure_mode") == "timeout"
     for row in posts
+) != 6:
+    raise SystemExit("live model flow smoke did not exhaust both timeout retry paths")
+if sum(
+    row.get("failure_mode") == "timeout"
+    and not row.get("retry_request")
+    for row in posts
 ) != 3:
-    raise SystemExit("live model flow smoke did not exhaust the pure-timeout retry path")
+    raise SystemExit("live model flow smoke did not exhaust the grade-timeout retry path")
+if sum(
+    row.get("failure_mode") == "timeout"
+    and row.get("retry_request")
+    for row in posts
+) != 3:
+    raise SystemExit("live model flow smoke did not exhaust the repair-timeout retry path")
 if sum(row.get("status") == 401 for row in posts) != 2:
     raise SystemExit("live model flow smoke did not verify both authentication recovery paths")
 if sum(
@@ -298,6 +310,7 @@ expected = {
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
     "02d-model-key-revalidated.png",
+    "02e-repair-timeout-retry.png",
     "02e-repair-model-revalidated.png",
     "03-repair-route.png",
     "04-settlement.png",
