@@ -16,6 +16,9 @@ from debrief.engine import project_scanner
         "web-node_modules_old",
         "site-packages.corrupt",
         "python-site-packages-2026-archive",
+        "web_dist",
+        "dist.backup",
+        "frontend-dist-2026",
     ],
 )
 def test_dependency_directory_variants_are_ignored(name: str) -> None:
@@ -29,6 +32,8 @@ def test_dependency_directory_variants_are_ignored(name: str) -> None:
         "site_package_builder",
         "modules",
         "src",
+        "distribution",
+        "distance",
     ],
 )
 def test_similar_source_directory_names_are_not_ignored(name: str) -> None:
