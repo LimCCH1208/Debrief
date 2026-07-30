@@ -3692,6 +3692,62 @@ class _LessonTeachingGate(QFrame):
         return True
 
 
+class _LessonTeachingDock(QFrame):
+    """Keep the teaching-to-checkpoint handoff visible below long explanations."""
+
+    checkpoint_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonTeachingDock")
+        self.setAccessibleName("继续到理解检查")
+        self.setStyleSheet(
+            f"QFrame#LessonTeachingDock {{ background: {theme.WORKSPACE_PANEL}; "
+            "border: none; border-top: 1px solid rgba(255,255,255,18); }"
+            "QLabel { background: transparent; border: none; }"
+        )
+        root = QHBoxLayout(self)
+        root.setContentsMargins(24, 10, 24, 10)
+        root.setSpacing(18)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(2)
+        self._title_label = QLabel("本关讲解")
+        self._title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; font-weight: 680;"
+        )
+        self._body_label = QLabel(
+            "阅读讲解后，继续到理解检查；答错不会丢失进度。"
+        )
+        self._body_label.setWordWrap(True)
+        self._body_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Preferred,
+        )
+        self._body_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px;"
+        )
+        copy.addWidget(self._title_label)
+        copy.addWidget(self._body_label)
+        root.addLayout(copy, 1)
+
+        self._continue_button = _LessonCommandButton(
+            "继续到理解检查",
+            mode="start",
+        )
+        self._continue_button.setAccessibleName("完成课程讲解并进入理解检查")
+        self._continue_button.clicked.connect(self.checkpoint_requested.emit)
+        root.addWidget(
+            self._continue_button,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
+        )
+        self.setAccessibleDescription(
+            f"{self._title_label.text()}。{self._body_label.text()}"
+        )
+
+
 class _ArchiveReceiptSignal(QWidget):
     """Open motion cue for writing a completed lesson into project memory."""
 
@@ -4454,11 +4510,13 @@ class LessonPage(QWidget):
         self._cockpit: _LessonCockpit | None = None
         self._paragraph_widgets: list[_ParagraphWidget] = []
         self._teaching_gate: _LessonTeachingGate | None = None
+        self._teaching_dock: _LessonTeachingDock | None = None
         self._teaching_complete = False
         self.setStyleSheet("background: transparent;")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
         # 滚动容器
         self._scroll = QScrollArea()
@@ -4480,6 +4538,13 @@ class LessonPage(QWidget):
         self._v = QVBoxLayout(self._content)
         self._v.setContentsMargins(24, 18, 24, 28)
         self._v.setSpacing(16)
+
+        self._teaching_dock = _LessonTeachingDock()
+        self._teaching_dock.checkpoint_requested.connect(
+            self._open_first_checkpoint
+        )
+        self._teaching_dock.hide()
+        outer.addWidget(self._teaching_dock, 0)
 
         # 默认显示 loading
         self.show_loading()
@@ -4546,6 +4611,8 @@ class LessonPage(QWidget):
         self._cockpit = None
         self._paragraph_widgets = []
         self._teaching_gate = None
+        if self._teaching_dock is not None:
+            self._teaching_dock.hide()
         self._teaching_complete = False
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
@@ -5223,6 +5290,12 @@ class LessonPage(QWidget):
         if self._teaching_gate is not None:
             self._teaching_gate.setVisible(
                 not self._teaching_complete and active is not None
+            )
+        if self._teaching_dock is not None:
+            self._teaching_dock.setVisible(
+                not self._teaching_complete
+                and bool(self._paragraph_widgets)
+                and active is not None
             )
         if self._action_dock is not None:
             self._action_dock.setVisible(progress.total == 0 or progress.complete)

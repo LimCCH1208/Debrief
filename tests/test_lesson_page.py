@@ -661,15 +661,19 @@ def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
         assert bar.value() == 0
         assert page._teaching_gate is not None
         assert page._teaching_gate.isVisibleTo(page._content)
+        assert page._teaching_dock is not None
+        assert page._teaching_dock.isVisibleTo(page)
+        assert page._teaching_dock._continue_button.isVisibleTo(page)
         assert not page._exercise_widgets[0].isVisibleTo(page._content)
         page._cockpit._primary_button.click()
         app.processEvents()
         assert page._paragraph_widgets[0].isVisibleTo(page._content)
         assert not page._exercise_widgets[0].isVisibleTo(page._content)
 
-        page._teaching_gate._start_button.click()
+        page._teaching_dock._continue_button.click()
         app.processEvents()
         assert completed == ["lesson-stage"]
+        assert not page._teaching_dock.isVisibleTo(page)
         assert page._exercise_widgets[0].isVisibleTo(page._content)
         assert page._exercise_widgets[0].answer_has_focus()
     finally:
@@ -701,6 +705,8 @@ def test_persisted_teaching_handoff_restores_first_checkpoint(monkeypatch) -> No
         assert page._teaching_complete
         assert page._teaching_gate is not None
         assert not page._teaching_gate.isVisibleTo(page._content)
+        assert page._teaching_dock is not None
+        assert not page._teaching_dock.isVisibleTo(page)
         assert page._exercise_widgets[0].isVisibleTo(page._content)
         assert page._stepper._current == 1
         assert page._stepper._caption.text() == (
@@ -710,6 +716,48 @@ def test_persisted_teaching_handoff_restores_first_checkpoint(monkeypatch) -> No
         assert page._cockpit._primary_button.accessibleName() == (
             "回到当前尚未完成的检查点"
         )
+    finally:
+        page.close()
+
+
+def test_teaching_handoff_dock_stays_compact_in_a_narrow_lesson(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(560, 360)
+    page.show_lesson(
+        LessonSpec(id="lesson-narrow-handoff", title="理解项目入口"),
+        LessonDetail(
+            content_md="## 从这里开始\n入口会按顺序调用后续逻辑。" * 12,
+            exercises=[Exercise(type="describe_state", intro="入口先做什么？")],
+        ),
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        dock = page._teaching_dock
+        assert dock is not None
+        assert dock.isVisibleTo(page)
+        assert dock.height() <= 96
+        button_left = dock._continue_button.mapTo(dock, QPoint(0, 0)).x()
+        body_right = dock._body_label.mapTo(
+            dock,
+            dock._body_label.rect().bottomRight(),
+        ).x()
+        assert body_right < button_left
+        assert dock._continue_button.mapTo(
+            dock,
+            dock._continue_button.rect().bottomRight(),
+        ).x() <= dock.contentsRect().right()
     finally:
         page.close()
 
