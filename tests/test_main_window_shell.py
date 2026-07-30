@@ -2230,6 +2230,10 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._model_btn.accessibleName() == (
             "当前复盘模型 DeepSeek V4 Pro，点击更换"
         )
+        assert rail._model_btn.toolTip() == (
+            "DeepSeek V4 Pro 已配置；发起复盘时验证连接，点击可更换模型"
+        )
+        assert "已连接" not in rail._model_btn.accessibleDescription()
         rail.set_model_state()
         assert not rail._reimport_btn.isEnabled()
         assert "先在项目记忆中选择 Agent 项目" in rail._reimport_btn.accessibleDescription()

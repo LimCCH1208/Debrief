@@ -345,7 +345,9 @@ class ShellCommandRail(QFrame):
         if ready and display_name:
             label = display_name
             accessible_name = f"当前复盘模型 {display_name}，点击更换"
-            description = f"{display_name} 已连接；点击更换复盘大模型"
+            description = (
+                f"{display_name} 已配置；发起复盘时验证连接，点击可更换模型"
+            )
         elif configured:
             subject = f"{display_name}：" if display_name else ""
             if credential_recovery:
