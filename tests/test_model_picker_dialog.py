@@ -253,12 +253,15 @@ def test_model_picker_requires_consent_and_clears_it_when_endpoint_changes(monke
         assert dialog._privacy_consent.minimumHeight() >= 24
         assert "font-size: 13px" in dialog._privacy_consent.styleSheet()
         assert "width: 17px" in dialog._privacy_consent.styleSheet()
+        assert dialog._privacy_consent._checkmark_points() is None
         dialog._privacy_consent.setChecked(True)
+        assert dialog._privacy_consent._checkmark_points() is not None
         assert dialog._use.isEnabled()
 
         dialog._api_base.setText("https://other.example.com/v1")
         app.processEvents()
         assert not dialog._privacy_consent.isChecked()
+        assert dialog._privacy_consent._checkmark_points() is None
         assert not dialog._use.isEnabled()
     finally:
         dialog.close()

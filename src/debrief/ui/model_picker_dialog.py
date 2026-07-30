@@ -29,6 +29,8 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QStyle,
+    QStyleOptionButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -53,6 +55,41 @@ from ..core.model_catalog import (
 )
 from . import theme
 from .agent_discovery_view import _PixelLabel
+
+
+class _ConsentCheckBox(QCheckBox):
+    """Keep the quiet checkbox treatment while making consent unmistakable."""
+
+    def _checkmark_points(self) -> tuple[QPointF, QPointF, QPointF] | None:
+        if not self.isChecked():
+            return None
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        rect = self.style().subElementRect(
+            QStyle.SubElement.SE_CheckBoxIndicator,
+            option,
+            self,
+        )
+        return (
+            QPointF(rect.left() + rect.width() * 0.25, rect.top() + rect.height() * 0.52),
+            QPointF(rect.left() + rect.width() * 0.43, rect.top() + rect.height() * 0.70),
+            QPointF(rect.left() + rect.width() * 0.76, rect.top() + rect.height() * 0.33),
+        )
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        points = self._checkmark_points()
+        if points is None:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(QColor(theme.BG_DEEPEST), 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(points[0], points[1])
+        painter.drawLine(points[1], points[2])
+        painter.end()
 
 
 class _DiscoverySignals(QObject):
@@ -499,7 +536,7 @@ class ModelPickerDialog(QDialog):
             "background: transparent;"
         )
         privacy.addWidget(self._privacy_note)
-        self._privacy_consent = QCheckBox(
+        self._privacy_consent = _ConsentCheckBox(
             "我同意将 API Key 与上述必要内容发送到当前服务"
         )
         self._privacy_consent.setAccessibleName(
