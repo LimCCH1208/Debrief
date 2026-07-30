@@ -1033,11 +1033,13 @@ def _is_generic_root(path: str) -> bool:
     return str(Path(path)).lower() in _USER_GENERIC_DIRS
 
 
-def _hermes_project_for_path(p_str: str) -> Path | None:
+def _hermes_project_for_path(p_str: object) -> Path | None:
     """从路径字符串反推项目根: 优先 .git 根, 否则最深存在的目录且非特殊文件夹."""
+    if not isinstance(p_str, str):
+        return None
     try:
         p = Path(p_str).expanduser()
-    except (OSError, ValueError):
+    except (OSError, TypeError, ValueError):
         return None
     if not _is_local_path_candidate(p_str, p):
         return None
@@ -1095,6 +1097,8 @@ def _hermes_scan_session(jsonl: Path) -> Path | None:
         return None
     seen: set[str] = set()
     for candidate in _iter_regex_path_candidates(text):
+        if not isinstance(candidate, str):
+            continue
         if candidate in seen:
             continue
         seen.add(candidate)

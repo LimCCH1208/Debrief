@@ -459,6 +459,43 @@ def test_hermes_scan_reads_a_bounded_session_tail(monkeypatch, tmp_path) -> None
     assert agent_discovery._hermes_scan_session(session) == project
 
 
+def test_hermes_scan_skips_schema_path_objects_and_keeps_real_path(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "schema-safe-hermes"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    session = tmp_path / "session.jsonl"
+    session.write_text(
+        json.dumps({
+            "tool_schema": {
+                "path": {
+                    "type": "string",
+                    "description": "Path to inspect",
+                },
+            },
+            "content": f"inspect {project / 'app.py'}",
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(
+        agent_discovery,
+        "_iter_regex_path_candidates",
+        lambda _text: iter([
+            {"type": "string", "description": "Path to inspect"},
+            str(project / "app.py"),
+        ]),
+    )
+
+    assert agent_discovery._hermes_project_for_path(
+        {"type": "string", "description": "Path to inspect"}
+    ) is None
+    assert agent_discovery._hermes_scan_session(session) == project
+
+
 def test_discover_hermes_keeps_scanning_when_cache_is_unavailable(
     monkeypatch,
     tmp_path,
