@@ -366,7 +366,7 @@ def test_course_map_uses_local_project_outline_without_credentials(
     assert mw._curriculum.outline_source == "local"
     assert len(mw._curriculum.skeleton) >= 5
     assert mw._curriculum_view.curriculum is mw._curriculum
-    assert mw._debt_label.text == "demo · 2 个概念"
+    assert mw._debt_label.text == "demo · 3 个概念"
     assert mw._curriculum_worker is None
     restored = load_curriculum(12)
     assert restored is not None

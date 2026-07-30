@@ -104,7 +104,7 @@ def test_activating_project_updates_footer_memory_state(tmp_path) -> None:
     concepts = ImportController(mw)._activate_project_context(project, 42)
 
     assert len(concepts) == 3
-    assert memory.text == "async-lab · 2 个概念"
+    assert memory.text == "async-lab · 3 个概念"
 
 
 class _ProjectDB:

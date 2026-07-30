@@ -22,10 +22,10 @@ if TYPE_CHECKING:
 
 
 def count_project_concepts(concepts: list[dict]) -> int:
-    """Count semantic project concepts without collapsing their evidence rows."""
+    """Count indexed code concepts without collapsing case-sensitive symbols."""
     return len(
         {
-            str(concept.get("name") or "").strip().casefold()
+            str(concept.get("name") or "").strip()
             for concept in concepts
             if str(concept.get("name") or "").strip()
         }

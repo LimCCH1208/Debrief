@@ -505,6 +505,7 @@ class _KnowledgeOverview(QFrame):
         if course_total:
             summary = (
                 f"当前课程 {course_total} 个概念, 项目索引 {index_total} 项, "
+                f"合并去重后 {total} 个概念, "
                 f"{learning} 个复盘中, {mastered} 个已固化"
             )
         else:
@@ -1989,14 +1990,15 @@ class KnowledgeTreeView(QWidget):
             for row in preview_rows
         )
         remainder = (
-            f"；另有 {total - len(preview_rows)} 个索引项"
+            f"；合并列表另有 {total - len(preview_rows)} 个概念"
             if total > len(preview_rows)
             else ""
         )
         if course_total:
             overview = (
                 f"概念账本，当前课程 {course_total} 个概念，"
-                f"项目索引 {project_index_total} 项，{learning} 个复盘中，"
+                f"项目索引 {project_index_total} 项，"
+                f"合并去重后 {total} 个概念，{learning} 个复盘中，"
                 f"{mastered} 个已固化。"
             )
         else:

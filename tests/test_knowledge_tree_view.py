@@ -385,7 +385,10 @@ def test_knowledge_tree_follows_current_lesson_concept_and_evidence(monkeypatch)
         )
         assert "当前课程 2 个概念" in view._overview.accessibleDescription()
         assert "项目索引 2 项" in view._overview.accessibleDescription()
+        assert "合并去重后 3 个概念" in view._overview.accessibleDescription()
         assert "项目索引 2 项" in view.accessibleDescription()
+        assert "合并去重后 3 个概念" in view.accessibleDescription()
+        assert "索引项" not in view.accessibleDescription()
         assert view._tree.topLevelItem(0).text(0) == "当前课程"
         assert view._tree.topLevelItem(0).child(0).childCount() == 2
         assert "当前焦点：程序入口" in view.accessibleDescription()
