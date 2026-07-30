@@ -41,6 +41,44 @@ def _sample_curriculum():
     )
 
 
+def test_course_project_path_elides_in_the_middle_and_restores_on_resize(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _PathElideLabel
+
+    app = QApplication.instance() or QApplication([])
+    full_path = (
+        "/Users/a1-6/Documents/AI-Agent-Migration/2026-06-24/"
+        "agent-snapshots/hermes-agent-src"
+    )
+    label = _PathElideLabel(full_path)
+    try:
+        label.resize(250, 24)
+        label.show()
+        app.processEvents()
+
+        assert "…" in label.text()
+        assert label.text().startswith("/Users/")
+        assert label.text().endswith("hermes-agent-src")
+        assert label.fullText() == full_path
+        assert label.toolTip() == full_path
+        assert label.accessibleDescription() == full_path
+
+        label.resize(1200, 24)
+        app.processEvents()
+        assert label.text() == full_path
+
+        label.setText("/tmp/demo-project")
+        label.resize(250, 24)
+        app.processEvents()
+        assert label.text() == "/tmp/demo-project"
+    finally:
+        label.close()
+
+
 def test_curriculum_explains_when_a_new_model_needs_to_be_applied(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -119,6 +119,40 @@ def _quest_eyebrow_text(value: str) -> str:
     }.get(text, text)
 
 
+class _PathElideLabel(QLabel):
+    """Keep both ends of a project path visible without expanding the top bar."""
+
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._full_text = ""
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setText(text)
+
+    def fullText(self) -> str:
+        return self._full_text
+
+    def setText(self, text: str) -> None:
+        self._full_text = str(text or "")
+        self.setToolTip(self._full_text)
+        self.setAccessibleDescription(self._full_text)
+        self._refresh_elision()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._refresh_elision()
+
+    def _refresh_elision(self) -> None:
+        available = max(0, self.contentsRect().width())
+        rendered = self._full_text
+        if available:
+            rendered = QFontMetrics(self.font()).elidedText(
+                self._full_text,
+                Qt.TextElideMode.ElideMiddle,
+                available,
+            )
+        QLabel.setText(self, rendered)
+
+
 def _quest_stage_label(value: str) -> str:
     return {
         "OBSERVE": "观察",
@@ -4362,7 +4396,7 @@ class CurriculumView(QWidget):
         )
         self._title_label.setMaximumWidth(360)
         title_box.addWidget(self._title_label)
-        self._project_caption = QLabel("等待项目接入")
+        self._project_caption = _PathElideLabel("等待项目接入")
         self._project_caption.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;"
         )
