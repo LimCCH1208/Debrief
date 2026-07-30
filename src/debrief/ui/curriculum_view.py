@@ -4131,6 +4131,7 @@ class CurriculumView(QWidget):
     exercise_runtime_recorded = Signal(str, str, str, str, int, int, str)
     exercise_runtime_invalidated = Signal(str, str)
     repair_retry_requested = Signal(str)
+    lesson_story_entered = Signal(str)
     lesson_completed = Signal(str)
     teaching_completed = Signal(str)
     part_completed = Signal(int)
@@ -5205,6 +5206,16 @@ class CurriculumView(QWidget):
         )
 
     def _on_beat_dismissed(self) -> None:
+        beat = getattr(self._beat_overlay, "_beat", None)
+        lesson_id = str(self._active_lesson_id or "")
+        game_state = self._game_states.get(lesson_id, {})
+        if (
+            lesson_id
+            and getattr(beat, "kind", "") == "story_intro"
+            and str(game_state.get("state") or "") != "review_due"
+            and not self._lesson_story_seen(lesson_id)
+        ):
+            self.lesson_story_entered.emit(lesson_id)
         if self._pending_map_return:
             unlocked_lesson_id = self._pending_unlock_lesson_id
             self._pending_map_return = False
@@ -5430,6 +5441,10 @@ class CurriculumView(QWidget):
         beat = str(self._game_states.get(lesson_id, {}).get("beat") or "")
         return beat in _TEACHING_COMPLETE_BEATS
 
+    def _lesson_story_seen(self, lesson_id: str) -> bool:
+        beat = str(self._game_states.get(lesson_id, {}).get("beat") or "")
+        return bool(beat and beat != "story_intro")
+
     def show_retry_capped(self, lesson_id: str, message: str) -> None:
         """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 在 lesson 页底部插一行提示."""
         if not self._curriculum:
@@ -5547,7 +5562,7 @@ class CurriculumView(QWidget):
             and not model_required
             and (
                 game_state == "review_due"
-                or not self._lesson_teaching_complete(lesson_id)
+                or not self._lesson_story_seen(lesson_id)
             )
         ):
             self._beat_overlay.setGeometry(self.rect())

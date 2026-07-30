@@ -294,6 +294,50 @@ def test_teaching_handoff_is_durable_and_exposed_to_course_view(
     db.close()
 
 
+def test_entered_lesson_position_is_durable_without_unlocking_checkpoint(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-30T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="对象初始化")],
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="observing",
+        micro_goal="找到变化位置",
+    )
+
+    controller = CurriculumController(mw)
+    controller.on_lesson_story_entered("lesson-1")
+
+    run = db.get_learning_quest_run(project_id, "lesson-1")
+    assert run is not None
+    assert run["beat"] == "lesson_opened"
+    assert run["checkpoint_index"] == 0
+    assert mw._curriculum_view.game_states[0]["beat"] == "lesson_opened"
+
+    controller.on_lesson_teaching_completed("lesson-1")
+    controller.on_lesson_story_entered("lesson-1")
+    run = db.get_learning_quest_run(project_id, "lesson-1")
+    assert run is not None
+    assert run["beat"] == "checkpoint_ready"
+    db.close()
+
+
 def test_course_map_uses_local_project_outline_without_credentials(
     monkeypatch, tmp_path,
 ) -> None:

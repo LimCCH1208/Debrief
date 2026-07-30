@@ -1880,6 +1880,23 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if route is None or route.lesson_id != second_id:
                 raise RuntimeError("UI quest route did not recommend the newly unlocked lesson")
             capture(window, "04a-next-quest-opened.png")
+            next_story = window._curriculum_view._beat_overlay._beat
+            if next_story is None or next_story.kind != "story_intro":
+                raise RuntimeError("newly unlocked lesson skipped its first story")
+            window._curriculum_view._beat_overlay._continue_button.click()
+            wait_until(
+                lambda: (
+                    not window._curriculum_view._beat_overlay.isVisible()
+                    and str(
+                        (
+                            db.get_learning_quest_run(project_id, second_id) or {}
+                        ).get("beat")
+                        or ""
+                    )
+                    == "lesson_opened"
+                ),
+                "next quest entry position was not persisted",
+            )
 
             wait_until(
                 lambda: all(not worker.isRunning() for worker in window._lesson_workers.values()),
@@ -2028,6 +2045,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: restart_window._curriculum_view._active_lesson_id == second_id,
                 "restarted course map did not open the selected next quest",
             )
+            if restart_window._curriculum_view._beat_overlay.isVisible():
+                raise RuntimeError("restarted lesson replayed its dismissed story")
             second_spec = restored.skeleton[1]
             second_refs = list(second_spec.user_code_refs or [])
             if not second_refs:
@@ -2399,14 +2418,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "code replay could not return to the active lesson",
             )
-            rows[second_id].clicked.emit(second_id)
-            wait_until(
-                lambda: (
-                    restart_window._curriculum_view._beat_overlay.is_blocking_beat()
-                    and restart_window._curriculum_view._beat_overlay._continue_button.isVisible()
-                ),
-                "restarted UI could not continue into the next quest",
-            )
+            if restart_window._curriculum_view._beat_overlay.isVisible():
+                raise RuntimeError("restarted UI replayed the entered lesson story")
+            resumed_run = reopened.get_learning_quest_run(project_id, second_id) or {}
+            if str(resumed_run.get("beat") or "") != "lesson_opened":
+                raise RuntimeError("restarted UI lost the entered lesson position")
             third_id = restart_window._curriculum.skeleton[2].id
             wait_until(
                 lambda: (
@@ -2713,6 +2729,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             ),
                             "restart_resume_entry_verified": True,
                             "restart_resume_direct_lesson_verified": True,
+                            "restart_resume_story_deduplicated_verified": True,
                             "same_process_restart_verified": True,
                             "model_key_recovery_verified": True,
                             "separate_process_restart_verified": False,
@@ -3507,20 +3524,14 @@ def run_packaged_live_model_resume_smoke() -> int:
             rows[second_id].clicked.emit(second_id)
             wait_until(
                 lambda: (
-                    window._curriculum_view._beat_overlay.is_blocking_beat()
-                    and window._curriculum_view._beat_overlay._continue_button.isVisible()
-                ),
-                "separate process could not open the next quest",
-            )
-            capture(window, "09-process-restarted-next-quest.png")
-            window._curriculum_view._beat_overlay._continue_button.click()
-            wait_until(
-                lambda: (
                     window._curriculum_view._active_lesson_id == second_id
                     and len(window._curriculum_view._lesson_page._exercise_widgets) >= 2
                 ),
-                "separate process could not enter the next quest lesson",
+                "separate process could not restore the entered next quest",
             )
+            if window._curriculum_view._beat_overlay.isVisible():
+                raise RuntimeError("separate process replayed the entered lesson story")
+            capture(window, "09-process-restarted-next-quest.png")
             visible_status = window._status_label.text()
             if not visible_status.startswith(
                 ("后台准备「", "后台已准备「", "后台暂未准备「", "准备就绪。")

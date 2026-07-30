@@ -811,13 +811,14 @@ def run_packaged_product_flow_smoke() -> int:
                 app.processEvents()
                 wait_until(
                     lambda: (
-                        beat_overlay.is_blocking_beat()
-                        and beat_overlay._continue_button.isVisible()
+                        window._curriculum_view._active_lesson_id == first_lesson_id
+                        and window._curriculum_view._body_stack.currentWidget()
+                        is not window._curriculum_view._map_scroll
                     ),
-                    "explicit quest story confirmation",
+                    "entered quest direct resume",
                 )
-                beat_overlay._continue_button.click()
-                app.processEvents()
+                if beat_overlay.isVisible():
+                    raise RuntimeError("entered quest replayed its dismissed story")
                 if tuple(window._curriculum_view._lesson_rows) != original_lesson_ids:
                     raise RuntimeError("model recovery replaced the visible course map")
 

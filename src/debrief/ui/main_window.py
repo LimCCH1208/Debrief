@@ -684,6 +684,9 @@ class MainWindow(QMainWindow):
             self._open_model_picker_for_lesson
         )
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
+        self._curriculum_view.lesson_story_entered.connect(
+            self._curriculum_ctrl.on_lesson_story_entered
+        )
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
         self._curriculum_view._beat_overlay.blocking_changed.connect(
             self._queue_shell_chrome_repaint

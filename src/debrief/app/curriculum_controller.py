@@ -2253,6 +2253,34 @@ class CurriculumController:
         except Exception:
             logger.exception("课程讲解进度写入失败, 保留当前页面状态")
 
+    def on_lesson_story_entered(self, lesson_id: str) -> None:
+        """Persist that the learner deliberately entered the lesson workspace."""
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return
+        lesson_id = str(lesson_id or "").strip()
+        if not lesson_id:
+            return
+        try:
+            current = (
+                mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            )
+            current_beat = str(current.get("beat") or "")
+            if current_beat not in {"", "story_intro", "lesson_opened"}:
+                return
+            mw._db.upsert_learning_quest_run(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                beat="lesson_opened",
+                checkpoint_index=int(current.get("checkpoint_index") or 0),
+                correct_chain=int(current.get("correct_chain") or 0),
+                best_chain=int(current.get("best_chain") or 0),
+                mistakes=int(current.get("mistakes") or 0),
+            )
+            self._sync_game_states()
+        except Exception:
+            logger.exception("进入关卡位置写入失败, 下次进入时重新显示关卡引导")
+
     def on_generation_progress(self, event: object) -> None:
         if not isinstance(event, dict):
             return

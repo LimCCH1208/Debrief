@@ -671,6 +671,69 @@ def test_resume_after_teaching_skips_replayed_story_and_opens_checkpoint(
     view.close()
 
 
+def test_entered_lesson_skips_replayed_story_without_unlocking_checkpoint(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(
+        content_md="## 课程讲解\n对象会保存初始化状态。",
+        exercises=[Exercise(type="describe_state", intro="对象保存了什么？")],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived", "beat": "lesson_complete"},
+        {"lesson_id": "l2", "state": "observing", "beat": "lesson_opened"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    played = []
+    monkeypatch.setattr(view._beat_overlay, "play", played.append)
+
+    view.resume_course_lesson("l2")
+    app.processEvents()
+
+    assert played == []
+    assert not view._lesson_page._teaching_complete
+    assert view._lesson_page._teaching_gate is not None
+    view.close()
+
+
+def test_dismissing_first_lesson_story_emits_entered_position(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(_sample_curriculum())
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived", "beat": "lesson_complete"},
+        {"lesson_id": "l2", "state": "observing"},
+        {"lesson_id": "l3", "state": "locked-risk"},
+    ])
+    entered: list[str] = []
+    view.lesson_story_entered.connect(entered.append)
+    view.resize(1280, 820)
+    view.show()
+    app.processEvents()
+
+    view._open_lesson("l2")
+    view._beat_overlay.dismiss()
+    app.processEvents()
+
+    assert entered == ["l2"]
+    view.close()
+
+
 def test_hiding_course_stops_transient_motion_and_settles_saved_completion(
     monkeypatch,
 ) -> None:
