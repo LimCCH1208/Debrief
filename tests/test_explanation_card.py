@@ -33,6 +33,16 @@ def test_explanation_field_tracks_completed_choices(monkeypatch) -> None:
         assert all(isinstance(button, _ExpansionChoiceButton) for button in field._buttons.values())
         assert all(not button.uses_source_port() for button in field._buttons.values())
         assert all(button.uses_unboxed_command_glyph() for button in field._buttons.values())
+        field.resize(500, 170)
+        app.processEvents()
+        assert all(
+            button.hint_for_width(button.width() - 52) == button._hint
+            for button in field._buttons.values()
+        )
+        assert all(
+            button.accessibleDescription() == button._hint
+            for button in field._buttons.values()
+        )
         assert not field._buttons["principle"].isEnabled()
         assert field._buttons["principle"].accessibleName() == "已展开原理"
         assert field._progress_label.text() == "PATH 1/3"

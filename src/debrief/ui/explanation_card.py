@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from . import theme
@@ -11,9 +11,9 @@ from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_s
 
 
 _BUTTONS = [
-    ("principle", "原理", "看底层机制、调用栈和 Python 实现"),
-    ("alternatives", "替代写法", "比较 2-3 种等价写法和取舍"),
-    ("if_not", "不这么写", "推演潜在风险和 AI 当时的选择原因"),
+    ("principle", "原理", "看机制与调用关系"),
+    ("alternatives", "替代写法", "比较写法与取舍"),
+    ("if_not", "不这么写", "推演风险与原因"),
 ]
 
 
@@ -161,6 +161,7 @@ class _ExpansionChoiceButton(QPushButton):
         self._completed = False
         self.setObjectName("ExpansionChoice")
         self.setAccessibleName(f"展开{label}")
+        self.setAccessibleDescription(hint)
         self.setToolTip(hint)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(58)
@@ -177,6 +178,15 @@ class _ExpansionChoiceButton(QPushButton):
 
     def uses_unboxed_command_glyph(self) -> bool:
         return True
+
+    def hint_for_width(self, width: int) -> str:
+        font = QFont()
+        font.setPointSize(9)
+        return QFontMetrics(font).elidedText(
+            self._hint,
+            Qt.TextElideMode.ElideRight,
+            max(40, int(width)),
+        )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -231,7 +241,7 @@ class _ExpansionChoiceButton(QPushButton):
         hint_font.setPointSize(9)
         painter.setFont(hint_font)
         painter.setPen(QColor(theme.FG_DIM if enabled else theme.FG_FAINT))
-        hint = painter.fontMetrics().elidedText(self._hint, Qt.TextElideMode.ElideRight, max(40, int(rect.width() - 52)))
+        hint = self.hint_for_width(int(rect.width() - 52))
         painter.drawText(QRectF(rect.left() + 38, rect.top() + 40, rect.width() - 48, 14), Qt.AlignmentFlag.AlignLeft, hint)
 
         if self._completed:
