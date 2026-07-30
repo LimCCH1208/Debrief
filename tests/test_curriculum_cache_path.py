@@ -82,6 +82,43 @@ def test_curriculum_cache_honors_debrief_data_dir(monkeypatch, tmp_path) -> None
     )
 
 
+def test_curriculum_cache_follows_verified_project_folder_move(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        cache_backup_path,
+        cache_path,
+        load_curriculum,
+        relocate_curriculum_project_path,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    previous = tmp_path / "project"
+    previous.mkdir()
+    curriculum = Curriculum(
+        project_id=903,
+        project_path=str(previous),
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="entry", title="程序入口")],
+    )
+    assert save_curriculum(curriculum)
+    current = tmp_path / "renamed-project"
+    previous.rename(current)
+
+    assert relocate_curriculum_project_path(903, previous, current)
+    restored = load_curriculum(903, expected_project_path=current)
+
+    assert restored is not None
+    assert restored.project_path == str(current.resolve())
+    for source in (cache_path(903), cache_backup_path(903)):
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        assert payload["project_path"] == str(current.resolve())
+
+
 def test_curriculum_source_change_invalidates_route_without_erasing_history(
     monkeypatch, tmp_path,
 ) -> None:

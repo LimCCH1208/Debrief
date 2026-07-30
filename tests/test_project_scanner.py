@@ -155,6 +155,37 @@ def test_multilanguage_code_files_exclude_vendor_copies(tmp_path) -> None:
     assert project_scanner.first_code_file(project) == app
 
 
+def test_project_fingerprint_survives_folder_move_but_detects_source_change(
+    tmp_path,
+) -> None:
+    project = tmp_path / "project"
+    source = project / "src"
+    source.mkdir(parents=True)
+    app = source / "app.py"
+    app.write_text("value = 1\n", encoding="utf-8")
+    (project / "README.md").write_text("# demo\n", encoding="utf-8")
+
+    first = project_scanner.fingerprint_project_files(
+        project,
+        project_scanner.list_code_files(project),
+    )
+    moved = tmp_path / "renamed-project"
+    project.rename(moved)
+    second = project_scanner.fingerprint_project_files(
+        moved,
+        project_scanner.list_code_files(moved),
+    )
+
+    assert first == second
+    (moved / "src" / "app.py").write_text("value = 2\n", encoding="utf-8")
+    changed = project_scanner.fingerprint_project_files(
+        moved,
+        project_scanner.list_code_files(moved),
+    )
+    assert changed is not None
+    assert changed["sha256"] != first["sha256"]
+
+
 def test_first_code_file_prefers_declared_python_console_entry(tmp_path) -> None:
     project = tmp_path / "project"
     entry = project / "src" / "opencocoon" / "cli.py"

@@ -71,6 +71,72 @@ def test_import_project_snapshot_publishes_project_concepts_and_history_together
     assert db.find_agent_history_for_file(project_id, "main")[0]["source"] == "codex"
 
 
+def test_identical_project_move_reuses_project_id_and_learning_state(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    previous = tmp_path / "project"
+    previous.mkdir()
+    identity = "a" * 64
+    first = db.import_project_snapshot_with_identity(
+        str(previous),
+        previous.name,
+        [{"name": "route", "file": "main.py", "line": 1, "kind": "function_def"}],
+        {},
+        identity_sha256=identity,
+        identity_file_count=1,
+        identity_byte_count=12,
+    )
+    db.upsert_practice_draft(first.project_id, "Python", "print('kept')\n")
+
+    current = tmp_path / "renamed-project"
+    previous.rename(current)
+    restored = db.import_project_snapshot_with_identity(
+        str(current),
+        current.name,
+        [{"name": "route", "file": "main.py", "line": 1, "kind": "function_def"}],
+        {},
+        identity_sha256=identity,
+        identity_file_count=1,
+        identity_byte_count=12,
+    )
+
+    assert restored.project_id == first.project_id
+    assert restored.relocated_from == str(previous)
+    assert db.get_project_by_path(str(previous)) is None
+    assert db.get_project_by_path(str(current))["id"] == first.project_id
+    assert db.get_practice_draft(first.project_id, "Python")["code"] == "print('kept')\n"
+
+
+def test_identical_project_copy_does_not_merge_while_original_exists(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    original = tmp_path / "original"
+    copied = tmp_path / "copied"
+    original.mkdir()
+    copied.mkdir()
+    identity = "b" * 64
+    first = db.import_project_snapshot_with_identity(
+        str(original),
+        original.name,
+        [],
+        {},
+        identity_sha256=identity,
+        identity_file_count=1,
+        identity_byte_count=12,
+    )
+    second = db.import_project_snapshot_with_identity(
+        str(copied),
+        copied.name,
+        [],
+        {},
+        identity_sha256=identity,
+        identity_file_count=1,
+        identity_byte_count=12,
+    )
+
+    assert second.project_id != first.project_id
+    assert second.relocated_from == ""
+    assert len(db.list_projects()) == 2
+
+
 def test_import_project_snapshot_rolls_back_a_new_partial_index(tmp_path) -> None:
     db = DB(tmp_path / "debrief.db")
     project = tmp_path / "cancelled-project"

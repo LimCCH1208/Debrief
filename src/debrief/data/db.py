@@ -7,6 +7,7 @@ import shutil
 import sqlite3
 import threading
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import monotonic
@@ -66,6 +67,11 @@ _EXERCISE_ATTEMPT_OWNER_COLUMNS = {
     "project_id": "INTEGER",
     "lesson_id": "TEXT",
 }
+_PROJECT_IDENTITY_COLUMNS = {
+    "identity_sha256": "TEXT",
+    "identity_file_count": "INTEGER",
+    "identity_byte_count": "INTEGER",
+}
 _CORRUPTION_ERROR_MARKERS = (
     "database disk image is malformed",
     "database integrity check failed",
@@ -91,6 +97,19 @@ class _RecoverySnapshotCancelled(Exception):
     """Raised only to stop an in-flight background recovery snapshot."""
 
 
+@dataclass(frozen=True)
+class ImportProjectSnapshotResult:
+    project_id: int
+    concepts_added: int
+    history_items: int
+    relocated_from: str = ""
+
+    def __iter__(self):
+        yield self.project_id
+        yield self.concepts_added
+        yield self.history_items
+
+
 def _schema_is_current(connection: sqlite3.Connection) -> bool:
     tables = {
         str(row[0])
@@ -112,9 +131,14 @@ def _schema_is_current(connection: sqlite3.Connection) -> bool:
         str(row[1])
         for row in connection.execute("PRAGMA table_info(exercise_attempt)").fetchall()
     }
+    project_columns = {
+        str(row[1])
+        for row in connection.execute("PRAGMA table_info(project)").fetchall()
+    }
     return (
         _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(knowledge_columns)
         and set(_EXERCISE_ATTEMPT_OWNER_COLUMNS).issubset(exercise_columns)
+        and set(_PROJECT_IDENTITY_COLUMNS).issubset(project_columns)
     )
 
 
@@ -529,6 +553,19 @@ class DB:
                     "PRAGMA table_info(exercise_attempt)"
                 ).fetchall()
             }
+            project_table_exists = (
+                self._conn.execute(
+                    "SELECT 1 FROM sqlite_master "
+                    "WHERE type = 'table' AND name = 'project'"
+                ).fetchone()
+                is not None
+            )
+            project_existing = {
+                str(row[1])
+                for row in self._conn.execute(
+                    "PRAGMA table_info(project)"
+                ).fetchall()
+            }
             missing = [
                 (name, column_type)
                 for name, column_type in _USER_KNOWLEDGE_V3_COLUMNS.items()
@@ -539,6 +576,11 @@ class DB:
                 for name, column_type in _EXERCISE_ATTEMPT_OWNER_COLUMNS.items()
                 if exercise_table_exists and name not in exercise_existing
             ]
+            project_missing = [
+                (name, column_type)
+                for name, column_type in _PROJECT_IDENTITY_COLUMNS.items()
+                if project_table_exists and name not in project_existing
+            ]
             alters = "\n".join(
                 f"ALTER TABLE user_knowledge ADD COLUMN {name} {column_type};"
                 for name, column_type in missing
@@ -547,9 +589,17 @@ class DB:
                 f"ALTER TABLE exercise_attempt ADD COLUMN {name} {column_type};"
                 for name, column_type in exercise_missing
             )
+            project_alters = "\n".join(
+                f"ALTER TABLE project ADD COLUMN {name} {column_type};"
+                for name, column_type in project_missing
+            )
             try:
                 self._conn.executescript(
-                    f"BEGIN IMMEDIATE;\n{sql}\n{alters}\n{exercise_alters}\nCOMMIT;"
+                    f"BEGIN IMMEDIATE;\n{sql}\n{alters}\n{exercise_alters}\n"
+                    f"{project_alters}\n"
+                    "CREATE INDEX IF NOT EXISTS idx_project_identity "
+                    "ON project(identity_sha256, identity_file_count, identity_byte_count);\n"
+                    "COMMIT;"
                 )
             except sqlite3.Error:
                 if self._conn.in_transaction:
@@ -559,6 +609,8 @@ class DB:
                 logger.info("migrate v3: 加列 {}", name)
             for name, _column_type in exercise_missing:
                 logger.info("migrate exercise_attempt: 加列 {}", name)
+            for name, _column_type in project_missing:
+                logger.info("migrate project identity: 加列 {}", name)
             if not self._schema_is_current():
                 raise sqlite3.DatabaseError("database schema migration did not reach the current version")
 
@@ -624,7 +676,38 @@ class DB:
         concepts: list[dict],
         histories: dict[str, list[dict]],
     ) -> tuple[int, int, int]:
+        result = self.import_project_snapshot_with_identity(
+            path,
+            name,
+            concepts,
+            histories,
+        )
+        return (
+            result.project_id,
+            result.concepts_added,
+            result.history_items,
+        )
+
+    def import_project_snapshot_with_identity(
+        self,
+        path: str,
+        name: str,
+        concepts: list[dict],
+        histories: dict[str, list[dict]],
+        *,
+        identity_sha256: str = "",
+        identity_file_count: int = 0,
+        identity_byte_count: int = 0,
+    ) -> ImportProjectSnapshotResult:
         """Atomically publish one completed project scan."""
+        identity_sha256 = str(identity_sha256 or "").strip().lower()
+        identity_file_count = max(0, int(identity_file_count or 0))
+        identity_byte_count = max(0, int(identity_byte_count or 0))
+        identity_available = bool(
+            len(identity_sha256) == 64
+            and identity_file_count > 0
+            and identity_byte_count >= 0
+        )
         history_rows = [
             (
                 source,
@@ -640,17 +723,75 @@ class DB:
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
+                relocated_from = ""
                 row = self._conn.execute(
                     "SELECT id FROM project WHERE path = ?", (path,)
                 ).fetchone()
                 if row:
                     project_id = int(row["id"])
                 else:
-                    cur = self._conn.execute(
-                        "INSERT INTO project (path, name, imported_at) VALUES (?, ?, ?)",
-                        (path, name, _now()),
+                    candidates = []
+                    if identity_available:
+                        candidates = self._conn.execute(
+                            "SELECT id, path FROM project "
+                            "WHERE identity_sha256 = ? "
+                            "AND identity_file_count = ? "
+                            "AND identity_byte_count = ?",
+                            (
+                                identity_sha256,
+                                identity_file_count,
+                                identity_byte_count,
+                            ),
+                        ).fetchall()
+                    if len(candidates) == 1:
+                        previous_path = Path(str(candidates[0]["path"]))
+                        try:
+                            previous_path_missing = (
+                                previous_path.parent.is_dir()
+                                and not previous_path.exists()
+                            )
+                        except OSError:
+                            previous_path_missing = False
+                        if previous_path_missing:
+                            project_id = int(candidates[0]["id"])
+                            relocated_from = str(candidates[0]["path"])
+                            self._conn.execute(
+                                "UPDATE project SET path = ?, name = ?, imported_at = ? "
+                                "WHERE id = ?",
+                                (path, name, _now(), project_id),
+                            )
+                        else:
+                            candidates = []
+                    if not relocated_from:
+                        cur = self._conn.execute(
+                            "INSERT INTO project "
+                            "(path, name, imported_at, identity_sha256, "
+                            "identity_file_count, identity_byte_count) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (
+                                path,
+                                name,
+                                _now(),
+                                identity_sha256 if identity_available else None,
+                                identity_file_count if identity_available else None,
+                                identity_byte_count if identity_available else None,
+                            ),
+                        )
+                        project_id = int(cur.lastrowid)
+
+                if identity_available:
+                    self._conn.execute(
+                        "UPDATE project SET name = ?, identity_sha256 = ?, "
+                        "identity_file_count = ?, identity_byte_count = ? "
+                        "WHERE id = ?",
+                        (
+                            name,
+                            identity_sha256,
+                            identity_file_count,
+                            identity_byte_count,
+                            project_id,
+                        ),
                     )
-                    project_id = int(cur.lastrowid)
 
                 previous_concepts = {
                     (
@@ -717,7 +858,12 @@ class DB:
                 if self._conn.in_transaction:
                     self._conn.execute("ROLLBACK")
                 raise
-        return project_id, added, len(history_rows)
+        return ImportProjectSnapshotResult(
+            project_id=project_id,
+            concepts_added=added,
+            history_items=len(history_rows),
+            relocated_from=relocated_from,
+        )
 
     def list_projects(self) -> list[dict]:
         with self._lock:

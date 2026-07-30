@@ -125,6 +125,13 @@ class ImportWorker(QThread):
             scanned_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
+            project_identity = project_scanner.fingerprint_project_files(
+                self._root,
+                files,
+                stop_requested=self.isInterruptionRequested,
+            )
+            if self.isInterruptionRequested():
+                return
             name = project_scanner.project_display_name(self._root)
 
             self.progress.emit(f"正在提取学习概念 · 0 / {len(files):,} 个文件")
@@ -172,12 +179,34 @@ class ImportWorker(QThread):
                 return
 
             self.progress.emit(f"正在建立本地课程索引 · {concept_count} 个概念")
-            project_id, added, history_items = self._db.import_project_snapshot(
-                str(self._root),
-                name,
-                concepts,
-                histories,
+            import_with_identity = getattr(
+                self._db,
+                "import_project_snapshot_with_identity",
+                None,
             )
+            if callable(import_with_identity):
+                identity = project_identity or {}
+                result = import_with_identity(
+                    str(self._root),
+                    name,
+                    concepts,
+                    histories,
+                    identity_sha256=str(identity.get("sha256") or ""),
+                    identity_file_count=int(identity.get("file_count") or 0),
+                    identity_byte_count=int(identity.get("byte_count") or 0),
+                )
+                project_id, added, history_items = result
+                relocated_from = str(
+                    getattr(result, "relocated_from", "") or ""
+                )
+            else:
+                project_id, added, history_items = self._db.import_project_snapshot(
+                    str(self._root),
+                    name,
+                    concepts,
+                    histories,
+                )
+                relocated_from = ""
             finished_at = time.monotonic()
             timings = {
                 "scan_seconds": round(scanned_at - started, 3),
@@ -205,6 +234,7 @@ class ImportWorker(QThread):
                 "history_sources": len(histories),
                 "history_sessions": history_sessions,
                 "history_items": history_items,
+                "relocated_from": relocated_from,
                 **timings,
             })
         except Exception as e:

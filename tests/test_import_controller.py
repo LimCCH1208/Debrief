@@ -428,6 +428,63 @@ def test_import_worker_preserves_mastered_concepts_when_rebuilding_index(
     assert "zzzz_pending_concept_should_be_last" not in names
 
 
+def test_import_worker_reports_verified_project_folder_move(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app import workers
+    from debrief.data.db import DB
+
+    previous = tmp_path / "project"
+    previous.mkdir()
+    source = previous / "main.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.db")
+    monkeypatch.setattr(
+        workers.concept_extractor,
+        "extract_all",
+        lambda *_args, **_kwargs: [
+            {
+                "name": "value",
+                "file": "main.py",
+                "line": 1,
+                "kind": "variable",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        workers.concept_extractor,
+        "select_learning_concepts",
+        lambda rows, **_kwargs: list(rows),
+    )
+    monkeypatch.setattr(
+        workers.conversation_parser,
+        "parse_project_agent_history",
+        lambda _root, **_kwargs: ({}, 0),
+    )
+
+    first_results = []
+    first_worker = workers.ImportWorker(previous, db)
+    first_worker.finished_ok.connect(
+        lambda project_id, summary: first_results.append((project_id, summary))
+    )
+    first_worker.run()
+    current = tmp_path / "renamed-project"
+    previous.rename(current)
+
+    restored_results = []
+    restored_worker = workers.ImportWorker(current, db)
+    restored_worker.finished_ok.connect(
+        lambda project_id, summary: restored_results.append((project_id, summary))
+    )
+    restored_worker.run()
+
+    assert len(first_results) == 1
+    assert len(restored_results) == 1
+    assert restored_results[0][0] == first_results[0][0]
+    assert restored_results[0][1]["relocated_from"] == str(previous)
+
+
 def test_import_worker_stops_before_the_first_database_write(monkeypatch, tmp_path) -> None:
     from debrief.app import workers
 
@@ -877,6 +934,61 @@ def test_import_done_keeps_the_footer_summary_concise(tmp_path) -> None:
     )
     assert "798 概念" not in mw._status_label.text
     assert "正在编排复盘路线" not in mw._status_label.text
+
+
+def test_import_done_restores_course_cache_after_verified_project_move(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app import import_controller
+    from debrief.app.import_controller import ImportController
+
+    previous = tmp_path / "project"
+    current = tmp_path / "renamed-project"
+    current.mkdir()
+    mw = _ImportedProjectMainWindow()
+    mw._concepts = []
+    mw._curriculum_ctrl = SimpleNamespace(show_curriculum=lambda **_options: None)
+    mw._remember_workspace_view = lambda _view: None
+    mw._db = SimpleNamespace(get_project_by_path=lambda _path: None)
+    transition_finished = []
+    mw._project_transition = SimpleNamespace(
+        finish=transition_finished.append,
+    )
+    controller = ImportController(mw)
+
+    def activate(root, project_id):
+        mw._project_root = root
+        mw._project_id = project_id
+        return []
+
+    controller._activate_project_context = activate
+    controller.kick_debt_generation = lambda: None
+    relocated = []
+    monkeypatch.setattr(
+        import_controller.curriculum_planner,
+        "relocate_curriculum_project_path",
+        lambda project_id, old_path, new_path: relocated.append(
+            (project_id, str(old_path), Path(new_path))
+        ) or True,
+    )
+
+    controller.on_import_done(
+        current,
+        42,
+        {
+            "files": 5,
+            "history_items": 3,
+            "history_sources": 1,
+            "relocated_from": str(previous),
+        },
+    )
+
+    assert relocated == [(42, str(previous), current)]
+    assert mw._status_label.text == (
+        "已识别移动后的 renamed-project · 原有课程与学习进度已恢复"
+    )
+    assert transition_finished == ["原有课程与学习进度已恢复"]
 
 
 def test_failed_import_restores_the_active_project_presentation(

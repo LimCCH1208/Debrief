@@ -3,7 +3,10 @@ CREATE TABLE IF NOT EXISTS project (
     path        TEXT UNIQUE NOT NULL,
     name        TEXT NOT NULL,
     imported_at TEXT NOT NULL,
-    debt_summary TEXT
+    debt_summary TEXT,
+    identity_sha256 TEXT,
+    identity_file_count INTEGER,
+    identity_byte_count INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS concept (

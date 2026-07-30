@@ -1707,6 +1707,92 @@ def _curriculum_matches_project_path(data: dict, expected_project_path: str | Pa
     return bool(cached and expected and cached == expected)
 
 
+def relocate_curriculum_project_path(
+    project_id: int,
+    previous_project_path: str | Path,
+    current_project_path: str | Path,
+) -> bool:
+    """Keep one verified project's course cache attached after a folder move."""
+    previous_identity = _project_path_identity(previous_project_path)
+    current_identity = _project_path_identity(current_project_path)
+    if (
+        not previous_identity
+        or not current_identity
+        or previous_identity == current_identity
+    ):
+        return False
+    try:
+        current_value = str(
+            Path(current_project_path).expanduser().resolve(strict=False)
+        )
+    except (OSError, RuntimeError, ValueError):
+        current_value = str(current_project_path)
+
+    changed = False
+    for source in (cache_path(project_id), cache_backup_path(project_id)):
+        try:
+            payload = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(payload, dict) or not _curriculum_matches_project_path(
+            payload,
+            previous_project_path,
+        ):
+            continue
+        payload["project_path"] = current_value
+        try:
+            _atomic_write_text(
+                source,
+                json.dumps(payload, ensure_ascii=False, indent=2),
+            )
+            changed = True
+        except OSError as exc:
+            logger.warning(
+                "relocate curriculum cache path failed for {}: {}",
+                source.name,
+                exc,
+            )
+
+    marker_path = cache_source_change_path(project_id)
+    try:
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        marker = None
+    if isinstance(marker, dict):
+        replacement = marker.get("replacement_route")
+        if (
+            isinstance(replacement, dict)
+            and _curriculum_matches_project_path(
+                replacement,
+                previous_project_path,
+            )
+        ):
+            updated_marker = dict(marker)
+            updated_marker["replacement_route"] = {
+                **replacement,
+                "project_path": current_value,
+            }
+            try:
+                _atomic_write_text(
+                    marker_path,
+                    json.dumps(updated_marker, ensure_ascii=False, indent=2),
+                )
+                changed = True
+            except OSError as exc:
+                logger.warning(
+                    "relocate curriculum replacement marker failed: {}",
+                    exc,
+                )
+    if changed:
+        logger.info(
+            "relocated curriculum cache for project {}: {} -> {}",
+            project_id,
+            previous_project_path,
+            current_value,
+        )
+    return changed
+
+
 def _archive_mismatched_curriculum_cache(
     project_id: int,
     cached_project_path: str,

@@ -1,6 +1,7 @@
 """项目目录验证 + 列文件。"""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -315,6 +316,55 @@ def first_python_file(root: Path) -> Path | None:
 
 def list_code_files(root: Path) -> list[Path]:
     return list(_iter_code_files(root))
+
+
+def fingerprint_project_files(
+    root: Path,
+    files: list[Path],
+    *,
+    stop_requested=None,
+) -> dict[str, int | str] | None:
+    """Return an exact, path-relative identity for one completed project scan."""
+    try:
+        resolved_root = root.resolve()
+        candidates = sorted(
+            files,
+            key=lambda path: path.relative_to(resolved_root).as_posix(),
+        )
+    except (OSError, ValueError):
+        return None
+
+    digest = hashlib.sha256()
+    file_count = 0
+    byte_count = 0
+    for path in candidates:
+        if callable(stop_requested) and stop_requested():
+            return None
+        try:
+            if not is_safe_project_file(resolved_root, path):
+                return None
+            relative = path.resolve().relative_to(resolved_root).as_posix()
+            stat = path.stat()
+            file_digest = hashlib.sha256()
+            with path.open("rb") as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    if callable(stop_requested) and stop_requested():
+                        return None
+                    file_digest.update(chunk)
+        except (OSError, ValueError):
+            return None
+        digest.update(relative.encode("utf-8", errors="surrogateescape"))
+        digest.update(b"\0")
+        digest.update(file_digest.digest())
+        file_count += 1
+        byte_count += int(stat.st_size)
+    if file_count == 0:
+        return None
+    return {
+        "sha256": digest.hexdigest(),
+        "file_count": file_count,
+        "byte_count": byte_count,
+    }
 
 
 def list_programming_files(root: Path) -> list[Path]:

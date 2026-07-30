@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from ..engine import project_scanner
+from ..engine import curriculum_planner, project_scanner
 from ..ui.import_issue_dialog import ProjectImportIssueDialog
 from ..ui.qt_lifecycle import schedule_owned_callback
 from ..util.async_worker import worker_is_active
@@ -393,11 +393,18 @@ class ImportController:
 
     def on_import_done(self, root: Path, project_id: int, summary: dict) -> None:
         mw = self._mw
+        relocated_from = str(summary.get("relocated_from") or "").strip()
         logger.info(
-            "on_import_done 触发: root={}, project_id={}, files={}",
-            root, project_id, summary.get("files"),
+            "on_import_done 触发: root={}, project_id={}, files={}, relocated_from={}",
+            root, project_id, summary.get("files"), relocated_from,
         )
         try:
+            if relocated_from:
+                curriculum_planner.relocate_curriculum_project_path(
+                    project_id,
+                    relocated_from,
+                    root,
+                )
             # 先退休旧项目任务，再发布新项目上下文。
             self._activate_project_context(root, project_id)
             mw._concept_panel.set_concepts(mw._concepts)
@@ -411,10 +418,15 @@ class ImportController:
             mw._remember_workspace_view("curriculum")
             history_sources = int(summary.get("history_sources") or 0)
             source_text = f" · {history_sources} 个来源" if history_sources else ""
-            mw._status_label.setText(
-                f"已导入 {root.name} · {summary['files']} 文件 · "
-                f"{summary['history_items']} 条 Agent 轨迹{source_text}"
-            )
+            if relocated_from:
+                mw._status_label.setText(
+                    f"已识别移动后的 {root.name} · 原有课程与学习进度已恢复"
+                )
+            else:
+                mw._status_label.setText(
+                    f"已导入 {root.name} · {summary['files']} 文件 · "
+                    f"{summary['history_items']} 条 Agent 轨迹{source_text}"
+                )
             # 异步生成知识负债
             proj = mw._db.get_project_by_path(str(root))
             if proj and proj.get("debt_summary"):
@@ -422,7 +434,11 @@ class ImportController:
             else:
                 self.kick_debt_generation()
             if hasattr(mw, "_project_transition"):
-                mw._project_transition.finish("复盘路线准备就绪")
+                mw._project_transition.finish(
+                    "原有课程与学习进度已恢复"
+                    if relocated_from
+                    else "复盘路线准备就绪"
+                )
         except Exception:
             # Keep the completed local index and give the learner a visible
             # recovery route instead of sending a beginner to an unknown log.
