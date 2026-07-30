@@ -1567,22 +1567,33 @@ def run_packaged_sandbox_smoke() -> int:
     result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
     safe_code_passed = result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr
     boundaries_passed, boundary_detail = run_sandbox_boundary_probe()
-    node_support = exercise_runtime_support("JavaScript")
-    node_code_passed = True
+    node_checks = (
+        ("JavaScript", "console.log(6 * 7);\n", "42"),
+        (
+            "TypeScript",
+            "const answer: number = 6 * 7;\nconsole.log(answer);\n",
+            "42",
+        ),
+    )
+    node_code_results: dict[str, bool] = {}
+    node_runtime_available = False
     node_boundaries_passed = True
     node_detail = "Node.js 未安装，本机不启用该可选运行时"
-    if node_support.available:
-        node_result = run_exercise_code(
-            "console.log(6 * 7);\n",
-            timeout=2.0,
-            language="JavaScript",
-        )
-        node_code_passed = (
+    for language, code, expected_output in node_checks:
+        support = exercise_runtime_support(language)
+        if not support.available:
+            node_code_results[language] = True
+            continue
+        node_runtime_available = True
+        node_result = run_exercise_code(code, timeout=2.0, language=language)
+        node_code_results[language] = (
             node_result.exit_code == 0
-            and node_result.stdout.strip() == "42"
+            and node_result.stdout.strip() == expected_output
             and not node_result.stderr
         )
+    if node_runtime_available:
         node_boundaries_passed, node_detail = run_node_sandbox_boundary_probe()
+    node_code_passed = all(node_code_results.values())
     if (
         safe_code_passed
         and boundaries_passed
@@ -1594,7 +1605,7 @@ def run_packaged_sandbox_smoke() -> int:
     print(
         f"exercise sandbox smoke failed: exit={result.exit_code} stderr={result.stderr.strip()} "
         f"boundaries={boundaries_passed} detail={boundary_detail} "
-        f"node_code={node_code_passed} node_boundaries={node_boundaries_passed} "
+        f"node_code={node_code_results} node_boundaries={node_boundaries_passed} "
         f"node_detail={node_detail}",
         file=sys.stderr,
     )

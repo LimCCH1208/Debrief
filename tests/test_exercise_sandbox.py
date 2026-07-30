@@ -844,6 +844,7 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
 
 
 def test_packaged_sandbox_smoke_gates_optional_node_runtime(monkeypatch) -> None:
+    executed_languages = []
     monkeypatch.setattr(
         exercise_sandbox,
         "exercise_runtime_support",
@@ -858,9 +859,11 @@ def test_packaged_sandbox_smoke_gates_optional_node_runtime(monkeypatch) -> None
         exercise_sandbox,
         "run_exercise_code",
         lambda _code, timeout, language="Python": (
+            executed_languages.append(language)
+            or
             exercise_sandbox.ExerciseRunResult(
                 0,
-                "42\n" if language == "JavaScript" else "12\n",
+                "42\n" if language in {"JavaScript", "TypeScript"} else "12\n",
                 "",
                 14,
             )
@@ -878,12 +881,52 @@ def test_packaged_sandbox_smoke_gates_optional_node_runtime(monkeypatch) -> None
     )
 
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 0
+    assert executed_languages == ["Python", "JavaScript", "TypeScript"]
 
     monkeypatch.setattr(
         exercise_sandbox,
         "run_node_sandbox_boundary_probe",
         lambda: (False, "network allowed"),
     )
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+
+def test_packaged_sandbox_smoke_gates_typescript_execution(monkeypatch) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "exercise_runtime_support",
+        lambda language: exercise_sandbox.ExerciseRuntimeSupport(
+            True,
+            str(language),
+            "Node.js v24.0.0",
+            executable="/usr/bin/node",
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout, language="Python": (
+            exercise_sandbox.ExerciseRunResult(
+                1 if language == "TypeScript" else 0,
+                "" if language == "TypeScript" else (
+                    "42\n" if language == "JavaScript" else "12\n"
+                ),
+                "TypeScript failed" if language == "TypeScript" else "",
+                14,
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_sandbox_boundary_probe",
+        lambda: (True, "passed"),
+    )
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_node_sandbox_boundary_probe",
+        lambda: (True, "file_denied=true network_denied=true"),
+    )
+
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
 
 
