@@ -7,6 +7,34 @@ import pytest
 from debrief.engine import project_scanner
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "node_modules",
+        "ui-tui-node_modules.broken-20260626-110419",
+        "node_modules.backup",
+        "web-node_modules_old",
+        "site-packages.corrupt",
+        "python-site-packages-2026-archive",
+    ],
+)
+def test_dependency_directory_variants_are_ignored(name: str) -> None:
+    assert project_scanner.is_ignored_project_directory_name(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "node_module_tools",
+        "site_package_builder",
+        "modules",
+        "src",
+    ],
+)
+def test_similar_source_directory_names_are_not_ignored(name: str) -> None:
+    assert not project_scanner.is_ignored_project_directory_name(name)
+
+
 def test_first_python_file_stops_after_first_match(monkeypatch, tmp_path) -> None:
     first = tmp_path / "first.py"
     visited: list[int] = []

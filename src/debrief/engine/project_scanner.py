@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tomllib
@@ -56,6 +57,9 @@ REPLAYABLE_CODE_EXTENSIONS = PROGRAMMING_CODE_EXTENSIONS | {
     ".yml", ".yaml", ".toml", ".md", ".mdx",
 }
 _CODE_EXTENSIONS = REPLAYABLE_CODE_EXTENSIONS
+_DEPENDENCY_DIRECTORY_VARIANT = re.compile(
+    r"(?:^|[^a-z0-9])(?:node_modules|site-packages)(?:$|[^a-z0-9])"
+)
 
 
 class InvalidProject(Exception):
@@ -67,6 +71,7 @@ def is_ignored_project_directory_name(name: str) -> bool:
     return (
         normalized in IGNORED_PROJECT_DIRECTORY_NAMES
         or normalized.endswith(".egg-info")
+        or _DEPENDENCY_DIRECTORY_VARIANT.search(normalized) is not None
     )
 
 
