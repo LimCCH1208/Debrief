@@ -175,12 +175,54 @@ def test_mac_engineering_scripts_do_not_require_elevation_or_real_user_state() -
     assert 'UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/build/uv-cache}"' in build_source
     assert 'PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"' in build_source
     assert "export LITELLM_LOCAL_MODEL_COST_MAP=True" in build_source
-    assert 'DEBRIEF_DATA_DIR="$PWD/build/smoke-data"' in build_source
+    assert 'SMOKE_DATA_ROOT="$PWD/build/app-smoke-data"' in build_source
+    assert 'DEBRIEF_DATA_DIR="$SMOKE_DATA_ROOT/launch"' in build_source
+    assert 'DEBRIEF_DATA_DIR="$SMOKE_DATA_ROOT/product-flow"' in build_source
+    assert 'QA_SMOKE_DATA_ROOT="$PWD/build/qa-packaged-smoke-data"' in qa_source
     assert 'DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke"' in qa_source
     assert all("$HOME" not in source and "/Users/" not in source for source in sources)
     assert "security add-trusted-cert" not in build_source
     assert "security list-keychains" not in build_source
     assert "ensure-mac-local-signing-identity.sh" not in build_source
+
+
+def test_packaged_smoke_failures_cannot_write_real_user_crash_logs() -> None:
+    build_source = (ROOT / "scripts" / "build-mac.sh").read_text(encoding="utf-8")
+    qa_source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
+    release_source = (ROOT / "scripts" / "release-mac.sh").read_text(
+        encoding="utf-8"
+    )
+    keychain_source = (
+        ROOT / "scripts" / "check-mac-keychain-upgrade.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'DEBRIEF_DATA_DIR="$SMOKE_DATA_ROOT/product-flow"' in build_source
+    for isolated_dir in (
+        "credential-store",
+        "keychain-upgrade",
+        "exercise-sandbox",
+        "quest-flow",
+        "curriculum-cache",
+        "product-flow",
+    ):
+        assert f'DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/{isolated_dir}"' in qa_source
+    for isolated_dir in (
+        "exercise-sandbox",
+        "quest-flow",
+        "product-flow",
+        "distributed-exercise-sandbox",
+        "distributed-quest-flow",
+        "distributed-product-flow",
+    ):
+        assert (
+            f'DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/{isolated_dir}"'
+            in release_source
+        )
+    assert (
+        'SMOKE_DATA_DIR="${DEBRIEF_DATA_DIR:-'
+        '$PWD/build/keychain-upgrade-smoke-data}"'
+    ) in keychain_source
+    assert 'export DEBRIEF_DATA_DIR="$SMOKE_DATA_DIR"' in keychain_source
 
 
 def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:

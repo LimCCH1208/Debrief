@@ -20,6 +20,10 @@ READER="$READER_APP/Contents/MacOS/debrief"
 [[ -x "$WRITER" ]] || fail "writer executable is missing"
 [[ -x "$READER" ]] || fail "reader executable is missing"
 
+SMOKE_DATA_DIR="${DEBRIEF_DATA_DIR:-$PWD/build/keychain-upgrade-smoke-data}"
+mkdir -p "$SMOKE_DATA_DIR"
+export DEBRIEF_DATA_DIR="$SMOKE_DATA_DIR"
+
 RUN_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 SERVICE="com.debrief.qa.keychain-upgrade.$RUN_ID"
 PREVIOUS_SERVICE="$SERVICE.v3"

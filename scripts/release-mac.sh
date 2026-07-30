@@ -47,6 +47,7 @@ NOTARY_LOG="$RELEASE_DIR/notary-log-${VERSION}-${BUILD_NUMBER}.json"
 MANIFEST="$DMG.manifest.json"
 CRASH_GATE_MARKER="$PWD/build/release-native-crash-gate.marker"
 CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
+RELEASE_SMOKE_DATA_ROOT="$PWD/build/release-smoke-data"
 [[ -n "$VERSION" ]] || fail "project version is missing from pyproject.toml"
 if [[ "${1:-}" == "--preflight" ]]; then
   printf 'release preflight passed: version=%s build=%s arch=%s report=%s\n' \
@@ -58,6 +59,7 @@ fi
   || fail "working tree must be clean before a release build"
 GIT_COMMIT="$(git rev-parse HEAD)"
 mkdir -p "$PWD/build"
+rm -rf "$RELEASE_SMOKE_DATA_ROOT"
 printf 'build=%s\n' "$BUILD_NUMBER" > "$CRASH_GATE_MARKER"
 
 export DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER"
@@ -80,11 +82,14 @@ printf '%s\n' "$SIGN_INFO" | grep -E '^Timestamp=' >/dev/null \
   || fail "release app is missing a secure signing timestamp"
 codesign -d --entitlements :- "$APP" 2>&1 | grep -F "com.apple.security.get-task-allow" >/dev/null \
   && fail "release app must not include get-task-allow"
-"$APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/exercise-sandbox" \
+  "$APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "packaged exercise sandbox smoke failed"
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/quest-flow" \
 QT_QPA_PLATFORM=offscreen \
 "$APP/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "packaged course quest smoke failed"
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/product-flow" \
 QT_QPA_PLATFORM=offscreen \
 "$APP/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "packaged product flow smoke failed"
@@ -151,11 +156,14 @@ scripts/check-macos-privacy-descriptions.sh "$VERIFY_APP"
   || fail "distributed app architecture does not match the release channel"
 codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"
 spctl -a --type execute -vv "$VERIFY_APP"
-"$VERIFY_APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/distributed-exercise-sandbox" \
+  "$VERIFY_APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "distributed app exercise sandbox smoke failed"
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/distributed-quest-flow" \
 QT_QPA_PLATFORM=offscreen \
 "$VERIFY_APP/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "distributed app course quest smoke failed"
+DEBRIEF_DATA_DIR="$RELEASE_SMOKE_DATA_ROOT/distributed-product-flow" \
 QT_QPA_PLATFORM=offscreen \
 "$VERIFY_APP/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "distributed app product flow smoke failed"

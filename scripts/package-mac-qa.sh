@@ -14,6 +14,7 @@ INSTALL_APP="$INSTALL_ROOT/Applications/debrief.app"
 INSTALL_DATA="$INSTALL_ROOT/user-data"
 INSTALL_MARKER="$INSTALL_DATA/install-persistence.marker"
 CRASH_GATE_MARKER="$PWD/build/qa-native-crash-gate.marker"
+QA_SMOKE_DATA_ROOT="$PWD/build/qa-packaged-smoke-data"
 PREVIOUS_APP="${DEBRIEF_QA_PREVIOUS_APP:-}"
 SOURCE_HEAD_VERIFIED=false
 if [[ -z "$PREVIOUS_APP" && -d "/Applications/debrief.app" ]]; then
@@ -29,6 +30,7 @@ fail() {
 [[ "$(uname -m)" == "arm64" ]] || fail "local QA package requires Apple Silicon"
 [[ -n "$VERSION" ]] || fail "project version is missing"
 mkdir -p "$PWD/build"
+rm -rf "$QA_SMOKE_DATA_ROOT"
 printf 'qa-package-start\n' > "$CRASH_GATE_MARKER"
 
 if [[ -n "${1:-}" && "${1:-}" != "--skip-build" ]]; then
@@ -132,27 +134,33 @@ diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$MOUNT_DI
 DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
 DEBRIEF_QA_CREDENTIAL_SECRET="$KEYCHAIN_QA_SECRET" \
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/credential-store" \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke write \
   || fail "mounted DMG credential-store write smoke failed"
 DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
 DEBRIEF_QA_CREDENTIAL_SECRET="$KEYCHAIN_QA_SECRET" \
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/credential-store" \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke read \
   || fail "mounted DMG credential-store read smoke failed"
 DEBRIEF_KEYCHAIN_SERVICE="$KEYCHAIN_QA_SERVICE" \
 DEBRIEF_KEYCHAIN_ACCOUNT="$KEYCHAIN_QA_ACCOUNT" \
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/credential-store" \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --credential-store-smoke delete \
   || fail "mounted DMG credential-store delete smoke failed"
 if [[ -n "$PREVIOUS_APP" ]]; then
-  scripts/check-mac-keychain-upgrade.sh \
+  DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/keychain-upgrade" \
+    scripts/check-mac-keychain-upgrade.sh \
     "$PREVIOUS_APP" \
     "$MOUNT_DIR/debrief.app" \
     || fail "mounted DMG cross-build credential-store smoke failed"
   KEYCHAIN_CROSS_BUILD_GATE=true
 fi
-"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/exercise-sandbox" \
+  "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "mounted DMG exercise sandbox smoke failed"
 rm -rf "$QUEST_MOTION_AUDIT_DIR"
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/quest-flow" \
 DEBRIEF_REDUCE_MOTION=0 \
 DEBRIEF_QA_QUEST_MOTION_DIR="$QUEST_MOTION_AUDIT_DIR" \
 QT_QPA_PLATFORM=offscreen \
@@ -164,8 +172,10 @@ QT_QPA_PLATFORM=offscreen \
   || fail "quest settlement screenshot was not preserved"
 [[ -s "$QUEST_MOTION_AUDIT_DIR/07-next-quest-opened.png" ]] \
   || fail "direct next quest screenshot was not preserved"
-"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --curriculum-cache-smoke \
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/curriculum-cache" \
+  "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --curriculum-cache-smoke \
   || fail "mounted DMG curriculum cache recovery smoke failed"
+DEBRIEF_DATA_DIR="$QA_SMOKE_DATA_ROOT/product-flow" \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "mounted DMG product flow smoke failed"

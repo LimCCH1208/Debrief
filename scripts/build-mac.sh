@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 APP_EXECUTABLE="$PWD/dist/debrief.app/Contents/MacOS/debrief"
 CRASH_GATE_MARKER="$PWD/build/native-crash-gate.marker"
 CRASH_GATE_REPORT="$PWD/build/native-crash-gate.json"
+SMOKE_DATA_ROOT="$PWD/build/app-smoke-data"
 
 DEBRIEF_BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 export DEBRIEF_BUILD_NUMBER
@@ -34,6 +35,7 @@ fi
 
 mkdir -p build
 rm -f "$CRASH_GATE_REPORT"
+rm -rf "$SMOKE_DATA_ROOT"
 printf 'build=%s\n' "$DEBRIEF_BUILD_NUMBER" > "$CRASH_GATE_MARKER"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/build/uv-cache}"
 export PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"
@@ -57,13 +59,14 @@ if [[ "${DEBRIEF_LOCAL_QA_SIGNING:-}" == "1" ]]; then
     "$PWD/dist/debrief.app"
 fi
 
-DEBRIEF_DATA_DIR="$PWD/build/smoke-data" \
+DEBRIEF_DATA_DIR="$SMOKE_DATA_ROOT/launch" \
 DEBRIEF_REDUCE_MOTION=1 \
 DEBRIEF_USE_KEYCHAIN=0 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE"
 
+DEBRIEF_DATA_DIR="$SMOKE_DATA_ROOT/product-flow" \
 DEBRIEF_REDUCE_MOTION=1 \
 QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE" --product-flow-smoke
