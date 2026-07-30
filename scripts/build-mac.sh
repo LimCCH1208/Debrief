@@ -49,6 +49,11 @@ uv sync --frozen --group dev
 .venv/bin/python -m pytest tests -q
 .venv/bin/python -m PyInstaller installer/debrief.spec --noconfirm --clean
 
+[[ -f "$PWD/dist/debrief.app/Contents/Frameworks/litellm/integrations/generic_api/generic_api_compatible_callbacks.json" ]] || {
+  printf 'build error: frozen LiteLLM generic API callback catalog is missing\n' >&2
+  exit 1
+}
+
 if [[ "${DEBRIEF_LOCAL_QA_SIGNING:-}" == "1" ]]; then
   codesign \
     --force \

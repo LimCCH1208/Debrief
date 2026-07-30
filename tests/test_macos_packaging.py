@@ -41,6 +41,8 @@ def test_macos_bundle_excludes_qt_developer_apps() -> None:
     assert "model_prices_and_context_window_backup.json" in spec
     assert "anthropic_beta_headers_config.json" in spec
     assert '"containers" / "endpoints.json"' in spec
+    assert '"generic_api_compatible_callbacks.json"' in spec
+    assert '"litellm/integrations/generic_api"' in spec
     assert '"litellm/litellm_core_utils/tokenizers"' in spec
     assert '"litellm.litellm_core_utils.tokenizers"' in spec
     assert "def _is_litellm_client_module" in spec
@@ -73,6 +75,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "DEBRIEF_USE_KEYCHAIN=0" in build_script
     assert "DEBRIEF_SMOKE_EXIT_MS=1200" in build_script
     assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
+    assert "frozen LiteLLM generic API callback catalog is missing" in build_script
     assert 'os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0")' in entrypoint
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
     assert '"--runtime-budget-report"' in entrypoint
@@ -104,6 +107,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert '"grade_timeout_recovery_verified"' in live_model_gate
     assert '"grade_authentication_recovery_verified"' in live_model_gate
     assert '"retry_authentication_recovery_verified"' in live_model_gate
+    assert 'not report.get("real_project")' in live_model_gate
     assert '"00c-course-stream-recovered.png"' in live_model_gate
     assert '"01b2-lesson-json-recovered.png"' in live_model_gate
     assert "check-new-macos-crashes.py" in build_script

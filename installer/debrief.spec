@@ -102,6 +102,15 @@ litellm_datas = [
     (str(litellm_package_path / "anthropic_beta_headers_config.json"), "litellm"),
     (str(litellm_package_path / "containers" / "endpoints.json"), "litellm/containers"),
     (
+        str(
+            litellm_package_path
+            / "integrations"
+            / "generic_api"
+            / "generic_api_compatible_callbacks.json"
+        ),
+        "litellm/integrations/generic_api",
+    ),
+    (
         str(litellm_package_path / "litellm_core_utils" / "tokenizers"),
         "litellm/litellm_core_utils/tokenizers",
     ),
