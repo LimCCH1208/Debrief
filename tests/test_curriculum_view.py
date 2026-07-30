@@ -2437,6 +2437,56 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     host.close()
 
 
+def test_blocking_quest_beat_first_input_finishes_reveal(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 01 / 03", "找到异步入口",
+            "先读证据，再完成最小实验。", "focus", 1800,
+        ),
+    )
+    app.processEvents()
+
+    assert overlay.isVisible()
+    assert not overlay._continue_button.isVisible()
+
+    QTest.mouseClick(
+        overlay,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(overlay.width() - 24, overlay.height() - 24),
+    )
+    app.processEvents()
+
+    assert overlay.isVisible()
+    assert overlay._progress == 1.0
+    assert overlay._continue_button.isVisible()
+    assert overlay._continue_button.hasFocus()
+
+    QTest.mouseClick(
+        overlay,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(overlay.width() - 24, overlay.height() - 24),
+    )
+    app.processEvents()
+
+    assert not overlay.isVisible()
+    host.close()
+
+
 def test_quest_beat_uses_plain_chinese_labels_and_neutral_graphite_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

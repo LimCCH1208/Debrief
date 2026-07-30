@@ -2999,8 +2999,23 @@ class _QuestBeatOverlay(QWidget):
             if self._progress >= threshold
         )
 
+    def _finish_blocking_reveal(self) -> bool:
+        if (
+            not self._blocking
+            or self._continue_button.isVisible()
+            or self._progress >= 1.0
+        ):
+            return False
+        self._animation.stop()
+        self._set_progress(1.0)
+        self._show_continue()
+        return True
+
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
         if self._blocking:
+            if self._finish_blocking_reveal():
+                event.accept()
+                return
             self.dismiss()
             event.accept()
             return
@@ -3008,8 +3023,15 @@ class _QuestBeatOverlay(QWidget):
 
     def keyPressEvent(self, event):  # noqa: N802 - Qt override
         if self._blocking and event.key() in {
-            Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Escape,
+            Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Space,
         }:
+            if self._finish_blocking_reveal():
+                event.accept()
+                return
+            self.dismiss()
+            event.accept()
+            return
+        if self._blocking and event.key() == Qt.Key.Key_Escape:
             self.dismiss()
             event.accept()
             return

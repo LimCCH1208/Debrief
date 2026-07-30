@@ -33,8 +33,9 @@ def run_packaged_quest_flow_smoke() -> int:
 
     os.environ["DEBRIEF_REDUCE_MOTION"] = "0"
 
-    from PySide6.QtCore import QAbstractAnimation, Qt
+    from PySide6.QtCore import QAbstractAnimation, QPoint, Qt
     from PySide6.QtGui import QFont
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QWidget
 
     from ..engine.curriculum_planner import (
@@ -103,6 +104,14 @@ def run_packaged_quest_flow_smoke() -> int:
     ))
     if overlay._animation.state() != QAbstractAnimation.State.Running:
         raise RuntimeError("quest story entrance animation did not start")
+    QTest.mouseClick(
+        overlay,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(overlay.width() - 24, overlay.height() - 24),
+    )
+    app.processEvents()
+    if not overlay.isVisible() or overlay._progress != 1.0:
+        raise RuntimeError("first quest input skipped the story instead of revealing it")
     wait_until(lambda: overlay._continue_button.isVisible(), "story action")
     if not overlay.isVisible() or not overlay.is_blocking_beat():
         raise RuntimeError("quest story beat did not enter its blocking state")
