@@ -39,6 +39,35 @@ dependencies = ["PySide6>=6.6", "litellm>=1.50"]
     assert idx["source"] == "local"
 
 
+def test_local_project_index_prioritizes_real_entry_cues_over_repo_noise(tmp_path):
+    project = tmp_path / "debrief"
+    project.mkdir()
+    for directory in ("$tmp", ".github", "temp", "src", "tests", "tools"):
+        (project / directory).mkdir()
+    (project / ".env.example").write_text("API_KEY=\n", encoding="utf-8")
+    (project / "reference.png").write_bytes(b"not-an-entry")
+    (project / "uv.lock").write_text("", encoding="utf-8")
+    (project / "main.py").write_text("print('debrief')\n", encoding="utf-8")
+    (project / "README.md").write_text("# debrief\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        "[project]\nname = 'debrief'\n",
+        encoding="utf-8",
+    )
+
+    idx = project_namer.build_local_project_index(project)
+
+    assert idx["cues"] == ["main.py", "src", "README.md", "tests"]
+    assert idx["detail"].endswith("入口线索: main.py / src / README.md / tests")
+    assert not {
+        "$tmp",
+        ".github",
+        ".env.example",
+        "temp",
+        "reference.png",
+        "uv.lock",
+    }.intersection(idx["cues"])
+
+
 def test_cached_project_index_normalizes_legacy_cache(monkeypatch, tmp_path):
     data_dir = tmp_path / "data"
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))

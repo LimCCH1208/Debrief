@@ -34,6 +34,53 @@ _MAX_CUE_CHARS = 36
 _MAX_TECH_CHARS = 30
 _MAX_DISAMBIGUATED_TITLE_CHARS = 36
 _LEGACY_LIST_ITEM_CHARS = 18
+_PATH_CUE_PRIORITY = (
+    "main.py",
+    "app.py",
+    "server.py",
+    "manage.py",
+    "index.ts",
+    "index.tsx",
+    "index.js",
+    "index.jsx",
+    "src",
+    "app",
+    "lib",
+    "README.md",
+    "README.rst",
+    "README.txt",
+    "tests",
+    "test",
+    "package.json",
+    "pyproject.toml",
+    "Cargo.toml",
+    "go.mod",
+)
+_PATH_CUE_NOISE_NAMES = {
+    "$tmp",
+    "tmp",
+    "temp",
+    "build",
+    "dist",
+    "out",
+    "output",
+    "coverage",
+    "logs",
+    "node_modules",
+    "__pycache__",
+}
+_PATH_CUE_NOISE_SUFFIXES = {
+    ".lock",
+    ".log",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+}
 
 
 def _appdata() -> Path:
@@ -336,9 +383,16 @@ def _detect_tech(path: Path, dependencies: list | None = None) -> list[str]:
 
 def _path_cues(path: Path) -> list[str]:
     children = _iter_visible_children(path)
-    names = [c.name for c in children[:10]]
+    candidates = [
+        child
+        for child in children
+        if not child.name.startswith((".", "$"))
+        and child.name.casefold() not in _PATH_CUE_NOISE_NAMES
+        and child.suffix.casefold() not in _PATH_CUE_NOISE_SUFFIXES
+    ]
+    names = [child.name for child in candidates]
     cues: list[str] = []
-    for preferred in ("src", "app", "debrief", "main.py", "README.md", "package.json", "pyproject.toml", "tests"):
+    for preferred in _PATH_CUE_PRIORITY:
         if preferred in names:
             cues.append(preferred)
     for name in names:
