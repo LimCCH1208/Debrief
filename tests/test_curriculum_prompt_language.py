@@ -115,6 +115,8 @@ def test_retry_prompt_uses_replay_content_language() -> None:
     assert "课程复盘内容 (用户已看过)" in prompt
     assert "答案必须能从课程复盘里推出来" in prompt
     assert "课程复盘里同款用法的变体" in prompt
+    assert "中的至少两个" in prompt
+    assert "先看什么，再判断什么，所以得到什么" in prompt
     assert "这节课的讲解内容" not in prompt
     assert "答案必须能从讲解里推出来" not in prompt
 
