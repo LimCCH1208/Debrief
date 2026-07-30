@@ -587,6 +587,10 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         top = widget.mapTo(viewport, QPoint(0, 0)).y()
         return top < viewport.height() and top + widget.height() > 0
 
+    def fully_visible_in_viewport(widget, viewport) -> bool:
+        top = widget.mapTo(viewport, QPoint(0, 0)).y()
+        return top >= 0 and top + widget.height() <= viewport.height()
+
     def mouse_click(widget) -> None:
         local_pos = QPointF(widget.rect().center())
         global_pos = QPointF(widget.mapToGlobal(widget.rect().center()))
@@ -1273,12 +1277,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                         lesson_page._stepper,
                         lesson_page._scroll.viewport(),
                     )
-                    and visible_in_viewport(
+                    and fully_visible_in_viewport(
                         lesson_page._paragraph_widgets[0],
                         lesson_page._scroll.viewport(),
                     )
                 ),
-                "UI quest did not visibly move from the lesson overview into teaching",
+                "UI quest did not fit the first teaching paragraph into the lesson viewport",
             )
             capture(window, "01c-teaching-first.png")
             mouse_click(lesson_page._stepper._nodes[1])

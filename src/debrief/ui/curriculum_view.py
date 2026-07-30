@@ -206,14 +206,14 @@ class _LearningGuideCue(QFrame):
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(720, 68 if self._compact else 124)
+        return QSize(720, 52 if self._compact else 124)
 
     def set_compact(self, compact: bool) -> None:
         next_compact = bool(compact)
         if next_compact == self._compact:
             return
         self._compact = next_compact
-        height = 68 if self._compact else 124
+        height = 52 if self._compact else 124
         self.setMinimumHeight(height)
         self.setMaximumHeight(height)
         self.updateGeometry()
@@ -4420,7 +4420,7 @@ class CurriculumView(QWidget):
         lesson_layout.setContentsMargins(0, 0, 0, 0)
         lesson_layout.setSpacing(0)
         lesson_commands = QHBoxLayout()
-        lesson_commands.setContentsMargins(24, 10, 24, 10)
+        lesson_commands.setContentsMargins(24, 4, 24, 4)
         self._map_btn = QPushButton("←  返回课程路线")
         self._map_btn.setAccessibleName("返回课程路线")
         self._map_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -4460,7 +4460,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(410)
+        self._sidebar.setMinimumWidth(340)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -4488,7 +4488,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([460, 820])
+        self._splitter.setSizes([360, 920])
         self._splitter.setChildrenCollapsible(False)
         lesson_layout.addWidget(self._splitter, 1)
         self._body_stack.addWidget(lesson_shell)
@@ -5224,8 +5224,8 @@ class CurriculumView(QWidget):
         self._command_wrap.setVisible(not compact)
         self._learning_cue.set_compact(compact)
         if compact:
-            self._top_wrap.setMinimumHeight(88)
-            self._top_wrap.setMaximumHeight(88)
+            self._top_wrap.setMinimumHeight(72)
+            self._top_wrap.setMaximumHeight(72)
         else:
             self._top_wrap.setMaximumHeight(16777215)
             self._top_wrap.setMinimumHeight(160)

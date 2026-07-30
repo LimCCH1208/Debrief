@@ -4478,8 +4478,8 @@ class LessonPage(QWidget):
         self._content.setMaximumWidth(1100)
         self._scroll.setWidget(self._content)
         self._v = QVBoxLayout(self._content)
-        self._v.setContentsMargins(30, 24, 30, 30)
-        self._v.setSpacing(18)
+        self._v.setContentsMargins(24, 18, 24, 28)
+        self._v.setSpacing(16)
 
         # 默认显示 loading
         self.show_loading()
