@@ -1933,7 +1933,22 @@ class CurriculumController:
         exercise.runtime_elapsed_ms = 0
         exercise.runtime_started_at = datetime.now().isoformat(timespec="microseconds")
         from ..engine import curriculum_planner
-        curriculum_planner.save_curriculum(self._mw._curriculum)
+        try:
+            runtime_started_saved = curriculum_planner.save_curriculum(
+                self._mw._curriculum
+            )
+        except Exception:
+            logger.exception("关卡运行开始状态缓存保存失败: {}", lesson_key)
+            runtime_started_saved = False
+        if runtime_started_saved is False:
+            self._runtime_project_tokens.pop(lesson_key, None)
+            self._handle_runtime_persistence_failure(
+                lesson_key,
+                exercise,
+                "运行验证尚未开始：运行状态没有安全保存。"
+                "请重新运行验证。",
+                save_curriculum=False,
+            )
 
     def on_exercise_runtime_recorded(
         self,

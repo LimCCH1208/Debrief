@@ -1666,6 +1666,67 @@ def test_wrong_grade_waits_for_its_runtime_receipt_before_retry(monkeypatch) -> 
     assert exercise.runtime_elapsed_ms == 9
 
 
+def test_runtime_start_cache_failure_invalidates_attempt_before_receipt(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+
+    def fail_runtime_start(_curriculum) -> None:
+        raise sqlite3.OperationalError("disk is unavailable")
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        fail_runtime_start,
+    )
+    attempts: list[tuple] = []
+    mw._on_exercise_finished = lambda *args, **_kwargs: attempts.append(args)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "failed-start")
+
+    assert exercise.runtime_status == "interrupted"
+    assert exercise.runtime_exit_code is None
+    assert "尚未开始" in exercise.runtime_error
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+    assert mw._curriculum_view.runtime_save_failures == [
+        (
+            "lesson-1#0",
+            "运行验证尚未开始：运行状态没有安全保存。请重新运行验证。",
+        )
+    ]
+
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0",
+        "print(4)",
+        "4\n",
+        "",
+        0,
+        9,
+        "failed-start",
+    )
+
+    assert attempts == []
+    assert exercise.runtime_status == "interrupted"
+
+
 def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.engine import curriculum_planner

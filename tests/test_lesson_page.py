@@ -1011,6 +1011,73 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     app.processEvents()
 
 
+def test_runtime_start_save_failure_stops_run_and_answer_submission(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="runtime-save", title="观察输出"),
+        LessonDetail(
+            content_md="## 1. 观察\n\n先预测，再验证。",
+            exercises=[
+                Exercise(
+                    type="predict_output",
+                    intro="输出什么？",
+                    code="print(4)",
+                    expected_output="4",
+                )
+            ],
+        ),
+    )
+    widget = page._exercise_widgets[0]
+    widget._answer_input.setText("4")
+    submitted: list[tuple[str, str]] = []
+    starts: list[tuple[str, str]] = []
+
+    def persist_runtime_start(lesson_key: str, runtime_token: str) -> None:
+        starts.append((lesson_key, runtime_token))
+        if len(starts) == 1:
+            page.show_runtime_save_failure(
+                lesson_key,
+                "运行验证尚未开始：运行状态没有安全保存。请重新运行验证。",
+            )
+
+    page.exercise_runtime_started.connect(persist_runtime_start)
+    page.exercise_submitted.connect(
+        lambda lesson_key, answer: submitted.append((lesson_key, answer))
+    )
+    widget._on_submit()
+    app.processEvents()
+
+    assert len(starts) == 1
+    assert starts[0][0] == "runtime-save#0"
+    assert submitted == []
+    assert widget._runtime_thread is None
+    assert widget.runtime_persistence_failed()
+    assert widget._submit_btn.text() == "重新运行验证"
+    assert widget._answer_input.text() == "4"
+    assert "运行准备未保存" in widget._feedback_view.toPlainText()
+
+    widget._on_submit()
+    app.processEvents()
+
+    assert len(starts) == 2
+    assert submitted == [("runtime-save#0", "4")]
+    assert not widget.runtime_persistence_failed()
+
+    widget.request_stop()
+    widget.wait(2000)
+    page.close()
+    app.processEvents()
+
+
 def test_blocked_checkpoint_registers_runtime_token_before_receipt(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

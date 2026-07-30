@@ -257,6 +257,7 @@ def test_runtime_save_failure_keeps_answer_and_requires_fresh_validation(
     assert widget._submit_btn.text() == "重新运行验证"
     assert widget._submit_btn.isEnabled()
     assert widget._submit_btn.accessibleName() == "重新运行并保存当前答案验证"
+    assert widget.runtime_persistence_failed()
     assert "运行记录未保存" in widget._feedback_view.toPlainText()
     assert "请重新运行验证" in widget._feedback_view.toPlainText()
 

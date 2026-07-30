@@ -2312,6 +2312,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._runtime_receipt: RuntimeReceipt | None = None
         self._runtime_thread: QThread | None = None
         self._runtime_worker: _LessonSandboxWorker | None = None
+        self._runtime_persistence_failure_message = ""
         auto_runtime_required = ex_type in {"predict_output", "describe_state"}
         runtime_requested = (
             auto_runtime_required
@@ -2607,7 +2608,11 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._grade_indicator.start()
 
     def _start_runtime_validation(self) -> None:
-        if not self._runtime_eligible or self._runtime_receipt is not None:
+        if (
+            not self._runtime_eligible
+            or self._runtime_receipt is not None
+            or self._runtime_persistence_failure_message
+        ):
             return
         if self._runtime_thread is not None:
             return
@@ -2664,7 +2669,10 @@ class PredictOutputWidget(_SourceFieldFrame):
                 exit_code,
                 elapsed_ms,
             )
-            if self._last_grade_payload is not None:
+            if (
+                self._last_grade_payload is not None
+                and not self._runtime_persistence_failure_message
+            ):
                 self._render_execution_trace(*self._last_grade_payload)
         finally:
             thread = self._runtime_thread
@@ -2724,6 +2732,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             if self._grade == "correct":
                 self.continue_requested.emit()
             return
+        self.prepare_runtime_attempt()
         # MCQ: 找选中的 source option, 索引 -> 字母 (A/B/C/D)
         if self._ex_type == "mcq" and self._mcq_buttons:
             ans = ""
@@ -2737,8 +2746,8 @@ class PredictOutputWidget(_SourceFieldFrame):
                 option.setEnabled(False)
             self._show_grading_state()
             self._submitted_answer = ans
-            self._start_runtime_validation()
             self.submit_requested.emit(ans)
+            self._start_runtime_validation()
             return
         # 非 mcq 走老路径
         if self._answer_input is None:
@@ -2748,8 +2757,8 @@ class PredictOutputWidget(_SourceFieldFrame):
             return
         self._show_grading_state()
         self._submitted_answer = ans
-        self._start_runtime_validation()
         self.submit_requested.emit(ans)
+        self._start_runtime_validation()
 
     def _current_draft(self) -> str:
         if self._ex_type == "mcq":
@@ -2856,6 +2865,10 @@ class PredictOutputWidget(_SourceFieldFrame):
 
     def show_runtime_save_failure(self, message: str) -> None:
         """Keep the answer while requiring a fresh, durably recorded run."""
+        self._runtime_persistence_failure_message = (
+            message or "运行回执没有保存，请重新运行验证。"
+        ).strip()
+        self._runtime_token = ""
         self._runtime_receipt = None
         self._answered = False
         self._grade = ""
@@ -2878,17 +2891,29 @@ class PredictOutputWidget(_SourceFieldFrame):
         if self._answer_slot is not None:
             self._answer_slot.set_state("error")
         safe_message = html.escape(
-            (message or "运行回执没有保存，请重新运行验证。").strip()
+            self._runtime_persistence_failure_message
+        )
+        failure_title = (
+            "运行准备未保存"
+            if "尚未开始" in self._runtime_persistence_failure_message
+            else "运行记录未保存"
         )
         self._last_feedback_html = (
             f"<div style='color:{theme.FG_DIM}; font-size:13px; line-height:1.55;'>"
             f"<b style='color:{theme.DEBT_RISK}; font-size:14px;'>"
-            "运行记录未保存</b><br><br>"
+            f"{failure_title}</b><br><br>"
             f"{safe_message}</div>"
         )
         self._execution_theatre.hide()
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
+
+    def prepare_runtime_attempt(self) -> None:
+        self._runtime_persistence_failure_message = ""
+        self._runtime_receipt = None
+
+    def runtime_persistence_failed(self) -> bool:
+        return bool(self._runtime_persistence_failure_message)
 
     def set_continue_label(self, text: str) -> None:
         if self._grade != "correct":
@@ -5215,6 +5240,8 @@ class LessonPage(QWidget):
             widget._runtime_lesson_key = lesson_key
             widget._runtime_token = uuid4().hex
             self.exercise_runtime_started.emit(lesson_key, widget._runtime_token)
+            if widget.runtime_persistence_failed():
+                return
         self._on_user_submit(lesson_id, ex_idx, answer)
 
     def _on_checkpoint_runtime(
@@ -5369,9 +5396,11 @@ class LessonPage(QWidget):
             lesson_key = f"{self._lesson_id}#{index}"
             widget._runtime_lesson_key = lesson_key
             widget._runtime_token = uuid4().hex
-            widget._runtime_receipt = None
+            widget.prepare_runtime_attempt()
             widget.set_continue_label("代码验证中")
             self.exercise_runtime_started.emit(lesson_key, widget._runtime_token)
+            if widget.runtime_persistence_failed():
+                return
             widget._start_runtime_validation()
             return
         self._sync_checkpoint_surface()

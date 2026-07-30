@@ -708,6 +708,35 @@ def main() -> None:
     lesson._scroll.verticalScrollBar().setValue(lesson._scroll.verticalScrollBar().maximum())
     render(app, lesson, "02f-lesson-single-checkpoint.png", (920, 760), close=False, capture_mode="grab")
 
+    runtime_start_failure = LessonPage()
+    runtime_start_failure.show_lesson(
+        spec,
+        deepcopy(detail),
+        teaching_complete=True,
+    )
+    runtime_start_failure._exercise_widgets[0]._answer_input.setText(
+        "先等待 load_trace 返回结果"
+    )
+    runtime_start_failure.show_runtime_save_failure(
+        f"{spec.id}#0",
+        "运行验证尚未开始：运行状态没有安全保存。请重新运行验证。",
+    )
+    runtime_start_failure.resize(920, 760)
+    runtime_start_failure.show()
+    app.processEvents()
+    runtime_start_failure._scroll.ensureWidgetVisible(
+        runtime_start_failure._exercise_widgets[0],
+        0,
+        28,
+    )
+    render(
+        app,
+        runtime_start_failure,
+        "02q-lesson-runtime-start-retry.png",
+        (920, 760),
+        capture_mode="grab",
+    )
+
     transfer_lesson = LessonPage()
     transfer_lesson.show_lesson(spec, deepcopy(detail))
     transfer_lesson.apply_grade_indexed(0, "correct", "理解检查通过", "", "")
