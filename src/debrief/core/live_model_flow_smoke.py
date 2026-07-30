@@ -1311,6 +1311,40 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest prefetch did not settle before grading recovery check",
             )
             first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
+            if first_widget._mcq_buttons:
+                draft_answer = "A"
+                first_widget._mcq_buttons[0].setChecked(True)
+            else:
+                if first_widget._answer_input is None:
+                    raise RuntimeError(
+                        "UI quest first checkpoint has no draft input"
+                    )
+                draft_answer = "我先记下入口线索，暂时不提交"
+                first_widget._answer_input.setText(draft_answer)
+                first_widget._answer_input.textEdited.emit(draft_answer)
+
+            def persisted_draft() -> bool:
+                cached = curriculum_planner.load_curriculum(project_id)
+                if cached is None:
+                    return False
+                cached_detail = cached.details.get(first_id)
+                if cached_detail is None or not cached_detail.exercises:
+                    return False
+                return cached_detail.exercises[0].user_answer == draft_answer
+
+            wait_until(
+                persisted_draft,
+                "UI quest did not persist the unsubmitted checkpoint draft",
+            )
+            if window._grade_workers:
+                raise RuntimeError(
+                    "unsubmitted checkpoint draft incorrectly started grading"
+                )
+            if int(db.get_learning_progress().get("total_xp") or 0) != 0:
+                raise RuntimeError(
+                    "unsubmitted checkpoint draft incorrectly awarded XP"
+                )
+            capture(window, "01e-unsubmitted-draft-saved.png")
             network_answer = f"{detail.exercises[0].expected_output}。"
             _arm_qa_relay_failures(api_base, count=3)
             submit(first_widget, network_answer)
@@ -2441,6 +2475,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                             "first_course_generation_recovery_verified": True,
                             "first_course_partial_stream_recovery_verified": True,
                             "first_lesson_truncated_json_recovery_verified": True,
+                            "unsubmitted_draft_persisted_verified": True,
                             "grade_rate_limit_recovery_verified": True,
                             "grade_timeout_recovery_verified": True,
                             "grade_authentication_recovery_verified": True,

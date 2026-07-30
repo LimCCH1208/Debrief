@@ -245,6 +245,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert journey["restart_resume_direct_lesson_verified"] is True
     assert journey["same_process_restart_verified"] is True
     assert journey["model_key_recovery_verified"] is True
+    assert journey["unsubmitted_draft_persisted_verified"] is True
     assert journey["grade_rate_limit_recovery_verified"] is True
     assert journey["grade_timeout_recovery_verified"] is True
     assert journey["grade_authentication_recovery_verified"] is True

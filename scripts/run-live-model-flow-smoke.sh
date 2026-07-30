@@ -257,6 +257,7 @@ expected = {
     "01-course-map.png",
     "01b-lesson-generation-recovery.png",
     "01b2-lesson-json-recovered.png",
+    "01e-unsubmitted-draft-saved.png",
     "02a-rate-limit-retry.png",
     "02b-timeout-retry.png",
     "02c-model-key-recovery.png",
