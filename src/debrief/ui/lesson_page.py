@@ -2263,6 +2263,7 @@ class _LessonSandboxWorker(QObject):
 class PredictOutputWidget(_SourceFieldFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
+    draft_changed = Signal(str)
     continue_requested = Signal()
     runtime_finished = Signal(str, str, str, int, int)
     runtime_settled = Signal()
@@ -2299,6 +2300,11 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
         self._submitted_answer = str(user_answer or "").strip()
+        self._last_draft_emitted = self._submitted_answer
+        self._draft_timer = QTimer(self)
+        self._draft_timer.setSingleShot(True)
+        self._draft_timer.setInterval(450)
+        self._draft_timer.timeout.connect(self._flush_draft_save)
         self._last_feedback_html = ""
         self._last_grade_payload: tuple[str, str, str, str] | None = None
         self._runtime_receipt: RuntimeReceipt | None = None
@@ -2435,6 +2441,8 @@ class PredictOutputWidget(_SourceFieldFrame):
                 selected_index = ord(selected) - ord("A")
                 if selected_index < len(self._mcq_buttons):
                     self._mcq_buttons[selected_index].setChecked(True)
+            for option in self._mcq_buttons:
+                option.toggled.connect(self._schedule_draft_save)
             v.addLayout(mcq_box)
         else:
             self._answer_input = QLineEdit()
@@ -2450,6 +2458,8 @@ class PredictOutputWidget(_SourceFieldFrame):
             )
             self._answer_input.returnPressed.connect(self._on_submit)
             self._answer_input.setText(user_answer or "")
+            self._answer_input.textEdited.connect(self._schedule_draft_save)
+            self._answer_input.editingFinished.connect(self._flush_draft_save)
             self._answer_slot = _AnswerSourceSlot(self._answer_input)
             ans_row.addWidget(self._answer_slot, 1)
 
@@ -2699,6 +2709,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         return self._runtime_thread is None or self._runtime_thread.wait(max(0, int(wait_ms)))
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._flush_draft_save()
         self.request_stop()
         if not self.wait(1500):
             event.ignore()
@@ -2706,6 +2717,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         super().closeEvent(event)
 
     def _on_submit(self) -> None:
+        self._draft_timer.stop()
         if self._answered:
             if self._grade == "correct":
                 self.continue_requested.emit()
@@ -2737,8 +2749,34 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._start_runtime_validation()
         self.submit_requested.emit(ans)
 
+    def _current_draft(self) -> str:
+        if self._ex_type == "mcq":
+            for i, option in enumerate(self._mcq_buttons):
+                if option.isChecked():
+                    return chr(ord("A") + i)
+            return ""
+        if self._answer_input is None:
+            return ""
+        return self._answer_input.text().strip()
+
+    def _schedule_draft_save(self, *_args) -> None:
+        if not self._answered:
+            self._draft_timer.start()
+
+    def _flush_draft_save(self) -> None:
+        if self._answered:
+            self._draft_timer.stop()
+            return
+        self._draft_timer.stop()
+        draft = self._current_draft()
+        if draft == self._last_draft_emitted:
+            return
+        self._last_draft_emitted = draft
+        self.draft_changed.emit(draft)
+
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """收到判分结果时调用."""
+        self._draft_timer.stop()
         self._answered = True
         self._grade = (grade or "").strip().lower()
         if self._answer_input is not None:
@@ -4376,6 +4414,7 @@ class LessonPage(QWidget):
 
     code_ref_clicked = Signal(str, int)  # file, line
     exercise_submitted = Signal(str, str)  # lesson_id, user_answer
+    exercise_draft_changed = Signal(str, str)
     exercise_executed = Signal(str, str, str, int, int)
     exercise_runtime_started = Signal(str, str)
     exercise_runtime_recorded = Signal(str, str, str, str, int, int, str)
@@ -4512,6 +4551,7 @@ class LessonPage(QWidget):
 
     def request_stop(self) -> None:
         for widget in self._runtime_widgets():
+            widget._flush_draft_save()
             widget.request_stop()
 
     def wait(self, wait_ms: int) -> bool:
@@ -4886,6 +4926,10 @@ class LessonPage(QWidget):
             w.submit_requested.connect(
                 lambda ans, lid=spec.id, j=idx, widget=w:
                 self._on_checkpoint_submit(lid, j, widget, ans)
+            )
+            w.draft_changed.connect(
+                lambda draft, lid=spec.id, j=idx:
+                self.exercise_draft_changed.emit(f"{lid}#{j}", draft)
             )
             w.continue_requested.connect(
                 lambda j=idx: self._advance_from_checkpoint(j)

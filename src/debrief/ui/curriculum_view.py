@@ -4125,6 +4125,7 @@ class CurriculumView(QWidget):
 
     code_ref_clicked = Signal(str, int)
     exercise_submitted = Signal(str, str)  # lesson_id, answer
+    exercise_draft_changed = Signal(str, str)
     exercise_executed = Signal(str, str, str, int, int)
     exercise_runtime_started = Signal(str, str)
     exercise_runtime_recorded = Signal(str, str, str, str, int, int, str)
@@ -4467,6 +4468,9 @@ class CurriculumView(QWidget):
         self._lesson_page = LessonPage()
         self._lesson_page.code_ref_clicked.connect(self.code_ref_clicked)
         self._lesson_page.exercise_submitted.connect(self.exercise_submitted)
+        self._lesson_page.exercise_draft_changed.connect(
+            self.exercise_draft_changed
+        )
         self._lesson_page.exercise_executed.connect(self.exercise_executed)
         self._lesson_page.exercise_runtime_started.connect(self.exercise_runtime_started)
         self._lesson_page.exercise_runtime_recorded.connect(self.exercise_runtime_recorded)

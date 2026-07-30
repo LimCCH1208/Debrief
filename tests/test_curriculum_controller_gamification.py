@@ -5868,6 +5868,71 @@ def test_submitted_answer_is_cached_before_grade_worker_finishes(monkeypatch, tm
     assert restored.details["lesson-1"].exercises[0].user_answer == "先等待，再接住结果"
 
 
+def test_unsubmitted_draft_is_cached_without_advancing_course(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-30T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise()])},
+    )
+
+    CurriculumController(mw).on_exercise_draft_changed(
+        "lesson-1#0",
+        "先找到程序入口",
+    )
+
+    restored = curriculum_planner.load_curriculum(7)
+    assert restored is not None
+    assert restored.details["lesson-1"].exercises[0].user_answer == "先找到程序入口"
+    assert mw._grade_workers == {}
+    assert mw._curriculum_view.learning_events == []
+
+
+def test_unsubmitted_draft_save_failure_does_not_claim_recovery(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _value: False)
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise()
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path="/tmp/project",
+        generated_at="2026-07-30T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+
+    CurriculumController(mw).on_exercise_draft_changed(
+        "lesson-1#0",
+        "尚未提交的答案",
+    )
+
+    assert exercise.user_answer == "尚未提交的答案"
+    assert mw._status_label.text == "草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
+    assert mw._grade_workers == {}
+
+
 def test_submit_does_not_start_grading_when_answer_cache_write_fails(
     monkeypatch, tmp_path,
 ) -> None:

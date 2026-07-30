@@ -436,6 +436,124 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page.close()
 
 
+def test_lesson_page_emits_unsubmitted_text_draft_without_advancing(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-1", title="理解项目入口", status="current"),
+        LessonDetail(
+            content_md="先阅读真实代码。",
+            exercises=[Exercise(type="describe_state", intro="入口在哪里？")],
+        ),
+    )
+    drafts: list[tuple[str, str]] = []
+    submissions: list[tuple[str, str]] = []
+    page.exercise_draft_changed.connect(
+        lambda key, answer: drafts.append((key, answer))
+    )
+    page.exercise_submitted.connect(
+        lambda key, answer: submissions.append((key, answer))
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        widget = page._exercise_widgets[0]
+        assert widget._answer_input is not None
+        widget._answer_input.setFocus()
+        QTest.keyClicks(widget._answer_input, "main")
+        QTest.qWait(500)
+
+        assert drafts == [("lesson-1#0", "main")]
+        assert submissions == []
+        assert page._stepper is not None
+        assert page._stepper._current == 0
+    finally:
+        page.close()
+
+
+def test_lesson_page_flushes_pending_draft_before_navigation(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-1", title="理解项目入口", status="current"),
+        LessonDetail(
+            content_md="先阅读真实代码。",
+            exercises=[Exercise(type="describe_state", intro="入口在哪里？")],
+        ),
+    )
+    drafts: list[tuple[str, str]] = []
+    page.exercise_draft_changed.connect(
+        lambda key, answer: drafts.append((key, answer))
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        widget = page._exercise_widgets[0]
+        assert widget._answer_input is not None
+        widget._answer_input.setFocus()
+        QTest.keyClicks(widget._answer_input, "main")
+        page.show_loading("切换课程节点")
+
+        assert drafts == [("lesson-1#0", "main")]
+    finally:
+        page.close()
+
+
+def test_lesson_page_emits_unsubmitted_choice_draft(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-1", title="识别执行顺序", status="current"),
+        LessonDetail(
+            content_md="先阅读真实代码。",
+            exercises=[
+                Exercise(
+                    type="mcq",
+                    intro="哪一个先执行？",
+                    options=["A. 配置", "B. 主函数"],
+                )
+            ],
+        ),
+    )
+    drafts: list[tuple[str, str]] = []
+    page.exercise_draft_changed.connect(
+        lambda key, answer: drafts.append((key, answer))
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        widget = page._exercise_widgets[0]
+        widget._mcq_buttons[1].setChecked(True)
+        widget._flush_draft_save()
+
+        assert drafts == [("lesson-1#0", "B")]
+    finally:
+        page.close()
+
+
 def test_lesson_stage_command_starts_with_teaching_before_current_checkpoint(
     monkeypatch,
 ) -> None:

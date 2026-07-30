@@ -2309,6 +2309,32 @@ class CurriculumController:
         worker.start()
         return True
 
+    def on_exercise_draft_changed(
+        self,
+        lesson_key: str,
+        user_answer: str,
+    ) -> None:
+        """Persist an unsubmitted checkpoint draft without advancing the route."""
+        exercise = self._exercise_for_key(lesson_key)
+        curriculum = self._mw._curriculum
+        if exercise is None or curriculum is None:
+            return
+        answer = str(user_answer or "").strip()
+        if str(getattr(exercise, "user_answer", "") or "").strip() == answer:
+            return
+        exercise.user_answer = answer
+        from ..engine import curriculum_planner
+
+        try:
+            saved = curriculum_planner.save_curriculum(curriculum)
+        except Exception:
+            logger.exception("关卡草稿写入失败: {}", lesson_key)
+            saved = False
+        if saved is False:
+            self._mw._status_label.setText(
+                "草稿未保存 · 当前输入仍在页面中，请检查磁盘空间"
+            )
+
     def _dispatch_grade_progress_worker(self, worker, callback, *args) -> None:
         key = str(getattr(worker, "_debrief_progress_key", "") or "")
         if key and self._progress_workers.get(key) is worker:

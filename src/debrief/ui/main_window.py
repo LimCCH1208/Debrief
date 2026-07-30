@@ -651,6 +651,9 @@ class MainWindow(QMainWindow):
         self._shell_chrome_repaint_timer.timeout.connect(self._repaint_shell_chrome)
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
+        self._curriculum_view.exercise_draft_changed.connect(
+            self._curriculum_ctrl.on_exercise_draft_changed
+        )
         self._curriculum_view.exercise_runtime_started.connect(
             self._curriculum_ctrl.on_exercise_runtime_started
         )
