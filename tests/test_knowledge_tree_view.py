@@ -90,16 +90,25 @@ def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
     assert _repair_action_button_label(1) == "查看概念证据"
     assert _repair_action_button_label(3) == "查看概念证据"
     assert _repair_action_copy(row, 0) == (
-        "先复盘 1 条项目证据",
-        "把陌生概念接到 2 个项目",
-        "把证据接回项目记忆",
+        "看 1 处真实代码",
+        "先确认它在项目里负责什么",
+        "能说清它在当前项目里的作用",
     )
     assert _repair_action_copy(row, 1) == (
-        "完成 1 次练习验证",
-        "来自 2 个项目的证据暴露了这个薄弱点",
-        "能独立说清并复现",
+        "做 1 次短练习",
+        "已经见过它，但还需要无提示判断",
+        "能独立解释并复现",
     )
-    assert _repair_action_copy(row, 3)[0] == "安排一次轻复盘"
+    assert _repair_action_copy(row, 2) == (
+        "无提示复盘一遍",
+        "已经连到上游概念「函数」，现在练稳定回忆",
+        "能在新代码中主动使用",
+    )
+    assert _repair_action_copy(row, 3) == (
+        "安排一次轻复习",
+        "已经掌握，这次只防止遗忘",
+        "保持跨项目迁移能力",
+    )
 
 
 def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
@@ -168,7 +177,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
-        _, practice_label, practice_title = view._overview._outcome_trace_layout(QRectF(0, 0, 960, 162))
+        hero_rect = QRectF(0, 0, 960, 162)
+        subtitle = view._overview._hero_subtitle_layout(hero_rect)
+        _, practice_label, practice_title = view._overview._outcome_trace_layout(hero_rect)
+        assert practice_label.top() - subtitle.bottom() >= 8
         assert practice_title.top() - practice_label.bottom() >= 12
         assert view._repair_stage.accessibleName() == "概念复盘舞台"
         assert view._repair_stage.uses_source_ports()
@@ -237,7 +249,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not view._inspector._lens._empty
         assert view._inspector._lens._source == "1 个来源项目"
         assert view._inspector._lens._concept in {"函数", "测试桩"}
-        assert view._inspector._lens._next_action in {"完成 1 次练习验证", "安排一次轻复盘"}
+        assert view._inspector._lens._next_action in {"做 1 次短练习", "安排一次轻复习"}
         assert "下一步" in view._inspector.accessibleDescription()
         assert view._inspector._lens._action_button.isEnabled()
         assert isinstance(view._inspector._lens._action_button, _ConceptRepairActionButton)

@@ -569,7 +569,7 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(subtitle_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 49, rect.width() * 0.42, 20),
+            self._hero_subtitle_layout(rect),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             "概念复盘图谱 · 项目记忆",
         )
@@ -648,8 +648,11 @@ class _KnowledgeOverview(QFrame):
             _shorten(str(self._focus.get("result") or ""), 18),
         )
 
+    def _hero_subtitle_layout(self, rect: QRectF) -> QRectF:
+        return QRectF(rect.left() + 18, rect.top() + 43, rect.width() * 0.42, 18)
+
     def _outcome_trace_layout(self, rect: QRectF) -> tuple[QRectF, QRectF, QRectF]:
-        signal = QRectF(rect.left() + 18, rect.top() + 67, min(440.0, rect.width() * 0.46), 50)
+        signal = QRectF(rect.left() + 18, rect.top() + 69, min(440.0, rect.width() * 0.46), 50)
         label_rect = QRectF(signal.left(), signal.top(), signal.width(), 14)
         title_rect = QRectF(signal.left(), signal.top() + 27, signal.width(), 22)
         return signal, label_rect, title_rect
@@ -2331,30 +2334,28 @@ def _source_summary(row: dict) -> str:
 
 
 def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
-    source = _source_text(row)
     parent = str(row.get("parent_concept") or "上游概念")
     if level <= 0:
         return (
-            "先复盘 1 条项目证据",
-            f"把陌生概念接到 {source}",
-            "把证据接回项目记忆",
+            "看 1 处真实代码",
+            "先确认它在项目里负责什么",
+            "能说清它在当前项目里的作用",
         )
     if level == 1:
-        reason = "本项目证据暴露了这个薄弱点" if source == "本项目" else f"来自 {source}的证据暴露了这个薄弱点"
         return (
-            "完成 1 次练习验证",
-            reason,
-            "能独立说清并复现",
+            "做 1 次短练习",
+            "已经见过它，但还需要无提示判断",
+            "能独立解释并复现",
         )
     if level == 2:
         return (
             "无提示复盘一遍",
-            f"已连到 {parent}, 还缺稳定回忆",
-            "在新代码中主动复用",
+            f"已经连到上游概念「{parent}」，现在练稳定回忆",
+            "能在新代码中主动使用",
         )
     return (
-        "安排一次轻复盘",
-        "已固化, 防止遗忘回潮",
+        "安排一次轻复习",
+        "已经掌握，这次只防止遗忘",
         "保持跨项目迁移能力",
     )
 
