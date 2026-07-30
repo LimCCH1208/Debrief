@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import re
 from bisect import bisect_right
+from collections import defaultdict, deque
 from collections.abc import Callable
 from pathlib import Path
 
@@ -158,7 +159,7 @@ _JS_SIGNIFICANT_TOKEN = re.compile(
     re.DOTALL | re.VERBOSE,
 )
 _MAX_CONCEPTS_PER_FILE = 240
-_MAX_LEARNING_CONCEPTS = 800
+_MAX_LEARNING_CONCEPTS = 320
 _MAX_EVIDENCE_PER_CONCEPT = 5
 _LEARNING_KIND_PRIORITY = {
     "async_def": 0,
@@ -173,6 +174,27 @@ _LEARNING_KIND_PRIORITY = {
     "import": 3,
     "function_def": 4,
 }
+_LEARNING_KIND_WEIGHT = {
+    "async_def": 2,
+    "class_def": 3,
+    "interface_def": 2,
+    "struct_def": 2,
+    "enum_def": 2,
+    "variable": 1,
+    "context_mgr": 1,
+    "decorator": 1,
+    "call": 1,
+    "import": 2,
+    "function_def": 4,
+}
+_CORE_SOURCE_DIRECTORIES = frozenset({"src", "app", "lib"})
+_AUXILIARY_SOURCE_DIRECTORIES = frozenset({
+    "test",
+    "tests",
+    "fixture",
+    "fixtures",
+    "__snapshots__",
+})
 
 
 def _line_starts(source: str) -> list[int]:
@@ -512,11 +534,88 @@ def extract_all(
     return out
 
 
+def _evidence_source_priority(row: dict) -> int:
+    """Prefer learner-facing source over test scaffolding and fixtures."""
+    raw_path = str(row.get("file") or "").replace("\\", "/")
+    path = Path(raw_path)
+    parts = tuple(part.casefold() for part in path.parts)
+    filename = path.name.casefold()
+    if (
+        any(part in _AUXILIARY_SOURCE_DIRECTORIES for part in parts)
+        or filename.startswith("test_")
+        or filename.endswith((
+            "_test.py",
+            ".test.js",
+            ".test.jsx",
+            ".test.ts",
+            ".test.tsx",
+            ".spec.js",
+            ".spec.jsx",
+            ".spec.ts",
+            ".spec.tsx",
+        ))
+    ):
+        return 2
+    if not parts or len(parts) == 1 or parts[0] in _CORE_SOURCE_DIRECTORIES:
+        return 0
+    return 1
+
+
+def _learning_group_rank(
+    item: tuple[tuple[str, str], list[dict]],
+) -> tuple[int, int, int, int, str]:
+    (_kind, name), evidence = item
+    source_priorities = [_evidence_source_priority(row) for row in evidence]
+    best_source = min(source_priorities, default=2)
+    primary_evidence = sum(priority == best_source for priority in source_priorities)
+    return (
+        best_source,
+        -primary_evidence,
+        -len(evidence),
+        len(name),
+        name.casefold(),
+    )
+
+
+def _weighted_learning_groups(
+    items: list[tuple[tuple[str, str], list[dict]]],
+    limit: int,
+) -> list[tuple[tuple[str, str], list[dict]]]:
+    """Select a balanced vocabulary instead of letting one syntax kind fill it."""
+    if limit <= 0 or not items:
+        return []
+    by_kind: dict[str, deque[tuple[tuple[str, str], list[dict]]]] = {}
+    grouped: dict[str, list[tuple[tuple[str, str], list[dict]]]] = defaultdict(list)
+    for item in items:
+        grouped[item[0][0]].append(item)
+    for kind, kind_items in grouped.items():
+        by_kind[kind] = deque(sorted(kind_items, key=_learning_group_rank))
+
+    kind_order = sorted(
+        by_kind,
+        key=lambda kind: (_LEARNING_KIND_PRIORITY.get(kind, 9), kind),
+    )
+    selected: list[tuple[tuple[str, str], list[dict]]] = []
+    while len(selected) < limit:
+        progressed = False
+        for kind in kind_order:
+            queue = by_kind[kind]
+            for _ in range(_LEARNING_KIND_WEIGHT.get(kind, 1)):
+                if not queue or len(selected) >= limit:
+                    break
+                selected.append(queue.popleft())
+                progressed = True
+        if not progressed:
+            break
+    return selected
+
+
 def select_learning_concepts(
     concepts: list[dict],
     *,
     max_concepts: int = _MAX_LEARNING_CONCEPTS,
     max_evidence_per_concept: int = _MAX_EVIDENCE_PER_CONCEPT,
+    protected_names: set[str] | None = None,
 ) -> list[dict]:
     """Keep a bounded, evidence-backed concept index for very large repositories."""
     if max_concepts <= 0 or max_evidence_per_concept <= 0:
@@ -529,44 +628,48 @@ def select_learning_concepts(
         kind = str(concept.get("kind") or "").strip()
         grouped.setdefault((kind, name), []).append(concept)
 
-    def rank(
-        item: tuple[tuple[str, str], list[dict]],
-    ) -> tuple[int, int, int, str]:
-        (kind, name), evidence = item
-        kind_rank = min(
-            (
-                _LEARNING_KIND_PRIORITY.get(
-                    str(row.get("kind") or kind),
-                    9,
-                )
-                for row in evidence
-            ),
-            default=9,
+    protected_name_set = {
+        str(name).strip()
+        for name in (protected_names or set())
+        if str(name).strip()
+    }
+    protected = [
+        item for item in grouped.items()
+        if item[0][1] in protected_name_set
+    ]
+    protected_keys = {item[0] for item in protected}
+    chosen = _weighted_learning_groups(protected, len(protected))
+    remaining = max(0, max_concepts - len(chosen))
+    primary = [
+        item for item in grouped.items()
+        if item[0] not in protected_keys
+        and _learning_group_rank(item)[0] < 2
+    ]
+    auxiliary = [
+        item for item in grouped.items()
+        if item[0] not in protected_keys
+        and _learning_group_rank(item)[0] >= 2
+    ]
+    chosen.extend(_weighted_learning_groups(primary, remaining))
+    remaining = max(0, max_concepts - len(chosen))
+    if remaining:
+        chosen.extend(
+            _weighted_learning_groups(
+                auxiliary,
+                remaining,
+            )
         )
-        return (kind_rank, -len(evidence), len(name), name.casefold())
-
-    ranked = sorted(grouped.items(), key=rank)
-    reserved: list[tuple[tuple[str, str], list[dict]]] = []
-    reserved_keys: set[tuple[str, str]] = set()
-    represented_kinds: set[str] = set()
-    for item in ranked:
-        key = item[0]
-        kind = key[0]
-        if kind in represented_kinds:
-            continue
-        reserved.append(item)
-        reserved_keys.add(key)
-        represented_kinds.add(kind)
-        if len(reserved) >= max_concepts:
-            break
-    chosen = list(reserved)
-    for item in ranked:
-        if len(chosen) >= max_concepts:
-            break
-        if item[0] not in reserved_keys:
-            chosen.append(item)
 
     selected: list[dict] = []
     for _key, evidence in chosen:
-        selected.extend(evidence[:max_evidence_per_concept])
+        selected.extend(
+            sorted(
+                evidence,
+                key=lambda row: (
+                    _evidence_source_priority(row),
+                    str(row.get("file") or "").casefold(),
+                    int(row.get("line") or 0),
+                ),
+            )[:max_evidence_per_concept]
+        )
     return selected

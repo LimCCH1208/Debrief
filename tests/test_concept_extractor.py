@@ -119,9 +119,152 @@ def test_learning_concepts_are_bounded_and_keep_structural_evidence() -> None:
     selected = concept_extractor.select_learning_concepts(concepts)
     names = {item["name"] for item in selected}
 
-    assert len(names) == 800
+    assert len(names) == 320
     assert "async replay" in names
     assert sum(item["name"] == "async replay" for item in selected) == 5
+
+
+def test_learning_concepts_balance_functions_with_classes_and_imports() -> None:
+    concepts = [
+        {
+            "name": f"Screen{index}",
+            "file": f"src/screens/screen_{index}.py",
+            "line": 1,
+            "kind": "class_def",
+        }
+        for index in range(80)
+    ]
+    concepts.extend(
+        {
+            "name": f"build_route_{index}",
+            "file": f"src/routes/route_{index}.py",
+            "line": 3,
+            "kind": "function_def",
+        }
+        for index in range(80)
+    )
+    concepts.extend(
+        {
+            "name": f"package_{index}",
+            "file": f"src/routes/route_{index}.py",
+            "line": 1,
+            "kind": "import",
+        }
+        for index in range(80)
+    )
+
+    selected = concept_extractor.select_learning_concepts(
+        concepts,
+        max_concepts=30,
+    )
+    kinds = {item["kind"] for item in selected}
+
+    assert kinds == {"class_def", "function_def", "import"}
+    assert sum(item["kind"] == "function_def" for item in selected) >= 12
+    assert sum(item["kind"] == "class_def" for item in selected) >= 8
+
+
+def test_learning_concepts_use_test_scaffolding_only_after_real_source() -> None:
+    concepts = [
+        {
+            "name": f"test_stub_{index}",
+            "file": f"tests/test_stub_{index}.py",
+            "line": 1,
+            "kind": "class_def",
+        }
+        for index in range(100)
+    ]
+    concepts.extend(
+        {
+            "name": f"business_rule_{index}",
+            "file": f"src/rules/rule_{index}.py",
+            "line": 5,
+            "kind": "function_def",
+        }
+        for index in range(20)
+    )
+
+    selected = concept_extractor.select_learning_concepts(
+        concepts,
+        max_concepts=12,
+    )
+
+    assert all(item["file"].startswith("src/") for item in selected)
+    assert {item["name"] for item in selected} == {
+        f"business_rule_{index}" for index in range(12)
+    }
+
+
+def test_learning_concept_evidence_prefers_source_over_matching_test() -> None:
+    selected = concept_extractor.select_learning_concepts(
+        [
+            {
+                "name": "build_route",
+                "file": "tests/test_route.py",
+                "line": 4,
+                "kind": "function_def",
+            },
+            {
+                "name": "build_route",
+                "file": "src/route.py",
+                "line": 12,
+                "kind": "function_def",
+            },
+        ],
+        max_concepts=1,
+        max_evidence_per_concept=1,
+    )
+
+    assert selected == [{
+        "name": "build_route",
+        "file": "src/route.py",
+        "line": 12,
+        "kind": "function_def",
+    }]
+
+
+def test_learning_concepts_preserve_existing_progress_across_a_tighter_index() -> None:
+    concepts = [
+        {
+            "name": f"candidate_{index}",
+            "file": f"src/candidate_{index}.py",
+            "line": 1,
+            "kind": "function_def",
+        }
+        for index in range(20)
+    ]
+
+    selected = concept_extractor.select_learning_concepts(
+        concepts,
+        max_concepts=4,
+        protected_names={"candidate_18", "candidate_19"},
+    )
+    names = {item["name"] for item in selected}
+
+    assert len(names) == 4
+    assert {"candidate_18", "candidate_19"}.issubset(names)
+
+
+def test_learning_concepts_never_drop_progress_when_it_exceeds_the_soft_cap() -> None:
+    concepts = [
+        {
+            "name": f"mastered_{index}",
+            "file": f"src/mastered_{index}.py",
+            "line": 1,
+            "kind": "function_def",
+        }
+        for index in range(6)
+    ]
+
+    selected = concept_extractor.select_learning_concepts(
+        concepts,
+        max_concepts=4,
+        protected_names={item["name"] for item in concepts},
+    )
+
+    assert {item["name"] for item in selected} == {
+        f"mastered_{index}" for index in range(6)
+    }
 
 
 def test_learning_concepts_reserve_evidence_for_each_available_kind() -> None:

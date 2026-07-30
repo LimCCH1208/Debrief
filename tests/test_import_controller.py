@@ -344,6 +344,90 @@ def test_real_import_qthreads_survive_repeated_queued_project_switches(
     assert errors == []
 
 
+def test_import_worker_preserves_mastered_concepts_when_rebuilding_index(
+    monkeypatch, tmp_path
+) -> None:
+    from debrief.app import workers
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "main.py"
+    source.write_text("print('ok')\n", encoding="utf-8")
+    extracted = [
+        {
+            "name": f"candidate_{index:03d}",
+            "file": "src/main.py",
+            "line": index + 1,
+            "kind": "function_def",
+        }
+        for index in range(320)
+    ]
+    extracted.extend([
+        {
+            "name": "zz_mastered",
+            "file": "src/main.py",
+            "line": 400,
+            "kind": "function_def",
+        },
+        {
+            "name": "zzzz_pending_concept_should_be_last",
+            "file": "src/main.py",
+            "line": 401,
+            "kind": "function_def",
+        },
+    ])
+
+    class _DB:
+        imported: list[dict] = []
+
+        def get_project_by_path(self, path):
+            assert path == str(project)
+            return {"id": 7}
+
+        def list_concepts(self, project_id):
+            assert project_id == 7
+            return [
+                {"name": "zz_mastered", "status": "mastered"},
+                {
+                    "name": "zzzz_pending_concept_should_be_last",
+                    "status": "pending",
+                },
+            ]
+
+        def import_project_snapshot(self, _path, _name, concepts, _histories):
+            self.imported = concepts
+            return 7, 0, 0
+
+    db = _DB()
+    monkeypatch.setattr(
+        workers.project_scanner,
+        "list_code_files",
+        lambda _root: [source],
+    )
+    monkeypatch.setattr(
+        workers.project_scanner,
+        "project_display_name",
+        lambda _root: "project",
+    )
+    monkeypatch.setattr(
+        workers.concept_extractor,
+        "extract_all",
+        lambda *_args, **_kwargs: extracted,
+    )
+    monkeypatch.setattr(
+        workers.conversation_parser,
+        "parse_project_agent_history",
+        lambda _root, **_kwargs: ({}, 0),
+    )
+
+    workers.ImportWorker(project, db).run()
+    names = {item["name"] for item in db.imported}
+
+    assert len(names) == 320
+    assert "zz_mastered" in names
+    assert "zzzz_pending_concept_should_be_last" not in names
+
+
 def test_import_worker_stops_before_the_first_database_write(monkeypatch, tmp_path) -> None:
     from debrief.app import workers
 

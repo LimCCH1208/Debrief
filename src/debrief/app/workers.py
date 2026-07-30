@@ -139,7 +139,27 @@ class ImportWorker(QThread):
             concepts_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
-            concepts = concept_extractor.select_learning_concepts(extracted_concepts)
+            protected_names: set[str] = set()
+            get_project = getattr(self._db, "get_project_by_path", None)
+            list_concepts = getattr(self._db, "list_concepts", None)
+            if callable(get_project) and callable(list_concepts):
+                existing = get_project(str(self._root))
+                if existing is not None:
+                    protected_names = {
+                        str(item.get("name") or "").strip()
+                        for item in list_concepts(int(existing["id"]))
+                        if str(item.get("status") or "pending") != "pending"
+                        and str(item.get("name") or "").strip()
+                    }
+            if protected_names:
+                concepts = concept_extractor.select_learning_concepts(
+                    extracted_concepts,
+                    protected_names=protected_names,
+                )
+            else:
+                concepts = concept_extractor.select_learning_concepts(
+                    extracted_concepts
+                )
             concept_count = len({str(item.get("name") or "") for item in concepts})
 
             self.progress.emit("匹配本机 Agent 项目记忆…")
