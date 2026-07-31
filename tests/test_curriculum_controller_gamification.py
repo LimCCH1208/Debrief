@@ -3204,6 +3204,143 @@ def test_course_open_repairs_grade_derivatives_after_process_interruption(
         db.close()
 
 
+def test_saved_review_grade_resumes_atomic_derivatives_after_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_path = str(tmp_path / "project")
+    project_id = db.upsert_project(project_path, "project")
+    graded_at = "2026-07-31T09:00:00+08:00"
+    exercise = Exercise(
+        type="explain",
+        user_answer="await 会把控制权交还事件循环",
+        grade="correct",
+        feedback="记忆仍然有效",
+        graded_at=graded_at,
+        checkpoint_role="review",
+        review=True,
+        concept_refs=["await"],
+    )
+    wrong_review = Exercise(
+        type="explain",
+        user_answer="await 会阻塞整个程序",
+        grade="wrong",
+        feedback="它只暂停当前协程",
+        graded_at=graded_at,
+        checkpoint_role="review",
+        review=True,
+        concept_refs=["event_loop"],
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = Path(project_path)
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at="2026-07-31T08:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="异步复习",
+                status="completed",
+                concept_refs=["await"],
+            ),
+            LessonSpec(
+                id="lesson-2",
+                title="事件循环复习",
+                status="completed",
+                concept_refs=["event_loop"],
+            ),
+        ],
+        details={
+            "lesson-1": LessonDetail(exercises=[exercise]),
+            "lesson-2": LessonDetail(exercises=[wrong_review]),
+        },
+    )
+    db.upsert_user_concept_v3("await", 2, source_project_id=project_id)
+    db.upsert_user_concept_v3("event_loop", 2, source_project_id=project_id)
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="review_due",
+        micro_goal="确认记忆仍然有效",
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="lesson-2",
+        part=2,
+        state="review_due",
+        micro_goal="找出记忆偏差",
+    )
+    learning_progress.record_grade(
+        db,
+        project_id=project_id,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        occurred_at=graded_at,
+    )
+    learning_progress.record_grade(
+        db,
+        project_id=project_id,
+        lesson_key="lesson-2#0",
+        grade="wrong",
+        occurred_at=graded_at,
+    )
+    initial_xp = db.get_learning_progress()["total_xp"]
+    assert db.get_mastery_level("await") == 2
+    assert db.get_mastery_level("event_loop") == 2
+    assert db.get_learning_node_state(project_id, "lesson-1")["state"] == "review_due"
+    assert db.get_learning_node_state(project_id, "lesson-2")["state"] == "review_due"
+
+    controller = CurriculumController(mw)
+    try:
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 2
+        assert db.get_learning_progress()["total_xp"] == initial_xp
+        assert db.get_mastery_level("await") == 3
+        assert db.get_mastery_level("event_loop") == 2
+        assert db.get_learning_node_state(
+            project_id,
+            "lesson-1",
+        )["state"] == "archived"
+        assert db.get_learning_node_state(
+            project_id,
+            "lesson-2",
+        )["state"] == "repairing"
+
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 2
+        assert db.get_learning_progress()["total_xp"] == initial_xp
+        assert db.get_mastery_level("await") == 3
+        assert db.get_mastery_level("event_loop") == 2
+        assert db.get_learning_node_state(
+            project_id,
+            "lesson-1",
+        )["state"] == "archived"
+        assert db.get_learning_node_state(
+            project_id,
+            "lesson-2",
+        )["state"] == "repairing"
+    finally:
+        db.close()
+
+
 def test_grade_advances_only_the_checkpoint_bound_concepts(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController
@@ -4576,6 +4713,118 @@ time.sleep(60)
         assert reopened.get_mastery_level("异步任务") == 1
     finally:
         reopened.close()
+
+
+def test_force_kill_after_review_grade_repairs_atomic_derivatives(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+
+    data_dir = tmp_path / "data"
+    db_path = tmp_path / "debrief.sqlite3"
+    project_path = tmp_path / "project"
+    project_path.mkdir()
+    ready_path = tmp_path / "review-grade-ready"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    script = """
+import sys
+import time
+from pathlib import Path
+from debrief.data.db import DB
+from debrief.engine import learning_progress
+from debrief.engine.curriculum_planner import (
+    Curriculum,
+    Exercise,
+    LessonDetail,
+    LessonSpec,
+    save_curriculum,
+)
+
+db_path, project_path, ready_path = map(Path, sys.argv[1:4])
+db = DB(db_path)
+project_id = db.upsert_project(str(project_path), "project")
+graded_at = "2026-07-31T09:00:00+08:00"
+curriculum = Curriculum(
+    project_id=project_id,
+    project_path=str(project_path),
+    generated_at="2026-07-31T08:00:00",
+    skeleton=[
+        LessonSpec(
+            id="lesson-1",
+            title="异步复习",
+            status="completed",
+            concept_refs=["await"],
+        )
+    ],
+    details={
+        "lesson-1": LessonDetail(
+            exercises=[
+                Exercise(
+                    type="explain",
+                    user_answer="await 会把控制权交还事件循环",
+                    grade="correct",
+                    feedback="记忆仍然有效",
+                    graded_at=graded_at,
+                    checkpoint_role="review",
+                    review=True,
+                    concept_refs=["await"],
+                )
+            ]
+        )
+    },
+)
+db.upsert_user_concept_v3("await", 2, source_project_id=project_id)
+db.upsert_learning_node_state(
+    project_id=project_id,
+    lesson_id="lesson-1",
+    part=1,
+    state="review_due",
+    micro_goal="确认记忆仍然有效",
+)
+assert save_curriculum(curriculum)
+learning_progress.record_grade(
+    db,
+    project_id=project_id,
+    lesson_key="lesson-1#0",
+    grade="correct",
+    occurred_at=graded_at,
+)
+ready_path.write_text(str(project_id), encoding="utf-8")
+time.sleep(60)
+"""
+    project_id = _kill_child_after_ready(
+        script,
+        args=[str(db_path), str(project_path), str(ready_path)],
+        ready_path=ready_path,
+    )
+
+    db = DB(db_path)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project_path
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.show_curriculum()
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert db.get_mastery_level("await") == 3
+        state = db.get_learning_node_state(project_id, "lesson-1")
+        assert state is not None and state["state"] == "archived"
+
+        controller._reconcile_cached_grade_progress()
+
+        assert len(db.list_learning_events()) == 1
+        assert db.get_learning_progress()["total_xp"] == 10
+        assert db.get_mastery_level("await") == 3
+    finally:
+        db.close()
 
 
 def test_force_kill_after_lesson_commit_repairs_course_cache_without_duplicate_xp(

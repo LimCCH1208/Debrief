@@ -2634,13 +2634,17 @@ class CurriculumController:
             mw._db is None
             or mw._project_id is None
             or mw._curriculum is None
-            or self._is_review_checkpoint(lesson_key)
         ):
             return
         from ..engine.gameful_learning import checkpoint_runtime_verified, state_for_grade
 
+        is_review = self._is_review_checkpoint(lesson_key)
         runtime_verified = grade != "correct" or checkpoint_runtime_verified(exercise)
-        if grade == "correct" and runtime_verified:
+        if is_review and grade == "correct" and runtime_verified:
+            if not self._complete_lesson_review(lesson_key):
+                raise RuntimeError("persisted review derivatives remain incomplete")
+            return
+        if grade == "correct" and runtime_verified and not is_review:
             self._advance_lesson_mastery(lesson_key, completed=False)
 
         lesson_id = lesson_key.split("#", 1)[0]
@@ -2653,13 +2657,20 @@ class CurriculumController:
             (item for item in mw._curriculum.skeleton if item.id == lesson_id),
             None,
         )
-        state = (
-            "archived"
-            if spec is not None and spec.status == "completed"
-            else "validating"
-            if grade == "correct" and not runtime_verified
-            else state_for_grade(grade)
-        )
+        if is_review:
+            state = (
+                "validating"
+                if grade == "correct" and not runtime_verified
+                else state_for_grade(grade)
+            )
+        else:
+            state = (
+                "archived"
+                if spec is not None and spec.status == "completed"
+                else "validating"
+                if grade == "correct" and not runtime_verified
+                else state_for_grade(grade)
+            )
         current_node = mw._db.get_learning_node_state(mw._project_id, lesson_id)
         current_node_index = int(
             (current_node or {}).get("checkpoint_index") or 0
@@ -3778,7 +3789,10 @@ class CurriculumController:
             for index, spec in enumerate(mw._curriculum.skeleton):
                 current = states.get(spec.id)
                 current_state = str(current.get("state") or "") if current else ""
-                if spec.status == "completed" and current_state == "review_due":
+                if (
+                    spec.status == "completed"
+                    and current_state in active_states | {"review_due"}
+                ):
                     continue
                 if spec.status == "completed":
                     desired_state = "archived"
