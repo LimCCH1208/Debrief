@@ -4583,7 +4583,7 @@ def build_local_curriculum_outline(
                 and str(row.get("kind") or "") != "import"
             ]
         ))
-        lessons.append(LessonSpec(
+        spec = LessonSpec(
             id=f"local_{index:02d}",
             title=title,
             part=part,
@@ -4592,7 +4592,17 @@ def build_local_curriculum_outline(
             user_code_refs=refs,
             estimated_minutes=minutes,
             status="current" if not lessons else "pending",
-        ))
+        )
+        if any(
+            is_safe_project_file(project_root, project_root / ref.file)
+            for ref in refs
+        ):
+            spec.user_code_refs = _verified_lesson_code_refs(
+                project_root,
+                refs,
+                spec,
+            )
+        lessons.append(spec)
 
     entry_title = (
         f"从 {language.name} 项目入口读懂执行顺序"

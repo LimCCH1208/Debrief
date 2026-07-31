@@ -402,6 +402,54 @@ def test_local_outline_teaches_beginner_concepts_before_internal_symbols(
     assert project_lessons[3].concept_refs[:3] == ["异步任务", "等待", "执行顺序"]
 
 
+def test_local_outline_filters_nearby_but_unrelated_evidence_on_first_build(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "teaching-evidence"
+    source = project / "src" / "app.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "def capture() -> None:\n"
+        "    return None\n\n"
+        "json.dumps(report)\n"
+        "subprocess.Popen(command)\n",
+        encoding="utf-8",
+    )
+    concepts = [
+        {
+            "file_path": "src/app.py",
+            "line": 1,
+            "name": "capture",
+            "kind": "function_def",
+        },
+        {
+            "file_path": "src/app.py",
+            "line": 4,
+            "name": "json.dumps",
+            "kind": "call",
+        },
+        {
+            "file_path": "src/app.py",
+            "line": 5,
+            "name": "subprocess.Popen",
+            "kind": "call",
+        },
+    ]
+
+    curriculum = build_local_curriculum_outline(25, str(project), concepts)
+    capture_lesson = next(
+        lesson
+        for lesson in curriculum.skeleton
+        if lesson.title == "从 capture 看懂函数怎样接收输入并返回结果"
+    )
+
+    assert [(ref.file, ref.lines) for ref in capture_lesson.user_code_refs] == [
+        ("src/app.py", [1]),
+    ]
+
+
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(
     tmp_path, monkeypatch,
 ) -> None:
