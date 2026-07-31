@@ -547,25 +547,33 @@ class CurriculumController:
             )
 
             regenerated_existing = self._regeneration_fallback_curriculum is not None
-            mw._curriculum = build_local_curriculum_outline(
+            curriculum = build_local_curriculum_outline(
                 mw._project_id,
                 str(mw._project_root),
                 mw._concepts or [],
             )
             refresh_mapping = self._prepare_source_refresh_progress(
-                mw._curriculum
+                curriculum
             )
-            saved = self._save_curriculum_with_refresh_journal(
-                mw._curriculum,
-                refresh_mapping,
-            )
+            try:
+                saved = self._save_curriculum_with_refresh_journal(
+                    curriculum,
+                    refresh_mapping,
+                )
+            except Exception:
+                logger.exception("本地课程地图缓存写入失败")
+                saved = False
             reconciled = self._apply_source_refresh_progress(
                 refresh_mapping
             ) if saved is not False else False
             refresh_finalized = self._finalize_source_refresh(
                 saved is not False and reconciled
             )
-            mw._curriculum_view.set_curriculum(mw._curriculum)
+            if saved is False:
+                self._reject_unsaved_curriculum()
+                return
+            mw._curriculum = curriculum
+            mw._curriculum_view.set_curriculum(curriculum)
             if refresh_finalized:
                 self._sync_game_states()
                 self._announce_source_refresh()
@@ -640,16 +648,23 @@ class CurriculumController:
             mw._concepts or [],
         )
         refresh_mapping = self._prepare_source_refresh_progress(curr)
-        saved = self._save_curriculum_with_refresh_journal(
-            curr,
-            refresh_mapping,
-        )
+        try:
+            saved = self._save_curriculum_with_refresh_journal(
+                curr,
+                refresh_mapping,
+            )
+        except Exception:
+            logger.exception("课程地图缓存写入失败")
+            saved = False
         reconciled = self._apply_source_refresh_progress(
             refresh_mapping
         ) if saved is not False else False
         refresh_finalized = self._finalize_source_refresh(
             saved is not False and reconciled
         )
+        if saved is False:
+            self._reject_unsaved_curriculum()
+            return
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         if refresh_finalized:
@@ -661,6 +676,32 @@ class CurriculumController:
             )
         self._regeneration_fallback_curriculum = None
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
+
+    def _reject_unsaved_curriculum(self) -> None:
+        """Keep an uncommitted route out of the learner-facing state."""
+        mw = self._mw
+        preserved = self._regeneration_fallback_curriculum
+        message = (
+            "新课程地图已经生成，但没有安全写入磁盘。"
+            "请检查磁盘空间或应用数据目录权限后重新生成。"
+        )
+        if preserved is not None:
+            mw._curriculum = preserved
+            mw._curriculum_view.set_curriculum(preserved)
+            mw._curriculum_view.show_regeneration_failed_preserving_course(
+                f"{message}\n原课程和学习进度仍然保留。",
+            )
+            mw._status_label.setText(
+                "新课程未保存 · 原课程和学习进度已保留"
+            )
+            return
+        mw._curriculum = None
+        mw._curriculum_view.show_error(message)
+        mw._status_label.setText(
+            "课程地图未保存 · 恢复记录尚未安全保存 · 尚未发布到学习路线"
+            if self._pending_source_refresh_lessons is not None
+            else "课程地图未保存 · 尚未发布到学习路线"
+        )
 
     def _prepare_source_refresh_progress(
         self,
@@ -829,16 +870,23 @@ class CurriculumController:
                 return False
             source_refresh_count = self._pending_source_refresh_count
             refresh_mapping = self._prepare_source_refresh_progress(curriculum)
-            saved = self._save_curriculum_with_refresh_journal(
-                curriculum,
-                refresh_mapping,
-            )
+            try:
+                saved = self._save_curriculum_with_refresh_journal(
+                    curriculum,
+                    refresh_mapping,
+                )
+            except Exception:
+                logger.exception("本地恢复课程地图缓存写入失败")
+                saved = False
             reconciled = self._apply_source_refresh_progress(
                 refresh_mapping
             ) if saved is not False else False
             refresh_finalized = self._finalize_source_refresh(
                 saved is not False and reconciled
             )
+            if saved is False:
+                self._reject_unsaved_curriculum()
+                return True
             mw._curriculum = curriculum
             mw._curriculum_view.set_curriculum(curriculum)
             if refresh_finalized:

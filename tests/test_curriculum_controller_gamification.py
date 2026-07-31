@@ -1232,6 +1232,144 @@ def test_source_refresh_save_failure_leaves_old_progress_untouched(
         db.close()
 
 
+def test_fresh_generated_route_is_not_published_when_cache_write_fails(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "project"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 17
+    mw._project_root = project
+    candidate = Curriculum(
+        project_id=17,
+        project_path=str(project),
+        generated_at="2026-07-31T09:00:00",
+        skeleton=[LessonSpec(id="new-entry", title="未落盘的新路线")],
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: False,
+    )
+
+    CurriculumController(mw).on_skeleton_ok(candidate)
+
+    assert mw._curriculum is None
+    assert mw._curriculum_view.curriculum is None
+    assert mw._curriculum_view.course_errors == [
+        "新课程地图已经生成，但没有安全写入磁盘。"
+        "请检查磁盘空间或应用数据目录权限后重新生成。"
+    ]
+    assert mw._status_label.text == "课程地图未保存 · 尚未发布到学习路线"
+
+
+def test_failed_route_publish_restores_existing_course(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    old = Curriculum(
+        project_id=18,
+        project_path=str(project),
+        generated_at="2026-07-31T08:00:00",
+        skeleton=[LessonSpec(id="old-entry", title="仍可学习的原路线")],
+    )
+    candidate = Curriculum(
+        project_id=18,
+        project_path=str(project),
+        generated_at="2026-07-31T09:00:00",
+        skeleton=[LessonSpec(id="new-entry", title="未落盘的新路线")],
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 18
+    mw._project_root = project
+    mw._curriculum = old
+    controller = CurriculumController(mw)
+    controller._regeneration_fallback_curriculum = old
+    assert save_curriculum(old)
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: False,
+    )
+
+    controller.on_skeleton_ok(candidate)
+
+    assert mw._curriculum is old
+    assert mw._curriculum_view.curriculum is old
+    assert controller._regeneration_fallback_curriculum is old
+    assert mw._curriculum_view.preserved_regeneration_failures == [(
+        "新课程地图已经生成，但没有安全写入磁盘。"
+        "请检查磁盘空间或应用数据目录权限后重新生成。\n"
+        "原课程和学习进度仍然保留。",
+        False,
+    )]
+    assert mw._status_label.text == "新课程未保存 · 原课程和学习进度已保留"
+    restarted = load_curriculum(18, expected_project_path=project)
+    assert restarted is not None
+    assert restarted.skeleton[0].title == "仍可学习的原路线"
+
+
+def test_fresh_local_route_is_not_published_when_cache_write_fails(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    project = tmp_path / "project"
+    project.mkdir()
+    candidate = Curriculum(
+        project_id=19,
+        project_path=str(project),
+        generated_at="2026-07-31T09:00:00",
+        outline_source="local",
+        skeleton=[LessonSpec(id="local-entry", title="未落盘的本地路线")],
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._project_id = 19
+    mw._project_root = project
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    monkeypatch.setattr(
+        curriculum_planner,
+        "build_local_curriculum_outline",
+        lambda *_args, **_kwargs: candidate,
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: False,
+    )
+
+    CurriculumController(mw).kick_off_skeleton_worker()
+
+    assert mw._curriculum is None
+    assert mw._curriculum_view.curriculum is None
+    assert mw._curriculum_view.course_errors == [
+        "新课程地图已经生成，但没有安全写入磁盘。"
+        "请检查磁盘空间或应用数据目录权限后重新生成。"
+    ]
+    assert mw._status_label.text == "课程地图未保存 · 尚未发布到学习路线"
+
+
 def test_source_refresh_retries_saved_route_migration_after_restart(
     monkeypatch,
     tmp_path,
