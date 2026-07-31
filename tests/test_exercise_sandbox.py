@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import platform
+import signal
 import subprocess
 import sys
 import time
@@ -555,6 +556,57 @@ def test_windows_frozen_runner_uses_appcontainer_private_files(monkeypatch, tmp_
     assert result.exit_code == 0
     assert result.stdout == "12\n"
     assert result.stderr == ""
+
+
+def test_windows_frozen_runner_stops_oversized_stdout(monkeypatch, tmp_path) -> None:
+    class FakeProcess:
+        returncode = None
+        terminated = False
+
+        def poll(self):
+            return self.returncode
+
+        def terminate(self):
+            self.terminated = True
+            self.returncode = -15
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def close(self):
+            return None
+
+    process = FakeProcess()
+
+    class FakeRun:
+        worker_path = tmp_path / "debrief-exercise-worker.exe"
+        work_dir = tmp_path / "container"
+
+        def start(self, command, environment):
+            self.work_dir.mkdir(exist_ok=True)
+            Path(command[3]).write_bytes(
+                b"x" * (exercise_sandbox._MAX_OUTPUT_BYTES + 1)
+            )
+            Path(command[4]).write_text("", encoding="utf-8")
+            return process
+
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    FakeRun.work_dir.mkdir()
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "_windows_appcontainer_session",
+        lambda _worker: nullcontext(FakeRun()),
+    )
+
+    result = exercise_sandbox.run_exercise_code(
+        "while True: print('x' * 65536)\n",
+        timeout=2.0,
+    )
+
+    assert process.terminated is True
+    assert result.exit_code == -signal.SIGXFSZ
+    assert "输出超过 64 KB" in result.stderr
 
 
 def test_windows_frozen_node_runner_uses_cached_appcontainer_runtime(

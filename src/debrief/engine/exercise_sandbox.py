@@ -994,7 +994,13 @@ def _run_windows_exercise_code(
                 str(stderr_path),
             ]
             process = isolated.start(command, _worker_environment(isolated.work_dir))
-            exit_code = _wait_for_process(process, timeout, stop_event, stderr_path)
+            exit_code = _wait_for_process(
+                process,
+                timeout,
+                stop_event,
+                stderr_path,
+                stdout_path,
+            )
             stdout = _read_limited(stdout_path)
             stderr = _read_limited(stderr_path)
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
