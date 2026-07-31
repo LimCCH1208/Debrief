@@ -3710,6 +3710,93 @@ def test_review_mastery_failure_keeps_review_due_until_retry(
         db.close()
 
 
+def test_review_route_failure_rolls_back_mastery_and_schedule(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="异步复习",
+            status="completed",
+            concept_refs=["await"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            review=True,
+            checkpoint_role="review",
+            concept_refs=["await"],
+        )])},
+    )
+    db.upsert_user_concept_v3("await", 2, source_project_id=mw._project_id)
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="review_due",
+        micro_goal="确认记忆仍然有效",
+    )
+    original = db.upsert_learning_node_state
+    archive_attempts = 0
+
+    def fail_archive_once(**kwargs):
+        nonlocal archive_attempts
+        if kwargs.get("state") == "archived":
+            archive_attempts += 1
+            if archive_attempts == 1:
+                raise sqlite3.OperationalError("disk I/O error")
+        return original(**kwargs)
+
+    monkeypatch.setattr(db, "upsert_learning_node_state", fail_archive_once)
+    try:
+        controller = CurriculumController(mw)
+        controller._pending_review_lessons.add("lesson-1")
+        controller.on_grade_ok("lesson-1#0", "correct", "记忆仍然有效")
+
+        assert db.get_mastery_level("await") == 2
+        assert db.get_learning_node_state(
+            mw._project_id,
+            "lesson-1",
+        )["state"] == "review_due"
+        assert db.get_due_reviews(
+            mw._project_id,
+            "2100-01-01T00:00:00",
+        ) == []
+        assert "lesson-1" in controller._pending_review_lessons
+        assert mw._curriculum_view.retry_capped[-1] == (
+            "lesson-1",
+            "复习成果未完整保存，掌握度和课程路线均已回滚。"
+            "请重试完成本次复习。",
+        )
+
+        controller.on_grade_ok("lesson-1#0", "correct", "记忆仍然有效")
+
+        assert archive_attempts == 2
+        assert db.get_mastery_level("await") == 3
+        assert db.get_learning_node_state(
+            mw._project_id,
+            "lesson-1",
+        )["state"] == "archived"
+        assert "lesson-1" not in controller._pending_review_lessons
+    finally:
+        db.close()
+
+
 def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

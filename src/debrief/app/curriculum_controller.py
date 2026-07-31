@@ -3469,7 +3469,7 @@ class CurriculumController:
 
     def _complete_lesson_review(self, lesson_key: str) -> bool:
         mw = self._mw
-        if mw._db is None or not mw._curriculum:
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
             return False
         lesson_id = lesson_key.split("#", 1)[0]
         spec = next(
@@ -3478,17 +3478,28 @@ class CurriculumController:
         )
         if spec is None:
             return False
-        if not self._advance_lesson_mastery(
-            lesson_key,
-            completed=False,
-            review=True,
-        ):
-            message = "复习答案已保留，但掌握度保存失败。请重试完成本次复习。"
-            mw._status_label.setText(message)
-            mw._curriculum_view.show_retry_capped(lesson_id, message)
-            return False
-        if not self._persist_game_state(lesson_id, "archived"):
-            message = "复习成果已保留，但课程路线保存失败。请重试完成本次复习。"
+        failure_stage = "mastery"
+        try:
+            with mw._db.write_transaction():
+                if not self._advance_lesson_mastery(
+                    lesson_key,
+                    completed=False,
+                    review=True,
+                ):
+                    raise RuntimeError("review mastery settlement failed")
+                failure_stage = "route"
+                if not self._persist_game_state(lesson_id, "archived"):
+                    raise RuntimeError("review route settlement failed")
+        except Exception:
+            logger.exception("复习原子结算失败, 已回滚并保留待复习状态")
+            self._sync_game_states()
+            message = (
+                "复习答案已保留，但掌握度保存失败。请重试完成本次复习。"
+                if failure_stage == "mastery"
+                else
+                "复习成果未完整保存，掌握度和课程路线均已回滚。"
+                "请重试完成本次复习。"
+            )
             mw._status_label.setText(message)
             mw._curriculum_view.show_retry_capped(lesson_id, message)
             return False

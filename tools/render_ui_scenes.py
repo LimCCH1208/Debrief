@@ -972,6 +972,30 @@ def main() -> None:
         capture_mode="grab",
     )
 
+    review_settlement_failure = LessonPage()
+    review_settlement_failure.show_lesson(
+        spec,
+        deepcopy(detail),
+        teaching_complete=True,
+    )
+    review_settlement_failure.show_retry_capped(
+        "复习成果未完整保存，掌握度和课程路线均已回滚。"
+        "请重试完成本次复习。"
+    )
+    review_settlement_failure.resize(860, 620)
+    review_settlement_failure.show()
+    app.processEvents()
+    review_settlement_failure._scroll.verticalScrollBar().setValue(
+        review_settlement_failure._scroll.verticalScrollBar().maximum()
+    )
+    render(
+        app,
+        review_settlement_failure,
+        "15d-review-settlement-rollback.png",
+        (860, 620),
+        capture_mode="grab",
+    )
+
     knowledge = KnowledgeTreeView()
     knowledge.load_data(_KnowledgeWindow())
     render(app, knowledge, "03-concept-segments.png", (1400, 850), close=False)
