@@ -3707,6 +3707,37 @@ def _local_outline_is_teachable(concept: dict) -> bool:
     return bool(name) and (not name.startswith("_") or name == "__init__")
 
 
+def _python_function_contract(
+    project_root: Path,
+    concept: dict,
+) -> tuple[bool, bool] | None:
+    """Return ``(has_parameters, explicitly_returns_none)`` when visible."""
+    file = _local_outline_file(concept)
+    source_path = project_root / file
+    if source_path.suffix.casefold() not in {".py", ".pyi"}:
+        return None
+    if not is_safe_project_file(project_root, source_path):
+        return None
+    try:
+        line_number = max(1, int(concept.get("line") or 1))
+        source_line = source_path.read_text(
+            encoding="utf-8",
+            errors="replace",
+        ).splitlines()[line_number - 1]
+    except (IndexError, OSError, TypeError, ValueError):
+        return None
+    match = re.match(
+        r"\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)"
+        r"\s*(?:->\s*([^:]+))?\s*:",
+        source_line,
+    )
+    if match is None:
+        return None
+    parameters = str(match.group(1) or "").strip()
+    return_annotation = str(match.group(2) or "").strip()
+    return bool(parameters), return_annotation in {"None", "NoneType"}
+
+
 def _local_outline_ref(concept: dict, why: str) -> CodeRef | None:
     file = _local_outline_file(concept)
     try:
@@ -4778,12 +4809,12 @@ def build_local_curriculum_outline(
             ("变量", "状态", "赋值"),
         ),
         "function_def": (
-            "从 {name} 看懂函数怎样接收输入并返回结果",
-            ("函数", "输入", "返回值"),
+            "从 {name} 看懂函数怎样定义和调用",
+            ("函数", "定义", "调用"),
         ),
         "def": (
-            "从 {name} 看懂函数怎样接收输入并返回结果",
-            ("函数", "输入", "返回值"),
+            "从 {name} 看懂函数怎样定义和调用",
+            ("函数", "定义", "调用"),
         ),
         "call": (
             "看懂程序怎样调用一个现成工具",
@@ -4823,7 +4854,15 @@ def build_local_curriculum_outline(
                 ),
             )
             title = template.format(name=name)
-            if kind == "async_def" and kind_occurrences[kind] == 2:
+            if kind in {"function_def", "def"}:
+                contract = _python_function_contract(project_root, row)
+                if contract == (False, True):
+                    title = f"从 {name} 看懂无参数函数怎样完成一项操作"
+                    semantic_concepts = ("函数", "调用", "无返回值")
+                elif contract is not None and contract[1]:
+                    title = f"从 {name} 看懂函数怎样接收输入并完成一项操作"
+                    semantic_concepts = ("函数", "输入", "无返回值")
+            elif kind == "async_def" and kind_occurrences[kind] == 2:
                 title = "追踪后台任务怎样返回结果"
             elif kind == "async_def" and kind_occurrences[kind] >= 3:
                 title = "把多个异步步骤串成完整流程"

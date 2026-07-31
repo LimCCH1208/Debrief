@@ -442,12 +442,13 @@ def test_local_outline_filters_nearby_but_unrelated_evidence_on_first_build(
     capture_lesson = next(
         lesson
         for lesson in curriculum.skeleton
-        if lesson.title == "从 capture 看懂函数怎样接收输入并返回结果"
+        if lesson.title == "从 capture 看懂无参数函数怎样完成一项操作"
     )
 
     assert [(ref.file, ref.lines) for ref in capture_lesson.user_code_refs] == [
         ("src/app.py", [1]),
     ]
+    assert capture_lesson.concept_refs[:3] == ["函数", "调用", "无返回值"]
 
 
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(
