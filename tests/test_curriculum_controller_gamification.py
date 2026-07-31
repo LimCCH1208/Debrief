@@ -5,6 +5,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from debrief.core.outbound_privacy import (
     CURRENT_REMOTE_DATA_CONSENT_VERSION,
     remote_data_scope,
@@ -2369,6 +2371,86 @@ def test_interrupted_runtime_recovers_exact_success_receipt(
     assert exercise.runtime_stdout == "4"
     assert exercise.runtime_exit_code == 0
     assert saved == ["passed"]
+
+
+@pytest.mark.parametrize(
+    ("stderr", "exit_code", "elapsed_ms", "expected_status", "expected_error"),
+    [
+        (
+            "Traceback (most recent call last):\nNameError: missing",
+            1,
+            12,
+            "failed",
+            "NameError: missing",
+        ),
+        ("运行超时", -1, 5000, "timeout", "运行超时"),
+        ("安全策略已拦截", 126, 7, "blocked", "安全策略已拦截"),
+    ],
+)
+def test_interrupted_runtime_recovers_exact_non_success_receipt(
+    monkeypatch,
+    tmp_path,
+    stderr,
+    exit_code,
+    elapsed_ms,
+    expected_status,
+    expected_error,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project("/project", "project")
+    db.record_exercise_attempt(
+        None,
+        "print(missing)",
+        "",
+        stderr,
+        exit_code,
+        elapsed_ms,
+        project_id=project_id,
+        lesson_id="lesson-1#0",
+    )
+    exercise = Exercise(
+        code="print(missing)",
+        grade="correct",
+        runtime_status="interrupted",
+        runtime_started_at="2000-01-01T00:00:00",
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._curriculum = Curriculum(
+        project_id=project_id,
+        project_path="/project",
+        generated_at="2026-07-26T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    saved: list[str] = []
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: saved.append(exercise.runtime_status),
+    )
+
+    try:
+        CurriculumController(mw)._reconcile_runtime_receipts()
+    finally:
+        db.close()
+
+    assert exercise.runtime_status == expected_status
+    assert exercise.runtime_error == expected_error
+    assert exercise.runtime_exit_code == exit_code
+    assert exercise.runtime_elapsed_ms == elapsed_ms
+    assert saved == [expected_status]
 
 
 def test_interrupted_runtime_does_not_reuse_receipt_from_an_older_run(

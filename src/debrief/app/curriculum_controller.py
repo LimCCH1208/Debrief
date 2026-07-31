@@ -2007,8 +2007,6 @@ class CurriculumController:
                 if (
                     receipt is None
                     or receipt.get("exit_code") is None
-                    or int(receipt["exit_code"]) != 0
-                    or str(receipt.get("stderr") or "").strip()
                 ):
                     continue
                 recovered.append((
@@ -2024,8 +2022,8 @@ class CurriculumController:
                 curriculum_planner.record_runtime_evidence(
                     exercise,
                     stdout=str(receipt.get("stdout") or ""),
-                    stderr="",
-                    exit_code=0,
+                    stderr=str(receipt.get("stderr") or ""),
+                    exit_code=int(receipt["exit_code"]),
                     elapsed_ms=int(receipt.get("elapsed_ms") or 0),
                 )
         if not recovered:
