@@ -44,6 +44,7 @@ class _DummyCurriculumView:
         self.completion_rejections: list[tuple[str, str]] = []
         self.preserved_regenerations = 0
         self.preserved_regeneration_failures: list[tuple[str, bool]] = []
+        self.route_recovery_pending: list[str] = []
         self.review_completions: list[str] = []
 
     def set_project_context(self, project) -> None:
@@ -73,6 +74,9 @@ class _DummyCurriculumView:
         self.preserved_regeneration_failures.append(
             (message, model_setup_required)
         )
+
+    def show_route_recovery_pending(self, message: str) -> None:
+        self.route_recovery_pending.append(message)
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -1455,6 +1459,15 @@ def test_source_refresh_retries_saved_route_migration_after_restart(
     assert curriculum_source_change_pending(project_id)
     assert db.get_learning_node_state(project_id, "old-entry") is not None
     assert db.get_learning_node_state(project_id, "new-entry") is None
+    assert mw._curriculum is None
+    assert mw._curriculum_view.route_recovery_pending == [
+        "新课程地图已经安全保存，但原课程的作答、XP、掌握度和关卡位置"
+        "还没有完整迁移。点击“继续恢复课程”会在本地重试，"
+        "不会重新调用复盘模型。"
+    ]
+    assert mw._status_label.text == (
+        "课程地图已保存 · 学习进度迁移待恢复 · 尚未发布"
+    )
 
     monkeypatch.setattr(
         db,
@@ -1482,6 +1495,98 @@ def test_source_refresh_retries_saved_route_migration_after_restart(
         assert restarted._curriculum.skeleton[0].status == "completed"
         assert db.get_learning_node_state(project_id, "old-entry") is None
         assert not curriculum_source_change_pending(project_id)
+    finally:
+        db.close()
+
+
+def test_route_recovery_command_retries_migration_without_regenerating(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        curriculum_source_change_pending,
+    )
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    old_lesson = LessonSpec(
+        id="old-entry",
+        title="从项目入口读懂执行顺序",
+        concept_refs=["main"],
+    )
+    replacement = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-31T09:00:00",
+        skeleton=[
+            LessonSpec(
+                id="new-entry",
+                title="从项目入口读懂执行顺序",
+                concept_refs=["main"],
+            )
+        ],
+    )
+    db.upsert_learning_node_state(
+        project_id=project_id,
+        lesson_id="old-entry",
+        part=1,
+        state="archived",
+        checkpoint_index=2,
+    )
+    db.upsert_learning_quest_run(
+        project_id=project_id,
+        lesson_id="old-entry",
+        beat="lesson_complete",
+        checkpoint_index=2,
+    )
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    controller = CurriculumController(mw)
+    controller._pending_source_refresh_lessons = [old_lesson]
+    controller._pending_source_refresh_activity = {}
+    controller._pending_source_refresh_reason = "manual_regeneration"
+    original_reconcile = db.reconcile_learning_route_state
+    attempts = 0
+
+    def fail_once(project_id_arg, mapping):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise OSError("simulated migration interruption")
+        return original_reconcile(project_id_arg, mapping)
+
+    monkeypatch.setattr(db, "reconcile_learning_route_state", fail_once)
+    generated: list[bool] = []
+    controller.kick_off_skeleton_worker = lambda: generated.append(True)
+    try:
+        controller.on_skeleton_ok(replacement)
+
+        assert mw._curriculum is None
+        assert curriculum_source_change_pending(project_id)
+        assert mw._curriculum_view.route_recovery_pending
+
+        controller.regenerate_curriculum()
+
+        assert attempts == 2
+        assert generated == []
+        assert mw._curriculum is not None
+        assert mw._curriculum.skeleton[0].id == "new-entry"
+        assert mw._curriculum.skeleton[0].status == "completed"
+        assert mw._curriculum_view.curriculum is mw._curriculum
+        assert db.get_learning_node_state(project_id, "old-entry") is None
+        restored = db.get_learning_node_state(project_id, "new-entry")
+        assert restored is not None and restored["state"] == "archived"
+        assert not curriculum_source_change_pending(project_id)
+        assert controller._regeneration_fallback_curriculum is None
     finally:
         db.close()
 

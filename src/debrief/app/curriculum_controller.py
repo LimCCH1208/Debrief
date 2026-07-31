@@ -380,11 +380,13 @@ class CurriculumController:
                     mw._curriculum
                 )
                 if not self._apply_source_refresh_progress(refresh_mapping):
-                    mw._curriculum_view.set_curriculum(mw._curriculum)
+                    self._defer_unreconciled_curriculum()
                     return
                 recovered_route_replacement = self._finalize_source_refresh(
                     True
                 )
+                if recovered_route_replacement:
+                    self._regeneration_fallback_curriculum = None
             elif (
                 source_refresh_pending
                 and mw._curriculum is not None
@@ -572,6 +574,9 @@ class CurriculumController:
             if saved is False:
                 self._reject_unsaved_curriculum()
                 return
+            if not reconciled:
+                self._defer_unreconciled_curriculum()
+                return
             mw._curriculum = curriculum
             mw._curriculum_view.set_curriculum(curriculum)
             if refresh_finalized:
@@ -665,6 +670,9 @@ class CurriculumController:
         if saved is False:
             self._reject_unsaved_curriculum()
             return
+        if not reconciled:
+            self._defer_unreconciled_curriculum()
+            return
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
         if refresh_finalized:
@@ -701,6 +709,28 @@ class CurriculumController:
             "课程地图未保存 · 恢复记录尚未安全保存 · 尚未发布到学习路线"
             if self._pending_source_refresh_lessons is not None
             else "课程地图未保存 · 尚未发布到学习路线"
+        )
+
+    def _defer_unreconciled_curriculum(self) -> None:
+        """Hide a saved replacement until its learning history is migrated."""
+        mw = self._mw
+        message = (
+            "新课程地图已经安全保存，但原课程的作答、XP、掌握度和关卡位置"
+            "还没有完整迁移。点击“继续恢复课程”会在本地重试，"
+            "不会重新调用复盘模型。"
+        )
+        mw._curriculum = None
+        show_pending = getattr(
+            mw._curriculum_view,
+            "show_route_recovery_pending",
+            None,
+        )
+        if callable(show_pending):
+            show_pending(message)
+        else:
+            mw._curriculum_view.show_error(message)
+        mw._status_label.setText(
+            "课程地图已保存 · 学习进度迁移待恢复 · 尚未发布"
         )
 
     def _prepare_source_refresh_progress(
@@ -887,6 +917,9 @@ class CurriculumController:
             if saved is False:
                 self._reject_unsaved_curriculum()
                 return True
+            if not reconciled:
+                self._defer_unreconciled_curriculum()
+                return True
             mw._curriculum = curriculum
             mw._curriculum_view.set_curriculum(curriculum)
             if refresh_finalized:
@@ -962,6 +995,14 @@ class CurriculumController:
         mw = self._mw
         if mw._project_id is None:
             return
+        if mw._curriculum is None:
+            from ..engine import curriculum_planner
+
+            if curriculum_planner.curriculum_source_change_pending(
+                mw._project_id
+            ):
+                self.show_curriculum(source_scan_current=True)
+                return
 
         progress_workers = [
             worker

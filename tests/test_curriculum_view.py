@@ -1707,6 +1707,43 @@ def test_curriculum_regenerate_command_emits(monkeypatch) -> None:
         view.close()
 
 
+def test_curriculum_route_recovery_command_is_local_and_explicit(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _SidebarStateField
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    emitted: list[bool] = []
+    view.regenerate_requested.connect(lambda: emitted.append(True))
+    view.show_route_recovery_pending(
+        "课程地图已保存，等待恢复学习进度。",
+    )
+    view.show()
+    app.processEvents()
+
+    try:
+        state = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(state, _SidebarStateField)
+        assert state.accessibleName() == "课程地图已保存"
+        assert view._progress.state_code() == "ROUTE / RECOVER"
+        assert view._progress.format() == "等待恢复"
+        assert view._regen_btn.text() == "继续恢复课程"
+        assert view._regen_btn.isEnabled()
+        assert (
+            view._regen_btn.accessibleDescription()
+            == "只重试本地学习进度迁移，不重新调用复盘模型"
+        )
+
+        view._regen_btn.click()
+        assert emitted == [True]
+    finally:
+        view.close()
+
+
 def test_curriculum_regeneration_success_replaces_stale_progress_cue(
     monkeypatch,
 ) -> None:

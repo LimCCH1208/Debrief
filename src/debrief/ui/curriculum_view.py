@@ -4775,6 +4775,28 @@ class CurriculumView(QWidget):
             f"{message.strip()} 当前课程和学习进度没有丢失。",
         )
 
+    def show_route_recovery_pending(self, message: str) -> None:
+        """Keep a replacement hidden until its saved progress is migrated."""
+        self._model_setup_required = False
+        self._map_btn.hide()
+        self._sync_ambient_timer()
+        self._progress.set_state_code("ROUTE / RECOVER")
+        self._progress.setFormat("等待恢复")
+        self._set_sidebar_state(
+            "课程地图已保存",
+            "原课程的作答、XP、掌握度和关卡位置仍在本地恢复。",
+            status="待恢复",
+            tone="risk",
+        )
+        self._lesson_page.show_error(message)
+        self._regen_btn.setText("继续恢复课程")
+        self._regen_btn.setAccessibleName("继续恢复课程")
+        self._regen_btn.setAccessibleDescription(
+            "只重试本地学习进度迁移，不重新调用复盘模型"
+        )
+        self._regen_btn.setToolTip("继续恢复作答、XP、掌握度和关卡位置")
+        self._regen_btn.setEnabled(True)
+
     def show_lesson_loading(self, lesson_id: str) -> None:
         self._model_setup_required = False
         self._lesson_error_route = None
