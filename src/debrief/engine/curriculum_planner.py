@@ -102,6 +102,7 @@ class Exercise:
     runtime_exit_code: int | None = None
     runtime_elapsed_ms: int = 0
     runtime_started_at: str = ""
+    runtime_previous_evidence: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass
@@ -230,8 +231,17 @@ def _exercise_from_cache(data: dict, language: str) -> Exercise:
         if isinstance(raw_concepts, list)
         else []
     )
-    if str(values.get("runtime_status") or "").lower() == "running":
+    previous_evidence = values.get("runtime_previous_evidence")
+    values["runtime_previous_evidence"] = (
+        dict(previous_evidence)
+        if isinstance(previous_evidence, dict)
+        else {}
+    )
+    runtime_status = str(values.get("runtime_status") or "").lower()
+    if runtime_status == "running":
         values["runtime_status"] = "interrupted"
+    elif runtime_status != "interrupted":
+        values["runtime_previous_evidence"] = {}
     return Exercise(**values)
 
 

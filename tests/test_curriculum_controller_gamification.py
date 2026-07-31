@@ -2344,6 +2344,14 @@ def test_interrupted_runtime_recovers_exact_success_receipt(
         grade="correct",
         runtime_status="interrupted",
         runtime_started_at="2000-01-01T00:00:00",
+        runtime_previous_evidence={
+            "status": "failed",
+            "stdout": "",
+            "error": "旧运行失败",
+            "exit_code": 1,
+            "elapsed_ms": 7,
+            "started_at": "2026-07-30T12:00:00.000000",
+        },
     )
     mw = _DummyMainWindow(home_widget=None)
     mw._db = db
@@ -2370,6 +2378,7 @@ def test_interrupted_runtime_recovers_exact_success_receipt(
     assert exercise.runtime_status == "passed"
     assert exercise.runtime_stdout == "4"
     assert exercise.runtime_exit_code == 0
+    assert exercise.runtime_previous_evidence == {}
     assert saved == ["passed"]
 
 
@@ -2667,6 +2676,90 @@ def test_invalidated_runtime_restores_previous_receipt_after_restart(
     )
 
 
+def test_interrupted_runtime_without_new_receipt_restores_previous_receipt(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "project")
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        runtime_status="passed",
+        runtime_stdout="4",
+        runtime_exit_code=0,
+        runtime_elapsed_ms=8,
+        runtime_started_at="2026-07-30T12:00:00.000000",
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    assert save_curriculum(curriculum)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = project_id
+    mw._project_root = project
+    mw._curriculum = curriculum
+
+    try:
+        CurriculumController(mw).on_exercise_runtime_started(
+            "lesson-1#0",
+            "crashed-run",
+        )
+        interrupted = load_curriculum(
+            project_id,
+            expected_project_path=project,
+        )
+        assert interrupted is not None
+        interrupted_exercise = interrupted.details["lesson-1"].exercises[0]
+        assert interrupted_exercise.runtime_status == "interrupted"
+        assert interrupted_exercise.runtime_previous_evidence["status"] == "passed"
+
+        restarted = _DummyMainWindow(home_widget=None)
+        restarted._db = db
+        restarted._project_id = project_id
+        restarted._project_root = project
+        restarted._curriculum = interrupted
+        CurriculumController(restarted)._reconcile_runtime_receipts()
+
+        restored = load_curriculum(
+            project_id,
+            expected_project_path=project,
+        )
+    finally:
+        db.close()
+
+    assert restored is not None
+    restored_exercise = restored.details["lesson-1"].exercises[0]
+    assert restored_exercise.runtime_status == "passed"
+    assert restored_exercise.runtime_stdout == "4"
+    assert restored_exercise.runtime_exit_code == 0
+    assert restored_exercise.runtime_elapsed_ms == 8
+    assert (
+        restored_exercise.runtime_started_at
+        == "2026-07-30T12:00:00.000000"
+    )
+    assert restored_exercise.runtime_previous_evidence == {}
+
+
 def test_runtime_invalidation_cache_failure_does_not_escape_signal_slot(
     monkeypatch,
 ) -> None:
@@ -2847,6 +2940,7 @@ def test_correct_python_grade_awards_progress_only_after_runtime_pass(
         Exercise,
         LessonDetail,
         LessonSpec,
+        load_curriculum,
     )
 
     db = DB(tmp_path / "debrief.sqlite3")
@@ -2919,6 +3013,14 @@ def test_correct_python_grade_awards_progress_only_after_runtime_pass(
         assert run is not None
         assert run["beat"] == "checkpoint_clear"
         assert run["correct_chain"] == 1
+        persisted = load_curriculum(
+            project_id,
+            expected_project_path=project,
+        )
+        assert persisted is not None
+        persisted_exercise = persisted.details["lesson-1"].exercises[0]
+        assert persisted_exercise.runtime_status == "passed"
+        assert persisted_exercise.runtime_previous_evidence == {}
     finally:
         db.close()
 
