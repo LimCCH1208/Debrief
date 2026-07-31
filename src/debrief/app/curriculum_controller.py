@@ -184,6 +184,7 @@ class CurriculumController:
                 tuple[str | None, int | None],
             ],
         ] = {}
+        self._runtime_evidence_snapshots: dict[str, tuple[str, tuple]] = {}
         self._pending_review_lessons: set[str] = set()
         self._progress_workers: dict[str, object] = {}
         self._curriculum_epoch = 0
@@ -206,6 +207,7 @@ class CurriculumController:
         self._retry_count.clear()
         self._pending_runtime_retry_keys.clear()
         self._runtime_project_tokens.clear()
+        self._runtime_evidence_snapshots.clear()
         self._pending_review_lessons.clear()
         self._progress_workers.clear()
         self._pending_source_refresh_count = 0
@@ -1053,6 +1055,8 @@ class CurriculumController:
         self._pending_model_retry_key = None
         self._pending_model_skeleton = False
         self._pending_runtime_retry_keys.clear()
+        self._runtime_project_tokens.clear()
+        self._runtime_evidence_snapshots.clear()
         self._pending_review_lessons.clear()
         if mw._curriculum is not None:
             from ..engine import curriculum_planner
@@ -1919,6 +1923,57 @@ class CurriculumController:
         exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
         return exercises[index] if 0 <= index < len(exercises) else None
 
+    @staticmethod
+    def _runtime_evidence_snapshot(exercise) -> tuple:
+        return (
+            exercise.runtime_status,
+            exercise.runtime_stdout,
+            exercise.runtime_error,
+            exercise.runtime_exit_code,
+            exercise.runtime_elapsed_ms,
+            exercise.runtime_started_at,
+        )
+
+    @staticmethod
+    def _restore_runtime_evidence(exercise, snapshot: tuple) -> None:
+        (
+            exercise.runtime_status,
+            exercise.runtime_stdout,
+            exercise.runtime_error,
+            exercise.runtime_exit_code,
+            exercise.runtime_elapsed_ms,
+            exercise.runtime_started_at,
+        ) = snapshot
+
+    def _remember_runtime_evidence(
+        self,
+        lesson_key: str,
+        runtime_token: str,
+        exercise,
+    ) -> tuple:
+        previous = self._runtime_evidence_snapshots.get(lesson_key)
+        snapshot = (
+            previous[1]
+            if previous is not None
+            else self._runtime_evidence_snapshot(exercise)
+        )
+        self._runtime_evidence_snapshots[lesson_key] = (
+            runtime_token,
+            snapshot,
+        )
+        return snapshot
+
+    def _take_runtime_evidence_snapshot(
+        self,
+        lesson_key: str,
+        runtime_token: str,
+    ) -> tuple | None:
+        remembered = self._runtime_evidence_snapshots.get(lesson_key)
+        if remembered is None or remembered[0] != runtime_token:
+            return None
+        self._runtime_evidence_snapshots.pop(lesson_key, None)
+        return remembered[1]
+
     def _reconcile_runtime_receipts(self) -> None:
         """Recover a completed run committed just before the app stopped."""
         mw = self._mw
@@ -2011,19 +2066,17 @@ class CurriculumController:
             if context is not None
             else None
         )
+        active_runtime_token = str(runtime_token or "legacy")
         self._runtime_project_tokens[lesson_key] = (
-            str(runtime_token or "legacy"),
+            active_runtime_token,
             self._current_project_token(),
             self._curriculum_epoch,
             (file_path, line),
         )
-        previous_runtime = (
-            exercise.runtime_status,
-            exercise.runtime_stdout,
-            exercise.runtime_error,
-            exercise.runtime_exit_code,
-            exercise.runtime_elapsed_ms,
-            exercise.runtime_started_at,
+        previous_runtime = self._remember_runtime_evidence(
+            lesson_key,
+            active_runtime_token,
+            exercise,
         )
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
@@ -2041,14 +2094,11 @@ class CurriculumController:
             runtime_started_saved = False
         if runtime_started_saved is False:
             self._runtime_project_tokens.pop(lesson_key, None)
-            (
-                exercise.runtime_status,
-                exercise.runtime_stdout,
-                exercise.runtime_error,
-                exercise.runtime_exit_code,
-                exercise.runtime_elapsed_ms,
-                exercise.runtime_started_at,
-            ) = previous_runtime
+            self._take_runtime_evidence_snapshot(
+                lesson_key,
+                active_runtime_token,
+            )
+            self._restore_runtime_evidence(exercise, previous_runtime)
             self._show_runtime_persistence_failure(
                 lesson_key,
                 "运行验证尚未开始：运行状态没有安全保存。"
@@ -2071,6 +2121,10 @@ class CurriculumController:
             logger.info("丢弃已失效的关卡运行证据: {}", lesson_key)
             return
         self._runtime_project_tokens.pop(lesson_key, None)
+        self._take_runtime_evidence_snapshot(
+            lesson_key,
+            expected_runtime_token,
+        )
         if active[1] != self._current_project_token():
             logger.info("丢弃已切换项目的关卡运行证据: {}", lesson_key)
             return
@@ -2188,18 +2242,38 @@ class CurriculumController:
         runtime_token: str,
     ) -> None:
         active = self._runtime_project_tokens.get(lesson_key)
-        if active is not None and active[0] == str(runtime_token or "legacy"):
+        active_runtime_token = str(runtime_token or "legacy")
+        if active is not None and active[0] == active_runtime_token:
             self._runtime_project_tokens.pop(lesson_key, None)
+            snapshot = self._take_runtime_evidence_snapshot(
+                lesson_key,
+                active_runtime_token,
+            )
             exercise = self._exercise_for_key(lesson_key)
             if exercise is not None and exercise.runtime_status == "running":
-                exercise.runtime_status = ""
-                exercise.runtime_stdout = ""
-                exercise.runtime_error = ""
-                exercise.runtime_exit_code = None
-                exercise.runtime_elapsed_ms = 0
+                self._restore_runtime_evidence(
+                    exercise,
+                    snapshot
+                    if snapshot is not None
+                    else ("", "", "", None, 0, ""),
+                )
                 from ..engine import curriculum_planner
 
-                curriculum_planner.save_curriculum(self._mw._curriculum)
+                try:
+                    restored = curriculum_planner.save_curriculum(
+                        self._mw._curriculum
+                    )
+                except Exception:
+                    logger.exception(
+                        "失效运行的原证据无法写回课程缓存: {}",
+                        lesson_key,
+                    )
+                    restored = False
+                if restored is False:
+                    logger.error(
+                        "失效运行已从当前界面移除，但课程缓存恢复失败: {}",
+                        lesson_key,
+                    )
 
     def on_exercise_submitted(self, lesson_key: str, user_answer: str) -> None:
         """lesson_key 形如 'lesson_05#0' (lesson_id#exercise_index)."""

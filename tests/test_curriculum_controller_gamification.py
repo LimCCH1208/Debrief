@@ -2439,7 +2439,15 @@ def test_invalidated_runtime_instance_is_discarded(monkeypatch) -> None:
     )
 
     mw = _DummyMainWindow(home_widget=None)
-    exercise = Exercise(code="print(4)", expected_output="4")
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        runtime_status="passed",
+        runtime_stdout="4",
+        runtime_exit_code=0,
+        runtime_elapsed_ms=8,
+        runtime_started_at="2026-07-30T12:00:00.000000",
+    )
     mw._curriculum = Curriculum(
         project_id=1,
         project_path="/tmp/project",
@@ -2458,9 +2466,170 @@ def test_invalidated_runtime_instance_is_discarded(monkeypatch) -> None:
         "lesson-1#0", "print(4)", "4\n", "", 0, 9, "retired-run"
     )
 
-    assert exercise.runtime_status == ""
+    assert exercise.runtime_status == "passed"
+    assert exercise.runtime_stdout == "4"
+    assert exercise.runtime_exit_code == 0
+    assert exercise.runtime_elapsed_ms == 8
+    assert exercise.runtime_started_at == "2026-07-30T12:00:00.000000"
     assert attempts == []
     assert "lesson-1#0" not in controller._runtime_project_tokens
+    assert "lesson-1#0" not in controller._runtime_evidence_snapshots
+
+
+def test_only_current_runtime_can_restore_pre_run_evidence(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        runtime_status="failed",
+        runtime_error="旧运行失败",
+        runtime_exit_code=1,
+        runtime_elapsed_ms=7,
+        runtime_started_at="2026-07-30T12:00:00.000000",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        lambda _curriculum: True,
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "old-run")
+    controller.on_exercise_runtime_started("lesson-1#0", "current-run")
+    controller.on_exercise_runtime_invalidated("lesson-1#0", "old-run")
+
+    assert exercise.runtime_status == "running"
+    assert controller._runtime_project_tokens["lesson-1#0"][0] == "current-run"
+
+    controller.on_exercise_runtime_invalidated("lesson-1#0", "current-run")
+
+    assert exercise.runtime_status == "failed"
+    assert exercise.runtime_error == "旧运行失败"
+    assert exercise.runtime_exit_code == 1
+    assert exercise.runtime_elapsed_ms == 7
+    assert exercise.runtime_started_at == "2026-07-30T12:00:00.000000"
+    assert "lesson-1#0" not in controller._runtime_evidence_snapshots
+
+
+def test_invalidated_runtime_restores_previous_receipt_after_restart(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        runtime_status="passed",
+        runtime_stdout="4",
+        runtime_exit_code=0,
+        runtime_elapsed_ms=8,
+        runtime_started_at="2026-07-30T12:00:00.000000",
+    )
+    curriculum = Curriculum(
+        project_id=99001,
+        project_path=str(project),
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    assert save_curriculum(curriculum)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = curriculum
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "cancelled-run")
+    controller.on_exercise_runtime_invalidated("lesson-1#0", "cancelled-run")
+
+    restored = load_curriculum(
+        99001,
+        expected_project_path=project,
+    )
+
+    assert restored is not None
+    restored_exercise = restored.details["lesson-1"].exercises[0]
+    assert restored_exercise.runtime_status == "passed"
+    assert restored_exercise.runtime_stdout == "4"
+    assert restored_exercise.runtime_exit_code == 0
+    assert restored_exercise.runtime_elapsed_ms == 8
+    assert (
+        restored_exercise.runtime_started_at
+        == "2026-07-30T12:00:00.000000"
+    )
+
+
+def test_runtime_invalidation_cache_failure_does_not_escape_signal_slot(
+    monkeypatch,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(code="print(4)", expected_output="4")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    calls = 0
+
+    def save_curriculum(_curriculum) -> bool:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("disk is unavailable")
+        return True
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        save_curriculum,
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0", "cancelled-run")
+    controller.on_exercise_runtime_invalidated("lesson-1#0", "cancelled-run")
+
+    assert calls == 2
+    assert exercise.runtime_status == ""
+    assert exercise.runtime_started_at == ""
+    assert "lesson-1#0" not in controller._runtime_project_tokens
+    assert "lesson-1#0" not in controller._runtime_evidence_snapshots
 
 
 def test_correct_grade_waits_for_runtime_before_mastery_and_verified_state(
@@ -5705,6 +5874,16 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_preserves_current_rou
     mw._curriculum = curriculum
     save_curriculum(curriculum)
     controller = CurriculumController(mw)
+    controller._runtime_project_tokens["lesson-1#0"] = (
+        "old-run",
+        controller._current_project_token(),
+        controller._curriculum_epoch,
+        (None, None),
+    )
+    controller._runtime_evidence_snapshots["lesson-1#0"] = (
+        "old-run",
+        ("passed", "4", "", 0, 8, "2026-07-30T12:00:00.000000"),
+    )
     started: list[bool] = []
     controller.kick_off_skeleton_worker = lambda: started.append(True)
 
@@ -5713,6 +5892,8 @@ def test_regenerate_curriculum_retires_inflight_lesson_and_preserves_current_rou
     assert worker.stop_requested is True
     assert worker in mw._retired_project_workers
     assert mw._lesson_workers == {}
+    assert controller._runtime_project_tokens == {}
+    assert controller._runtime_evidence_snapshots == {}
     assert mw._curriculum is curriculum
     assert started == [True]
     assert len(db.list_learning_node_states(mw._project_id)) == 1
