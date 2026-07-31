@@ -3847,92 +3847,79 @@ class CurriculumController:
                 for spec in mw._curriculum.skeleton
                 if str(spec.id or "").strip()
             }
-            prune_route = getattr(mw._db, "prune_learning_route_state", None)
-            if active_lesson_ids and callable(prune_route):
-                removed = prune_route(mw._project_id, active_lesson_ids)
-                if any(int(value or 0) for value in removed.values()):
-                    logger.info(
-                        "收敛失效课程状态: nodes={} runs={}",
-                        removed.get("node_states", 0),
-                        removed.get("quest_runs", 0),
+            removed = {"node_states": 0, "quest_runs": 0}
+            with mw._db.write_transaction():
+                prune_route = getattr(
+                    mw._db,
+                    "prune_learning_route_state",
+                    None,
+                )
+                if active_lesson_ids and callable(prune_route):
+                    removed = prune_route(
+                        mw._project_id,
+                        active_lesson_ids,
                     )
-            states = {
-                str(row.get("lesson_id") or ""): row
-                for row in mw._db.list_learning_node_states(mw._project_id)
-            }
-            runs = {
-                str(row.get("lesson_id") or ""): row
-                for row in mw._db.list_learning_quest_runs(mw._project_id)
-            }
-            first_unfinished = next(
-                (
-                    index for index, spec in enumerate(mw._curriculum.skeleton)
-                    if spec.status != "completed"
-                    and str(states.get(spec.id, {}).get("state") or "") != "archived"
-                ),
-                len(mw._curriculum.skeleton),
-            )
-            active_states = {
-                "observing", "predicting", "validating", "repairing", "verified",
-            }
-            for index, spec in enumerate(mw._curriculum.skeleton):
-                current = states.get(spec.id)
-                current_state = str(current.get("state") or "") if current else ""
-                if (
-                    spec.status == "completed"
-                    and current_state in active_states | {"review_due"}
-                ):
-                    continue
-                if spec.status == "completed":
-                    desired_state = "archived"
-                elif current_state == "archived":
-                    continue
-                elif current_state in active_states:
-                    continue
-                elif index == first_unfinished:
-                    desired_state = "available"
-                else:
-                    desired_state = "locked-risk"
-                if current_state == desired_state:
-                    continue
+                states = {
+                    str(row.get("lesson_id") or ""): row
+                    for row in mw._db.list_learning_node_states(
+                        mw._project_id
+                    )
+                }
+                runs = {
+                    str(row.get("lesson_id") or ""): row
+                    for row in mw._db.list_learning_quest_runs(
+                        mw._project_id
+                    )
+                }
+                first_unfinished = next(
+                    (
+                        index
+                        for index, spec in enumerate(
+                            mw._curriculum.skeleton
+                        )
+                        if spec.status != "completed"
+                        and str(
+                            states.get(spec.id, {}).get("state") or ""
+                        )
+                        != "archived"
+                    ),
+                    len(mw._curriculum.skeleton),
+                )
+                active_states = {
+                    "observing",
+                    "predicting",
+                    "validating",
+                    "repairing",
+                    "verified",
+                }
                 from ..engine.gameful_learning import micro_goal_for
 
-                goal = micro_goal_for(desired_state)
-                mw._db.upsert_learning_node_state(
-                    project_id=mw._project_id,
-                    lesson_id=spec.id,
-                    part=spec.part,
-                    state=goal.state,
-                    support_level=0,
-                    checkpoint_index=0,
-                    micro_goal=goal.label,
-                )
-                states[spec.id] = {
-                    "lesson_id": spec.id,
-                    "state": goal.state,
-                    "support_level": 0,
-                    "checkpoint_index": 0,
-                    "micro_goal": goal.label,
-                }
-            due_rows = mw._db.get_due_reviews(
-                mw._project_id,
-                datetime.now().isoformat(timespec="seconds"),
-            )
-            due_by_concept = {
-                str(row.get("concept_name") or ""): str(row.get("next_review_due_at") or "")
-                for row in due_rows
-            }
-            for spec in mw._curriculum.skeleton:
-                due_dates = [due_by_concept[name] for name in spec.concept_refs if name in due_by_concept]
-                current = states.get(spec.id)
-                if (
-                    due_dates
-                    and current
-                    and current.get("state") == "archived"
-                ):
-                    from ..engine.gameful_learning import micro_goal_for
-
-                    goal = micro_goal_for("review_due")
+                for index, spec in enumerate(mw._curriculum.skeleton):
+                    current = states.get(spec.id)
+                    current_state = (
+                        str(current.get("state") or "")
+                        if current
+                        else ""
+                    )
+                    if (
+                        spec.status == "completed"
+                        and current_state
+                        in active_states | {"review_due"}
+                    ):
+                        continue
+                    if spec.status == "completed":
+                        desired_state = "archived"
+                    elif current_state == "archived":
+                        continue
+                    elif current_state in active_states:
+                        continue
+                    elif index == first_unfinished:
+                        desired_state = "available"
+                    else:
+                        desired_state = "locked-risk"
+                    if current_state == desired_state:
+                        continue
+                    goal = micro_goal_for(desired_state)
                     mw._db.upsert_learning_node_state(
                         project_id=mw._project_id,
                         lesson_id=spec.id,
@@ -3941,7 +3928,6 @@ class CurriculumController:
                         support_level=0,
                         checkpoint_index=0,
                         micro_goal=goal.label,
-                        review_due_at=min(due_dates),
                     )
                     states[spec.id] = {
                         "lesson_id": spec.id,
@@ -3949,19 +3935,71 @@ class CurriculumController:
                         "support_level": 0,
                         "checkpoint_index": 0,
                         "micro_goal": goal.label,
-                        "review_due_at": min(due_dates),
                     }
-            for lesson_id, row in tuple(states.items()):
-                run = runs.get(lesson_id)
-                if run:
-                    states[lesson_id] = {
-                        **row,
-                        "beat": str(run.get("beat") or ""),
-                    }
-            mw._curriculum_view.set_game_states(list(states.values()))
+                due_rows = mw._db.get_due_reviews(
+                    mw._project_id,
+                    datetime.now().isoformat(timespec="seconds"),
+                )
+                due_by_concept = {
+                    str(row.get("concept_name") or ""): str(
+                        row.get("next_review_due_at") or ""
+                    )
+                    for row in due_rows
+                }
+                for spec in mw._curriculum.skeleton:
+                    due_dates = [
+                        due_by_concept[name]
+                        for name in spec.concept_refs
+                        if name in due_by_concept
+                    ]
+                    current = states.get(spec.id)
+                    if (
+                        due_dates
+                        and current
+                        and current.get("state") == "archived"
+                    ):
+                        goal = micro_goal_for("review_due")
+                        mw._db.upsert_learning_node_state(
+                            project_id=mw._project_id,
+                            lesson_id=spec.id,
+                            part=spec.part,
+                            state=goal.state,
+                            support_level=0,
+                            checkpoint_index=0,
+                            micro_goal=goal.label,
+                            review_due_at=min(due_dates),
+                        )
+                        states[spec.id] = {
+                            "lesson_id": spec.id,
+                            "state": goal.state,
+                            "support_level": 0,
+                            "checkpoint_index": 0,
+                            "micro_goal": goal.label,
+                            "review_due_at": min(due_dates),
+                        }
+                for lesson_id, row in tuple(states.items()):
+                    run = runs.get(lesson_id)
+                    if run:
+                        states[lesson_id] = {
+                            **row,
+                            "beat": str(run.get("beat") or ""),
+                        }
+            if any(int(value or 0) for value in removed.values()):
+                logger.info(
+                    "收敛失效课程状态: nodes={} runs={}",
+                    removed.get("node_states", 0),
+                    removed.get("quest_runs", 0),
+                )
+            mw._curriculum_view.set_game_states(
+                list(states.values())
+            )
             self._sync_daily_quest()
         except Exception:
             logger.exception("同步闯关路线状态失败, 保留课程页")
+            mw._status_label.setText(
+                "课程路线状态同步失败 · 已保留上次完整进度，"
+                "重新打开课程即可重试"
+            )
 
     def _sync_shell_learning_state(self, *, reward: dict | None = None) -> None:
         mw = self._mw

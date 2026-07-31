@@ -2694,24 +2694,17 @@ class DB:
             return {"node_states": 0, "quest_runs": 0}
         placeholders = ", ".join("?" for _ in lesson_ids)
         params = (int(project_id), *lesson_ids)
-        with self._lock:
-            self._conn.execute("BEGIN IMMEDIATE")
-            try:
-                node_cursor = self._conn.execute(
-                    "DELETE FROM learning_node_state "
-                    f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
-                    params,
-                )
-                run_cursor = self._conn.execute(
-                    "DELETE FROM learning_quest_run "
-                    f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
-                    params,
-                )
-                self._conn.execute("COMMIT")
-            except sqlite3.Error:
-                if self._conn.in_transaction:
-                    self._conn.execute("ROLLBACK")
-                raise
+        with self.write_transaction():
+            node_cursor = self._conn.execute(
+                "DELETE FROM learning_node_state "
+                f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
+                params,
+            )
+            run_cursor = self._conn.execute(
+                "DELETE FROM learning_quest_run "
+                f"WHERE project_id = ? AND lesson_id NOT IN ({placeholders})",
+                params,
+            )
         return {
             "node_states": max(0, int(node_cursor.rowcount or 0)),
             "quest_runs": max(0, int(run_cursor.rowcount or 0)),

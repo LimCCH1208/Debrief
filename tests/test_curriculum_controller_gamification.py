@@ -6556,6 +6556,80 @@ def test_sync_game_states_prunes_obsolete_route_without_losing_learning_history(
         db.close()
 
 
+def test_sync_game_states_rolls_back_partial_route_and_keeps_visible_state(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(
+        str(tmp_path / "project"),
+        "project",
+    )
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-31T10:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="入口", status="current"),
+            LessonSpec(id="lesson-2", title="验证", status="pending"),
+        ],
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-stale",
+        part=1,
+        state="archived",
+    )
+    db.upsert_learning_quest_run(
+        project_id=mw._project_id,
+        lesson_id="lesson-stale",
+        beat="lesson_complete",
+    )
+    visible_before = [{"lesson_id": "previous-route", "state": "available"}]
+    mw._curriculum_view.game_states = visible_before
+    original_upsert = db.upsert_learning_node_state
+    attempts = 0
+
+    def fail_second_route_write(**kwargs) -> None:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 2:
+            raise OSError("simulated route sync interruption")
+        original_upsert(**kwargs)
+
+    monkeypatch.setattr(
+        db,
+        "upsert_learning_node_state",
+        fail_second_route_write,
+    )
+    try:
+        CurriculumController(mw)._sync_game_states()
+
+        assert attempts == 2
+        assert {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        } == {"lesson-stale": "archived"}
+        assert [
+            row["lesson_id"]
+            for row in db.list_learning_quest_runs(mw._project_id)
+        ] == ["lesson-stale"]
+        assert mw._curriculum_view.game_states is visible_before
+        assert mw._curriculum_view.daily_quests == []
+        assert mw._status_label.text == (
+            "课程路线状态同步失败 · 已保留上次完整进度，"
+            "重新打开课程即可重试"
+        )
+    finally:
+        db.close()
+
+
 def test_due_review_waits_for_missing_detail_then_retries_storage_failure(
     monkeypatch,
     tmp_path,

@@ -612,6 +612,46 @@ def test_prune_learning_route_state_removes_only_inactive_route_rows(
         db.close()
 
 
+def test_prune_learning_route_state_joins_outer_transaction(
+    tmp_path,
+) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        project_id = _create_project(db, tmp_path, "current")
+        for lesson_id in ("lesson-current", "lesson-stale"):
+            db.upsert_learning_node_state(
+                project_id=project_id,
+                lesson_id=lesson_id,
+                part=1,
+                state="archived",
+            )
+            db.upsert_learning_quest_run(
+                project_id=project_id,
+                lesson_id=lesson_id,
+                beat="lesson_complete",
+            )
+
+        with pytest.raises(RuntimeError, match="abort route sync"):
+            with db.write_transaction():
+                result = db.prune_learning_route_state(
+                    project_id,
+                    {"lesson-current"},
+                )
+                assert result == {"node_states": 1, "quest_runs": 1}
+                raise RuntimeError("abort route sync")
+
+        assert {
+            row["lesson_id"]
+            for row in db.list_learning_node_states(project_id)
+        } == {"lesson-current", "lesson-stale"}
+        assert {
+            row["lesson_id"]
+            for row in db.list_learning_quest_runs(project_id)
+        } == {"lesson-current", "lesson-stale"}
+    finally:
+        db.close()
+
+
 def test_reconcile_learning_route_state_keeps_only_mapped_lessons(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:
