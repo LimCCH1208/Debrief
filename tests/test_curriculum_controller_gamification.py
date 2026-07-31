@@ -5977,6 +5977,107 @@ def test_sync_game_states_prunes_obsolete_route_without_losing_learning_history(
         db.close()
 
 
+def test_due_review_waits_for_missing_detail_then_retries_storage_failure(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    source = Exercise(
+        intro="trace 会拿到什么？",
+        code="trace = await agent.read_history(project)",
+        expected_output="历史记录",
+        grade="correct",
+    )
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-31T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="lesson-1",
+                title="等待历史读取",
+                status="completed",
+                concept_refs=["异步任务"],
+            )
+        ],
+        details={},
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="review_due",
+        support_level=0,
+        checkpoint_index=0,
+        micro_goal="完成间隔复习",
+    )
+    save_attempts = 0
+
+    def save_review(_curriculum) -> bool:
+        nonlocal save_attempts
+        save_attempts += 1
+        return save_attempts > 1
+
+    monkeypatch.setattr(
+        curriculum_planner,
+        "save_curriculum",
+        save_review,
+    )
+    controller = CurriculumController(mw)
+    opened: list[str] = []
+    controller.kick_lesson_detail = (
+        lambda lesson_id, **_kwargs: opened.append(lesson_id)
+    )
+    controller.prefetch_ahead = lambda *_args, **_kwargs: None
+
+    try:
+        controller.on_lesson_open_requested("lesson-1")
+
+        assert opened == ["lesson-1"]
+        assert save_attempts == 0
+        mw._curriculum.details["lesson-1"] = LessonDetail(exercises=[source])
+        opened.clear()
+
+        controller.on_lesson_open_requested("lesson-1")
+
+        exercises = mw._curriculum.details["lesson-1"].exercises
+        assert exercises == [source]
+        assert opened == []
+        assert mw._status_label.text == "复习检查点未保存 · 本次复习尚未开始"
+        assert mw._curriculum_view.retry_capped == [
+            (
+                "lesson-1",
+                "复习检查点没有安全写入磁盘，尚未开始本次复习。"
+                "请检查磁盘空间或应用数据目录权限后重新进入课程。",
+            )
+        ]
+
+        controller.on_lesson_open_requested("lesson-1")
+
+        exercises = mw._curriculum.details["lesson-1"].exercises
+        assert len(exercises) == 2
+        assert exercises[1].review
+        assert exercises[1].checkpoint_role == "review"
+        assert opened == ["lesson-1"]
+        assert save_attempts == 2
+    finally:
+        db.close()
+
+
 def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from debrief.app.curriculum_controller import CurriculumController

@@ -1085,7 +1085,8 @@ class CurriculumController:
             self._persist_game_state(lesson_id, "observing", support_level=support_level)
         if restored_state == "review_due":
             self._pending_review_lessons.add(lesson_id)
-            self._ensure_review_exercise(lesson_id)
+            if not self._ensure_review_exercise(lesson_id):
+                return
             self._show_learning_event("review_due", support_level=support_level)
         else:
             self._show_learning_event("lesson_opened", support_level=support_level)
@@ -1736,7 +1737,8 @@ class CurriculumController:
         self._set_prefetch_suppressed(lesson_id, False)
         mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:
-            self._ensure_review_exercise(lesson_id)
+            if not self._ensure_review_exercise(lesson_id):
+                return
         w = mw._lesson_workers.get(lesson_id)
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
         if not user_facing:
@@ -3364,13 +3366,14 @@ class CurriculumController:
             self._mw._curriculum_view.show_grade_failed(lesson_id, message)
 
     def _ensure_review_exercise(self, lesson_id: str) -> bool:
-        """Append one unanswered delayed-recall checkpoint for a due lesson."""
+        """Append one delayed-recall checkpoint; block only on storage failure."""
         mw = self._mw
         if not mw._curriculum:
-            return False
+            return True
         detail = mw._curriculum.details.get(lesson_id)
         if detail is None:
-            return False
+            return True
+        had_explicit_exercises = bool(detail.exercises)
         exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
         if not detail.exercises and exercises:
             detail.exercises = list(exercises)
@@ -3387,7 +3390,7 @@ class CurriculumController:
             and not getattr(exercise, "review", False)
         ]
         if not roots:
-            return False
+            return True
         completed_reviews = sum(
             1 for exercise in exercises
             if getattr(exercise, "review", False)
@@ -3411,7 +3414,32 @@ class CurriculumController:
         detail.exercises.append(review_exercise)
         from ..engine import curriculum_planner
 
-        curriculum_planner.save_curriculum(mw._curriculum)
+        try:
+            saved = curriculum_planner.save_curriculum(mw._curriculum)
+        except Exception:
+            logger.exception("间隔复习检查点写入失败: {}", lesson_id)
+            saved = False
+        if saved is False:
+            if (
+                detail.exercises
+                and detail.exercises[-1] is review_exercise
+            ):
+                detail.exercises.pop()
+            else:
+                detail.exercises = [
+                    exercise
+                    for exercise in detail.exercises
+                    if exercise is not review_exercise
+                ]
+            if not had_explicit_exercises:
+                detail.exercises = []
+            message = (
+                "复习检查点没有安全写入磁盘，尚未开始本次复习。"
+                "请检查磁盘空间或应用数据目录权限后重新进入课程。"
+            )
+            mw._status_label.setText("复习检查点未保存 · 本次复习尚未开始")
+            mw._curriculum_view.show_retry_capped(lesson_id, message)
+            return False
         return True
 
     def _is_review_checkpoint(self, lesson_key: str) -> bool:

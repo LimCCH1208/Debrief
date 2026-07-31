@@ -948,6 +948,30 @@ def main() -> None:
     render(app, lesson, "15-lesson-completion-gate.png", (860, 620), close=False, capture_mode="grab")
     render(app, lesson, "15b-lesson-assist-narrow.png", (680, 620), capture_mode="grab")
 
+    review_storage_failure = LessonPage()
+    review_storage_failure.show_lesson(
+        spec,
+        deepcopy(detail),
+        teaching_complete=True,
+    )
+    review_storage_failure.show_retry_capped(
+        "复习检查点没有安全写入磁盘，尚未开始本次复习。"
+        "请检查磁盘空间或应用数据目录权限后重新进入课程。"
+    )
+    review_storage_failure.resize(860, 620)
+    review_storage_failure.show()
+    app.processEvents()
+    review_storage_failure._scroll.verticalScrollBar().setValue(
+        review_storage_failure._scroll.verticalScrollBar().maximum()
+    )
+    render(
+        app,
+        review_storage_failure,
+        "15c-review-storage-retry.png",
+        (860, 620),
+        capture_mode="grab",
+    )
+
     knowledge = KnowledgeTreeView()
     knowledge.load_data(_KnowledgeWindow())
     render(app, knowledge, "03-concept-segments.png", (1400, 850), close=False)
