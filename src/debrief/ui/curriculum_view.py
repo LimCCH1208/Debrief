@@ -5560,6 +5560,8 @@ class CurriculumView(QWidget):
         ex = ex_list[idx]
         ex.grade = grade
         ex.feedback = feedback
+        if lid != getattr(self._lesson_page, "_lesson_id", ""):
+            return
         # 通知 LessonPage 显示在哪个 widget
         self._lesson_page.apply_grade_indexed(
             idx, grade, feedback, ex.expected_output, ex.explanation,

@@ -1302,6 +1302,47 @@ def test_curriculum_requires_transfer_gate_for_role_aware_lesson(monkeypatch) ->
     app.processEvents()
 
 
+def test_late_grade_updates_source_lesson_without_touching_current_lesson(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(
+        content_md="理解项目入口。",
+        exercises=[Exercise(intro="入口先做什么？", expected_output="读取配置")],
+    )
+    curriculum.details["l3"] = LessonDetail(
+        content_md="综合迁移。",
+        exercises=[Exercise(intro="迁移题", expected_output="保持当前状态")],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view._open_lesson("l2", play_story=False)
+    view._open_lesson("l3", play_story=False)
+    app.processEvents()
+
+    try:
+        assert view._lesson_page._current_detail is curriculum.details["l3"]
+
+        view.apply_grade("l2#0", "correct", "入口判断正确")
+        app.processEvents()
+
+        assert curriculum.details["l2"].exercises[0].grade == "correct"
+        assert curriculum.details["l2"].exercises[0].feedback == "入口判断正确"
+        assert curriculum.details["l3"].exercises[0].grade == ""
+        assert curriculum.details["l3"].exercises[0].feedback == ""
+        assert view._lesson_page._current_detail is curriculum.details["l3"]
+    finally:
+        view.close()
+        app.processEvents()
+
+
 def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
