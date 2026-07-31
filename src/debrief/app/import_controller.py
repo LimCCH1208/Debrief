@@ -373,14 +373,7 @@ class ImportController:
         if not self._project_request_is_current(request_epoch):
             logger.info("丢弃已过期的本地项目恢复请求: {}", root)
             return
-        if not root.is_dir():
-            self._show_project_issue(
-                "项目线索已失效",
-                f"找不到: {root}",
-                path_text=str(root),
-                recovery="项目可能已经移动或删除。可以拖入新的项目文件夹重新建立复盘路径。",
-                failed_step=0,
-            )
+        if not self._ensure_replayable_project_path(root):
             return
         self.load_project_from_db(project, show_course=True)
         self._resume_course_lesson(lesson_id)
@@ -497,10 +490,40 @@ class ImportController:
         rows = self._mw._db.list_projects()
         return rows[0] if rows else None
 
+    def _ensure_replayable_project_path(self, root: Path) -> bool:
+        if not root.exists():
+            detail = f"找不到: {root}"
+            recovery = (
+                "这个 agent 记忆里的路径可能已经移动或删除。"
+                "可以拖入新的项目文件夹重新建立复盘路径。"
+            )
+        elif not root.is_dir():
+            detail = f"路径已不再是项目文件夹: {root}"
+            recovery = (
+                "这个路径现在是普通文件，无法恢复旧课程。"
+                "请选择实际项目文件夹重新建立复盘路径。"
+            )
+        elif not project_scanner.has_code_files(root):
+            detail = f"目录中没有可复盘的代码或文档: {root}"
+            recovery = (
+                "这个项目目录可能已被清空或代码已经移动。"
+                "请拖入仍包含源码的项目文件夹重新建立复盘路径。"
+            )
+        else:
+            return True
+        self._show_project_issue(
+            "项目线索已失效",
+            detail,
+            path_text=str(root),
+            recovery=recovery,
+            failed_step=0,
+        )
+        return False
+
     def load_project_from_db(self, proj: dict, *, show_course: bool = False) -> None:
         mw = self._mw
         root = Path(proj["path"])
-        if not root.exists():
+        if not self._ensure_replayable_project_path(root):
             return
         self._activate_project_context(root, int(proj["id"]))
         if not show_course:
@@ -610,14 +633,7 @@ class ImportController:
         resume_lesson_id: str = "",
     ) -> None:
         p = Path(path)
-        if not p.exists():
-            self._show_project_issue(
-                "项目线索已失效",
-                f"找不到: {path}",
-                path_text=path,
-                recovery="这个 agent 记忆里的路径可能已经移动或删除。可以拖入新的项目文件夹重新建立复盘路径。",
-                failed_step=0,
-            )
+        if not self._ensure_replayable_project_path(p):
             return
         resolved = str(p.resolve())
         now = monotonic()

@@ -4,6 +4,7 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
+import pytest
 from PySide6.QtCore import QObject
 
 
@@ -547,6 +548,7 @@ def test_agent_project_selection_reuses_existing_index_without_rescan(
 
     project = tmp_path / "large-project"
     project.mkdir()
+    (project / "main.py").write_text("print('ready')\n", encoding="utf-8")
     existing = {"id": 42, "name": project.name, "path": str(project)}
     mw = _MainWindow()
     mw._db = _ProjectDB(existing)
@@ -575,6 +577,7 @@ def test_agent_project_selection_imports_a_new_project(tmp_path) -> None:
 
     project = tmp_path / "new-project"
     project.mkdir()
+    (project / "main.py").write_text("print('ready')\n", encoding="utf-8")
     mw = _MainWindow()
     mw._db = _ProjectDB(None)
     controller = ImportController(mw)
@@ -783,6 +786,63 @@ def test_missing_agent_project_opens_recovery_instead_of_silently_stopping(
             },
         )
     ]
+
+
+@pytest.mark.parametrize("stale_kind", ["file", "empty-directory"])
+def test_invalid_indexed_agent_project_does_not_restore_stale_course(
+    tmp_path,
+    stale_kind,
+) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "stale-project"
+    if stale_kind == "file":
+        project.write_text("not a project directory\n", encoding="utf-8")
+    else:
+        project.mkdir()
+    existing = {"id": 42, "name": project.name, "path": str(project)}
+    mw = _MainWindow()
+    mw._db = _ProjectDB(existing)
+    controller = ImportController(mw)
+    loaded: list[dict] = []
+    imported: list[Path] = []
+    issues = []
+    controller.load_project_from_db = (
+        lambda row, *, show_course=False: loaded.append(row)
+    )
+    controller.import_project = imported.append
+    controller._show_project_issue = lambda title, detail, **kwargs: issues.append(
+        (title, detail, kwargs)
+    )
+
+    controller.on_agent_project_selected(str(project))
+
+    assert loaded == []
+    assert imported == []
+    assert len(issues) == 1
+    assert issues[0][0] == "项目线索已失效"
+    assert issues[0][2]["path_text"] == str(project)
+    assert issues[0][2]["failed_step"] == 0
+
+
+def test_startup_restore_rejects_an_empty_indexed_project(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "empty-project"
+    project.mkdir()
+    existing = {"id": 42, "name": project.name, "path": str(project)}
+    mw = _MainWindow()
+    controller = ImportController(mw)
+    issues = []
+    controller._show_project_issue = lambda title, detail, **kwargs: issues.append(
+        (title, detail, kwargs)
+    )
+
+    controller.load_project_from_db(existing, show_course=True)
+
+    assert mw._project_root is None
+    assert len(issues) == 1
+    assert "没有可复盘的代码或文档" in issues[0][1]
 
 
 def test_delayed_lesson_resume_is_discarded_after_project_switch(
