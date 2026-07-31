@@ -1922,7 +1922,16 @@ def test_runtime_start_cache_failure_invalidates_attempt_before_receipt(
     )
 
     mw = _DummyMainWindow(home_widget=None)
-    exercise = Exercise(code="print(4)", expected_output="4")
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        grade="correct",
+        runtime_status="passed",
+        runtime_stdout="4",
+        runtime_exit_code=0,
+        runtime_elapsed_ms=8,
+        runtime_started_at="2026-07-30T12:00:00.000000",
+    )
     mw._curriculum = Curriculum(
         project_id=1,
         project_path="/tmp/project",
@@ -1945,9 +1954,12 @@ def test_runtime_start_cache_failure_invalidates_attempt_before_receipt(
 
     controller.on_exercise_runtime_started("lesson-1#0", "failed-start")
 
-    assert exercise.runtime_status == "interrupted"
-    assert exercise.runtime_exit_code is None
-    assert "尚未开始" in exercise.runtime_error
+    assert exercise.runtime_status == "passed"
+    assert exercise.runtime_stdout == "4"
+    assert exercise.runtime_error == ""
+    assert exercise.runtime_exit_code == 0
+    assert exercise.runtime_elapsed_ms == 8
+    assert exercise.runtime_started_at == "2026-07-30T12:00:00.000000"
     assert "lesson-1#0" not in controller._runtime_project_tokens
     assert mw._curriculum_view.runtime_save_failures == [
         (
@@ -1967,7 +1979,7 @@ def test_runtime_start_cache_failure_invalidates_attempt_before_receipt(
     )
 
     assert attempts == []
-    assert exercise.runtime_status == "interrupted"
+    assert exercise.runtime_status == "passed"
 
 
 def test_runtime_receipt_from_previous_project_is_discarded(monkeypatch) -> None:

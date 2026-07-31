@@ -2017,6 +2017,14 @@ class CurriculumController:
             self._curriculum_epoch,
             (file_path, line),
         )
+        previous_runtime = (
+            exercise.runtime_status,
+            exercise.runtime_stdout,
+            exercise.runtime_error,
+            exercise.runtime_exit_code,
+            exercise.runtime_elapsed_ms,
+            exercise.runtime_started_at,
+        )
         exercise.runtime_status = "running"
         exercise.runtime_stdout = ""
         exercise.runtime_error = ""
@@ -2033,12 +2041,18 @@ class CurriculumController:
             runtime_started_saved = False
         if runtime_started_saved is False:
             self._runtime_project_tokens.pop(lesson_key, None)
-            self._handle_runtime_persistence_failure(
+            (
+                exercise.runtime_status,
+                exercise.runtime_stdout,
+                exercise.runtime_error,
+                exercise.runtime_exit_code,
+                exercise.runtime_elapsed_ms,
+                exercise.runtime_started_at,
+            ) = previous_runtime
+            self._show_runtime_persistence_failure(
                 lesson_key,
-                exercise,
                 "运行验证尚未开始：运行状态没有安全保存。"
                 "请重新运行验证。",
-                save_curriculum=False,
             )
 
     def on_exercise_runtime_recorded(
@@ -2148,6 +2162,16 @@ class CurriculumController:
                 curriculum_planner.save_curriculum(self._mw._curriculum)
             except Exception:
                 logger.exception("关卡中断状态也无法写入课程缓存: {}", lesson_key)
+        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+            self._persist_game_state(lesson_key, "validating")
+        self._show_runtime_persistence_failure(lesson_key, message)
+
+    def _show_runtime_persistence_failure(
+        self,
+        lesson_key: str,
+        message: str,
+    ) -> None:
+        self._pending_runtime_retry_keys.discard(lesson_key)
         curriculum_view = getattr(self._mw, "_curriculum_view", None)
         show_failure = getattr(
             curriculum_view,
@@ -2156,9 +2180,6 @@ class CurriculumController:
         )
         if callable(show_failure):
             show_failure(lesson_key, message)
-        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
-            self._persist_game_state(lesson_key, "validating")
-        self._pending_runtime_retry_keys.discard(lesson_key)
         logger.error("关卡运行证据未完整保存，已阻止进度推进: {}", lesson_key)
 
     def on_exercise_runtime_invalidated(
