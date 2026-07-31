@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 SOURCE_APP="${1:-$PWD/dist/debrief.app}"
 DEST_APP="${DEBRIEF_INSTALL_APP:-/Applications/debrief.app}"
 BACKUP_ROOT="${DEBRIEF_INSTALL_BACKUP_DIR:-$PWD/build/app-backups}"
+DATA_ROOT="${DEBRIEF_INSTALL_DATA_DIR:-$HOME/Library/Application Support/debrief}"
 
 fail() {
   printf 'mac QA install error: %s\n' "$1" >&2
@@ -31,6 +32,19 @@ if [[ -e "$DEST_EXECUTABLE" ]] && command -v lsof >/dev/null 2>&1; then
 fi
 if [[ -n "$RUNNING_PIDS" ]]; then
   fail "installed debrief is still in use (pid: $(printf '%s' "$RUNNING_PIDS" | tr '\n' ' ')). Quit it before installing; a live PyInstaller bundle must never be overwritten"
+fi
+
+LOCK_FILE="$DATA_ROOT/debrief.instance.lock"
+LOCK_OWNER_PID=""
+LOCK_OWNER_APP=""
+if [[ -f "$LOCK_FILE" ]]; then
+  LOCK_OWNER_PID="$(sed -n '1p' "$LOCK_FILE" 2>/dev/null || true)"
+  LOCK_OWNER_APP="$(sed -n '2p' "$LOCK_FILE" 2>/dev/null || true)"
+fi
+if [[ "$LOCK_OWNER_PID" =~ ^[0-9]+$ ]] \
+  && [[ "$LOCK_OWNER_APP" == "debrief" ]] \
+  && kill -0 "$LOCK_OWNER_PID" 2>/dev/null; then
+  fail "another debrief bundle owns the production data lock (pid: $LOCK_OWNER_PID). Quit it before installing; backup App copies must not keep the new build from launching"
 fi
 
 DEST_PARENT="$(dirname "$DEST_APP")"

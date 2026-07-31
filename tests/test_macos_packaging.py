@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
+import subprocess
 
 from PIL import Image
 
@@ -194,14 +196,82 @@ def test_macos_qa_install_never_overwrites_a_running_frozen_bundle() -> None:
     package_script = Path("scripts/package-mac-qa.sh").read_text(encoding="utf-8")
 
     assert 'DEST_APP="${DEBRIEF_INSTALL_APP:-/Applications/debrief.app}"' in install_script
+    assert (
+        'DATA_ROOT="${DEBRIEF_INSTALL_DATA_DIR:-$HOME/Library/Application Support/debrief}"'
+        in install_script
+    )
     assert 'lsof -t "$DEST_EXECUTABLE"' in install_script
     assert "ps -p" not in install_script
     assert "a live PyInstaller bundle must never be overwritten" in install_script
+    assert 'LOCK_FILE="$DATA_ROOT/debrief.instance.lock"' in install_script
+    assert 'LOCK_OWNER_PID="$(sed -n \'1p\' "$LOCK_FILE"' in install_script
+    assert 'LOCK_OWNER_APP="$(sed -n \'2p\' "$LOCK_FILE"' in install_script
+    assert 'kill -0 "$LOCK_OWNER_PID"' in install_script
+    assert "another debrief bundle owns the production data lock" in install_script
     assert 'STAGED_APP="$DEST_PARENT/.debrief-build${SOURCE_BUILD}-installing.app"' in install_script
     assert 'mv "$DEST_APP" "$BACKUP_APP"' in install_script
     assert 'mv "$STAGED_APP" "$DEST_APP"' in install_script
     assert 'mv "$BACKUP_APP" "$DEST_APP"' in install_script
     assert "scripts/install-mac-qa-app.sh" in package_script
+
+
+def test_macos_qa_install_rejects_a_live_backup_bundle_lock(tmp_path) -> None:
+    source_app = tmp_path / "source.app"
+    source_executable = source_app / "Contents" / "MacOS" / "debrief"
+    source_executable.parent.mkdir(parents=True)
+    source_executable.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    source_executable.chmod(0o755)
+    (source_app / "Contents" / "Info.plist").write_text("", encoding="utf-8")
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    commands = {
+        "uname": "#!/usr/bin/env bash\nprintf 'Darwin\\n'\n",
+        "codesign": "#!/usr/bin/env bash\nexit 0\n",
+        "plutil": (
+            "#!/usr/bin/env bash\n"
+            "if [[ \"$2\" == \"CFBundleIdentifier\" ]]; then\n"
+            "  printf 'ai.debrief.app\\n'\n"
+            "else\n"
+            "  printf '9999\\n'\n"
+            "fi\n"
+        ),
+    }
+    for name, source in commands.items():
+        path = fake_bin / name
+        path.write_text(source, encoding="utf-8")
+        path.chmod(0o755)
+
+    data_root = tmp_path / "data"
+    data_root.mkdir()
+    owner = subprocess.Popen(["sleep", "30"])
+    try:
+        (data_root / "debrief.instance.lock").write_text(
+            f"{owner.pid}\ndebrief\nlocal-host\n",
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env["PATH"] = f"{fake_bin}:{env['PATH']}"
+        env["DEBRIEF_INSTALL_APP"] = str(tmp_path / "Applications" / "debrief.app")
+        env["DEBRIEF_INSTALL_DATA_DIR"] = str(data_root)
+        env["DEBRIEF_INSTALL_BACKUP_DIR"] = str(tmp_path / "backups")
+
+        result = subprocess.run(
+            ["bash", "scripts/install-mac-qa-app.sh", str(source_app)],
+            cwd=Path(__file__).resolve().parents[1],
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    finally:
+        owner.terminate()
+        owner.wait(timeout=5)
+
+    assert result.returncode == 1
+    assert "another debrief bundle owns the production data lock" in result.stderr
+    assert not (tmp_path / "Applications" / "debrief.app").exists()
 
 
 def test_curriculum_onboarding_is_preloaded_with_the_course_surface() -> None:
