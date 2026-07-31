@@ -587,6 +587,51 @@ def _has_reproducible_exercise_explanation(
     return len(compared_options) >= 3
 
 
+def _python_none_return_claim_issue(content: str) -> bool:
+    """Reject a concrete ``-> None`` signature described as returning a result."""
+    for signature in re.finditer(
+        r"(?:async\s+)?def\s+[A-Za-z_][A-Za-z0-9_]*\s*"
+        r"\([^)\n]*\)\s*->\s*None\s*:",
+        content,
+    ):
+        sentence_start = max(
+            content.rfind(marker, 0, signature.start())
+            for marker in ("。", "！", "？", "\n")
+        ) + 1
+        sentence_ends = [
+            content.find(marker, signature.end())
+            for marker in ("。", "！", "？", "\n")
+        ]
+        sentence_end = min(
+            (position for position in sentence_ends if position >= 0),
+            default=len(content),
+        )
+        sentence = content[sentence_start:sentence_end]
+        if any(
+            marker in sentence
+            for marker in (
+                "不会返回",
+                "不返回",
+                "没有返回值",
+                "无返回值",
+                "返回 `None`",
+                "返回 None",
+                "得到 `None`",
+                "得到 None",
+                "结果是 `None`",
+                "结果是 None",
+            )
+        ):
+            continue
+        if re.search(
+            r"(?:会|将|能|可以)?\s*(?:返回|得到|产生|输出)"
+            r"(?:一个|具体的?|实际的?|有用的?)?\s*(?:结果|返回值|值)",
+            sentence,
+        ):
+            return True
+    return False
+
+
 def lesson_detail_quality_issues(
     detail: LessonDetail,
     spec: LessonSpec,
@@ -612,6 +657,8 @@ def lesson_detail_quality_issues(
         and "永远为真" in content
     ):
         issues.append("Python 条件赋值错误被误说成条件永远为真")
+    if _python_none_return_claim_issue(content):
+        issues.append("标注为 -> None 的函数被误说成会返回结果")
     if (
         "sys.path" in content
         and "第一个元素通常是空字符串，代表当前目录" in content

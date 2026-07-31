@@ -75,6 +75,8 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "`self` 不是保留字" in prompt
     assert "第一个参数接收调用它的实例" in prompt
     assert "不能把 `print(obj)` 的结果承诺成真实内存地址" in prompt
+    assert "`def capture() -> None:` 表示函数没有业务返回值" in prompt
+    assert "不能把“按按钮”强行说成这段函数接收了输入" in prompt
     assert "复杂概念" in prompt
     assert "5-10 道" in prompt
     assert "你是【AI 老师】" not in prompt

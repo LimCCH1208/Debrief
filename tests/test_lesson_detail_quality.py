@@ -123,6 +123,57 @@ def test_quality_gate_rejects_python_assignment_as_always_true_claim() -> None:
     assert "Python 条件赋值错误被误说成条件永远为真" in issues
 
 
+def test_quality_gate_rejects_none_return_annotation_as_result_claim() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n比如看到 `def capture() -> None:`，你知道它执行后会返回一个结果。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="从 capture 看懂函数",
+            part=2,
+            concept_refs=["函数", "返回值", "capture"],
+        ),
+    )
+
+    assert "标注为 -> None 的函数被误说成会返回结果" in issues
+
+
+def test_quality_gate_accepts_none_return_annotation_explained_as_none() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] += (
+        "\n`def capture() -> None:` 表示它不会返回业务结果；"
+        "调用完成后得到 `None`。"
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(
+            id="l1",
+            title="从 capture 看懂函数",
+            part=2,
+            concept_refs=["函数", "返回值", "capture"],
+        ),
+    )
+
+    assert "标注为 -> None 的函数被误说成会返回结果" not in issues
+
+
 def test_cached_python_lesson_repairs_assignment_condition_misconception() -> None:
     from debrief.engine.curriculum_planner import (
         LessonDetail,
