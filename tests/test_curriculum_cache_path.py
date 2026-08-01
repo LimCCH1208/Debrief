@@ -1190,6 +1190,59 @@ def test_cache_drops_invalid_unstarted_detail_for_on_demand_regeneration(
     assert repaired["details"] == {}
 
 
+def test_cache_quality_gate_receives_python_output_progress(
+    monkeypatch, tmp_path,
+) -> None:
+    import debrief.engine.curriculum_planner as planner
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=241,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-08-01T00:00:00",
+        language="Python",
+        skeleton=[
+            LessonSpec(
+                id="variables",
+                title="先看懂变量",
+                concept_refs=["value", "variable", "assignment"],
+            ),
+            LessonSpec(
+                id="output",
+                title="再看懂输出",
+                concept_refs=["print"],
+            ),
+        ],
+        details={
+            "variables": LessonDetail(content_md="旧变量课程"),
+            "output": LessonDetail(content_md="旧输出课程"),
+        },
+    )
+    save_curriculum(curriculum)
+    observed: dict[str, bool | None] = {}
+
+    def quality_issues(
+        detail, spec, *, is_first_lesson=False, output_taught=None,
+    ):
+        observed[spec.id] = output_taught
+        return ["force regeneration"]
+
+    monkeypatch.setattr(planner, "lesson_detail_quality_issues", quality_issues)
+
+    loaded = load_curriculum(241)
+
+    assert loaded is not None
+    assert loaded.details == {}
+    assert observed == {"variables": False, "output": True}
+
+
 def test_cache_regenerates_invalid_detail_without_losing_learner_activity(
     monkeypatch, tmp_path,
 ) -> None:

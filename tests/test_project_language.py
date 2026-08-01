@@ -116,6 +116,55 @@ def test_local_outline_binds_first_lesson_to_declared_console_entry(tmp_path) ->
     assert first.user_code_refs[0].file == "agent_cli/main.py"
 
 
+def test_python_local_outline_closes_beginner_foundations_before_project_lessons(
+    tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "python-client"
+    project.mkdir()
+    (project / "main.py").write_text(
+        'status = "ready"\n'
+        "print(status)\n\n"
+        "def capture() -> None:\n"
+        "    return None\n",
+        encoding="utf-8",
+    )
+    curriculum = build_local_curriculum_outline(26, str(project), [
+        {
+            "file_path": "main.py",
+            "line": 1,
+            "name": "status",
+            "kind": "variable",
+        },
+        {
+            "file_path": "main.py",
+            "line": 2,
+            "name": "print",
+            "kind": "call",
+        },
+        {
+            "file_path": "main.py",
+            "line": 4,
+            "name": "capture",
+            "kind": "function_def",
+        },
+    ])
+
+    foundations = [lesson for lesson in curriculum.skeleton if lesson.part == 1]
+    assert [lesson.title for lesson in foundations] == [
+        "从 Python 项目入口读懂执行顺序",
+        "先看懂值和变量怎样保存项目状态",
+        "先看懂 Python 怎样显示可见结果",
+        "先看懂函数怎样被定义和调用",
+    ]
+    assert foundations[1].concept_refs == ["value", "variable", "assignment"]
+    assert foundations[2].concept_refs == ["print"]
+    assert foundations[3].concept_refs == ["function", "def", "call"]
+    assert curriculum.skeleton[4].part == 2
+    assert len(curriculum.skeleton) <= 9
+
+
 def test_local_outline_capstone_starts_at_entry_and_crosses_files(tmp_path) -> None:
     from debrief.engine.curriculum_planner import build_local_curriculum_outline
 
@@ -326,7 +375,7 @@ def test_local_outline_prefers_distinct_production_files_for_core_quests(
         for lesson in project_lessons
         if lesson.user_code_refs
     ]
-    assert len(project_lessons) == 6
+    assert len(project_lessons) == 5
     assert len(set(selected_files)) == len(selected_files)
 
 

@@ -632,11 +632,23 @@ def _python_none_return_claim_issue(content: str) -> bool:
     return False
 
 
+def _concepts_include_output(
+    concepts: list[str] | tuple[str, ...],
+    output_markers: tuple[str, ...],
+) -> bool:
+    return any(
+        marker.casefold() in str(concept or "").casefold()
+        for concept in concepts
+        for marker in output_markers
+    )
+
+
 def lesson_detail_quality_issues(
     detail: LessonDetail,
     spec: LessonSpec,
     *,
     is_first_lesson: bool = False,
+    output_taught: bool | None = None,
 ) -> list[str]:
     """Return beginner-facing teaching defects that require regeneration."""
     content = detail.content_md.strip()
@@ -773,6 +785,8 @@ def lesson_detail_quality_issues(
     analogy_section = _numbered_lesson_section(content, 2)
     walkthrough_section = _numbered_lesson_section(content, 3)
     goal_section = _numbered_lesson_section(content, 1)
+    if output_taught is False and re.search(r"\bprint\s*\(", walkthrough_section):
+        issues.append("课程示例提前使用了尚未学习的 print()")
     if len(goal_section) < 30 or "学完" not in goal_section or "能" not in goal_section:
         issues.append("学习目标没有说明学完后能独立完成什么")
     if len(analogy_section) < 120:
@@ -1427,7 +1441,7 @@ def retry_exercise_quality_issues(
     return issues
 
 
-CURRICULUM_PROMPT_VERSION = 11  # v11: 本地路线按零基础教学坡度组织项目证据
+CURRICULUM_PROMPT_VERSION = 12  # v12: Python 项目先补齐变量、输出和函数基础闭包
 CURRICULUM_DETAIL_PROMPT_VERSION = 13  # v13: 沙箱修复题改用无副作用状态模拟
 _LEGACY_ROUTE_MIGRATION_MAX_LESSONS = 16
 
@@ -3394,6 +3408,16 @@ def load_curriculum(
             else {}
         )
         specs_by_id = {spec.id: spec for spec in skeleton}
+        output_taught_by_lesson: dict[str, bool | None] = {}
+        taught_concepts: list[str] = []
+        output_markers = profile_for_language(cached_language).output_markers
+        for spec in skeleton:
+            taught_concepts.extend(spec.concept_refs)
+            output_taught_by_lesson[spec.id] = (
+                _concepts_include_output(taught_concepts, output_markers)
+                if cached_language == "Python"
+                else None
+            )
         for lesson_id, detail in list(details.items()):
             spec = specs_by_id.get(lesson_id)
             if spec is None:
@@ -3425,6 +3449,7 @@ def load_curriculum(
                 detail,
                 spec,
                 is_first_lesson=bool(skeleton and skeleton[0].id == lesson_id),
+                output_taught=output_taught_by_lesson.get(lesson_id),
             )
             if not issues:
                 continue
@@ -4697,16 +4722,56 @@ def build_local_curriculum_outline(
         semantic_concepts=("entry_point",),
     )
 
+    if language.name == "Python":
+        def foundation_row(*kinds: str, name: str = "") -> dict | None:
+            candidates = [
+                row
+                for row in meaningful
+                if str(row.get("kind") or "") in kinds
+                and not _local_outline_is_auxiliary(row)
+                and _local_outline_is_teachable(row)
+                and (not name or _local_outline_name(row).casefold() == name)
+            ]
+            return min(candidates, key=source_rank) if candidates else None
+
+        variable_row = foundation_row("variable")
+        print_row = foundation_row("call", name="print")
+        function_row = foundation_row("function_def", "def")
+        append_lesson(
+            "先看懂值和变量怎样保存项目状态",
+            1,
+            [variable_row] if variable_row else [],
+            6,
+            semantic_concepts=("value", "variable", "assignment"),
+            concept_name_limit=0,
+        )
+        append_lesson(
+            "先看懂 Python 怎样显示可见结果",
+            1,
+            [print_row] if print_row else [],
+            6,
+            semantic_concepts=("print",),
+            concept_name_limit=0,
+        )
+        append_lesson(
+            "先看懂函数怎样被定义和调用",
+            1,
+            [function_row] if function_row else [],
+            7,
+            semantic_concepts=("function", "def", "call"),
+            concept_name_limit=0,
+        )
+
     picked: list[dict] = []
     used_areas: set[str] = set()
     used_files: set[str] = set()
     used_names: set[str] = set()
     if len(meaningful) >= 500:
-        project_lesson_target = 10
+        project_lesson_target = 8 if language.name == "Python" else 10
     elif len(meaningful) >= 100:
-        project_lesson_target = 8
+        project_lesson_target = 6 if language.name == "Python" else 8
     elif len(meaningful) >= 30:
-        project_lesson_target = 6
+        project_lesson_target = 5 if language.name == "Python" else 6
     else:
         project_lesson_target = max(1, min(4, len(meaningful)))
     primary_rows = [
@@ -5806,10 +5871,9 @@ async def generate_lesson_detail(
     this_lesson_concepts = ", ".join(spec.concept_refs) or "(无)"
     taught_so_far_str = ", ".join(taught_so_far_uniq) or "(空, 这是第一课)"
     # 判断本课或之前是否教过当前语言的可观察输出语句。
-    output_taught = any(
-        marker.casefold() in (concept or "").casefold()
-        for concept in (taught_so_far_uniq + spec.concept_refs)
-        for marker in language.output_markers
+    output_taught = _concepts_include_output(
+        taught_so_far_uniq + spec.concept_refs,
+        language.output_markers,
     )
     # 上一课的描述 (用于 callback 段)
     if prev_lesson_id:
@@ -5929,6 +5993,9 @@ async def generate_lesson_detail(
                     detail,
                     spec,
                     is_first_lesson=is_first_lesson,
+                    output_taught=(
+                        output_taught if language.name == "Python" else None
+                    ),
                 )
                 if data
                 else []

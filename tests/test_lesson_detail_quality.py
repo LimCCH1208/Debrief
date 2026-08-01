@@ -174,6 +174,36 @@ def test_quality_gate_accepts_none_return_annotation_explained_as_none() -> None
     assert "标注为 -> None 的函数被误说成会返回结果" not in issues
 
 
+def test_quality_gate_rejects_print_before_output_has_been_taught() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "例子 1：先看最小等待关系。",
+        '例子 1：先看最小等待关系。\n```python\nprint("开始")\n```\n',
+    )
+    detail = _lesson_detail_from_data(data)
+    spec = LessonSpec(id="l1", title="等待", part=1, concept_refs=["await"])
+
+    blocked = lesson_detail_quality_issues(
+        detail,
+        spec,
+        output_taught=False,
+    )
+    allowed = lesson_detail_quality_issues(
+        detail,
+        spec,
+        output_taught=True,
+    )
+
+    assert "课程示例提前使用了尚未学习的 print()" in blocked
+    assert "课程示例提前使用了尚未学习的 print()" not in allowed
+
+
 def test_cached_python_lesson_repairs_assignment_condition_misconception() -> None:
     from debrief.engine.curriculum_planner import (
         LessonDetail,
