@@ -612,6 +612,7 @@ def current_quest_brief(
         return None
     by_id = states or {}
     selected: tuple[int, object, str, dict] | None = None
+    due_review: tuple[int, object, str, dict] | None = None
     for index, lesson in enumerate(items):
         lesson_id = str(getattr(lesson, "id", "") or "")
         row = dict(by_id.get(lesson_id) or {})
@@ -619,9 +620,15 @@ def current_quest_brief(
         if not state:
             status = str(getattr(lesson, "status", "pending") or "pending")
             state = "archived" if status == "completed" else "available" if status == "current" else "locked-risk"
+        if state == "review_due":
+            if due_review is None:
+                due_review = (index, lesson, state, row)
+            continue
         if state not in {"archived", "locked-risk"}:
             selected = (index, lesson, state, row)
             break
+    if selected is None:
+        selected = due_review
     if selected is None:
         for index, lesson in enumerate(items):
             if str(getattr(lesson, "status", "pending") or "pending") != "completed":

@@ -58,6 +58,27 @@ def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
     assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
 
 
+def test_current_quest_brief_keeps_new_lesson_ahead_of_due_review() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    lessons = [
+        LessonSpec(id="review", title="入口", status="completed"),
+        LessonSpec(id="next", title="输出结果", status="current"),
+        LessonSpec(id="later", title="函数调用"),
+    ]
+
+    brief = current_quest_brief(lessons, {
+        "review": {"state": "review_due"},
+        "next": {"state": "available"},
+        "later": {"state": "locked-risk"},
+    })
+
+    assert brief is not None
+    assert brief.lesson_id == "next"
+    assert brief.position == 2
+    assert brief.action_label == "开始第 2 关"
+
+
 def test_current_quest_brief_humanizes_internal_concept_keys() -> None:
     from debrief.engine.curriculum_planner import LessonSpec
 
