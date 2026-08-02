@@ -11,5 +11,13 @@ This audit covers the lesson-reading changes requested on 2026-08-02.
 Evidence:
 
 - `lesson-code-and-question.png`: deterministic Qt render at 1180 x 650.
+- `installed-real-course.png`: `/Applications/debrief.app` Build 1609 opened
+  the existing `screen-assistant` lesson and rendered its persisted Python
+  examples as IDE viewports. Focusing a lesson segment revealed
+  `针对这段提问` without changing course progress.
 - Targeted tests: 57 passed.
 - Full suite: 1540 passed.
+- Local QA package gates passed, including product flow, live-model flow,
+  Keychain, exercise sandbox, idle-power, and native-crash checks.
+- Installed app remained running after the real-course walkthrough; no new
+  native crash report was created.
