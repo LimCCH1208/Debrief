@@ -1305,10 +1305,11 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
 
     try:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
-        assert widget._review_btn.text() == "复盘这一段"
-        assert widget._review_btn.accessibleName() == "复盘这一段内容"
+        assert widget._review_btn.text() == "针对这段提问"
+        assert widget._review_btn.accessibleName() == "针对这段课程内容提问"
+        assert "展开提问框" in widget._review_btn.accessibleDescription()
         assert widget.accessibleName() == "课程讲解片段: 看复盘"
-        assert widget.accessibleDescription() == "按 Enter 或空格复盘这一段内容"
+        assert widget.accessibleDescription() == "按 Enter 或空格打开本段答疑输入框"
         assert widget.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert not widget._review_btn.uses_source_port()
         assert widget._review_btn.uses_unboxed_command_glyph()
@@ -1366,6 +1367,39 @@ def test_paragraph_heading_hides_inline_code_markers(monkeypatch) -> None:
         assert widget.accessibleName() == (
             "课程讲解片段: main.py · 第 5、8、9、10 行"
         )
+    finally:
+        widget.close()
+        app.processEvents()
+
+
+def test_paragraph_renders_fenced_code_in_cursor_codex_viewport(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _LessonCodeBlock, _ParagraphWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = _ParagraphWidget(
+        "### 例子 3：覆盖之前的内容\n\n"
+        "```python\n"
+        "x = 5\n"
+        "x = 10\n"
+        "```\n\n"
+        "> 运行结果：x 最后保存数字 10。"
+    )
+    widget.resize(760, 360)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert len(widget._code_blocks) == 1
+        code_block = widget.findChild(_LessonCodeBlock)
+        assert code_block is not None
+        assert code_block._filename == "example.py"
+        assert code_block._code_view.toPlainText() == "x = 5\nx = 10"
+        assert code_block._code_view.blockCount() == 2
+        assert code_block.uses_cursor_codex_lesson_viewport()
+        assert "运行结果" in " ".join(label.text() for label in widget._body_labels)
     finally:
         widget.close()
         app.processEvents()
@@ -1486,7 +1520,7 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "修复图谱" not in source
     assert "复盘图谱" in source
     assert "沿复盘路线回看证据" in source
-    assert "复盘这一段" in combined
+    assert "针对这段提问" in combined
     assert "继续复盘" in source
 
 

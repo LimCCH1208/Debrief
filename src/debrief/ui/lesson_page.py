@@ -158,6 +158,133 @@ def _split_md_into_paragraphs(md: str) -> list[str]:
     return [p for p in parts if p.strip()]
 
 
+def _split_lesson_body_segments(md: str) -> list[tuple[str, str, str]]:
+    """Split lesson prose from fenced code without flattening code into body text."""
+    if not md:
+        return []
+    segments: list[tuple[str, str, str]] = []
+    prose: list[str] = []
+    code: list[str] = []
+    language = ""
+    in_code = False
+
+    def flush_prose() -> None:
+        text = "\n".join(prose).strip()
+        if text:
+            segments.append(("prose", text, ""))
+        prose.clear()
+
+    for line in md.splitlines():
+        fence = re.match(r"^\s*```([^`]*)$", line)
+        if not in_code and fence:
+            flush_prose()
+            language = fence.group(1).strip()
+            in_code = True
+            continue
+        if in_code and re.match(r"^\s*```\s*$", line):
+            segments.append(("code", "\n".join(code).rstrip(), language))
+            code.clear()
+            language = ""
+            in_code = False
+            continue
+        (code if in_code else prose).append(line)
+
+    if in_code:
+        prose.extend([f"```{language}", *code])
+    flush_prose()
+    return segments
+
+
+_LESSON_CODE_FILENAMES = {
+    "bash": "example.sh",
+    "c": "example.c",
+    "cpp": "example.cpp",
+    "csharp": "Example.cs",
+    "css": "example.css",
+    "go": "example.go",
+    "html": "example.html",
+    "java": "Example.java",
+    "javascript": "example.js",
+    "js": "example.js",
+    "json": "example.json",
+    "kotlin": "example.kt",
+    "php": "example.php",
+    "python": "example.py",
+    "py": "example.py",
+    "ruby": "example.rb",
+    "rust": "example.rs",
+    "shell": "example.sh",
+    "sql": "example.sql",
+    "swift": "example.swift",
+    "toml": "example.toml",
+    "typescript": "example.ts",
+    "ts": "example.ts",
+}
+
+
+class _LessonCodeBlock(QFrame):
+    """Compact Cursor/Codex-style source viewport for lesson examples."""
+
+    def __init__(self, source: str, language: str = "", parent=None):
+        super().__init__(parent)
+        self._source = source or ""
+        self._language = (language or "text").strip().casefold()
+        self._filename = _LESSON_CODE_FILENAMES.get(
+            self._language,
+            f"example.{self._language}" if self._language != "text" else "example.txt",
+        )
+        self._line_count = max(1, len(self._source.splitlines()))
+        self.setObjectName("LessonCodeBlock")
+        self.setAccessibleName(f"课程示例代码: {self._filename}")
+        self.setAccessibleDescription(f"只读代码视图，共 {self._line_count} 行")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        height = min(330, max(126, 66 + self._line_count * 24))
+        self.setMinimumHeight(height)
+        self.setMaximumHeight(height)
+        self.setStyleSheet(
+            "QFrame#LessonCodeBlock { background: #111416; "
+            "border: 1px solid rgba(255,255,255,13); }"
+            "QFrame#LessonCodeHeader { background: #15181B; "
+            "border: none; border-bottom: 1px solid rgba(255,255,255,10); }"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        header = QFrame()
+        header.setObjectName("LessonCodeHeader")
+        header.setFixedHeight(34)
+        header_row = QHBoxLayout(header)
+        header_row.setContentsMargins(12, 0, 12, 0)
+        header_row.setSpacing(10)
+
+        filename_label = QLabel(self._filename)
+        filename_label.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; border: none; "
+            f"font-family: {theme.FONT_MONO}; font-size: 11px; font-weight: 620;"
+        )
+        header_row.addWidget(filename_label)
+        header_row.addStretch(1)
+
+        language_label = QLabel(f"{self._language.upper()}  {self._line_count} LINES")
+        language_label.setStyleSheet(
+            f"color: {theme.FG_FAINT}; background: transparent; border: none; "
+            f"font-family: {theme.FONT_MONO}; font-size: 9px;"
+        )
+        header_row.addWidget(language_label)
+        layout.addWidget(header)
+
+        self._code_view = CodeView()
+        self._code_view.setAccessibleName(f"课程示例代码内容: {self._filename}")
+        self._code_view.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self._code_view.set_source(self._source, self._filename)
+        layout.addWidget(self._code_view, 1)
+
+    def uses_cursor_codex_lesson_viewport(self) -> bool:
+        return self._code_view.uses_cursor_codex_viewport()
+
+
 def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
@@ -810,7 +937,7 @@ class _LessonHintCommandButton(QPushButton):
 
 
 class _ParagraphWidget(_SourceFieldFrame):
-    """Step 2m: 单段 lesson 内容 + 段下方「复盘这一段」按钮.
+    """Step 2m: lesson 段落 + 代码视口 + 段内答疑入口.
 
     点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
     内部插入 InlineReviewWidget (通过 insert_review_widget()).
@@ -843,27 +970,42 @@ class _ParagraphWidget(_SourceFieldFrame):
             heading = re.sub(r"`([^`]+)`", r"\1", heading)
             body_md = "\n".join(lines[1:]).strip()
         self.setAccessibleName(f"课程讲解片段: {heading}" if heading else "课程讲解片段")
-        self.setAccessibleDescription("按 Enter 或空格复盘这一段内容")
+        self.setAccessibleDescription("按 Enter 或空格打开本段答疑输入框")
 
         if heading:
             title = QLabel(heading)
             apply_pixel_title(title, 15 if heading_level == 2 else 13)
             self._v.addWidget(title)
 
-        label = QLabel(_mini_md_to_html(body_md or paragraph_md))
-        label.setWordWrap(True)
-        label.setTextFormat(Qt.TextFormat.RichText)
-        label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 14px; line-height: 165%; "
-            f"background: transparent;"
-        )
-        self._v.addWidget(label)
+        self._body_labels: list[QLabel] = []
+        self._code_blocks: list[_LessonCodeBlock] = []
+        body_segments = _split_lesson_body_segments(body_md or paragraph_md)
+        for kind, content, language in body_segments:
+            if kind == "code":
+                code_block = _LessonCodeBlock(content, language)
+                self._code_blocks.append(code_block)
+                self._v.addWidget(code_block)
+                continue
+            label = QLabel(_mini_md_to_html(content))
+            label.setWordWrap(True)
+            label.setTextFormat(Qt.TextFormat.RichText)
+            label.setStyleSheet(
+                f"color: {theme.FG_DIM}; font-size: 14px; line-height: 165%; "
+                f"background: transparent;"
+            )
+            self._body_labels.append(label)
+            self._v.addWidget(label)
 
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
-        self._review_btn = _ParagraphReviewCommandButton("复盘这一段")
-        self._review_btn.setAccessibleName("复盘这一段内容")
+        self._review_btn = _ParagraphReviewCommandButton("针对这段提问")
+        self._review_btn.setMinimumWidth(132)
+        self._review_btn.setAccessibleName("针对这段课程内容提问")
+        self._review_btn.setAccessibleDescription(
+            "在当前段落下方展开提问框，不会离开课程或重置进度"
+        )
+        self._review_btn.setToolTip("在本段下方展开答疑输入框")
         self._review_btn.clicked.connect(self._on_review_clicked)
         self._review_btn.focus_changed.connect(self._schedule_review_command_sync)
         btn_row.addWidget(self._review_btn)

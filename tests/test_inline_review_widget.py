@@ -53,13 +53,13 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert widget.accessibleName() == "段落复盘线索面板"
+        assert widget.accessibleName() == "本段答疑面板"
         assert isinstance(widget._input_slot, _InlineQuestionSourceSlot)
-        assert widget._input_slot.accessibleName() == "段落复盘线索源场"
-        assert widget._input_slot.accessibleDescription() == "等待输入段落复盘线索"
+        assert widget._input_slot.accessibleName() == "本段问题输入区"
+        assert widget._input_slot.accessibleDescription() == "等待输入本段问题"
         assert isinstance(widget._submit_btn, _InlineSubmitButton)
-        assert widget._submit_btn.accessibleName() == "提交段落复盘线索"
-        assert widget._submit_btn.text() == "复盘"
+        assert widget._submit_btn.accessibleName() == "提交本段问题"
+        assert widget._submit_btn.text() == "提问"
         assert "#F1F3F5" not in widget._submit_btn.styleSheet()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "#090A0C" not in widget._submit_btn.styleSheet()
@@ -67,7 +67,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._submit_btn.uses_open_command_surface()
         assert widget._submit_btn.uses_trailing_arrow_glyph()
         assert isinstance(widget._cancel_btn, _InlineCollapseButton)
-        assert widget._cancel_btn.accessibleName() == "收起段落复盘线索"
+        assert widget._cancel_btn.accessibleName() == "收起本段答疑"
         assert "border: 1px solid" not in widget._cancel_btn.styleSheet()
         assert "#30343B" not in widget._cancel_btn.styleSheet()
         assert not widget._cancel_btn.uses_source_port()
@@ -93,11 +93,11 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert not widget.uses_twinkling_star_specks()
         assert not widget.uses_rotating_wire_geometry()
         assert widget._title.property("debriefPixelTitle") is not True
-        assert widget._status_label.text() == "待复盘"
-        assert widget._status_label.accessibleName() == "段落复盘线索状态"
-        assert widget._input.accessibleName() == "段落复盘线索输入框"
-        assert widget._input.placeholderText() == "把复盘线索绑定到这一段"
-        assert widget._answer.accessibleName() == "段落短复盘"
+        assert widget._status_label.text() == "等待问题"
+        assert widget._status_label.accessibleName() == "本段答疑状态"
+        assert widget._input.accessibleName() == "本段问题输入框"
+        assert widget._input.placeholderText() == "输入你没看懂的地方"
+        assert widget._answer.accessibleName() == "本段问题回答"
 
         widget._cancel_btn.click()
         assert cancelled == [True]
@@ -114,7 +114,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._signal.isVisible()
         assert widget._signal._timer.isActive()
         assert widget._signal._title.text() == "段落证据接入中"
-        assert widget._input_slot.accessibleDescription() == "段落复盘线索正在对齐证据"
+        assert widget._input_slot.accessibleDescription() == "正在查找与本段相关的代码证据"
         assert "复盘线索" in widget._answer_label.text()
 
         widget.append_chunk("await 会等待协程结果。")
@@ -122,16 +122,16 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._signal._mode == "answering"
         assert not widget._recovery_field.isVisible()
         assert "协程结果" in widget._answer.toPlainText()
-        assert widget._input_slot.accessibleDescription() == "段落复盘线索正在生成短复盘"
+        assert widget._input_slot.accessibleDescription() == "正在回答本段问题"
 
         widget.mark_done("")
-        assert widget._status_label.text() == "可复盘"
+        assert widget._status_label.text() == "已回答"
         assert widget._input.isEnabled()
-        assert widget._submit_btn.text() == "继续复盘"
+        assert widget._submit_btn.text() == "继续提问"
         assert not widget._signal.isVisible()
         assert not widget._input_slot._timer.isActive()
-        assert widget._input_slot.accessibleDescription() == "段落复盘线索已有答案"
-        assert widget._input.placeholderText() == "继续复盘这一段"
+        assert widget._input_slot.accessibleDescription() == "本段问题已有回答"
+        assert widget._input.placeholderText() == "继续问这一段"
 
         widget.append_error("网络断开")
         assert widget._status_label.text() == "需重试"
@@ -146,7 +146,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert "网络断开" in widget._recovery_field._message.text()
         assert "网络断开" in widget._recovery_field.accessibleDescription()
         assert not widget._answer.isVisible()
-        assert widget._input_slot.accessibleDescription() == "段落复盘线索需要重试"
+        assert widget._input_slot.accessibleDescription() == "本段问题需要重试"
     finally:
         widget.close()
 
@@ -180,12 +180,9 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
         "胶囊",
         "圆环",
         "轨道",
-        "追问",
         "QUESTION NODE",
         "ASK",
-        "继续问",
         "回答中",
-        "回答会",
         "段落复盘回答",
         'self._set_status("失败"',
     )
@@ -198,7 +195,9 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "REVIEW CUE" in source
-    assert "段落复盘线索" in source
+    assert "针对这段提问" in source
+    assert "本段问题" in source
+    assert "段落复盘线索" not in source
     assert "段落复盘提问" not in source
     assert "_paint_open_command_surface" in source
     assert 'return "CUE"' not in source
